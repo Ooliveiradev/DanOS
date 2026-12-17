@@ -1,0 +1,22 @@
+# Desktop KDE Plasma (RF02, RF03, RF30, RF34)
+kde-plasma-desktop
+sddm
+plasma-nm
+plasma-pa
+pipewire
+pipewire-pulse
+wireplumber
+bluez
+network-manager
+konsole
+dolphin
+kate
+ark
+spectacle
+discover
+plasma-discover-backend-flatpak
+firefox
+calamares
+calamares-settings-ubuntu
+fonts-jetbrains-mono
+fonts-inter

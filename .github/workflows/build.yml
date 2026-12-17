@@ -1,0 +1,19 @@
+name: build-iso
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [iso/**, scripts/**]
+
+jobs:
+  iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gerar ISO
+        run: ./scripts/build-iso.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: danos-iso
+          path: .build/*.iso

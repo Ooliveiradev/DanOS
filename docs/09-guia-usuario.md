@@ -1,0 +1,82 @@
+# DanOS: Guia do usuário
+
+> **Status:** descreve o comportamento planejado da v0.1. O sistema ainda não foi compilado nem testado. Este guia será validado e corrigido junto com a primeira ISO.
+
+## 1. Requisitos de hardware
+| | Mínimo | Recomendado |
+|---|---|---|
+| CPU | x86_64 de 2 núcleos | 4 núcleos ou mais |
+| RAM | 2 GiB | 8 GiB |
+| Disco | 20 GiB | 64 GiB SSD |
+| GPU | Qualquer (vidro fosco desligado se não houver aceleração 3D) | Intel, AMD ou NVIDIA com aceleração 3D |
+| Firmware | UEFI ou BIOS | UEFI |
+
+## 2. Instalação
+1. Baixe a ISO na página de Releases. Verifique os hashes (ver `08-releases.md`).
+2. Grave em um pendrive de pelo menos 8 GiB com [balenaEtcher](https://etcher.balena.io/), Ventoy ou `dd`:
+   ```sh
+   sudo dd if=danos-X.Y.Z-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
+   ```
+   Confira o dispositivo `/dev/sdX` com `lsblk`. Errar o alvo apaga outro disco.
+3. Inicie o computador pelo pendrive (tecla de boot: F12, F10, Esc ou F2, conforme o fabricante).
+4. Teste o sistema na sessão live, ou clique em **Instalar DanOS**.
+5. Siga o instalador (ver `06-instalador.md`). Na etapa de disco, **leia o resumo antes de confirmar**. Apagar o disco remove tudo o que está nele.
+6. Reinicie e remova o pendrive.
+
+> Dual boot com Windows ainda não é suportado pelo instalador (issue 0001). Instalar ao lado de outro sistema exige que você já tenha espaço livre e saiba particionar.
+
+## 3. Aparência
+Pelo terminal:
+```sh
+danos-appearance dark         # tema escuro
+danos-appearance light        # tema claro
+danos-appearance blur off     # desliga o vidro fosco
+danos-appearance blur on      # liga o vidro fosco
+danos-appearance status
+```
+O app de Aparência com interface gráfica chega na v0.2.
+
+**Quando desligar o vidro fosco:** em hardware antigo, em notebook com bateria fraca, ou se notar lentidão ao arrastar janelas.
+
+## 4. Desenvolvimento
+Já vêm instalados: `git`, `build-essential`, `cmake`, Python 3 (`pip`, `venv`), `curl`, `jq`, `ripgrep`, `fd` (comando `fdfind`), `tmux`, `neovim`, `zsh`, Podman, Distrobox, Flatpak.
+
+### Contêineres
+```sh
+podman run --rm -it docker.io/library/alpine sh
+distrobox create --name dev --image ubuntu:24.04
+distrobox enter dev
+```
+Instale linguagens e bibliotecas dentro do Distrobox para manter o sistema base limpo.
+
+### Aplicativos
+Use o **Discover** para apps do Ubuntu e do Flathub, ou:
+```sh
+sudo apt install <pacote>
+flatpak install flathub <app>
+```
+O DanOS não usa Snap.
+
+### Terminal
+O Konsole usa JetBrains Mono, com transparência. Os atalhos do KDE podem ser editados em Configurações do Sistema.
+
+## 5. Atualizações
+O Discover avisa quando há atualizações e não reinicia sozinho. Pelo terminal:
+```sh
+sudo apt update && sudo apt upgrade
+```
+
+## 6. Privacidade
+O DanOS não envia telemetria. O sistema só se comunica com os repositórios de pacotes e com os serviços que você usar.
+
+## 7. Problemas comuns
+| Sintoma | O que fazer |
+|---|---|
+| Tela preta ao iniciar a ISO | Escolha o modo seguro no menu de boot, ou teste outra porta USB. |
+| Janelas lentas | `danos-appearance blur off`. |
+| Wi-Fi não aparece | Verifique se há driver proprietário (Configurações > Drivers) e use cabo para atualizar. |
+| NVIDIA sem aceleração | Instale o driver recomendado: `sudo ubuntu-drivers install`. |
+| Perdi o boot do outro sistema | Use a ISO live e rode `sudo update-grub` em um chroot. |
+
+## 8. Ajuda
+Abra uma issue no repositório (template **Bug**) com a versão, o hardware e os passos para reproduzir.

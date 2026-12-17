@@ -1,0 +1,22 @@
+#!/bin/sh
+# Configuracao do live-build para o DanOS (RF01, RNF05).
+# Versao da base fixada aqui. Ver docs/03-arquitetura.md sobre Plasma 6.
+set -e
+
+UBUNTU_CODENAME="${UBUNTU_CODENAME:-noble}"
+
+lb config noauto \
+  --mode ubuntu \
+  --distribution "$UBUNTU_CODENAME" \
+  --parent-distribution "$UBUNTU_CODENAME" \
+  --architectures amd64 \
+  --archive-areas "main restricted universe multiverse" \
+  --binary-images iso-hybrid \
+  --bootloaders grub-efi,syslinux \
+  --iso-application "DanOS" \
+  --iso-volume "DanOS" \
+  --iso-publisher "DanOS" \
+  --apt-recommends false \
+  --security true \
+  --updates true \
+  "${@}"

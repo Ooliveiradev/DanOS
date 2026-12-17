@@ -1,0 +1,82 @@
+# DanOS: Plano de testes
+
+## Ambientes
+| Sigla | Ambiente | Uso |
+|---|---|---|
+| VM-UEFI | QEMU/KVM com OVMF, 2 vCPU, 4 GiB RAM, GPU virtio | Teste padrão de cada build. |
+| VM-BIOS | QEMU com BIOS legada | Compatibilidade. |
+| VM-SB | QEMU com OVMF Secure Boot | RF05 (v0.2). |
+| VM-NOGPU | QEMU com GPU sem 3D (`-vga std`) | RF14. |
+| HW-INTEL | Notebook com Intel 10ª geração ou mais nova, SSD | Desempenho (RNF03, RNF04). |
+| HW-AMD | Máquina com GPU AMD | Compatibilidade de drivers. |
+| HW-NVIDIA | Máquina com GPU NVIDIA | RF06. |
+
+Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
+
+## Casos de teste
+
+### Build e boot
+| ID | Caso | Requisito | Esperado |
+|---|---|---|---|
+| T-BLD-01 | `scripts/build-iso.sh` em ambiente limpo | RF01 | Gera ISO, código 0. |
+| T-BLD-02 | Tamanho da ISO | RNF02 | Menor que 3,5 GiB. |
+| T-BLD-03 | Boot da ISO em UEFI e BIOS | RF02 | Chega ao desktop live. |
+| T-BLD-04 | `snap` não instalado | RF32 | `command -v snap` vazio. |
+
+### Instalador
+| ID | Caso | Requisito | Esperado |
+|---|---|---|---|
+| T-INS-01 | Instalação apagando o disco (UEFI) | RF03 | Sistema instalado reinicia no DanOS. |
+| T-INS-02 | Instalação em BIOS | RF03 | Idem. |
+| T-INS-03 | Instalação com LUKS | RF04 | Pede senha no boot. |
+| T-INS-04 | Instalação com Secure Boot ligado | RF05 | Boot funciona, `mokutil --sb-state` = enabled. |
+| T-INS-05 | Detecção de NVIDIA | RF06 | Driver proprietário carregado (`nvidia-smi`). |
+| T-INS-06 | Sem senha padrão | RNF06 | Login só com a senha criada na instalação. |
+
+### Aparência
+| ID | Caso | Requisito | Esperado |
+|---|---|---|---|
+| T-APP-01 | `danos-appearance dark` e `light` | RF11 | Troca imediata, sem logout. |
+| T-APP-02 | `danos-appearance blur off` | RF12 | Painel e menus opacos, plugin de blur desativado. |
+| T-APP-03 | `danos-appearance blur on` | RF10 | Blur visível sobre o papel de parede. |
+| T-APP-04 | Persistência após reiniciar | RF11, RF12 | Estado preservado (`~/.config/danos/appearance.conf`). |
+| T-APP-05 | VM sem 3D | RF14 | Inicia com blur desligado. |
+| T-APP-06 | Contraste | Design | Pares de texto com razão maior ou igual a 4,5:1. |
+
+### Ambiente de desenvolvimento
+| ID | Caso | Requisito | Esperado |
+|---|---|---|---|
+| T-DEV-01 | Ferramentas presentes | RF20 | `git cmake python3 rg fdfind jq tmux nvim zsh` existem. |
+| T-DEV-02 | Contêiner | RF21 | `podman run --rm docker.io/library/hello-world` funciona. |
+| T-DEV-03 | Distrobox | RF21 | `distrobox create` e `enter` funcionam. |
+| T-DEV-04 | Flatpak | RF24 | `flatpak remotes` lista flathub. |
+| T-DEV-05 | Terminal | RF22 | Konsole translúcido, JetBrains Mono. |
+
+### Sistema
+| ID | Caso | Requisito | Esperado |
+|---|---|---|---|
+| T-SYS-01 | Wi-Fi, Ethernet, VPN | RF30 | Conecta pelo applet de rede. |
+| T-SYS-02 | Áudio e Bluetooth | RF34 | Reproduz som, pareia um dispositivo. |
+| T-SYS-03 | Atualização | RF35 | Discover aplica sem reinício forçado. |
+| T-SYS-04 | Rede sem telemetria | RNF06 | Em 10 min ocioso, tráfego só para repositórios apt e verificações de rede padrão. Capturar com `tcpdump`. |
+
+## Medições de desempenho
+
+### RAM em repouso (RNF01)
+1. Instalar em VM-UEFI ou HW-INTEL, 1080p, Wayland, blur ligado.
+2. Logar e esperar 2 minutos sem abrir apps.
+3. Rodar `free -m` e registrar a coluna `used`. Repetir 3 vezes e usar a mediana.
+4. Meta: menor que 700 MiB.
+
+### Boot (RNF03)
+`systemd-analyze` em HW-INTEL com SSD SATA. Meta: `Startup finished` até a tela de login em menos de 20 s. Mediana de 5 boots.
+
+### Fluidez com blur (RNF04)
+No HW-INTEL, ativar o efeito "Mostrar FPS" do KWin e arrastar janelas sobre o painel translúcido por 30 s. Meta: 60 fps estáveis.
+
+## Registro
+Resultados de cada release ficam em `docs/testes/<versão>.md`, com ambiente, data e resultado de cada ID.
+
+## Automação
+- CI: `reuse lint`, `shellcheck`, build da ISO.
+- Planejado: boot em QEMU no CI, com verificação de login e de `danos-appearance` por script (a partir da v0.2).

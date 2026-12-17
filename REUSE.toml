@@ -1,0 +1,15 @@
+version = 1
+
+# Padrao: todo o repositorio e MIT.
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 DanOS contributors"
+SPDX-License-Identifier = "MIT"
+
+# Arte propria (papeis de parede, icones, logo).
+[[annotations]]
+path = "artwork/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 DanOS contributors"
+SPDX-License-Identifier = "CC-BY-SA-4.0"

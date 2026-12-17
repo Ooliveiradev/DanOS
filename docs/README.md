@@ -1,0 +1,33 @@
+# Documentação do DanOS
+
+## Projeto
+| Doc | Conteúdo |
+|---|---|
+| [01-visao.md](01-visao.md) | Propósito, decisões, princípios, escopo. |
+| [02-requisitos.md](02-requisitos.md) | Requisitos funcionais e não funcionais. |
+| [03-arquitetura.md](03-arquitetura.md) | Escolha do desktop, camadas, geração da ISO. |
+| [04-roadmap.md](04-roadmap.md) | Versões planejadas e issues futuras. |
+
+## Produto
+| Doc | Conteúdo |
+|---|---|
+| [05-design-visual.md](05-design-visual.md) | Tokens de cor, vidro fosco, tipografia, acessibilidade. |
+| [06-instalador.md](06-instalador.md) | Fluxo e decisões do instalador. |
+
+## Qualidade e entrega
+| Doc | Conteúdo |
+|---|---|
+| [07-testes.md](07-testes.md) | Ambientes, casos de teste, medições. |
+| [08-releases.md](08-releases.md) | Versionamento, assinatura, processo de release. |
+
+## Usuário
+| Doc | Conteúdo |
+|---|---|
+| [09-guia-usuario.md](09-guia-usuario.md) | Instalação, aparência, desenvolvimento, problemas comuns. |
+| [10-glossario.md](10-glossario.md) | Termos usados na documentação. |
+
+## Issues futuras
+- [0001: Dual boot com Windows](issues/0001-dual-boot-windows.md)
+
+## Raiz do repositório
+`README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `LICENSE`, `LICENSES/`, `REUSE.toml`, `THIRD-PARTY.md`, `TRADEMARKS.md`.

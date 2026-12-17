@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# danos-appearance: tema claro/escuro e efeito de vidro fosco (RF11, RF12)
+set -euo pipefail
+
+CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/danos"
+CONF="$CONF_DIR/appearance.conf"
+
+usage() {
+  cat <<EOF
+Uso: danos-appearance <comando>
+
+  dark | light      Alterna entre tema escuro e claro
+  blur on | off     Liga ou desliga o vidro fosco (blur e translucidez)
+  status            Mostra a configuracao atual
+  apply             Reaplica a configuracao salva (usado no login)
+EOF
+}
+
+THEME=dark
+BLUR=on
+[ -f "$CONF" ] && . "$CONF"
+
+save() {
+  mkdir -p "$CONF_DIR"
+  printf 'THEME=%s\nBLUR=%s\n' "$THEME" "$BLUR" > "$CONF"
+}
+
+kwrite() { if command -v kwriteconfig6 >/dev/null; then kwriteconfig6 "$@"; else kwriteconfig5 "$@"; fi; }
+has_desktoptheme() { plasma-apply-desktoptheme --list-themes 2>/dev/null | grep -qw "$1"; }
+has_scheme() { plasma-apply-colorscheme --list-schemes 2>/dev/null | grep -qw "$1"; }
+
+apply() {
+  # Esquema de cores: usa o do DanOS se instalado, senao o Breeze.
+  local scheme
+  if [ "$THEME" = dark ]; then scheme=DanOSDark; fallback=BreezeDark; else scheme=DanOSLight; fallback=BreezeLight; fi
+  has_scheme "$scheme" || scheme=$fallback
+  plasma-apply-colorscheme "$scheme" >/dev/null
+
+  # Tema do shell: variante translucida (vidro) ou opaca.
+  local shell
+  if [ "$BLUR" = on ]; then shell=danos-glass; else shell=danos-solid; fi
+  if has_desktoptheme "$shell"; then plasma-apply-desktoptheme "$shell" >/dev/null; fi
+
+  # Efeito de blur do KWin.
+  if [ "$BLUR" = on ]; then kwrite --file kwinrc --group Plugins --key blurEnabled true
+  else kwrite --file kwinrc --group Plugins --key blurEnabled false; fi
+  dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure
+}
+
+case "${1:-}" in
+  dark|light) THEME=$1; save; apply ;;
+  blur)
+    case "${2:-}" in on|off) BLUR=$2; save; apply ;; *) usage; exit 2 ;; esac ;;
+  status) echo "Tema: $THEME"; echo "Vidro fosco: $BLUR" ;;
+  apply) apply ;;
+  *) usage; [ "${1:-}" = -h ] || [ "${1:-}" = --help ] || exit 2 ;;
+esac

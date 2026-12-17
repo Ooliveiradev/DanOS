@@ -1,0 +1,30 @@
+# Componentes de terceiros
+
+O DanOS é uma composição. O código próprio é MIT e a arte própria é CC BY-SA 4.0 (`REUSE.toml`). Todo o resto vem de pacotes do Ubuntu, instalados via `apt`, e mantém a licença de cada pacote. Cada pacote instalado traz o texto da licença em `/usr/share/doc/<pacote>/copyright`.
+
+## Componentes principais
+| Componente | Licença | Como é usado |
+|---|---|---|
+| Ubuntu (base) | Várias (GPL, LGPL, MIT, BSD, etc.) | Base do sistema, via repositórios oficiais. |
+| Linux (kernel) | GPL-2.0 | Kernel do Ubuntu (HWE). |
+| KDE Plasma, KWin, Frameworks | GPL / LGPL / outras (por componente) | Desktop. Instalado sem modificações. |
+| Calamares | GPL-3.0-or-later | Instalador. Só empacotado e configurado. |
+| Firefox | MPL-2.0 | Navegador. Marca da Mozilla, ver `TRADEMARKS.md`. |
+| Podman, Distrobox | Apache-2.0 / GPL-3.0 | Contêineres. |
+| Flatpak | LGPL-2.1-or-later | Aplicativos sandbox. Flathub é um repositório de terceiros com licenças variadas. |
+| live-build | GPL-3.0-or-later | Ferramenta de build. Não faz parte da imagem final. |
+| Inter (fonte) | OFL-1.1 | Fonte da interface. |
+| JetBrains Mono (fonte) | OFL-1.1 | Fonte do terminal. |
+
+## Software não livre
+Ao instalar drivers NVIDIA ou codecs, o sistema usa o repositório `restricted`/`multiverse` do Ubuntu. Esses pacotes são proprietários ou têm restrições, mantêm a licença do fabricante e só são instalados quando o hardware precisa (RF06).
+
+## Obras derivadas
+Se um tema ou ícone do DanOS for derivado de uma obra existente (por exemplo, Breeze), ele **mantém a licença original** (normalmente LGPL/GPL) e deve ser listado abaixo com a origem.
+
+| Arquivo/tema | Origem | Licença |
+|---|---|---|
+| (nenhum ainda) | | |
+
+## Manutenção
+Ao adicionar pacote, fonte ou arte de terceiros, atualize esta página no mesmo PR.

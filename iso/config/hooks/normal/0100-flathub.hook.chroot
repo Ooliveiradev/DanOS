@@ -1,0 +1,5 @@
+#!/bin/sh
+# Habilita Flathub (RF24) e remove o Snap (RF32).
+set -e
+flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
+apt-get purge -y snapd || true
