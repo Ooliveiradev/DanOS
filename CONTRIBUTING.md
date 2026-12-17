@@ -58,7 +58,7 @@ O CI é pequeno de propósito, e cada execução precisa ter motivo.
 
 | Workflow | Quando roda | Para quê |
 |---|---|---|
-| `lint` | todo PR e push em `main` | jobs `reuse`, `shellcheck` e `signoff` (DCO, só em PR) |
+| `lint` | todo PR e push em `main` | jobs `reuse`, `shellcheck`, `workflows` (cadeia de suprimentos do CI) e `signoff` (DCO, só em PR) |
 | `tests` | todo PR e push em `main` | testes `bats` (`tests/`) |
 | `tracker` | issue aberta, fechada, reaberta, apagada ou transferida, e uma vez por dia | atualiza a issue fixada "Tracker de progresso" |
 | `build-iso` | **somente manual**, até a primeira ISO compilar | job `build`: gera a ISO com cache, resumo e artefato de 14 dias. Depois: PRs que toquem `iso/`, `scripts/` ou workflows, e nightly |
@@ -70,6 +70,7 @@ Jobs com responsabilidades separadas. Nenhum job de PR usa segredos, e todos tê
 |---|---|---|
 | `reuse` | `lint` | `pipx run reuse lint` |
 | `shellcheck` | `lint` | `shellcheck scripts/*.sh iso/auto/config spikes/iso-build/*.sh iso/config/includes.chroot/usr/bin/danos-appearance tests/appearance/stubs/* tests/appearance/helpers.bash iso/config/includes.chroot/usr/bin/danos-detect-3d tests/sem3d/stubs/* iso/config/hooks/normal/*.hook.chroot` |
+| `workflows` | `lint` | `scripts/audit-workflows.sh` (regras e roteiro em `docs/seguranca-ci.md`) |
 | `signoff` | `lint` | `git log --no-merges --format=%B origin/main..HEAD \| grep -c '^Signed-off-by:'` deve igualar o número de commits |
 | `build` | `build-iso` | `DANOS_CACHE_DIR=.cache/danos ./scripts/build-iso.sh` (precisa de Docker ou Podman, vários GiB de disco e RAM) |
 | `boot-test` | `build-iso` (futuro, #13) | a definir em #13, depois de `build` |
@@ -87,7 +88,9 @@ Detalhes do `build`:
 - Atualizar uma action sem vulnerabilidade só vale com **motivo concreto**: aviso de runtime descontinuado nos runs, correção de bug que nos afeta, ou recurso de que precisamos. "Há versão nova" não é motivo.
 - Toda atualização manual de action: ler as notas de versão, conferir que o **SHA fixado corresponde à tag oficial**, verificar se o aviso que motivou a mudança sumiu e confirmar que o CI passa. Registrar o motivo no PR.
 - Actions continuam **fixadas por SHA**, com a tag em comentário, e só as permitidas pelo repositório (as do GitHub e `fsfe/reuse-action`).
-- Revisão manual **uma vez por trimestre**: abrir a aba Actions, ler as anotações de aviso dos últimos runs e decidir o que, se algo, atualizar.
+- Revisão manual **uma vez por trimestre**: abrir a aba Actions, ler as anotações de aviso dos últimos runs e decidir o que, se algo, atualizar. O roteiro completo (avisos, permissões, segredos) está em [docs/seguranca-ci.md](docs/seguranca-ci.md).
+- Nenhum `run:` interpola `${{ ... }}`: dado de evento entra por `env:` e o script usa a variável do shell. O job `workflows` reprova o PR que violar isso.
+- Download externo no build (chave, binário) exige hash ou impressão digital verificada no script.
 
 ## Licença e DCO
 O código é MIT e a arte é CC BY-SA 4.0 (ver `REUSE.toml`). Ao enviar uma contribuição, você declara que tem o direito de enviá-la sob essas licenças, conforme o [Developer Certificate of Origin](https://developercertificate.org/). Use `git commit -s`, que adiciona a linha `Signed-off-by`.

@@ -5,6 +5,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 ## [Não lançado]
 
 ### Adicionado
+- `scripts/audit-workflows.sh` e job `workflows` no `lint`: reprova action sem SHA ou fora da lista de permitidas, workflow sem `permissions:`, checkout sem `persist-credentials: false`, `${{ }}` em `run:` e `pull_request_target`. Testes em `tests/supply-chain/` e roteiro de revisão trimestral em `docs/seguranca-ci.md` (#66).
 - Matriz de hardware testado (`docs/hardware.md`) e template de issue **Relatório de hardware**, com coleta por `inxi -Fxxz` e aviso de privacidade (#68).
 - Especificação: visão, requisitos, arquitetura, roadmap, design visual, instalador, testes e releases.
 - Esqueleto da ISO baseada em Ubuntu com KDE Plasma (`iso/`).

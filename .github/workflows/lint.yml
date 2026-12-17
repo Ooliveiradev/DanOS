@@ -38,6 +38,16 @@ jobs:
             tests/sem3d/stubs/* \
             iso/config/hooks/normal/*.hook.chroot
 
+  workflows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Auditar workflows (SHA, permitidas, permissoes, injecao)
+        run: scripts/audit-workflows.sh
+
   signoff:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04

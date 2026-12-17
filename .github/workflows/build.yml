@@ -71,6 +71,9 @@ jobs:
 
       - name: Disco depois e resumo
         if: always()
+        env:
+          CACHE_DEBS_HIT: ${{ steps.cache-debs.outputs.cache-hit }}
+          CACHE_BOOTSTRAP_HIT: ${{ steps.cache-bootstrap.outputs.cache-hit }}
         run: |
           iso=$(ls .build/*.iso 2>/dev/null | head -n1 || true)
           {
@@ -88,8 +91,8 @@ jobs:
             echo "| Geração da ISO | ${T_BUILD:-?} s |"
             echo "| Disco livre antes | ${DISK_BEFORE:-?} |"
             echo "| Disco livre depois | $(df -h / | awk 'NR==2 {print $4}') |"
-            echo "| Cache de pacotes | $( [ "${{ steps.cache-debs.outputs.cache-hit }}" = true ] && echo "acerto exato" || echo "sem acerto exato" ) |"
-            echo "| Cache do bootstrap | $( [ "${{ steps.cache-bootstrap.outputs.cache-hit }}" = true ] && echo "acerto exato" || echo "sem acerto exato" ) |"
+            echo "| Cache de pacotes | $( [ "$CACHE_DEBS_HIT" = true ] && echo "acerto exato" || echo "sem acerto exato" ) |"
+            echo "| Cache do bootstrap | $( [ "$CACHE_BOOTSTRAP_HIT" = true ] && echo "acerto exato" || echo "sem acerto exato" ) |"
             echo "| Tamanho do cache de pacotes | $(du -sch .cache/danos/apt .cache/danos/packages 2>/dev/null | tail -n1 | cut -f1) |"
             echo "| Tamanho do cache do bootstrap | $(du -sh .cache/danos/bootstrap 2>/dev/null | cut -f1) |"
           } >> "$GITHUB_STEP_SUMMARY"
