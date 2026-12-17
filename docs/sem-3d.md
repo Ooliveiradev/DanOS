@@ -3,7 +3,7 @@
 `danos-detect-3d` roda no login (autostart, fase 2) e decide se o vidro fosco (blur) começa ligado.
 
 ## Como decide
-1. `glxinfo -B`, depois `eglinfo -B` (pacotes `mesa-utils` e, se faltar o `eglinfo`, `mesa-utils-extra`): o renderizador que contém `llvmpipe`, `softpipe` ou `software rasterizer` é classificado como **software**; qualquer outro, como **hardware**.
+1. `glxinfo -B`, depois `eglinfo -B` (ambos vêm no pacote `mesa-utils`): o renderizador que contém `llvmpipe`, `softpipe` ou `software rasterizer` é classificado como **software**; qualquer outro, como **hardware**.
 2. Sem as ferramentas ou sem display: se `/dev/dri` não tem nenhum `card*` nem `renderD*`, é **software**. Se tem, o resultado é **desconhecido** e nada muda.
 
 ## O que faz
