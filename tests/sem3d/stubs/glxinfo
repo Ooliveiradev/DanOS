@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Stub: imprime o arquivo gravado em $FIXTURE; sem $FIXTURE, falha como sem display.
+[ -n "${FIXTURE:-}" ] || exit 1
+cat "$FIXTURE"

@@ -9,6 +9,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Esqueleto da ISO baseada em Ubuntu com KDE Plasma (`iso/`).
 - Testes `bats` do `danos-appearance` (`tests/appearance/`, casos T-APP-10 a T-APP-19, RF11 e RF12) e workflow `tests`.
 - Comando `danos-appearance` (tema claro/escuro e vidro fosco).
+- `danos-detect-3d`: detecta renderizador por software no login, inicia sem vidro fosco e avisa uma vez (RF14, #36). Veja `docs/sem-3d.md`.
 - ADR 0001 (estratégia de boot e Secure Boot para dual boot) e 20 especificações detalhadas do épico de dual boot em `docs/issues/dual-boot/`.
 - Scripts `create-issues.ps1` e `sync-spec-issues.ps1` para manter as issues versionadas.
 - Especificação detalhada das 89 issues do backlog (mais 15 novas), com fatos verificados nos arquivos do Ubuntu 24.04 e 26.04, estimativas por tamanho e critérios de aceite.

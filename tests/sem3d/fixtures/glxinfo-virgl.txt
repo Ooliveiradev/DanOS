@@ -1,0 +1,9 @@
+name of display: :0
+display: :0  screen: 0
+direct rendering: Yes
+Extended renderer info (GLX_MESA_query_renderer):
+    Vendor: Red Hat (0x1af4)
+    Device: virgl (0x1050)
+    Accelerated: yes
+OpenGL vendor string: Mesa
+OpenGL renderer string: virgl (Intel(R) UHD Graphics 620 (KBL GT2))

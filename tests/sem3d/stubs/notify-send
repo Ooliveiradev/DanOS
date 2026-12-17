@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Stub: registra o corpo da notificacao (ultimo argumento).
+printf '%s\n' "${*: -1}" >> "$NOTIFY_LOG"

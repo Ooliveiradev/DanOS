@@ -1,0 +1,28 @@
+name: tests-sem-3d
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-sem-3d-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bats:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instalar bats
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bats
+      - name: Rodar testes
+        run: bats -r tests/sem3d/

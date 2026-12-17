@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Stub do danos-appearance: grava o estado como o real e registra a chamada.
+echo "$*" >> "$APPEARANCE_LOG"
+[ "${APPEARANCE_FAIL:-}" = 1 ] && exit 1
+if [ "${1:-}" = blur ]; then
+  mkdir -p "$XDG_CONFIG_HOME/danos"
+  printf 'THEME=dark\nBLUR=%s\n' "$2" > "$XDG_CONFIG_HOME/danos/appearance.conf"
+fi
