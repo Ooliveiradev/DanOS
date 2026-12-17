@@ -1,12 +1,30 @@
 #!/usr/bin/env bash
 # Opcao O3 do spike: remasterizar a ISO oficial do Kubuntu.
 # Uso: o3-kubuntu-remaster.sh <estagio>
-#   inspect   baixa, confere o hash e imprime o layout da ISO (sem modificar nada)
+#   inspect    baixa, confere o hash e imprime o layout da ISO (nao modifica nada)
+#   baseline   ISO original com so o grub.cfg ajustado, iniciada em BIOS, UEFI e UEFI+Secure Boot
+#   remaster   remove pacotes, adiciona pacotes, remonta o squashfs e a ISO, e inicia nos 3 modos
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
 . "$HERE/common.sh"
+
+summary() { if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$*" >> "$GITHUB_STEP_SUMMARY"; fi; }
+
+# Gera um grub.cfg de teste: timeout curto e console serial na primeira entrada.
+make_test_grub_cfg() {
+  sed -e 's/^set timeout=30/set timeout=1/' \
+      -e '0,/quiet splash/s//console=ttyS0,115200n8 console=tty0 systemd.show_status=1 loglevel=6/' \
+      grub.cfg > grub.test.cfg
+  log "grub.test.cfg (diferencas)"
+  diff grub.cfg grub.test.cfg || true
+}
+
+extract_grub_cfg() {
+  cd "$WORK"
+  xorriso -osirrox on -indev base.iso -extract /boot/grub/grub.cfg grub.cfg 2>&1 | tail -n 2
+}
 
 cmd_inspect() {
   free_space
@@ -20,49 +38,161 @@ cmd_inspect() {
   log "Area do sistema (MBR/GPT)"
   xorriso -indev base.iso -report_system_area as_mkisofs 2>&1 | tail -n 20
 
-  log "Arquivos de /casper e /EFI na ISO"
-  xorriso -indev base.iso -lsl /casper /EFI/boot 2>&1 | grep -v '^xorriso' | head -n 30
-
   log "Extraindo arquivos de configuracao e o squashfs"
   xorriso -osirrox on -indev base.iso \
     -extract /.disk/info info.txt \
     -extract /boot/grub/grub.cfg grub.cfg \
-    -extract /boot/grub/loopback.cfg loopback.cfg \
     -extract /casper/filesystem.squashfs fs.squashfs 2>&1 | tail -n 3
-  ls -l fs.squashfs
-
-  log ".disk/info"; cat info.txt
-  log "boot/grub/grub.cfg"; cat grub.cfg
-  log "boot/grub/loopback.cfg"; cat loopback.cfg
-
-  log "Superbloco do squashfs (compressao, bloco)"
-  unsquashfs -s fs.squashfs | head -n 25
-
-  log "os-release dentro do squashfs"
-  unsquashfs -cat fs.squashfs etc/os-release || true
-
-  log "Fontes do apt dentro do squashfs"
-  unsquashfs -cat fs.squashfs etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
-  unsquashfs -cat fs.squashfs etc/apt/sources.list 2>/dev/null || true
-
-  log "Pacotes no dpkg (status)"
-  unsquashfs -cat fs.squashfs var/lib/dpkg/status > dpkg-status.txt
-  echo "pacotes instalados: $(grep -c '^Package:' dpkg-status.txt)"
-  echo "Pacotes de interesse presentes:"
-  grep -E '^Package: (snapd|libreoffice-core|firefox|calamares|casper|thunderbird|plasma-desktop|shim-signed|grub-efi-amd64-signed|ubuntu-drivers-common|plasma-welcome|discover|plasma-discover|kubuntu-desktop|kubuntu-settings-desktop|calamares-settings-kubuntu)$' dpkg-status.txt || true
 
   log "Os 30 maiores pacotes (Installed-Size em KiB)"
-  awk '/^Package:/{p=$2} /^Installed-Size:/{print $2, p}' dpkg-status.txt | sort -rn | head -n 30
+  unsquashfs -cat fs.squashfs var/lib/dpkg/status > dpkg-status.txt
+  awk '/^Package:/{p=$2} /^Installed-Size:/{print $2, p}' dpkg-status.txt | sort -rn | sed -n '1,30p'
   echo "soma de Installed-Size: $(awk '/^Installed-Size:/{s+=$2} END{printf "%.0f MiB", s/1024}' dpkg-status.txt)"
-
-  log "Tamanhos: ISO e squashfs"
   stat -c '%n %s' base.iso fs.squashfs | awk '{printf "%s %.2f GiB\n", $1, $2/1073741824}'
+}
+
+cmd_baseline() {
+  free_space
+  install_deps
+  runner_facts
+  fetch_base
+  extract_grub_cfg
+  cd "$WORK"
+  make_test_grub_cfg
+
+  log "Criando ISO de teste (original com grub.cfg ajustado)"
+  rm -f baseline.iso
+  xorriso -indev base.iso -outdev baseline.iso -boot_image any keep \
+    -overwrite on -map grub.test.cfg /boot/grub/grub.cfg -commit 2>&1 | tail -n 5
+  stat -c '%n %s' baseline.iso | awk '{printf "%s %.2f GiB\n", $1, $2/1073741824}'
+
+  summary "### Baseline (ISO oficial do Kubuntu com grub.cfg de teste)"
+  local rc=0
+  for mode in bios uefi uefi-sb; do
+    "$HERE/boot-test.sh" "$WORK/baseline.iso" "$mode" 900 || rc=1
+  done
+  exit "$rc"
+}
+
+# Executado DENTRO do chroot do rootfs. Mantido como funcao para o shellcheck analisar.
+chroot_customize() {
+  export DEBIAN_FRONTEND=noninteractive
+  echo "pacotes antes: $(dpkg-query -W | wc -l)"
+
+  apt-get update -qq
+  apt-get purge -y 'libreoffice*' snapd
+  apt-get autoremove -y --purge
+  apt-get install -y --no-install-recommends htop jq fonts-inter
+
+  # Marca visivel do spike e identidade do sistema (apenas PRETTY_NAME, o ID continua compativel).
+  sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="DanOS (spike)"/' /etc/os-release
+  printf '#!/bin/sh\necho "DanOS spike: remaster ok"\n' > /usr/bin/danos-spike
+  chmod 0755 /usr/bin/danos-spike
+
+  apt-get clean
+  echo "pacotes depois: $(dpkg-query -W | wc -l)"
+  dpkg-query -W -f='${Package} ${Version}\n' > /tmp/manifest.txt
+}
+
+mount_chroot() {
+  local r="$1"
+  sudo mount --bind /dev "$r/dev"
+  sudo mount --bind /dev/pts "$r/dev/pts"
+  sudo mount -t proc proc "$r/proc"
+  sudo mount -t sysfs sys "$r/sys"
+  sudo mount -t tmpfs tmpfs "$r/run"
+}
+
+umount_chroot() {
+  local r="$1"
+  for m in run sys proc dev/pts dev; do
+    sudo umount -lf "$r/$m" 2>/dev/null || true
+  done
+}
+
+cmd_remaster() {
+  free_space
+  install_deps
+  runner_facts
+  fetch_base
+  extract_grub_cfg
+  cd "$WORK"
+  make_test_grub_cfg
+
+  local t0 t1
+  log "Extraindo o squashfs original"
+  xorriso -osirrox on -indev base.iso -extract /casper/filesystem.squashfs fs.squashfs 2>&1 | tail -n 2
+  t0=$(date +%s)
+  sudo rm -rf rootfs
+  sudo unsquashfs -no-progress -d rootfs fs.squashfs > /dev/null
+  t1=$(date +%s)
+  echo "unsquashfs: $((t1 - t0)) s"
+  du -sh rootfs | tail -n 1
+
+  log "Personalizando no chroot"
+  trap 'umount_chroot "$WORK/rootfs"' EXIT
+  sudo cp -L rootfs/etc/resolv.conf rootfs/etc/resolv.conf.spike-bak 2>/dev/null || true
+  sudo rm -f rootfs/etc/resolv.conf
+  sudo cp /etc/resolv.conf rootfs/etc/resolv.conf
+  printf '#!/bin/sh\nexit 101\n' | sudo tee rootfs/usr/sbin/policy-rc.d > /dev/null
+  sudo chmod 0755 rootfs/usr/sbin/policy-rc.d
+  mount_chroot "$WORK/rootfs"
+
+  # Executa a funcao chroot_customize dentro do chroot.
+  local fn
+  fn="$(declare -f chroot_customize)"
+  t0=$(date +%s)
+  sudo chroot rootfs /bin/bash -c "$fn; chroot_customize"
+  t1=$(date +%s)
+  echo "personalizacao: $((t1 - t0)) s"
+
+  umount_chroot "$WORK/rootfs"
+  trap - EXIT
+  sudo rm -f rootfs/usr/sbin/policy-rc.d
+  sudo rm -f rootfs/etc/resolv.conf
+  if [ -e rootfs/etc/resolv.conf.spike-bak ]; then sudo mv rootfs/etc/resolv.conf.spike-bak rootfs/etc/resolv.conf; fi
+  sudo cp rootfs/tmp/manifest.txt "$WORK/manifest.txt"
+  sudo rm -rf rootfs/tmp/* rootfs/var/cache/apt/archives/*.deb || true
+
+  log "Recomprimindo o squashfs (xz, bloco 128 KiB, igual ao original)"
+  t0=$(date +%s)
+  sudo rm -f new.squashfs
+  sudo mksquashfs rootfs new.squashfs -comp xz -b 131072 -noappend -no-progress > /dev/null
+  t1=$(date +%s)
+  echo "mksquashfs: $((t1 - t0)) s"
+  sudo chown "$(id -u):$(id -g)" new.squashfs
+
+  log "Montando a nova ISO"
+  t0=$(date +%s)
+  rm -f remaster.iso
+  xorriso -indev base.iso -outdev remaster.iso -boot_image any keep \
+    -overwrite on \
+    -map new.squashfs /casper/filesystem.squashfs \
+    -map grub.test.cfg /boot/grub/grub.cfg \
+    -commit 2>&1 | tail -n 5
+  t1=$(date +%s)
+  echo "xorriso: $((t1 - t0)) s"
+
+  log "Tamanhos"
+  stat -c '%n %s' base.iso remaster.iso fs.squashfs new.squashfs | awk '{printf "%-16s %.2f GiB\n", $1, $2/1073741824}'
+  summary "### Remaster"
+  summary "- ISO original: $(stat -c %s base.iso | awk '{printf "%.2f GiB", $1/1073741824}')"
+  summary "- ISO remasterizada: $(stat -c %s remaster.iso | awk '{printf "%.2f GiB", $1/1073741824}')"
+  summary "- squashfs: $(stat -c %s fs.squashfs | awk '{printf "%.2f", $1/1073741824}') GiB para $(stat -c %s new.squashfs | awk '{printf "%.2f", $1/1073741824}') GiB"
+
+  local rc=0
+  for mode in bios uefi uefi-sb; do
+    "$HERE/boot-test.sh" "$WORK/remaster.iso" "$mode" 900 || rc=1
+  done
+  exit "$rc"
 }
 
 main() {
   case "${1:-}" in
     inspect) cmd_inspect ;;
-    *) echo "Estagio invalido: '${1:-}'. Use: inspect" >&2; exit 2 ;;
+    baseline) cmd_baseline ;;
+    remaster) cmd_remaster ;;
+    *) echo "Estagio invalido: '${1:-}'. Use: inspect, baseline ou remaster" >&2; exit 2 ;;
   esac
 }
 

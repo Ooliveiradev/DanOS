@@ -11,6 +11,8 @@ on:
         required: true
         options:
           - inspect
+          - baseline
+          - remaster
 
 permissions:
   contents: read
