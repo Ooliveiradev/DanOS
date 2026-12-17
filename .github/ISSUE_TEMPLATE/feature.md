@@ -1,7 +1,7 @@
 ---
 name: Funcionalidade
 about: Sugerir uma melhoria
-labels: enhancement
+labels: "type: feature"
 ---
 
 **Problema que isso resolve**

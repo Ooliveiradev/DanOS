@@ -1,0 +1,9 @@
+# Toda mudança precisa de revisão do dono. Arquivos sensíveis são listados explicitamente.
+*                         @Ooliveiradev
+/.github/                 @Ooliveiradev
+/scripts/                 @Ooliveiradev
+/iso/                     @Ooliveiradev
+/LICENSE                  @Ooliveiradev
+/LICENSES/                @Ooliveiradev
+/REUSE.toml               @Ooliveiradev
+/SECURITY.md              @Ooliveiradev
