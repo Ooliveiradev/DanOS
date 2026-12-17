@@ -137,6 +137,10 @@ chroot_customize() {
   sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="DanOS (spike)"/' /etc/os-release
   printf '#!/bin/sh\necho "DanOS spike: remaster ok"\n' > /usr/bin/danos-spike
   chmod 0755 /usr/bin/danos-spike
+  # Marcador de boot: prova, no log serial, que o rootfs remasterizado foi o que iniciou.
+  printf '[Unit]\nDescription=Marcador do spike\nAfter=multi-user.target\n[Service]\nType=oneshot\nExecStart=/bin/sh -c "echo DANOS-SPIKE-MARKER > /dev/ttyS0"\n[Install]\nWantedBy=graphical.target\n' \
+    > /etc/systemd/system/danos-spike-marker.service
+  systemctl enable danos-spike-marker.service
 
   apt-get clean
   echo "pacotes depois: $(dpkg-query -W | wc -l)"
@@ -226,7 +230,7 @@ cmd_remaster() {
 
   local rc=0
   for mode in bios uefi uefi-sb; do
-    "$HERE/boot-test.sh" "$WORK/remaster.iso" "$mode" 900 || rc=1
+    MARKER=DANOS-SPIKE-MARKER "$HERE/boot-test.sh" "$WORK/remaster.iso" "$mode" 900 || rc=1
   done
   exit "$rc"
 }

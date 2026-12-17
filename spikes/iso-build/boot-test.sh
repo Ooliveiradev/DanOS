@@ -67,7 +67,12 @@ START=$(date +%s)
 RESULT=timeout
 while :; do
   NOW=$(( $(date +%s) - START ))
-  if grep -Eq "$OK_RE" "$SERIAL"; then RESULT=ok; break; fi
+  if grep -Eq "$OK_RE" "$SERIAL"; then
+    # Com MARKER definido, o sucesso exige tambem o marcador (espera ate 60 s apos o alvo).
+    if [ -z "${MARKER:-}" ] || grep -q "$MARKER" "$SERIAL"; then RESULT=ok; break; fi
+    if [ -z "${OK_AT:-}" ]; then OK_AT=$NOW; fi
+    if [ $((NOW - OK_AT)) -ge 60 ]; then RESULT=sem-marcador; break; fi
+  fi
   if grep -Eq "$BAD_RE" "$SERIAL"; then RESULT=falha; break; fi
   if ! kill -0 "$QPID" 2>/dev/null; then RESULT=qemu-encerrou; break; fi
   if [ "$NOW" -ge "$LIMIT" ]; then RESULT=timeout; break; fi
@@ -119,7 +124,7 @@ tail -n 25 "$SERIAL"
 echo "linhas no log: $(wc -l < "$SERIAL")"
 echo "saida do QEMU:"; sed -n '1,10p' "$DIR/qemu.out"
 
-LINE="RESULT mode=$MODE accel=$ACCEL_NAME result=$RESULT time=${ELAPSED}s secure_boot_no_kernel=$SB"
+LINE="RESULT mode=$MODE accel=$ACCEL_NAME result=$RESULT time=${ELAPSED}s secure_boot_no_kernel=$SB marcador=${MARKER:+$(grep -q "$MARKER" "$SERIAL" && echo sim || echo nao)}"
 echo "$LINE"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "- $LINE" >> "$GITHUB_STEP_SUMMARY"; fi
 [ "$RESULT" = ok ]
