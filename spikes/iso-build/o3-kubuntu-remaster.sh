@@ -54,7 +54,7 @@ build_iso() {
       if [ -n "$sq" ]; then cp "$sq" tree/casper/filesystem.squashfs; fi
       # Opcoes copiadas do relatorio El Torito da ISO original (estaveis: a base e fixada por SHA-256).
       local rc=0
-      xorriso -as mkisofs -r -V 'Kubuntu 26.04.1 LTS amd64' -o "$out" \
+      xorriso -as mkisofs -r -iso-level 3 -V 'Kubuntu 26.04.1 LTS amd64' -o "$out" \
         --grub2-mbr --interval:local_fs:0s-15s:zero_mbrpt,zero_gpt:base.iso \
         --protective-msdos-label -partition_cyl_align off -partition_offset 16 --mbr-force-bootable \
         -append_partition 2 28732ac11ff8d211ba4b00a0c93ec93b --interval:local_fs:9897224d-9907519d::base.iso \
