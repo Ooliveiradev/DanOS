@@ -1,9 +1,21 @@
+# Politica: o Dependabot NAO abre PRs de atualizacao de versao (so ruido).
+#
+# - Atualizacoes de VERSAO: desligadas com open-pull-requests-limit: 0.
+# - Atualizacoes de SEGURANCA: continuam ativas. Elas tem limite proprio e fixo
+#   (nao sao afetadas por open-pull-requests-limit) e so aparecem quando ha uma
+#   vulnerabilidade conhecida em uma dependencia que usamos.
+# - Atualizar uma action por outro motivo (por exemplo, aviso de runtime
+#   descontinuado nos runs) e decisao manual, com revisao: ver CONTRIBUTING.md,
+#   secao "CI e dependencias", e a issue de cadeia de suprimentos.
+#
+# O campo schedule e obrigatorio pelo formato, mesmo com o limite zerado.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    open-pull-requests-limit: 0
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: "chore(ci)"
     labels:

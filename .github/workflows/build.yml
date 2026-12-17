@@ -1,9 +1,11 @@
 name: build-iso
 
+# Somente manual ate a primeira ISO compilar (issue de primeira build da ISO).
+# Motivo: enquanto o pipeline nao funciona, rodar em todo PR so gera falha e ruido.
+# Quando a build passar, reativar o gatilho de pull_request com paths restritos
+# a iso/**, scripts/build-iso.sh e este arquivo.
 on:
   workflow_dispatch:
-  pull_request:
-    paths: [iso/**, scripts/**, .github/workflows/build.yml]
 
 permissions:
   contents: read

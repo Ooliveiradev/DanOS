@@ -9,8 +9,8 @@ size: M
 ## Problema
 Os workflows atuais (`lint`, `dco`, `build-iso`) são mínimos. Para uma ISO de vários GiB, precisamos de cache, controle de espaço, tempo e custo, sem enfraquecer a segurança já configurada.
 
-## Estado atual (já feito no PR #90)
-Permissões `contents: read`, actions fixadas por SHA, `concurrency` com cancelamento, `persist-credentials: false`, aprovação manual para PRs de colaboradores externos.
+## Estado atual (já feito no PR #90 e na auditoria de workflows)
+Permissões `contents: read`, actions fixadas por SHA (`actions/checkout` na v7.0.1, Node 24), `concurrency` com cancelamento, `persist-credentials: false`, aprovação manual para PRs de colaboradores externos, `timeout-minutes` em `lint` e `dco`. O `build-iso` está **somente manual** até a primeira ISO compilar, porque falhava em 6 de 6 PRs e só gerava ruído. O `tracker` dispara só em mudanças de estado de issue e uma vez por dia.
 
 ## Escopo
 Reorganizar o pipeline em jobs com responsabilidades separadas e medir o que ainda não sabemos.
