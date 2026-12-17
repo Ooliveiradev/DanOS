@@ -18,6 +18,7 @@ EOF
 
 THEME=dark
 BLUR=on
+# shellcheck source=/dev/null
 [ -f "$CONF" ] && . "$CONF"
 
 save() {
