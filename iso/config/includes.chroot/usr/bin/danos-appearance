@@ -108,7 +108,7 @@ case "${1:-}" in
     load_state
     echo "Tema: $THEME"
     echo "Vidro fosco: $BLUR"
-    if [ "$AUTO_BLUR_DISABLED" = true ]; then echo "Vidro fosco desligado automaticamente (sem aceleração 3D)"; fi ;;
+    if [ "$AUTO_BLUR_DISABLED" = true ] && [ "$BLUR" = off ]; then echo "Vidro fosco desligado automaticamente (sem aceleração 3D)"; fi ;;
   apply) load_state; check_deps; apply ;;
   -h|--help) usage ;;
   *) usage; exit 2 ;;

@@ -258,3 +258,10 @@ setup() { preparar_ambiente; }
   [ ! -e "$CONF" ]
   nao_chamou 'kwriteconfig'
 }
+@test "status nao diz desligado automaticamente quando o blur esta ligado" {
+  mkdir -p "$XDG_CONFIG_HOME/danos"
+  printf 'BLUR=on\nAUTO_BLUR_DISABLED=true\n' > "$CONF"
+  run danos status
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"automaticamente"* ]]
+}
