@@ -31,10 +31,8 @@ inside_container() {
   lb config \
     --mode ubuntu \
     --distribution resolute \
-    --parent-distribution resolute \
     --architectures amd64 \
     --archive-areas "main restricted universe" \
-    --parent-archive-areas "main restricted universe" \
     --mirror-bootstrap http://archive.ubuntu.com/ubuntu/ \
     --mirror-chroot http://archive.ubuntu.com/ubuntu/ \
     --mirror-binary http://archive.ubuntu.com/ubuntu/ \
@@ -59,7 +57,14 @@ inside_container() {
     kde-plasma-desktop sddm shim-signed grub-efi-amd64-signed \
     > config/package-lists/danos.list.chroot
 
-  lb build 2>&1 | tail -n 200
+  if ! lb build > lb-build.log 2>&1; then
+    tail -n 80 lb-build.log
+    echo '--- sources.list gerado:'
+    cat chroot/etc/apt/sources.list 2>/dev/null || true
+    cat config/archives/* 2>/dev/null || true
+    exit 1
+  fi
+  tail -n 60 lb-build.log
   ls -l /build/*.iso
   cp /build/*.iso /out/o2.iso
 }
