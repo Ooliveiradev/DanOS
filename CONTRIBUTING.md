@@ -69,6 +69,7 @@ Detalhes do `build`:
 - **Resumo:** `$GITHUB_STEP_SUMMARY` mostra tamanho da ISO, tempo das etapas, disco e acertos de cache.
 - **Limites:** `timeout-minutes: 90` até a primeira medição real; o alvo é abaixo de 60 min.
 - **Proteção do `main`:** `reuse`, `shellcheck` e `signoff` são obrigatórios. Revisar quando `boot-test` existir.
+
 **Política de atualização de dependências (inclui as actions do CI):**
 - O Dependabot **não** abre PRs de atualização de versão. Só as de **segurança** ficam ativas, que aparecem quando há uma vulnerabilidade conhecida em algo que usamos.
 - Atualizar uma action sem vulnerabilidade só vale com **motivo concreto**: aviso de runtime descontinuado nos runs, correção de bug que nos afeta, ou recurso de que precisamos. "Há versão nova" não é motivo.
