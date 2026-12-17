@@ -27,4 +27,4 @@ Se um tema ou ícone do DanOS for derivado de uma obra existente (por exemplo, B
 | (nenhum ainda) | | |
 
 ## Manutenção
-Ao adicionar pacote, fonte ou arte de terceiros, atualize esta página no mesmo PR.
+Ao adicionar pacote, fonte ou arte de terceiros, atualize esta página no mesmo PR. Para arquivos copiados no repositório, declare também a licença no `REUSE.toml` e inclua o texto em `LICENSES/` (ver `CONTRIBUTING.md`).
