@@ -26,8 +26,10 @@
 | [09-guia-usuario.md](09-guia-usuario.md) | Instalação, aparência, desenvolvimento, problemas comuns. |
 | [10-glossario.md](10-glossario.md) | Termos usados na documentação. |
 
-## Issues futuras
+## Decisões e issues
+- [ADR 0001: boot e Secure Boot para dual boot](decisoes/0001-dual-boot-boot-e-secure-boot.md)
 - [0001: Dual boot com Windows](issues/0001-dual-boot-windows.md)
+- [Issues como código](issues/README.md)
 
 ## Raiz do repositório
 `README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `LICENSE`, `LICENSES/`, `REUSE.toml`, `THIRD-PARTY.md`, `TRADEMARKS.md`.
