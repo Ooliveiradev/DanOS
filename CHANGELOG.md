@@ -6,6 +6,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ### Adicionado
 - `scripts/audit-workflows.sh` e job `workflows` no `lint`: reprova action sem SHA ou fora da lista de permitidas, workflow sem `permissions:`, checkout sem `persist-credentials: false`, `${{ }}` em `run:` e `pull_request_target`. Testes em `tests/supply-chain/` e roteiro de revisão trimestral em `docs/seguranca-ci.md` (#66).
+- `danos-appearance` mais robusto (#35, RF11, RF12): lê `appearance.conf` sem `source` (só chaves e valores válidos), preserva `AUTO_BLUR_DISABLED` do `danos-detect-3d`, confere dependências antes de gravar e mostra o pacote que falta em pt-BR. Testes T-APP-10 a T-APP-19 verdes, com T-APP-18 sem `skip`.
 - Matriz de hardware testado (`docs/hardware.md`) e template de issue **Relatório de hardware**, com coleta por `inxi -Fxxz` e aviso de privacidade (#68).
 - Especificação: visão, requisitos, arquitetura, roadmap, design visual, instalador, testes e releases.
 - Esqueleto da ISO baseada em Ubuntu com KDE Plasma (`iso/`).
