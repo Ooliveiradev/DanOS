@@ -23,10 +23,9 @@ if [ -n "${DANOS_CACHE_DIR:-}" ]; then
   echo ">> Cache em $DANOS_CACHE_DIR"
 fi
 
-# $HOST_UID e $HOST_GID expandem dentro do contêiner, de propósito.
+# $d e $(stat ...) expandem dentro do contêiner, de propósito.
 # shellcheck disable=SC2016
 "$ENGINE" run --rm --privileged \
-  -e "HOST_UID=$(id -u)" -e "HOST_GID=$(id -g)" \
   -v "$ROOT/iso:/src:ro" -v "$ROOT/.build:/out" \
   "${cache_args[@]}" \
   "$BASE_IMAGE" bash -euxc '
@@ -46,9 +45,13 @@ fi
     lb build
     cp -v /work/*.iso /out/
     # Arquivos criados como root não podem ficar no workspace do usuário.
-    chown -R "$HOST_UID:$HOST_GID" /out
-    for d in /cache /var/cache/apt/archives; do
-      [ -d "$d" ] && [ -w "$d" ] && chown -R "$HOST_UID:$HOST_GID" "$d" 2>/dev/null || true
-    done
+    # Devolve a posse ao dono do diretório montado (o usuário do host no Docker
+    # rootful; root no Podman/Docker rootless, onde root do contêiner já é o usuário).
+    chown -R "$(stat -c %u:%g /out)" /out
+    if [ -d /cache ]; then
+      for d in /cache/packages /cache/bootstrap /var/cache/apt/archives; do
+        chown -R "$(stat -c %u:%g "$d")" "$d"
+      done
+    fi
   '
 echo ">> ISO em $ROOT/.build/"
