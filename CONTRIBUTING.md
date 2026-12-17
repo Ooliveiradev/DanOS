@@ -16,6 +16,16 @@ Você precisa de Linux com Docker ou Podman. No Windows, use WSL2 com Docker. Ta
 
 Teste a ISO em uma VM (QEMU/virt-manager ou VirtualBox, com UEFI) antes de abrir o PR.
 
+## Testes
+Os testes usam [bats](https://bats-core.readthedocs.io/) e rodam sem KDE, com stubs no lugar de `kwriteconfig`, `plasma-apply-*` e `dbus-send`.
+
+```sh
+sudo apt install bats       # Ubuntu 24.04 e 26.04
+bats -r tests/               # roda toda a suite
+shellcheck tests/appearance/stubs/* tests/appearance/helpers.bash
+```
+Use `-r` para entrar nas subpastas. Teste que falha por defeito conhecido do script vira `skip` com o motivo e a issue que o corrige.
+
 ## Estrutura
 | Pasta | Conteúdo |
 |---|---|
@@ -25,6 +35,7 @@ Teste a ISO em uma VM (QEMU/virt-manager ou VirtualBox, com UEFI) antes de abrir
 | `iso/config/hooks/` | Scripts executados durante o build. |
 | `artwork/` | Arte própria (CC BY-SA 4.0). |
 | `docs/` | Especificações e guias. |
+| `tests/` | Testes automatizados (`bats`), com comandos do KDE simulados. |
 | `scripts/` | Automação de build. |
 
 ## Fluxo
@@ -48,6 +59,7 @@ O CI é pequeno de propósito, e cada execução precisa ter motivo.
 | Workflow | Quando roda | Para quê |
 |---|---|---|
 | `lint` | todo PR e push em `main` | jobs `reuse`, `shellcheck` e `signoff` (DCO, só em PR) |
+| `tests` | todo PR e push em `main` | testes `bats` (`tests/`) |
 | `tracker` | issue aberta, fechada, reaberta, apagada ou transferida, e uma vez por dia | atualiza a issue fixada "Tracker de progresso" |
 | `build-iso` | **somente manual**, até a primeira ISO compilar | job `build`: gera a ISO com cache, resumo e artefato de 14 dias. Depois: PRs que toquem `iso/`, `scripts/` ou workflows, e nightly |
 
@@ -57,7 +69,7 @@ Jobs com responsabilidades separadas. Nenhum job de PR usa segredos, e todos tê
 | Job | Workflow | Reproduzir localmente |
 |---|---|---|
 | `reuse` | `lint` | `pipx run reuse lint` |
-| `shellcheck` | `lint` | `shellcheck scripts/*.sh iso/auto/config spikes/iso-build/*.sh iso/config/includes.chroot/usr/bin/danos-appearance iso/config/hooks/normal/*.hook.chroot` |
+| `shellcheck` | `lint` | `shellcheck scripts/*.sh iso/auto/config spikes/iso-build/*.sh iso/config/includes.chroot/usr/bin/danos-appearance tests/appearance/stubs/* tests/appearance/helpers.bash iso/config/hooks/normal/*.hook.chroot` |
 | `signoff` | `lint` | `git log --no-merges --format=%B origin/main..HEAD \| grep -c '^Signed-off-by:'` deve igualar o número de commits |
 | `build` | `build-iso` | `DANOS_CACHE_DIR=.cache/danos ./scripts/build-iso.sh` (precisa de Docker ou Podman, vários GiB de disco e RAM) |
 | `boot-test` | `build-iso` (futuro, #13) | a definir em #13, depois de `build` |
