@@ -38,6 +38,11 @@ inside_container() {
     --mirror-binary http://archive.ubuntu.com/ubuntu/ \
     --mirror-chroot-security http://security.ubuntu.com/ubuntu/ \
     --mirror-binary-security http://security.ubuntu.com/ubuntu/ \
+    --parent-mirror-bootstrap http://archive.ubuntu.com/ubuntu/ \
+    --parent-mirror-chroot http://archive.ubuntu.com/ubuntu/ \
+    --parent-mirror-chroot-security http://security.ubuntu.com/ubuntu/ \
+    --parent-mirror-binary http://archive.ubuntu.com/ubuntu/ \
+    --parent-mirror-binary-security http://security.ubuntu.com/ubuntu/ \
     --keyring-packages ubuntu-keyring \
     --linux-flavours generic \
     --linux-packages linux-image \
