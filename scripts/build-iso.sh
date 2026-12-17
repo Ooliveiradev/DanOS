@@ -1,57 +1,297 @@
 #!/usr/bin/env bash
-# Gera a ISO do DanOS dentro de um contêiner Ubuntu (RF01). Requer Docker ou Podman.
+# Gera a ISO do DanOS remasterizando a ISO oficial do Kubuntu (RF01, RNF05; ADR 0002, O3).
 #
-# Variáveis opcionais:
-#   DANOS_CACHE_DIR  diretório de cache persistente (pacotes .deb e bootstrap).
-#                    Sem ele, tudo é baixado a cada execução.
+# Etapas: baixa a ISO base e confere o SHA-256 (iso/base.conf), extrai o squashfs, entra
+# em chroot para remover pacotes (iso/config/purge.list), instalar os das listas
+# (iso/config/package-lists/), copiar iso/config/includes.chroot/ e rodar os hooks,
+# recomprime o squashfs e monta a ISO com as opcoes de boot da base (BIOS e UEFI).
+#
+# Build pesada (baixa ~5 GiB, usa ~25 GiB de disco e leva cerca de 15 minutos): so no CI.
+# Rodar na sua maquina exige DANOS_ALLOW_LOCAL=1 e usa sudo (mount, chroot).
+#
+# Variaveis opcionais:
+#   DANOS_VERSION          versao no nome da ISO (padrao: dev)
+#   DANOS_OUT_DIR          onde ficam a ISO e os relatorios (padrao: .build)
+#   DANOS_WORK_DIR         diretorio de trabalho, precisa de ~25 GiB (padrao: .build/work)
+#   DANOS_BUILD_TEST_ISO   1 gera tambem .build/test/danos-boot-test.iso (so para o teste de boot)
+#   DANOS_ALLOW_LOCAL      1 permite rodar fora do CI
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ENGINE="$(command -v docker || command -v podman)"
-BASE_IMAGE="ubuntu:24.04"   # fixada (RNF05)
+# shellcheck source=/dev/null
+. "$ROOT/iso/base.conf"
 
-mkdir -p "$ROOT/.build"
-cache_args=()
-if [ -n "${DANOS_CACHE_DIR:-}" ]; then
-  mkdir -p "$DANOS_CACHE_DIR/apt" "$DANOS_CACHE_DIR/packages" "$DANOS_CACHE_DIR/bootstrap"
-  DANOS_CACHE_DIR="$(cd "$DANOS_CACHE_DIR" && pwd)"
-  cache_args=(
-    -v "$DANOS_CACHE_DIR/apt:/var/cache/apt/archives"
-    -v "$DANOS_CACHE_DIR/packages:/cache/packages"
-    -v "$DANOS_CACHE_DIR/bootstrap:/cache/bootstrap"
-  )
-  echo ">> Cache em $DANOS_CACHE_DIR"
+OUT_DIR="${DANOS_OUT_DIR:-$ROOT/.build}"
+WORK="${DANOS_WORK_DIR:-$OUT_DIR/work}"
+VERSION="${DANOS_VERSION:-dev}"
+ISO_NAME="danos-$VERSION-amd64.iso"
+CONFIG="$ROOT/iso/config"
+
+log() { printf '\n==== %s ====\n' "$*"; }
+die() { echo "ERRO: $*" >&2; exit 1; }
+
+if [ "${CI:-}" != "true" ] && [ "${DANOS_ALLOW_LOCAL:-}" != "1" ]; then
+  die "esta build e pesada (download de ~5 GiB, ~25 GiB de disco, mount e chroot) e roda so no CI (workflow build-iso). Para rodar aqui mesmo assim, defina DANOS_ALLOW_LOCAL=1."
 fi
 
-# $d e $(stat ...) expandem dentro do contêiner, de propósito.
-# shellcheck disable=SC2016
-"$ENGINE" run --rm --privileged \
-  -v "$ROOT/iso:/src:ro" -v "$ROOT/.build:/out" \
-  "${cache_args[@]}" \
-  "$BASE_IMAGE" bash -euxc '
-    export DEBIAN_FRONTEND=noninteractive
-    # A imagem apaga os .deb após cada instalação; manter para o cache funcionar.
-    rm -f /etc/apt/apt.conf.d/docker-clean
-    apt-get update
-    apt-get install -y live-build debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin mtools syslinux syslinux-common isolinux
-    rm -rf /work && mkdir /work && cp -a /src/. /work/ && cd /work
-    chmod +x auto/config config/includes.chroot/usr/bin/danos-appearance config/hooks/normal/*.hook.chroot
-    if [ -d /cache ]; then
-      mkdir -p /work/cache
-      ln -s /cache/packages /work/cache/packages.chroot
-      ln -s /cache/bootstrap /work/cache/bootstrap
+if [ "$(id -u)" -eq 0 ]; then SUDO=(); else SUDO=(sudo); fi
+
+missing=()
+for cmd in curl sha256sum xorriso unsquashfs mksquashfs; do
+  command -v "$cmd" > /dev/null 2>&1 || missing+=("$cmd")
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+  die "faltam ferramentas: ${missing[*]}. No Ubuntu: sudo apt-get install xorriso squashfs-tools curl"
+fi
+
+declare -A TEMPO=()
+MIN_LIVRE=""
+fase_inicio() { FASE="$1"; FASE_T0=$SECONDS; log "$1"; }
+fase_fim() { TEMPO["$FASE"]=$((SECONDS - FASE_T0)); echo "[$FASE: ${TEMPO[$FASE]} s]"; medir_disco; }
+medir_disco() {
+  local livre
+  livre="$(df --output=avail -B1 "$WORK" | tail -n 1 | tr -d ' ')"
+  if [ -z "$MIN_LIVRE" ] || [ "$livre" -lt "$MIN_LIVRE" ]; then MIN_LIVRE="$livre"; fi
+}
+gib() { awk -v b="$1" 'BEGIN { printf "%.2f GiB", b / 1073741824 }'; }
+
+mount_chroot() {
+  local r="$1"
+  "${SUDO[@]}" mount --bind /dev "$r/dev"
+  "${SUDO[@]}" mount --bind /dev/pts "$r/dev/pts"
+  "${SUDO[@]}" mount -t proc proc "$r/proc"
+  "${SUDO[@]}" mount -t sysfs sys "$r/sys"
+  "${SUDO[@]}" mount -t tmpfs tmpfs "$r/run"
+}
+
+umount_chroot() {
+  local r="$1" m
+  for m in run sys proc dev/pts dev; do
+    if mountpoint -q "$r/$m" 2> /dev/null; then "${SUDO[@]}" umount -lf "$r/$m" || true; fi
+  done
+}
+
+# Nunca apaga o rootfs enquanto houver algo montado dentro dele (o rm -rf atravessaria /dev).
+remove_rootfs() {
+  local m
+  for m in run sys proc dev/pts dev; do
+    if mountpoint -q "$WORK/rootfs/$m" 2> /dev/null; then die "$WORK/rootfs/$m ainda montado; recusando apagar o rootfs"; fi
+  done
+  "${SUDO[@]}" rm -rf "$WORK/rootfs"
+}
+
+# Executado DENTRO do chroot do rootfs (copiado com `declare -f`). Le /tmp/danos/.
+# shellcheck disable=SC2016  # ${Package} etc. sao campos do dpkg-query, nao do shell.
+chroot_customize() {
+  export DEBIAN_FRONTEND=noninteractive
+  local kernels_antes kernels_depois linha pacote hook lista
+  local remover=() instalar=()
+  kernels_antes="$(dpkg-query -W -f='${Package} ${Version}\n' 'linux-image-*' 2> /dev/null | sort || true)"
+  echo "pacotes antes: $(dpkg-query -W | wc -l)"
+
+  apt-get update -qq
+
+  # Remocao: so o que esta instalado (nomes ou padroes de purge.list).
+  while IFS= read -r linha || [ -n "$linha" ]; do
+    linha="${linha%%#*}"
+    linha="$(echo "$linha" | tr -d '[:space:]')"
+    [ -n "$linha" ] || continue
+    while IFS= read -r pacote; do
+      if [ -n "$pacote" ]; then remover+=("$pacote"); fi
+    done < <(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' "$linha" 2> /dev/null | awk '$1 ~ /^i/ {print $2}')
+  done < /tmp/danos/purge.list
+  if [ "${#remover[@]}" -gt 0 ]; then
+    echo "removendo ${#remover[@]} pacote(s): ${remover[*]}"
+    apt-get purge -y "${remover[@]}"
+    apt-get autoremove -y --purge
+  fi
+
+  # Instalacao: todas as listas (comentarios e linhas em branco ignorados).
+  for lista in /tmp/danos/package-lists/*.list.chroot; do
+    while IFS= read -r linha || [ -n "$linha" ]; do
+      linha="${linha%%#*}"
+      pacote="$(echo "$linha" | tr -d '[:space:]')"
+      if [ -n "$pacote" ]; then instalar+=("$pacote"); fi
+    done < "$lista"
+  done
+  echo "instalando ${#instalar[@]} pacote(s) das listas"
+  apt-get install -y --no-install-recommends "${instalar[@]}"
+
+  # Hooks, em ordem de nome. Falha de hook derruba a build.
+  for hook in /tmp/danos/hooks/*.hook.chroot; do
+    echo ">> hook $(basename "$hook")"
+    sh "$hook"
+  done
+
+  # Garantias: tudo que as listas pedem esta instalado e o kernel da ISO nao mudou
+  # (o vmlinuz e o initrd da ISO vem da base e precisam combinar com o rootfs).
+  for pacote in "${instalar[@]}"; do
+    if [ "$(dpkg-query -W -f='${db:Status-Abbrev}' "$pacote" 2> /dev/null | cut -c1-2)" != ii ]; then
+      echo "ERRO: $pacote nao ficou instalado" >&2
+      return 1
     fi
-    lb config
-    lb build
-    cp -v /work/*.iso /out/
-    # Arquivos criados como root não podem ficar no workspace do usuário.
-    # Devolve a posse ao dono do diretório montado (o usuário do host no Docker
-    # rootful; root no Podman/Docker rootless, onde root do contêiner já é o usuário).
-    chown -R "$(stat -c %u:%g /out)" /out
-    if [ -d /cache ]; then
-      for d in /cache/packages /cache/bootstrap /var/cache/apt/archives; do
-        chown -R "$(stat -c %u:%g "$d")" "$d"
-      done
-    fi
-  '
-echo ">> ISO em $ROOT/.build/"
+  done
+  kernels_depois="$(dpkg-query -W -f='${Package} ${Version}\n' 'linux-image-*' 2> /dev/null | sort || true)"
+  if [ "$kernels_antes" != "$kernels_depois" ]; then
+    echo "ERRO: os pacotes do kernel mudaram durante a personalizacao" >&2
+    diff <(echo "$kernels_antes") <(echo "$kernels_depois") || true
+    return 1
+  fi
+
+  apt-get clean
+  rm -rf /var/lib/apt/lists/*
+  echo "pacotes depois: $(dpkg-query -W | wc -l)"
+  dpkg-query -W -f='${Package} ${Version}\n' > /tmp/manifest.txt
+}
+
+baixar_base() {
+  fase_inicio "ISO base $BASE_VERSION"
+  cd "$WORK"
+  if [ -f base.iso ] && ! echo "$BASE_SHA256  base.iso" | sha256sum -c --status -; then
+    echo "base.iso existente nao confere com o SHA-256 fixado; baixando de novo"
+    rm -f base.iso
+  fi
+  if [ ! -f base.iso ]; then
+    curl -fL --retry 5 --retry-delay 10 --retry-all-errors -o base.iso "$BASE_URL"
+  fi
+  echo "$BASE_SHA256  base.iso" | sha256sum -c - || die "SHA-256 da ISO base nao confere com iso/base.conf"
+  medir_disco
+  fase_fim
+}
+
+extrair_e_personalizar() {
+  cd "$WORK"
+  fase_inicio "Extrair o squashfs"
+  xorriso -osirrox on -indev base.iso -extract /casper/filesystem.squashfs fs.squashfs 2>&1 | tail -n 2
+  remove_rootfs
+  "${SUDO[@]}" unsquashfs -no-progress -d rootfs fs.squashfs > /dev/null
+  rm -f fs.squashfs
+  fase_fim
+
+  fase_inicio "Personalizar no chroot"
+  trap 'umount_chroot "$WORK/rootfs"' EXIT
+  # includes.chroot primeiro: o nosnap.pref ja vale durante a instalacao. cp -a preserva modos;
+  # ownership vira root (o checkout pode ter outro dono).
+  "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/includes.chroot/." rootfs/
+  "${SUDO[@]}" chmod 0755 rootfs/usr/bin/danos-appearance rootfs/usr/bin/danos-detect-3d rootfs/usr/bin/danos-git-setup
+  "${SUDO[@]}" mkdir -p rootfs/tmp/danos
+  "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/package-lists" "$CONFIG/hooks/normal" "$CONFIG/purge.list" rootfs/tmp/danos/
+  "${SUDO[@]}" mv rootfs/tmp/danos/normal rootfs/tmp/danos/hooks
+  "${SUDO[@]}" chmod 0755 rootfs/tmp/danos/hooks/*.hook.chroot
+
+  # /etc/resolv.conf do rootfs costuma ser link simbolico. Move (preserva o link) e restaura
+  # no fim, para a ISO nao levar o resolvedor do runner.
+  if [ -e rootfs/etc/resolv.conf ] || [ -L rootfs/etc/resolv.conf ]; then
+    "${SUDO[@]}" mv rootfs/etc/resolv.conf rootfs/etc/resolv.conf.danos-bak
+  fi
+  "${SUDO[@]}" cp /etc/resolv.conf rootfs/etc/resolv.conf
+  printf '#!/bin/sh\nexit 101\n' | "${SUDO[@]}" tee rootfs/usr/sbin/policy-rc.d > /dev/null
+  "${SUDO[@]}" chmod 0755 rootfs/usr/sbin/policy-rc.d
+  mount_chroot "$WORK/rootfs"
+
+  local fn
+  fn="$(declare -f chroot_customize)"
+  "${SUDO[@]}" chroot rootfs /bin/bash -c "set -euo pipefail; $fn; chroot_customize"
+
+  umount_chroot "$WORK/rootfs"
+  trap - EXIT
+  "${SUDO[@]}" rm -f rootfs/usr/sbin/policy-rc.d rootfs/etc/resolv.conf
+  if [ -e rootfs/etc/resolv.conf.danos-bak ] || [ -L rootfs/etc/resolv.conf.danos-bak ]; then
+    "${SUDO[@]}" mv rootfs/etc/resolv.conf.danos-bak rootfs/etc/resolv.conf
+  fi
+  "${SUDO[@]}" cp rootfs/tmp/manifest.txt "$WORK/manifest.txt"
+  "${SUDO[@]}" rm -rf rootfs/tmp/danos rootfs/tmp/manifest.txt
+  "${SUDO[@]}" du -sh rootfs | tail -n 1
+  medir_disco
+  fase_fim
+
+  fase_inicio "Recomprimir o squashfs (xz, bloco de 128 KiB, como o original)"
+  "${SUDO[@]}" rm -f new.squashfs
+  "${SUDO[@]}" mksquashfs rootfs new.squashfs -comp xz -b 131072 -noappend -no-progress > /dev/null
+  "${SUDO[@]}" chown "$(id -u):$(id -g)" new.squashfs
+  remove_rootfs
+  medir_disco
+  fase_fim
+}
+
+# Grub de teste: console serial e parametros do kernel para o boot-test.sh decidir por log.
+# `danos.boot-test` liga o servico marcador (inerte em uso normal).
+gerar_grub_teste() {
+  local src="$1" dst="$2"
+  {
+    printf 'serial --unit=0 --speed=115200\n'
+    printf 'terminal_input serial console\n'
+    printf 'terminal_output serial console\n'
+    sed -e 's/^set timeout=30/set timeout=1/' \
+        -e '0,/quiet splash/s//danos.boot-test console=tty0 console=ttyS0,115200n8 systemd.show_status=1 loglevel=6/' \
+        "$src"
+  } > "$dst"
+  if ! grep -q 'danos.boot-test' "$dst"; then die "o grub.cfg da base mudou: nao achei 'quiet splash' para o teste de boot"; fi
+}
+
+montar_iso() {
+  local out="$1"
+  # As opcoes de boot referenciam base.iso no diretorio atual.
+  cd "$WORK"
+  rm -f "$out"
+  xorriso -as mkisofs -r -iso-level 3 -V "$BASE_VOLUME_ID" -o "$out" \
+    "${XORRISO_BOOT_OPTS[@]}" tree > xorriso.log 2>&1 || { tail -n 40 xorriso.log; die "xorriso falhou ao montar $out"; }
+  tail -n 5 xorriso.log
+  [ -s "$out" ] || die "ISO $out nao foi criada"
+}
+
+montar_isos() {
+  cd "$WORK"
+  fase_inicio "Montar a ISO"
+  rm -rf tree
+  mkdir tree
+  xorriso -osirrox on -indev base.iso -extract / tree > xorriso-extract.log 2>&1 || { tail -n 20 xorriso-extract.log; die "nao foi possivel extrair a base"; }
+  chmod -R u+w tree
+  mv -f new.squashfs tree/casper/filesystem.squashfs
+  cp tree/boot/grub/grub.cfg grub.orig.cfg
+  # md5sum.txt alimenta a verificacao de disco do boot; precisa refletir o novo squashfs.
+  (cd tree && find . -type f ! -name md5sum.txt ! -name boot.catalog ! -path './isolinux/*' -print0 \
+    | sort -z | xargs -0 md5sum > ../md5sum.new)
+  mv -f md5sum.new tree/md5sum.txt
+  medir_disco
+
+  mkdir -p "$OUT_DIR"
+  montar_iso "$OUT_DIR/$ISO_NAME"
+  if [ "${DANOS_BUILD_TEST_ISO:-0}" = "1" ]; then
+    gerar_grub_teste grub.orig.cfg tree/boot/grub/grub.cfg
+    mkdir -p "$OUT_DIR/test"
+    montar_iso "$OUT_DIR/test/danos-boot-test.iso"
+  fi
+  rm -rf tree
+  (cd "$OUT_DIR" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256")
+  cp "$WORK/manifest.txt" "$OUT_DIR/danos-$VERSION-manifest.txt"
+  medir_disco
+  fase_fim
+}
+
+relatorio() {
+  local linhas=() fase
+  linhas+=("## Build da ISO" "" "| Item | Valor |" "|---|---|")
+  linhas+=("| ISO | \`$ISO_NAME\` |")
+  linhas+=("| Tamanho da ISO | $(gib "$(stat -c %s "$OUT_DIR/$ISO_NAME")") |")
+  linhas+=("| Tamanho da ISO base | $(gib "$(stat -c %s "$WORK/base.iso")") |")
+  linhas+=("| SHA-256 | \`$(cut -d' ' -f1 "$OUT_DIR/$ISO_NAME.sha256")\` |")
+  linhas+=("| Pacotes na ISO | $(wc -l < "$OUT_DIR/danos-$VERSION-manifest.txt") |")
+  for fase in "ISO base $BASE_VERSION" "Extrair o squashfs" "Personalizar no chroot" \
+              "Recomprimir o squashfs (xz, bloco de 128 KiB, como o original)" "Montar a ISO"; do
+    linhas+=("| $fase | ${TEMPO[$fase]:-?} s |")
+  done
+  linhas+=("| Disco livre no diretorio de trabalho (minimo) | $(gib "$MIN_LIVRE") |")
+  printf '%s\n' "${linhas[@]}" | tee "$OUT_DIR/build-report.md"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '%s\n' "${linhas[@]}" >> "$GITHUB_STEP_SUMMARY"; fi
+}
+
+mkdir -p "$WORK" "$OUT_DIR"
+WORK="$(cd "$WORK" && pwd)"
+OUT_DIR="$(cd "$OUT_DIR" && pwd)"
+medir_disco
+baixar_base
+extrair_e_personalizar
+montar_isos
+relatorio
+echo ">> ISO em $OUT_DIR/$ISO_NAME"
