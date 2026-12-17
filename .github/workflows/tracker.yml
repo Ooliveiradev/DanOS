@@ -1,0 +1,32 @@
+name: tracker
+
+on:
+  issues:
+    types: [opened, closed, reopened, labeled, unlabeled, milestoned, demilestoned, deleted, transferred]
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: tracker
+  cancel-in-progress: true
+
+jobs:
+  update:
+    if: github.event_name != 'issues' || github.event.issue.title != 'Tracker de progresso'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Atualizar o tracker
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: ./scripts/update-tracker.ps1 -Repo $env:REPO

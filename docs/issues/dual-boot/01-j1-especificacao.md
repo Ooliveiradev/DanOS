@@ -5,6 +5,7 @@ parent: EJ
 title: Especificar o assistente de dual boot e registrar a decisão de arquitetura
 labels: type: docs | area: installer | priority: low
 milestone: 4
+size: M
 ---
 **Épico:** {{EJ}}
 **Requisitos:** RF90, RF05

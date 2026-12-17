@@ -4,6 +4,7 @@ parent: EJ
 title: Acesso seguro aos arquivos do Windows (somente leitura e Fast Startup)
 labels: type: feature | area: installer | priority: low
 milestone: 4
+size: M
 ---
 **Épico:** {{EJ}}
 **Requisitos:** RF90

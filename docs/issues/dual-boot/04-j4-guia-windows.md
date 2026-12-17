@@ -5,6 +5,7 @@ parent: EJ
 title: Guia para obter a ISO oficial do Windows e ativar
 labels: type: docs | area: installer | priority: low
 milestone: 4
+size: S
 ---
 **Épico:** {{EJ}}
 **Dependências:** {{J1}}

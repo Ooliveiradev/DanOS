@@ -4,6 +4,7 @@ parent: EJ
 title: Compatibilidade com BitLocker e TPM (não disparar recuperação)
 labels: type: feature | area: security | priority: low
 milestone: 4
+size: M
 ---
 **Épico:** {{EJ}}
 **Dependências:** {{J1}}, {{N4}}

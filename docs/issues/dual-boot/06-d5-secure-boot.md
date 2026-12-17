@@ -4,6 +4,7 @@ issue: 49
 title: Secure Boot com shim assinado
 labels: type: feature | area: installer | priority: high
 milestone: 1
+size: L
 ---
 **Épico:** {{ED}}
 **Requisitos:** RF05

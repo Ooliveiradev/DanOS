@@ -4,6 +4,7 @@ parent: EJ
 title: Partição de dados compartilhada entre DanOS e Windows (opcional)
 labels: type: feature | area: installer | priority: low
 milestone: 4
+size: M
 ---
 **Épico:** {{EJ}}
 **Dependências:** {{J1}}, {{N13}}

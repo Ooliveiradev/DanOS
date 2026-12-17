@@ -4,6 +4,7 @@ parent: EJ
 title: Guia de solução de problemas de dual boot
 labels: type: docs | area: installer | priority: low | good first issue
 milestone: 4
+size: S
 ---
 **Épico:** {{EJ}}
 **Dependências:** {{J5}}

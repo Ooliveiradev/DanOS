@@ -4,6 +4,7 @@ parent: EJ
 title: Compatibilidade com as CAs Microsoft 2011 e 2023 (shim e Windows)
 labels: type: feature | area: security | priority: high
 milestone: 1
+size: M
 ---
 **Épico:** {{EJ}}
 **Requisitos:** RF05

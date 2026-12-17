@@ -5,6 +5,7 @@ parent: EJ
 title: Ferramenta de reparo do bootloader (danos-boot-repair)
 labels: type: feature | area: installer | priority: low
 milestone: 4
+size: M
 ---
 **Épico:** {{EJ}}
 **Dependências:** {{J3}}

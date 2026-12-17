@@ -4,6 +4,7 @@ parent: EJ
 title: Detecção do Windows, da ESP e do disco do Windows (inclui outro disco)
 labels: type: feature | area: installer | priority: low
 milestone: 4
+size: M
 ---
 **Épico:** {{EJ}}
 **Requisitos:** RF90
