@@ -17,7 +17,7 @@ mkdir -p "$ROOT/.build/kcm"
 "$ENGINE" run --rm \
   -v "$ROOT/kcm/appearance:/src:ro" -v "$ROOT/.build/kcm:/out" \
   "$BASE_IMAGE" bash -euxc '
-    export DEBIAN_FRONTEND=noninteractive
+    export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
     apt-get update
     apt-get install -y --no-install-recommends \
       build-essential cmake ninja-build extra-cmake-modules gettext dpkg-dev \
@@ -31,7 +31,7 @@ mkdir -p "$ROOT/.build/kcm"
       -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
     cmake --build build
     QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
-    qmllint6 ui/main.qml
+    /usr/lib/qt6/bin/qmllint ui/main.qml
 
     (cd build && cpack -G DEB)
     deb=$(ls build/*.deb)
