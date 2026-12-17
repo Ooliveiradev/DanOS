@@ -1,0 +1,57 @@
+name: kcm
+
+# Modulo de Aparencia (KCM, issue #37): compila, testa e empacota sem Plasma real.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "kcm/**"
+      - "scripts/build-kcm.sh"
+      - ".github/workflows/kcm.yml"
+  pull_request:
+    paths:
+      - "kcm/**"
+      - "scripts/build-kcm.sh"
+      - ".github/workflows/kcm.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kcm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Rapido: so o motor (Qt Core) e os testes, direto no runner, sem KDE Frameworks.
+  motor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instalar Qt 6 e CMake
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build qt6-base-dev
+      - name: Compilar e testar o motor
+        run: |
+          cmake -S kcm/appearance -B build -G Ninja -DDANOS_BUILD_KCM=OFF
+          cmake --build build
+          QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
+
+  # Completo: KCM, QML e .deb no Ubuntu 26.04 (a 24.04 nao tem KDE Frameworks 6).
+  modulo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compilar, testar e empacotar o modulo
+        run: scripts/build-kcm.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: danos-appearance-kcm-deb
+          path: .build/kcm/*.deb
+          retention-days: 14

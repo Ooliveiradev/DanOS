@@ -38,6 +38,7 @@ jobs:
             tests/sem3d/stubs/* \
             iso/config/includes.chroot/usr/bin/danos-git-setup \
             tests/gitsetup/stubs/* tests/gitsetup/helpers.bash \
+            kcm/appearance/tests/fake-danos-appearance \
             iso/config/hooks/normal/*.hook.chroot
 
   workflows:
