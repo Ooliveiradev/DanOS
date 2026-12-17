@@ -9,9 +9,11 @@
 | KDE Plasma | Ambiente de desktop usado pelo DanOS. |
 | KWin | Compositor e gerenciador de janelas do Plasma. Aplica o blur. |
 | Compositor | Componente que desenha as janelas na tela e aplica efeitos. |
-| Wayland / X11 | Protocolos gráficos. Wayland é o padrão do DanOS, X11 fica como sessão alternativa. |
+| Wayland / X11 | Protocolos gráficos. O DanOS usa **somente Wayland**: não há sessão X11. Aplicativos feitos para X11 continuam rodando dentro da sessão Wayland, via XWayland. |
+| XWayland | Camada de compatibilidade que roda aplicativos X11 dentro de uma sessão Wayland. |
 | Vidro fosco | Efeito de translucidez com desfoque (blur) do que está atrás da superfície. |
-| `live-build` | Ferramenta que gera a ISO a partir de listas de pacotes e arquivos. |
+| Remasterização | Gerar a ISO do DanOS a partir da ISO oficial do Kubuntu, trocando pacotes, configurações e tema (O3, ADR 0002). |
+| `live-build` | Ferramenta que gera uma ISO a partir de listas de pacotes e arquivos. Não é a ferramenta da base do DanOS (ADR 0002). |
 | Calamares | Instalador gráfico do DanOS. |
 | Flatpak / Flathub | Formato de apps em sandbox e seu repositório principal. |
 | Snap | Formato de apps da Canonical. Não é usado no DanOS. |
