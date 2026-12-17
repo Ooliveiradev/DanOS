@@ -201,6 +201,13 @@ def test_validacao_rejeita_token_ausente_e_modo_ausente(tokens):
         gen.validate(bad)
 
 
+def test_validacao_rejeita_token_que_nao_e_objeto(tokens):
+    bad = copy.deepcopy(tokens)
+    bad["color"]["danger"] = "#F06A6A"
+    with pytest.raises(gen.TokenError, match="danger"):
+        gen.validate(bad)
+
+
 def test_cli_informa_erro_em_pt_br_para_json_quebrado(tmp_path, capsys):
     broken = tmp_path / "tokens.json"
     broken.write_text("{", encoding="utf-8")

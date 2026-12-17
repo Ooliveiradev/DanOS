@@ -114,6 +114,8 @@ def validate(tokens):
     groups = [("color", tokens["color"]), ("accent-variants", tokens.get("accent-variants", {}))]
     for group, entries in groups:
         for name, modes in entries.items():
+            if not isinstance(modes, dict):
+                raise TokenError(f"{group}.{name}: esperado objeto com os modos {', '.join(MODES)}")
             for mode in MODES:
                 if mode not in modes:
                     raise TokenError(f"{group}.{name}: falta o modo '{mode}'")
