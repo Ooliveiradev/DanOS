@@ -26,6 +26,53 @@ extract_grub_cfg() {
   xorriso -osirrox on -indev base.iso -extract /boot/grub/grub.cfg grub.cfg 2>&1 | tail -n 2
 }
 
+# Monta a ISO de saida a partir de base.iso, trocando o grub.cfg e, opcionalmente, o squashfs.
+# METHOD=keep     modifica a ISO original preservando a area de boot (-boot_image any keep)
+# METHOD=mkisofs  extrai a arvore e recria a ISO com as opcoes de boot da original
+build_iso() {
+  local out="$1" sq="${2:-}"
+  cd "$WORK"
+  rm -f "$out"
+  log "Montando $out (metodo: ${METHOD:-keep})"
+  case "${METHOD:-keep}" in
+    keep)
+      local args=(-indev base.iso -outdev "$out" -boot_image any keep -overwrite on
+                  -map grub.test.cfg /boot/grub/grub.cfg)
+      if [ -n "$sq" ]; then args+=(-map "$sq" /casper/filesystem.squashfs); fi
+      args+=(-commit)
+      local rc=0
+      xorriso "${args[@]}" > xorriso.log 2>&1 || rc=$?
+      echo "xorriso (keep) saiu com codigo $rc. Saida completa:"
+      cat xorriso.log
+      ;;
+    mkisofs)
+      rm -rf tree
+      mkdir tree
+      xorriso -osirrox on -indev base.iso -extract / tree > xorriso-extract.log 2>&1
+      chmod -R u+w tree
+      cp grub.test.cfg tree/boot/grub/grub.cfg
+      if [ -n "$sq" ]; then cp "$sq" tree/casper/filesystem.squashfs; fi
+      # Opcoes copiadas do relatorio El Torito da ISO original (estaveis: a base e fixada por SHA-256).
+      local rc=0
+      xorriso -as mkisofs -r -V 'Kubuntu 26.04.1 LTS amd64' -o "$out" \
+        --grub2-mbr --interval:local_fs:0s-15s:zero_mbrpt,zero_gpt:base.iso \
+        --protective-msdos-label -partition_cyl_align off -partition_offset 16 --mbr-force-bootable \
+        -append_partition 2 28732ac11ff8d211ba4b00a0c93ec93b --interval:local_fs:9897224d-9907519d::base.iso \
+        -appended_part_as_gpt -iso_mbr_part_type a2a0d0ebe5b9334487c068b6b72699c7 \
+        -c '/boot.catalog' -b '/boot/grub/i386-pc/eltorito.img' -no-emul-boot -boot-load-size 4 \
+        -boot-info-table --grub2-boot-info \
+        -eltorito-alt-boot -e '--interval:appended_partition_2:::' -no-emul-boot \
+        tree > xorriso.log 2>&1 || rc=$?
+      echo "xorriso (mkisofs) saiu com codigo $rc. Saida (ultimas 40 linhas):"
+      tail -n 40 xorriso.log
+      rm -rf tree
+      ;;
+    *) echo "METHOD invalido: ${METHOD}" >&2; exit 2 ;;
+  esac
+  if [ ! -s "$out" ]; then echo "ISO de saida nao foi criada" >&2; exit 1; fi
+  stat -c '%n %s' "$out" | awk '{printf "%s %.2f GiB\n", $1, $2/1073741824}'
+}
+
 cmd_inspect() {
   free_space
   install_deps
@@ -61,12 +108,8 @@ cmd_baseline() {
   make_test_grub_cfg
 
   log "Criando ISO de teste (original com grub.cfg ajustado)"
-  rm -f baseline.iso
-  xorriso -indev base.iso -outdev baseline.iso -boot_image any keep \
-    -overwrite on -map grub.test.cfg /boot/grub/grub.cfg -commit 2>&1 | tail -n 5
-  stat -c '%n %s' baseline.iso | awk '{printf "%s %.2f GiB\n", $1, $2/1073741824}'
-
-  summary "### Baseline (ISO oficial do Kubuntu com grub.cfg de teste)"
+  build_iso baseline.iso
+  summary "### Baseline (ISO oficial do Kubuntu com grub.cfg de teste), metodo ${METHOD:-keep}"
   local rc=0
   for mode in bios uefi uefi-sb; do
     "$HERE/boot-test.sh" "$WORK/baseline.iso" "$mode" 900 || rc=1
@@ -164,14 +207,9 @@ cmd_remaster() {
 
   log "Montando a nova ISO"
   t0=$(date +%s)
-  rm -f remaster.iso
-  xorriso -indev base.iso -outdev remaster.iso -boot_image any keep \
-    -overwrite on \
-    -map new.squashfs /casper/filesystem.squashfs \
-    -map grub.test.cfg /boot/grub/grub.cfg \
-    -commit 2>&1 | tail -n 5
+  build_iso remaster.iso new.squashfs
   t1=$(date +%s)
-  echo "xorriso: $((t1 - t0)) s"
+  echo "montagem da ISO: $((t1 - t0)) s"
 
   log "Tamanhos"
   stat -c '%n %s' base.iso remaster.iso fs.squashfs new.squashfs | awk '{printf "%-16s %.2f GiB\n", $1, $2/1073741824}'

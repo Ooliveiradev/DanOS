@@ -13,6 +13,14 @@ on:
           - inspect
           - baseline
           - remaster
+      method:
+        description: "Como montar a ISO: keep (modifica a original) ou mkisofs (recria com as opcoes de boot)"
+        type: choice
+        required: true
+        default: keep
+        options:
+          - keep
+          - mkisofs
 
 permissions:
   contents: read
@@ -32,4 +40,5 @@ jobs:
       - name: Executar o estagio
         env:
           STAGE: ${{ inputs.stage }}
+          METHOD: ${{ inputs.method }}
         run: bash spikes/iso-build/o3-kubuntu-remaster.sh "$STAGE"
