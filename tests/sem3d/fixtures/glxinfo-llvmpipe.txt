@@ -1,0 +1,18 @@
+name of display: :0
+display: :0  screen: 0
+direct rendering: Yes
+Extended renderer info (GLX_MESA_query_renderer):
+    Vendor: Mesa (0xffffffff)
+    Device: llvmpipe (LLVM 19.1.1, 256 bits) (0xffffffff)
+    Version: 25.0.7
+    Accelerated: no
+    Video memory: 7940MB
+    Unified memory: yes
+    Preferred profile: core (0x1)
+    Max core profile version: 4.5
+    Max compat profile version: 4.5
+    Max GLES1 profile version: 1.1
+    Max GLES[23] profile version: 3.2
+OpenGL vendor string: Mesa
+OpenGL renderer string: llvmpipe (LLVM 19.1.1, 256 bits)
+OpenGL core profile version string: 4.5 (Core Profile) Mesa 25.0.7

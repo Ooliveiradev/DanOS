@@ -1,5 +1,5 @@
 [Desktop Entry]
 Type=Application
 Name=DanOS Appearance
-Exec=danos-appearance apply
+Exec=sh -c "danos-detect-3d; danos-appearance apply"
 X-KDE-autostart-phase=2

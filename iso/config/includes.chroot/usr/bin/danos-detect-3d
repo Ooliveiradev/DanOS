@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# danos-detect-3d: detecta ausencia de aceleracao 3D e inicia sem vidro fosco (RF14)
+#
+# Roda no login. Classifica o renderizador OpenGL como "software" ou "hardware".
+# Na primeira vez (ou quando a classe muda):
+#   - software: desliga o blur pelo danos-appearance, marca AUTO_BLUR_DISABLED=true
+#     e avisa uma unica vez;
+#   - hardware depois de software: apenas sugere ligar o blur, nunca liga sozinho.
+# Se o usuario ligar o blur depois, nada aqui desliga de novo: so agimos quando
+# a classe muda.
+set -euo pipefail
+
+CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/danos"
+APPEARANCE_CONF="$CONF_DIR/appearance.conf"
+STATE="$CONF_DIR/graphics.state"
+DRI_DIR="${DANOS_DRI_DIR:-/dev/dri}"
+APPEARANCE="${DANOS_APPEARANCE:-danos-appearance}"
+
+MSG_OFF="O vidro fosco foi desligado porque este computador não tem aceleração gráfica. Você pode ligar em Configurações > Aparência."
+MSG_SUGGEST="Este computador agora tem aceleração gráfica. Você pode ligar o vidro fosco em Configurações > Aparência."
+
+usage() {
+  cat <<EOF
+Uso: danos-detect-3d [comando]
+
+  (sem comando)   Detecta e age, se a classe do renderizador mudou (usado no login)
+  classify        Imprime software, hardware ou desconhecido
+EOF
+}
+
+# Le o valor de uma chave de um arquivo KEY=valor sem executar o conteudo.
+read_key() {
+  local file=$1 key=$2 k v
+  [ -f "$file" ] || return 0
+  while IFS='=' read -r k v || [ -n "$k" ]; do
+    [ "$k" = "$key" ] && { printf '%s' "$v"; return 0; }
+  done < "$file"
+  return 0
+}
+
+# Classifica um texto com nomes de renderizador.
+classify_text() {
+  if grep -qiE 'llvmpipe|softpipe|software rasterizer' <<<"$1"; then echo software
+  elif [ -n "$1" ]; then echo hardware
+  fi
+}
+
+renderers() {
+  # $1: glxinfo ou eglinfo. Falha silenciosa: sem display ou sem a ferramenta.
+  command -v "$1" >/dev/null 2>&1 || return 0
+  "$1" -B 2>/dev/null | grep -i 'renderer' || true
+}
+
+classify() {
+  local out cls tool
+  for tool in glxinfo eglinfo; do
+    out=$(renderers "$tool")
+    cls=$(classify_text "$out")
+    [ -n "$cls" ] && { echo "$cls"; return 0; }
+  done
+  # Sem ferramenta util: sem nenhum no DRI, nao ha GPU para o KWin usar.
+  if ! compgen -G "$DRI_DIR/renderD*" >/dev/null && ! compgen -G "$DRI_DIR/card*" >/dev/null; then
+    echo software
+  else
+    echo desconhecido
+  fi
+}
+
+notify() {
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send --app-name=DanOS --icon=preferences-desktop-theme "Vidro fosco" "$1" || true
+  else
+    echo "$1" >&2
+  fi
+}
+
+save_state() { # $1 classe, $2 auto (true|false)
+  mkdir -p "$CONF_DIR"
+  printf 'CLASS=%s\nAUTO_DISABLED=%s\n' "$1" "$2" > "$STATE"
+}
+
+mark_auto() {
+  local tmp
+  mkdir -p "$CONF_DIR"
+  tmp=$(mktemp "$CONF_DIR/.appearance.XXXXXX")
+  { [ -f "$APPEARANCE_CONF" ] && grep -v '^AUTO_BLUR_DISABLED=' "$APPEARANCE_CONF"; echo 'AUTO_BLUR_DISABLED=true'; } > "$tmp" || true
+  mv "$tmp" "$APPEARANCE_CONF"
+}
+
+run() {
+  local cls prev auto blur
+  cls=$(classify)
+  [ "$cls" = desconhecido ] && exit 0
+  prev=$(read_key "$STATE" CLASS)
+  auto=$(read_key "$STATE" AUTO_DISABLED)
+  [ "$cls" = "$prev" ] && exit 0
+  blur=$(read_key "$APPEARANCE_CONF" BLUR)
+  [ "$blur" = off ] || blur=on
+
+  if [ "$cls" = software ]; then
+    auto=false
+    if [ "$blur" = on ]; then
+      if ! "$APPEARANCE" blur off; then
+        echo "danos-detect-3d: não foi possível desligar o vidro fosco com $APPEARANCE." >&2
+        exit 1
+      fi
+      mark_auto
+      auto=true
+      notify "$MSG_OFF"
+    fi
+  elif [ "$prev" = software ] && [ "$auto" = true ] && [ "$blur" = off ]; then
+    notify "$MSG_SUGGEST"
+    auto=false
+  fi
+  save_state "$cls" "${auto:-false}"
+}
+
+case "${1:-}" in
+  "") run ;;
+  classify) classify ;;
+  -h|--help) usage ;;
+  *) usage; exit 2 ;;
+esac

@@ -1,0 +1,9 @@
+name of display: :0
+display: :0  screen: 0
+direct rendering: Yes
+Extended renderer info (GLX_MESA_query_renderer):
+    Vendor: Mesa (0xffffffff)
+    Device: softpipe (0xffffffff)
+    Accelerated: no
+OpenGL vendor string: Mesa
+OpenGL renderer string: softpipe
