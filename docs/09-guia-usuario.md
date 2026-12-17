@@ -80,3 +80,6 @@ O DanOS não envia telemetria. O sistema só se comunica com os repositórios de
 
 ## 8. Ajuda
 Abra uma issue no repositório (template **Bug**) com a versão, o hardware e os passos para reproduzir.
+
+## 9. Hardware testado
+A lista de máquinas testadas e o guia para relatar a sua (com `inxi -Fxxz`, sem dados sensíveis) estão em [hardware.md](hardware.md). Use o template **Relatório de hardware**.

@@ -52,6 +52,9 @@ Detalhes em [docs/04-roadmap.md](docs/04-roadmap.md).
 ## Acompanhamento
 O progresso fica na issue fixada [Tracker de progresso](https://github.com/Ooliveiradev/DanOS/issues/110), com avanço por milestone e épico. As especificações de cada issue estão em [docs/issues/](docs/issues/README.md).
 
+## Hardware testado
+Veja a [matriz de hardware testado](docs/hardware.md) e conte como o DanOS funcionou na sua máquina.
+
 ## Documentação
 Índice completo em [docs/README.md](docs/README.md).
 

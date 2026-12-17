@@ -5,6 +5,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 ## [Não lançado]
 
 ### Adicionado
+- Matriz de hardware testado (`docs/hardware.md`) e template de issue **Relatório de hardware**, com coleta por `inxi -Fxxz` e aviso de privacidade (#68).
 - Especificação: visão, requisitos, arquitetura, roadmap, design visual, instalador, testes e releases.
 - Esqueleto da ISO baseada em Ubuntu com KDE Plasma (`iso/`).
 - Testes `bats` do `danos-appearance` (`tests/appearance/`, casos T-APP-10 a T-APP-19, RF11 e RF12) e workflow `tests`.
