@@ -44,8 +44,8 @@ case "$MODE" in
     ;;
   uefi-sb)
     cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd "$DIR/vars.fd"
-    ARGS+=(-machine q35,smm=on
-      -global driver=cfi.pflash01,property=secure,value=on
+    ARGS+=(-machine "q35,smm=on"
+      -global "driver=cfi.pflash01,property=secure,value=on"
       -drive "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd"
       -drive "if=pflash,format=raw,file=$DIR/vars.fd")
     ;;
@@ -64,7 +64,7 @@ OK_RE='Reached target.*(Graphical Interface|graphical)'
 # Somente falhas do sistema (kernel, initramfs, systemd). Mensagens do firmware nao contam.
 BAD_RE='Kernel panic|You are in emergency mode|Failed to start .*Switch Root|\(initramfs\) |Dependency failed for Local File Systems'
 START=$(date +%s)
-RESULT=timeout
+RESULT="timeout"
 while :; do
   NOW=$(( $(date +%s) - START ))
   if grep -Eq "$OK_RE" "$SERIAL"; then
@@ -75,7 +75,7 @@ while :; do
   fi
   if grep -Eq "$BAD_RE" "$SERIAL"; then RESULT=falha; break; fi
   if ! kill -0 "$QPID" 2>/dev/null; then RESULT=qemu-encerrou; break; fi
-  if [ "$NOW" -ge "$LIMIT" ]; then RESULT=timeout; break; fi
+  if [ "$NOW" -ge "$LIMIT" ]; then RESULT="timeout"; break; fi
   sleep 5
 done
 ELAPSED=$(( $(date +%s) - START ))

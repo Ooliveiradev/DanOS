@@ -1,7 +1,9 @@
 # ADR 0002: Ferramenta de geração da ISO
 
-- **Status:** proposto (aguardando decisão do mantenedor)
-- **Data:** 2026-12
+- **Status:** aceito
+- **Data da proposta:** 2026-12-17
+- **Data da decisão:** 2026-12-17
+- **Decisão:** **O3, remasterizar a ISO oficial do Kubuntu**, para a v0.1 e a v0.2, com as 5 condições da seção "Recomendação". A O4 será reavaliada na v0.3. Decidido pelo coordenador do projeto, com autorização do mantenedor.
 - **Issue:** #108 (spike). Desbloqueia #11 (primeira ISO no CI).
 
 ## Contexto
@@ -90,7 +92,7 @@ Contêiner `debian:trixie` com o `live-build` do Debian e `ubuntu-keyring`, apon
 ## Recomendação
 **O3 (remasterizar a ISO oficial do Kubuntu) para a v0.1 e a v0.2**, porque foi a única comprovada de ponta a ponta: BIOS, UEFI e Secure Boot com o rootfs modificado, em 13 a 16 minutos de CI, gerando uma ISO de 3,20 GiB (dentro da meta de 3,5 GiB do RNF02).
 
-Condições que a recomendação impõe (viram issues se aceitas):
+Condições da decisão (cada uma vira issue de acompanhamento):
 1. **Tirar a marca Ubuntu/Kubuntu** de tudo o que o usuário vê: `os-release` e `lsb-release` (via pacote próprio, não editando o arquivo), papéis de parede, tema do Plymouth, tema do SDDM, *branding* do Calamares, `.disk/info`, nome do volume. Lista conferida contra a política de marcas da Canonical antes de publicar qualquer ISO (`TRADEMARKS.md`).
 2. **Remover `calamares-settings-kubuntu`** (GPL-3+) e usar a configuração própria da #46, para manter o repositório MIT.
 3. **Fixar a ISO de origem** por versão e SHA-256 (já feito no spike) e registrar as opções de boot do `xorriso` por versão.
@@ -99,7 +101,7 @@ Condições que a recomendação impõe (viram issues se aceitas):
 
 O2 e O1 não são recomendadas: a O2 não iniciou no prazo do spike e trocaria `casper` por `live-boot`, e a O1 depende de `snapd` e da infraestrutura da Canonical.
 
-## Consequências se a O3 for aceita
+## Consequências da decisão (O3 aceita)
 - `iso/` (formato `live-build`) e `scripts/build-iso.sh` são substituídos por um script de remasterização derivado de `spikes/iso-build/o3-kubuntu-remaster.sh`, com a lista de pacotes em arquivo.
 - A #11 passa a ser "primeira ISO remasterizada no CI", sem `live-build`.
 - A #20 (reprodutibilidade) foca no `apt` dentro do chroot, com espelho de *snapshot*.
@@ -107,11 +109,11 @@ O2 e O1 não são recomendadas: a O2 não iniciou no prazo do spike e trocaria `
 
 ## Pontos em aberto
 - A instalação pelo Calamares ainda **não foi exercitada** em nenhuma opção. Ela entra na #11 e na #46.
-- O resultado da terceira tentativa da O2 é registrado na tabela abaixo, sem mudar a recomendação se for falha.
+- A **base** fica atrelada à versão da ISO do Kubuntu usada como origem (hoje 26.04.1). A escolha entre 24.04 e 26.04 é registrada no ADR 0003 (#12).
 
 ## Registro final da O2
 | Run | Resultado |
 |---|---|
 | 50158940364 | falha em `lb chroot_archives`: `sources.list` sem URI |
 | 50161758474 | mesma falha, sem distribuição pai |
-| 50163028604 | _preenchido ao fim do spike_ |
+| 50163028604 | última tentativa permitida, com espelhos pai explícitos. Não tinha terminado quando a decisão foi tomada. A O2 fica registrada como **não comprovada**. |

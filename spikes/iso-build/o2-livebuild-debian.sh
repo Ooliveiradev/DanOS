@@ -11,7 +11,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 summary() { if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$*" >> "$GITHUB_STEP_SUMMARY"; fi; }
 
-# Executado DENTRO do conteiner Debian. Funcao para o shellcheck analisar.
+# Executado DENTRO do conteiner Debian, via `declare -f` (chamada indireta).
+# shellcheck disable=SC2317,SC2329
 inside_container() {
   set -euxo pipefail
   export DEBIAN_FRONTEND=noninteractive
