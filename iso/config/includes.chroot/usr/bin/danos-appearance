@@ -11,48 +11,105 @@ Uso: danos-appearance <comando>
 
   dark | light      Alterna entre tema escuro e claro
   blur on | off     Liga ou desliga o vidro fosco (blur e translucidez)
-  status            Mostra a configuracao atual
-  apply             Reaplica a configuracao salva (usado no login)
+  status            Mostra a configuração atual
+  apply             Reaplica a configuração salva (usado no login)
 EOF
 }
 
+erro() { printf 'danos-appearance: %s\n' "$*" >&2; }
+
 THEME=dark
 BLUR=on
-# shellcheck source=/dev/null
-[ -f "$CONF" ] && . "$CONF"
+# Chave escrita por danos-detect-3d; preservada em todo salvamento.
+AUTO_BLUR_DISABLED=
+
+# Lê appearance.conf sem executá-lo: linha a linha, só chaves conhecidas,
+# só valores válidos. O resto é ignorado.
+load_state() {
+  local line key val
+  [ -f "$CONF" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    case "$line" in
+      *=*) key=${line%%=*}; val=${line#*=} ;;
+      *) continue ;;
+    esac
+    case "$key=$val" in
+      THEME=dark|THEME=light) THEME=$val ;;
+      BLUR=on|BLUR=off) BLUR=$val ;;
+      AUTO_BLUR_DISABLED=true|AUTO_BLUR_DISABLED=false) AUTO_BLUR_DISABLED=$val ;;
+      THEME=*|BLUR=*|AUTO_BLUR_DISABLED=*) erro "valor inválido ignorado em $CONF: $key" ;;
+    esac
+  done < "$CONF"
+}
 
 save() {
   mkdir -p "$CONF_DIR"
-  printf 'THEME=%s\nBLUR=%s\n' "$THEME" "$BLUR" > "$CONF"
+  {
+    printf 'THEME=%s\nBLUR=%s\n' "$THEME" "$BLUR"
+    if [ -n "$AUTO_BLUR_DISABLED" ]; then printf 'AUTO_BLUR_DISABLED=%s\n' "$AUTO_BLUR_DISABLED"; fi
+  } > "$CONF"
 }
 
-kwrite() { if command -v kwriteconfig6 >/dev/null; then kwriteconfig6 "$@"; else kwriteconfig5 "$@"; fi; }
-has_desktoptheme() { plasma-apply-desktoptheme --list-themes 2>/dev/null | grep -qw "$1"; }
-has_scheme() { plasma-apply-colorscheme --list-schemes 2>/dev/null | grep -qw "$1"; }
+KWRITE=
+# Confere as dependências antes de alterar qualquer coisa.
+check_deps() {
+  local faltam=0
+  if command -v kwriteconfig6 >/dev/null 2>&1; then KWRITE=kwriteconfig6
+  elif command -v kwriteconfig5 >/dev/null 2>&1; then KWRITE=kwriteconfig5
+  else erro "kwriteconfig6 não encontrado. Instale o pacote libkf6config-bin."; faltam=1; fi
+  command -v plasma-apply-colorscheme >/dev/null 2>&1 \
+    || { erro "plasma-apply-colorscheme não encontrado. Instale o pacote plasma-workspace."; faltam=1; }
+  command -v dbus-send >/dev/null 2>&1 \
+    || { erro "dbus-send não encontrado. Instale o pacote dbus."; faltam=1; }
+  [ "$faltam" -eq 0 ] || exit 1
+}
+
+# $1 = nome. Lê a lista para uma variável antes do grep, para o grep -q
+# não fechar o pipe e causar falha por SIGPIPE com pipefail.
+has_desktoptheme() {
+  local lista
+  command -v plasma-apply-desktoptheme >/dev/null 2>&1 || return 1
+  lista=$(plasma-apply-desktoptheme --list-themes 2>/dev/null) || return 1
+  grep -qwF -- "$1" <<<"$lista"
+}
+has_scheme() {
+  local lista
+  lista=$(plasma-apply-colorscheme --list-schemes 2>/dev/null) || return 1
+  grep -qwF -- "$1" <<<"$lista"
+}
 
 apply() {
-  # Esquema de cores: usa o do DanOS se instalado, senao o Breeze.
-  local scheme
+  # Esquema de cores: usa o do DanOS se instalado, senão o Breeze.
+  local scheme fallback shell
   if [ "$THEME" = dark ]; then scheme=DanOSDark; fallback=BreezeDark; else scheme=DanOSLight; fallback=BreezeLight; fi
   has_scheme "$scheme" || scheme=$fallback
   plasma-apply-colorscheme "$scheme" >/dev/null
 
-  # Tema do shell: variante translucida (vidro) ou opaca.
-  local shell
+  # Tema do shell: variante translúcida (vidro) ou opaca.
   if [ "$BLUR" = on ]; then shell=danos-glass; else shell=danos-solid; fi
   if has_desktoptheme "$shell"; then plasma-apply-desktoptheme "$shell" >/dev/null; fi
 
   # Efeito de blur do KWin.
-  if [ "$BLUR" = on ]; then kwrite --file kwinrc --group Plugins --key blurEnabled true
-  else kwrite --file kwinrc --group Plugins --key blurEnabled false; fi
-  dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure
+  if [ "$BLUR" = on ]; then "$KWRITE" --file kwinrc --group Plugins --key blurEnabled true
+  else "$KWRITE" --file kwinrc --group Plugins --key blurEnabled false; fi
+  dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure \
+    || erro "não foi possível recarregar o KWin; a mudança vale no próximo login."
 }
 
 case "${1:-}" in
-  dark|light) THEME=$1; save; apply ;;
+  dark|light) load_state; THEME=$1; check_deps; save; apply ;;
   blur)
-    case "${2:-}" in on|off) BLUR=$2; save; apply ;; *) usage; exit 2 ;; esac ;;
-  status) echo "Tema: $THEME"; echo "Vidro fosco: $BLUR" ;;
-  apply) apply ;;
-  *) usage; [ "${1:-}" = -h ] || [ "${1:-}" = --help ] || exit 2 ;;
+    case "${2:-}" in
+      on|off) load_state; BLUR=$2; check_deps; save; apply ;;
+      *) usage; exit 2 ;;
+    esac ;;
+  status)
+    load_state
+    echo "Tema: $THEME"
+    echo "Vidro fosco: $BLUR"
+    if [ "$AUTO_BLUR_DISABLED" = true ]; then echo "Vidro fosco desligado automaticamente (sem aceleração 3D)"; fi ;;
+  apply) load_state; check_deps; apply ;;
+  -h|--help) usage ;;
+  *) usage; exit 2 ;;
 esac

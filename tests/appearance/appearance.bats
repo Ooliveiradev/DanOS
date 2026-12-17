@@ -141,7 +141,6 @@ setup() { preparar_ambiente; }
 
 # T-APP-18
 @test "T-APP-18: sem kwriteconfig6 nem 5, mostra erro em pt-BR e nao grava nada" {
-  falha_conhecida "script atual mostra 'command not found' e ja gravou appearance.conf (#35)"
   remover_stub kwriteconfig6
   remover_stub kwriteconfig5
   run danos blur off
@@ -196,4 +195,66 @@ setup() { preparar_ambiente; }
   run danos blur off
   [ "$status" -eq 0 ]
   [ -f "$BATS_TEST_TMPDIR/outro/danos/appearance.conf" ]
+}
+
+# Estado seguro (#35)
+@test "estado malicioso em appearance.conf nao executa comandos" {
+  mkdir -p "$XDG_CONFIG_HOME/danos"
+  printf 'THEME=$(touch %s/pwned)\nBLUR=on; touch %s/pwned2\n`touch %s/pwned3`\n' \
+    "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" > "$CONF"
+  run danos status
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Tema: dark"* ]]
+  [[ "$output" == *"Vidro fosco: on"* ]]
+  run danos apply
+  [ "$status" -eq 0 ]
+  [ ! -e "$BATS_TEST_TMPDIR/pwned" ]
+  [ ! -e "$BATS_TEST_TMPDIR/pwned2" ]
+  [ ! -e "$BATS_TEST_TMPDIR/pwned3" ]
+}
+
+@test "valores invalidos caem no padrao com aviso e chaves desconhecidas sao ignoradas" {
+  mkdir -p "$XDG_CONFIG_HOME/danos"
+  printf 'THEME=roxo\nBLUR=off\nOUTRA=x\n' > "$CONF"
+  run danos status
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Tema: dark"* ]]
+  [[ "$output" == *"Vidro fosco: off"* ]]
+  [[ "$output" == *"valor inválido ignorado"* ]]
+}
+
+@test "AUTO_BLUR_DISABLED escrito por danos-detect-3d e preservado ao salvar" {
+  mkdir -p "$XDG_CONFIG_HOME/danos"
+  printf 'THEME=dark\nBLUR=off\nAUTO_BLUR_DISABLED=true\n' > "$CONF"
+  run danos light
+  [ "$status" -eq 0 ]
+  grep -qx 'THEME=light' "$CONF"
+  grep -qx 'BLUR=off' "$CONF"
+  grep -qx 'AUTO_BLUR_DISABLED=true' "$CONF"
+  run danos status
+  [[ "$output" == *"desligado automaticamente"* ]]
+}
+
+@test "sem a chave AUTO_BLUR_DISABLED, nao a cria" {
+  run danos dark
+  [ "$status" -eq 0 ]
+  run grep -c AUTO_BLUR_DISABLED "$CONF"
+  [ "$output" = 0 ]
+}
+
+@test "sem plasma-apply-colorscheme, mostra o pacote plasma-workspace e nao grava" {
+  remover_stub plasma-apply-colorscheme
+  run danos dark
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"plasma-workspace"* ]]
+  [ ! -e "$CONF" ]
+}
+
+@test "sem dbus-send, mostra o pacote dbus e nao grava" {
+  remover_stub dbus-send
+  run danos blur off
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"dbus"* ]]
+  [ ! -e "$CONF" ]
+  nao_chamou 'kwriteconfig'
 }
