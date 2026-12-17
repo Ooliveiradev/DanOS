@@ -49,6 +49,9 @@ Detalhes em [docs/04-roadmap.md](docs/04-roadmap.md).
 | `artwork/` | Arte própria (CC BY-SA 4.0). |
 | `docs/` | Especificações e guias. |
 
+## Acompanhamento
+O progresso fica na issue fixada [Tracker de progresso](https://github.com/Ooliveiradev/DanOS/issues/110), com avanço por milestone e épico. As especificações de cada issue estão em [docs/issues/](docs/issues/README.md).
+
 ## Documentação
 Índice completo em [docs/README.md](docs/README.md).
 

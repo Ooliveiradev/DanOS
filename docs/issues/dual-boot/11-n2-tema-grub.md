@@ -4,6 +4,7 @@ parent: EJ
 title: Tema do GRUB com a identidade do DanOS
 labels: type: feature | area: theme | priority: medium
 milestone: 1
+size: M
 ---
 **Épico:** {{EJ}}
 **Requisitos:** RF10, RF15

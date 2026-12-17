@@ -72,7 +72,7 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 `systemd-analyze` em HW-INTEL com SSD SATA. Meta: `Startup finished` até a tela de login em menos de 20 s. Mediana de 5 boots.
 
 ### Fluidez com blur (RNF04)
-No HW-INTEL, ativar o efeito "Mostrar FPS" do KWin e arrastar janelas sobre o painel translúcido por 30 s. Meta: 60 fps estáveis.
+No HW-INTEL, arrastar janelas sobre o painel translúcido por 30 s e medir o tempo de quadro. Meta: 60 fps estáveis (percentil 95 do tempo de quadro abaixo de 16,7 ms). **A ferramenta de medição ainda não foi validada** no Plasma 6.6 (o efeito "Mostrar FPS" do KWin não foi confirmado). O método final é definido na issue H3 (`docs/issues/desempenho/04-h3-fluidez.md`).
 
 ## Registro
 Resultados de cada release ficam em `docs/testes/<versão>.md`, com ambiente, data e resultado de cada ID.

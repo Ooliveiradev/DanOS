@@ -10,4 +10,6 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Comando `danos-appearance` (tema claro/escuro e vidro fosco).
 - ADR 0001 (estratégia de boot e Secure Boot para dual boot) e 20 especificações detalhadas do épico de dual boot em `docs/issues/dual-boot/`.
 - Scripts `create-issues.ps1` e `sync-spec-issues.ps1` para manter as issues versionadas.
+- Especificação detalhada das 89 issues do backlog (mais 15 novas), com fatos verificados nos arquivos do Ubuntu 24.04 e 26.04, estimativas por tamanho e critérios de aceite.
+- Tracker de progresso (issue fixada) gerado por `scripts/update-tracker.ps1` e workflow `tracker`.
 - Documentação do projeto: contribuição, conduta, segurança, licenças (MIT e CC BY-SA 4.0), marcas e terceiros.

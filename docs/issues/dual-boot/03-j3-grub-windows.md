@@ -5,6 +5,7 @@ parent: EJ
 title: GRUB com shim assinado listando e iniciando o Windows
 labels: type: feature | area: installer | priority: low
 milestone: 4
+size: L
 ---
 **Épico:** {{EJ}}
 **Requisitos:** RF90, RF05

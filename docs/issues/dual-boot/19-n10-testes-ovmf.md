@@ -4,6 +4,7 @@ parent: EJ
 title: Testes automatizados de boot com OVMF e Secure Boot (CI)
 labels: type: feature | area: ci | priority: medium
 milestone: 1
+size: L
 ---
 **Épico:** {{EJ}}
 **Dependências:** {{A3}}, {{D5}}

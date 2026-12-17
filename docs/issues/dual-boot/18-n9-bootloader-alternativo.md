@@ -4,6 +4,7 @@ parent: EJ
 title: Avaliar bootloader alternativo (Limine, rEFInd ou .efi próprio)
 labels: type: feature | area: installer | priority: low | status: needs-decision
 milestone: 4
+size: L
 ---
 **Épico:** {{EJ}}
 **Dependências:** {{J3}}, {{N2}}

@@ -4,6 +4,7 @@ parent: EJ
 title: App e atalho "Reiniciar no Windows" (BootNext)
 labels: type: feature | area: installer | priority: low
 milestone: 4
+size: M
 ---
 **Épico:** {{EJ}}
 **Requisitos:** RF90

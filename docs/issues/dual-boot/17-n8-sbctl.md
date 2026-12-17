@@ -4,6 +4,7 @@ parent: EJ
 title: Modo avançado e opcional, chaves próprias do Secure Boot com sbctl
 labels: type: feature | area: security | priority: low | status: needs-decision
 milestone: 4
+size: M
 ---
 **Épico:** {{EJ}}
 **Dependências:** {{D5}}, {{N5}}

@@ -5,6 +5,7 @@ parent: EJ
 title: Redimensionar a partição do Windows com segurança
 labels: type: feature | area: installer | priority: low
 milestone: 4
+size: L
 ---
 **Épico:** {{EJ}}
 **Requisitos:** RF90

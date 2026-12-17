@@ -4,6 +4,7 @@ parent: EJ
 title: Matriz de firmwares e hardware testados para dual boot
 labels: type: docs | area: hardware | priority: low | help wanted
 milestone: 4
+size: S
 ---
 **Épico:** {{EJ}}
 **Dependências:** {{J1}}

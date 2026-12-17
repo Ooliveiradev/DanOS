@@ -4,6 +4,7 @@ parent: EJ
 title: Validação em hardware real com Windows e Vanguard (Valorant)
 labels: type: chore | area: hardware | priority: low | help wanted
 milestone: 4
+size: M
 ---
 **Épico:** {{EJ}}
 **Dependências:** {{J3}}, {{N1}}
