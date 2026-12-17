@@ -47,10 +47,28 @@ O CI é pequeno de propósito, e cada execução precisa ter motivo.
 
 | Workflow | Quando roda | Para quê |
 |---|---|---|
-| `lint` | todo PR e push em `main` | `reuse` e `shellcheck` |
-| `dco` | todo PR | `Signed-off-by` em cada commit |
+| `lint` | todo PR e push em `main` | jobs `reuse`, `shellcheck` e `signoff` (DCO, só em PR) |
 | `tracker` | issue aberta, fechada, reaberta, apagada ou transferida, e uma vez por dia | atualiza a issue fixada "Tracker de progresso" |
-| `build-iso` | **somente manual**, até a primeira ISO compilar | gera a ISO. Volta a rodar em PRs que toquem `iso/**` quando a build passar |
+| `build-iso` | **somente manual**, até a primeira ISO compilar | job `build`: gera a ISO com cache, resumo e artefato de 14 dias. Depois: PRs que toquem `iso/`, `scripts/` ou workflows, e nightly |
+
+### Desenho do pipeline e como reproduzir cada job
+Jobs com responsabilidades separadas. Nenhum job de PR usa segredos, e todos têm `timeout-minutes`.
+
+| Job | Workflow | Reproduzir localmente |
+|---|---|---|
+| `reuse` | `lint` | `pipx run reuse lint` |
+| `shellcheck` | `lint` | `shellcheck scripts/*.sh iso/auto/config spikes/iso-build/*.sh iso/config/includes.chroot/usr/bin/danos-appearance iso/config/hooks/normal/*.hook.chroot` |
+| `signoff` | `lint` | `git log --no-merges --format=%B origin/main..HEAD \| grep -c '^Signed-off-by:'` deve igualar o número de commits |
+| `build` | `build-iso` | `DANOS_CACHE_DIR=.cache/danos ./scripts/build-iso.sh` (precisa de Docker ou Podman, vários GiB de disco e RAM) |
+| `boot-test` | `build-iso` (futuro, #13) | a definir em #13, depois de `build` |
+| `measure` | `build-iso` (futuro, #17) | a definir em #17, depois de `boot-test` |
+
+Detalhes do `build`:
+- **Cache:** `actions/cache` guarda os `.deb` e o bootstrap base. As chaves vêm do hash das listas de pacotes, de `iso/auto/config` e de `scripts/build-iso.sh`. PRs só restauram; quem grava é execução fora de PR (manual ou nightly), para não gastar a cota do repositório (10 GiB). Se o cache crescer demais, aumente o prefixo da chave (`v1` para `v2`) e apague os antigos em Actions > Caches.
+- **Disco:** o job registra `df -h` antes e depois e remove .NET, Android, GHC e CodeQL do runner com comandos próprios.
+- **Resumo:** `$GITHUB_STEP_SUMMARY` mostra tamanho da ISO, tempo das etapas, disco e acertos de cache.
+- **Limites:** `timeout-minutes: 90` até a primeira medição real; o alvo é abaixo de 60 min.
+- **Proteção do `main`:** `reuse`, `shellcheck` e `signoff` são obrigatórios. Revisar quando `boot-test` existir.
 
 **Política de atualização de dependências (inclui as actions do CI):**
 - O Dependabot **não** abre PRs de atualização de versão. Só as de **segurança** ficam ativas, que aparecem quando há uma vulnerabilidade conhecida em algo que usamos.

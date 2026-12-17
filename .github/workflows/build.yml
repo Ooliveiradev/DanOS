@@ -2,10 +2,16 @@ name: build-iso
 
 # Somente manual ate a primeira ISO compilar (issue de primeira build da ISO).
 # Motivo: enquanto o pipeline nao funciona, rodar em todo PR so gera falha e ruido.
-# Quando a build passar, reativar o gatilho de pull_request com paths restritos
-# a iso/**, scripts/build-iso.sh e este arquivo.
+# Quando a build passar, reativar os gatilhos abaixo (comentados):
+#   pull_request com paths: iso/**, scripts/**, .github/workflows/**
+#   schedule (nightly)
+# Os jobs boot-test (#13) e measure (#17) entram aqui com `needs: build`.
 on:
   workflow_dispatch:
+  # pull_request:
+  #   paths: ["iso/**", "scripts/**", ".github/workflows/**"]
+  # schedule:
+  #   - cron: "43 4 * * *"
 
 permissions:
   contents: read
@@ -15,15 +21,96 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  iso:
+  build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # Alvo: abaixo de 60 min. 90 e folga ate a primeira medicao real.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Disco antes
+        run: |
+          echo "DISK_BEFORE=$(df -h / | awk 'NR==2 {print $4}')" >> "$GITHUB_ENV"
+          df -h /
+
+      - name: Liberar espaco no runner
+        run: |
+          t0=$(date +%s)
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          echo "T_FREE=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
+          df -h /
+
+      # Chaves derivam das listas de pacotes e da base. Em PR so restaura (nao grava),
+      # para nao consumir a cota de cache do repositorio.
+      - name: Restaurar cache de pacotes
+        id: cache-debs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/danos/apt
+            .cache/danos/packages
+          key: danos-debs-v1-${{ hashFiles('iso/config/package-lists/**', 'iso/auto/config', 'scripts/build-iso.sh') }}
+          restore-keys: danos-debs-v1-
+
+      - name: Restaurar cache do bootstrap
+        id: cache-bootstrap
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/danos/bootstrap
+          key: danos-bootstrap-v1-${{ hashFiles('iso/auto/config', 'scripts/build-iso.sh') }}
+
       - name: Gerar ISO
-        run: ./scripts/build-iso.sh
+        env:
+          DANOS_CACHE_DIR: ${{ github.workspace }}/.cache/danos
+        run: |
+          t0=$(date +%s)
+          ./scripts/build-iso.sh
+          echo "T_BUILD=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
+
+      - name: Disco depois e resumo
+        if: always()
+        run: |
+          iso=$(ls .build/*.iso 2>/dev/null | head -n1 || true)
+          {
+            echo "## Build da ISO"
+            echo
+            echo "| Item | Valor |"
+            echo "|---|---|"
+            if [ -n "$iso" ]; then
+              echo "| ISO | \`$(basename "$iso")\` |"
+              echo "| Tamanho da ISO | $(du -h "$iso" | cut -f1) |"
+            else
+              echo "| ISO | não gerada |"
+            fi
+            echo "| Liberar espaço | ${T_FREE:-?} s |"
+            echo "| Geração da ISO | ${T_BUILD:-?} s |"
+            echo "| Disco livre antes | ${DISK_BEFORE:-?} |"
+            echo "| Disco livre depois | $(df -h / | awk 'NR==2 {print $4}') |"
+            echo "| Cache de pacotes | $( [ "${{ steps.cache-debs.outputs.cache-hit }}" = true ] && echo "acerto exato" || echo "sem acerto exato" ) |"
+            echo "| Cache do bootstrap | $( [ "${{ steps.cache-bootstrap.outputs.cache-hit }}" = true ] && echo "acerto exato" || echo "sem acerto exato" ) |"
+            echo "| Tamanho do cache de pacotes | $(du -sch .cache/danos/apt .cache/danos/packages 2>/dev/null | tail -n1 | cut -f1) |"
+            echo "| Tamanho do cache do bootstrap | $(du -sh .cache/danos/bootstrap 2>/dev/null | cut -f1) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          df -h /
+
+      - name: Salvar cache de pacotes
+        if: success() && github.event_name != 'pull_request' && steps.cache-debs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/danos/apt
+            .cache/danos/packages
+          key: danos-debs-v1-${{ hashFiles('iso/config/package-lists/**', 'iso/auto/config', 'scripts/build-iso.sh') }}
+
+      - name: Salvar cache do bootstrap
+        if: success() && github.event_name != 'pull_request' && steps.cache-bootstrap.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/danos/bootstrap
+          key: danos-bootstrap-v1-${{ hashFiles('iso/auto/config', 'scripts/build-iso.sh') }}
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: danos-iso

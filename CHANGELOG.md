@@ -13,4 +13,5 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Especificação detalhada das 89 issues do backlog (mais 15 novas), com fatos verificados nos arquivos do Ubuntu 24.04 e 26.04, estimativas por tamanho e critérios de aceite.
 - Tracker de progresso (issue fixada) gerado por `scripts/update-tracker.ps1` e workflow `tracker`.
 - Regras de conformidade REUSE em `CONTRIBUTING.md`: cobertura de pastas novas, arquivos de terceiros, pacotes Debian (DEP-5) e `reuse lint` local (RNF08).
+- Pipeline de CI em jobs separados (`lint` com `reuse`, `shellcheck` e `signoff`; `build` com cache de pacotes e bootstrap, resumo e controle de disco). Cache opcional em `scripts/build-iso.sh` via `DANOS_CACHE_DIR` (RNF05).
 - Documentação do projeto: contribuição, conduta, segurança, licenças (MIT e CC BY-SA 4.0), marcas e terceiros.
