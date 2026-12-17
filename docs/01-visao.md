@@ -13,7 +13,7 @@ Concorrentes diretos: Zorin OS e Pop!_OS.
 | Desktop | KDE Plasma 6.6, **somente Wayland** (sem sessão X11). Apps X11 rodam via XWayland. | Ver `03-arquitetura.md` e `decisoes/0003-base-ubuntu-e-plasma.md`. |
 | Estética | Vidro fosco (blur + translucidez) por padrão. Claro e escuro. Efeito desativável. | Identidade visual do produto. |
 | Instalador | Calamares | Mesmo usado pelo Kubuntu; personalizável. |
-| Geração da ISO | `live-build`, rodando em contêiner e no CI | Reprodutível, não depende da máquina do autor. |
+| Geração da ISO | Remasterização da ISO oficial do Kubuntu (O3 do ADR 0002), rodando no CI | Reprodutível, não depende da máquina do autor. `live-build` deixa de ser a ferramenta da base. |
 | Idioma | pt-BR e en-US desde a v0.1 | |
 | Licença | MIT para o código do DanOS. Pacotes mantêm suas licenças. | |
 
