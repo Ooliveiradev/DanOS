@@ -29,7 +29,8 @@ else
 fi
 
 ARGS=(-m 4096 -smp 2 -display none -vga std -no-reboot
-      -serial "file:$SERIAL" -cdrom "$ISO" -boot d "${ACCEL[@]}")
+      -serial "file:$SERIAL" -cdrom "$ISO" -boot d "${ACCEL[@]}"
+      -qmp "unix:$DIR/qmp.sock,server=on,wait=off")
 
 case "$MODE" in
   bios)
@@ -72,6 +73,36 @@ while :; do
   sleep 5
 done
 ELAPSED=$(( $(date +%s) - START ))
+
+# Captura de tela via QMP e estatistica simples (fracao de pixels nao pretos).
+# Serve para saber se ha imagem na tela mesmo quando o log serial esta vazio.
+screen_stats() {
+  python3 - "$DIR/qmp.sock" "$DIR/screen.ppm" <<'PY' || echo "screendump indisponivel"
+import json, socket, sys, time
+sock_path, out = sys.argv[1], sys.argv[2]
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(10)
+s.connect(sock_path)
+f = s.makefile("rw")
+f.readline()
+def cmd(c):
+    f.write(json.dumps(c) + "\n"); f.flush()
+    while True:
+        r = json.loads(f.readline())
+        if "return" in r or "error" in r:
+            return r
+cmd({"execute": "qmp_capabilities"})
+print("screendump:", cmd({"execute": "screendump", "arguments": {"filename": out}}))
+time.sleep(1)
+data = open(out, "rb").read()
+parts = data.split(b"\n", 3)
+w, h = map(int, parts[1].split())
+px = parts[3]
+nz = sum(1 for i in range(0, len(px), 3) if px[i] or px[i + 1] or px[i + 2])
+print(f"tela {w}x{h}, pixels nao pretos: {100.0 * nz / (len(px) // 3):.1f}%")
+PY
+}
+if kill -0 "$QPID" 2>/dev/null; then screen_stats; fi
 kill "$QPID" 2>/dev/null || true
 wait "$QPID" 2>/dev/null || true
 trap - EXIT

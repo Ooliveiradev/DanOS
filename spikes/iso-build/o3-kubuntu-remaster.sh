@@ -12,11 +12,17 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 summary() { if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$*" >> "$GITHUB_STEP_SUMMARY"; fi; }
 
-# Gera um grub.cfg de teste: timeout curto e console serial na primeira entrada.
+# Gera um grub.cfg de teste: GRUB no console serial (diagnostico), timeout curto e
+# console serial do kernel na primeira entrada.
 make_test_grub_cfg() {
-  sed -e 's/^set timeout=30/set timeout=1/' \
-      -e '0,/quiet splash/s//console=ttyS0,115200n8 console=tty0 systemd.show_status=1 loglevel=6/' \
-      grub.cfg > grub.test.cfg
+  {
+    printf 'serial --unit=0 --speed=115200\n'
+    printf 'terminal_input serial console\n'
+    printf 'terminal_output serial console\n'
+    sed -e 's/^set timeout=30/set timeout=1/' \
+        -e '0,/quiet splash/s//console=ttyS0,115200n8 console=tty0 systemd.show_status=1 loglevel=6/' \
+        grub.cfg
+  } > grub.test.cfg
   log "grub.test.cfg (diferencas)"
   diff grub.cfg grub.test.cfg || true
 }
