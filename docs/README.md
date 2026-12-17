@@ -25,6 +25,7 @@
 |---|---|
 | [09-guia-usuario.md](09-guia-usuario.md) | Instalação, aparência, desenvolvimento, problemas comuns. |
 | [10-glossario.md](10-glossario.md) | Termos usados na documentação. |
+| [hardware.md](hardware.md) | Matriz de hardware testado e guia de relato. |
 
 ## Decisões e issues
 - [ADR 0001: boot e Secure Boot para dual boot](decisoes/0001-dual-boot-boot-e-secure-boot.md)
