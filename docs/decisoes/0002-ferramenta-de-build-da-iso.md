@@ -27,7 +27,7 @@ Runner `ubuntu-24.04` do GitHub Actions: 4 vCPU, 15 GiB de RAM, `/dev/kvm` prese
 ## Evidências
 
 ### O3: remasterização da ISO do Kubuntu (comprovada)
-ISO de origem: `kubuntu-26.04.1-desktop-amd64.iso`, 4,72 GiB, SHA-256 `831e4d4b…3090b8`, conferido contra o `SHA256SUMS` oficial a cada execução. Download de 35 a 39 s no runner.
+ISO de origem: `kubuntu-26.04.1-desktop-amd64.iso`, 4,72 GiB, SHA-256 `831e4d4b…3090b8`, conferido contra o `SHA256SUMS` oficial a cada execução. Download de 16 a 39 s no runner (4 execuções).
 
 Inspeção (run 50126148037): boot híbrido com GRUB 2 em BIOS (El Torito `eltorito.img`) e partição EFI anexada (GPT), `/EFI/boot/bootx64.efi` (shim), `grubx64.efi` e `mmx64.efi` (MokManager). Sistema em `/casper/filesystem.squashfs` (xz, bloco de 128 KiB, 4,08 GiB, 2283 pacotes). `/etc/os-release` diz `NAME="Ubuntu"` e `LOGO=ubuntu-logo`. Já vêm `calamares`, `calamares-settings-kubuntu`, `casper`, `shim-signed`, `grub-efi-amd64-signed`, e também `snapd` (com os snaps do Firefox, `core24` e Mesa embutidos) e o LibreOffice.
 
@@ -36,15 +36,15 @@ Baseline, a ISO original com só o `grub.cfg` de teste (run 50153058105):
 |---|---|---|
 | BIOS | ok | 66 s |
 | UEFI | ok | 65 s |
-| UEFI + Secure Boot (chaves da Microsoft) | ok, kernel em *lockdown* | 65 s |
+| UEFI + Secure Boot (chaves da Microsoft) | ok (o *lockdown* só passou a ser registrado depois, na remasterização) | 65 s |
 
 Remasterização (runs 50155371806 e 50158935024): extrair o `squashfs`, entrar em `chroot`, remover `libreoffice*` e `snapd`, instalar `htop`, `jq` e `fonts-inter`, criar um serviço marcador, recomprimir e montar a ISO.
 | Etapa | Tempo |
 |---|---|
-| `unsquashfs` | 56 a 70 s (rootfs de 8,2 GiB) |
+| `unsquashfs` | 62 a 70 s (rootfs de 8,2 GiB) |
 | personalização no `chroot` (apt) | 49 s |
 | `mksquashfs` (xz, mesmo bloco) | 389 a 420 s |
-| montagem da ISO (`xorriso`) | 76 s |
+| montagem da ISO (`xorriso`) | 33 a 76 s |
 | **job inteiro**, incluindo 3 boots | 13 a 16 min |
 
 | Medida | Antes | Depois |
