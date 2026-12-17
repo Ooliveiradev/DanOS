@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Stub de teste: registra a URL em vez de abrir o navegador.
+printf '%s\n' "$*" >> "${OPEN_LOG:?}"

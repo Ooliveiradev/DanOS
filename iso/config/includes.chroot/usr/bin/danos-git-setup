@@ -1,0 +1,215 @@
+#!/usr/bin/env bash
+# danos-git-setup: assistente de primeira configuracao de Git, SSH e GPG.
+#
+# - grava nome e e-mail em `git config --global`;
+# - gera uma chave SSH Ed25519 COM senha (chave sem senha e recusada e apagada);
+# - opcional: gera chave GPG (com senha) e liga a assinatura de commits;
+# - mostra as chaves publicas e abre as paginas do GitHub e do GitLab.
+# Nao e um gerenciador de senhas e nao envia nada pela rede.
+set -euo pipefail
+umask 077
+
+SSH_DIR="$HOME/.ssh"
+GNUPG_DIR="${GNUPGHOME:-$HOME/.gnupg}"
+KEY_NAME="id_ed25519"
+NAME="" EMAIL="" GPG_MODE="ask" OPEN_LINKS=true
+
+URL_GITHUB_SSH="https://github.com/settings/ssh/new"
+URL_GITLAB_SSH="https://gitlab.com/-/user_settings/ssh_keys"
+URL_GITHUB_GPG="https://github.com/settings/gpg/new"
+URL_GITLAB_GPG="https://gitlab.com/-/user_settings/gpg_keys"
+
+usage() {
+  cat <<EOF
+Uso: danos-git-setup [opcoes]
+
+Configura Git, chave SSH (Ed25519, sempre com senha) e, se quiser, GPG.
+
+  --name NOME      Nome para os commits (senao, pergunta)
+  --email EMAIL    E-mail para os commits (senao, pergunta)
+  --gpg            Cria/usa uma chave GPG e assina os commits
+  --no-gpg         Nao configura GPG (senao, pergunta)
+  --key NOME       Nome do arquivo da chave em ~/.ssh (padrao: id_ed25519)
+  --no-open        Nao abre o navegador
+  -h, --help       Mostra esta ajuda
+EOF
+}
+
+msg()  { printf '%s\n' "$*" >&2; }
+die()  { msg "danos-git-setup: $*"; exit 1; }
+
+need() { command -v "$1" >/dev/null 2>&1 || die "o comando '$1' nao foi encontrado. Instale o pacote correspondente e tente de novo."; }
+
+# ask VAR "pergunta" [padrao]
+ask() {
+  local var=$1 prompt=$2 def=${3:-} ans=""
+  if [ -n "$def" ]; then prompt="$prompt [$def]"; fi
+  printf '%s: ' "$prompt" >&2
+  read -r ans || true
+  printf -v "$var" '%s' "${ans:-$def}"
+}
+
+ask_yes_no() { # $1 pergunta; padrao: nao
+  local ans=""
+  printf '%s [s/N]: ' "$1" >&2
+  read -r ans || true
+  case "$ans" in s|S|sim|Sim|SIM|y|Y) return 0 ;; *) return 1 ;; esac
+}
+
+open_url() {
+  msg "  $1"
+  if [ "$OPEN_LINKS" = true ] && command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$1" >/dev/null 2>&1 || true
+  fi
+}
+
+valid_email() { [[ $1 =~ ^[^[:space:]@\<\>]+@[^[:space:]@\<\>]+\.[^[:space:]@\<\>]+$ ]]; }
+
+# ---------------------------------------------------------------- Git
+setup_git() {
+  local cur_name cur_email
+  cur_name=$(git config --global user.name 2>/dev/null || true)
+  cur_email=$(git config --global user.email 2>/dev/null || true)
+  [ -n "$NAME" ]  || ask NAME  "Seu nome (aparece nos commits)" "$cur_name"
+  [ -n "$EMAIL" ] || ask EMAIL "Seu e-mail (o mesmo da conta no GitHub/GitLab)" "$cur_email"
+  [ -n "$NAME" ] || die "o nome nao pode ficar vazio."
+  valid_email "$EMAIL" || die "e-mail invalido: '$EMAIL'."
+  git config --global user.name "$NAME"
+  git config --global user.email "$EMAIL"
+  msg "Git configurado: $NAME <$EMAIL>"
+}
+
+# ---------------------------------------------------------------- SSH
+ssh_key_unprotected() { # $1 arquivo; sucesso se a chave abre com senha vazia
+  ssh-keygen -y -P '' -f "$1" >/dev/null 2>&1
+}
+
+setup_ssh() {
+  local key="$SSH_DIR/$KEY_NAME" attempt
+  mkdir -p "$SSH_DIR"
+  chmod 700 "$SSH_DIR"
+
+  if [ -e "$key" ]; then
+    msg "Ja existe a chave $key. Ela nao sera trocada."
+    if ssh_key_unprotected "$key"; then
+      msg "ATENCAO: esta chave NAO tem senha. Proteja-a com: ssh-keygen -p -f $key"
+    fi
+  else
+    msg ""
+    msg "Vou criar sua chave SSH (Ed25519). Escolha uma senha: ela protege a chave se alguem copiar o arquivo."
+    msg "Voce so digita a senha uma vez por sessao; o KWallet pode lembrar dela."
+    need ssh-keygen
+    for attempt in 1 2 3; do
+      if ssh-keygen -q -t ed25519 -a 64 -C "$EMAIL" -f "$key"; then
+        if ssh_key_unprotected "$key"; then
+          rm -f "$key" "$key.pub"
+          msg "A chave sem senha foi recusada e apagada. Tentativa $attempt de 3: digite uma senha."
+          continue
+        fi
+        break
+      fi
+      rm -f "$key" "$key.pub"
+      die "nao foi possivel gerar a chave SSH."
+    done
+    [ -e "$key" ] || die "a chave precisa ter senha. Rode o assistente de novo."
+  fi
+  chmod 600 "$key"
+  [ ! -e "$key.pub" ] || chmod 644 "$key.pub"
+
+  msg ""
+  msg "Sua chave publica (pode compartilhar):"
+  cat "$key.pub"
+  msg ""
+  msg "Adicione-a nestas paginas (Titulo: o nome deste computador):"
+  open_url "$URL_GITHUB_SSH"
+  open_url "$URL_GITLAB_SSH"
+}
+
+# ---------------------------------------------------------------- GPG
+gpg_fingerprint() { # $1 e-mail; imprime a impressao digital da primeira chave secreta
+  gpg --list-secret-keys --with-colons --fingerprint "<$1>" 2>/dev/null \
+    | awk -F: '$1=="fpr" {print $10; exit}'
+}
+
+gpg_key_unprotected() { # $1 fingerprint; sucesso se assina sem senha
+  gpgconf --kill gpg-agent >/dev/null 2>&1 || true
+  printf 'teste' | gpg --batch --pinentry-mode error --local-user "$1" --clearsign >/dev/null 2>&1
+}
+
+ensure_gpg_agent_conf() {
+  local conf="$GNUPG_DIR/gpg-agent.conf" pin
+  mkdir -p "$GNUPG_DIR"
+  chmod 700 "$GNUPG_DIR"
+  if [ -f "$conf" ] && grep -q '^pinentry-program' "$conf"; then return 0; fi
+  pin=$(command -v pinentry-qt || true)
+  if [ -z "$pin" ]; then
+    msg "Aviso: pinentry-qt nao encontrado; o GPG usara o pinentry padrao do sistema."
+    return 0
+  fi
+  printf 'pinentry-program %s\n' "$pin" >> "$conf"
+  chmod 600 "$conf"
+  gpgconf --kill gpg-agent >/dev/null 2>&1 || true
+}
+
+setup_gpg() {
+  local fpr
+  need gpg
+  ensure_gpg_agent_conf
+  fpr=$(gpg_fingerprint "$EMAIL" || true)
+  if [ -n "$fpr" ]; then
+    msg "Ja existe uma chave GPG para $EMAIL ($fpr). Ela sera usada."
+    if gpg_key_unprotected "$fpr"; then
+      msg "ATENCAO: esta chave GPG NAO tem senha. Proteja-a com: gpg --edit-key $fpr passwd"
+    fi
+  else
+    msg ""
+    msg "Vou criar sua chave GPG de assinatura (Ed25519, valida por 2 anos). Uma janela pedira a senha."
+    gpg --quick-generate-key "$NAME <$EMAIL>" ed25519 sign 2y || die "nao foi possivel gerar a chave GPG."
+    fpr=$(gpg_fingerprint "$EMAIL" || true)
+    [ -n "$fpr" ] || die "a chave GPG foi criada, mas nao foi encontrada."
+    if gpg_key_unprotected "$fpr"; then
+      gpg --batch --yes --delete-secret-and-public-key "$fpr" >/dev/null 2>&1 || true
+      die "a chave GPG sem senha foi recusada e apagada. Rode o assistente de novo e escolha uma senha."
+    fi
+  fi
+  git config --global user.signingkey "$fpr"
+  git config --global commit.gpgsign true
+  msg ""
+  msg "Commits agora sao assinados com a chave $fpr."
+  msg "Sua chave GPG publica (pode compartilhar):"
+  gpg --armor --export "$fpr"
+  msg ""
+  msg "Adicione-a nestas paginas:"
+  open_url "$URL_GITHUB_GPG"
+  open_url "$URL_GITLAB_GPG"
+}
+
+# ---------------------------------------------------------------- principal
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --name)    [ $# -ge 2 ] || { usage >&2; exit 2; }; NAME=$2; shift ;;
+    --email)   [ $# -ge 2 ] || { usage >&2; exit 2; }; EMAIL=$2; shift ;;
+    --key)     [ $# -ge 2 ] || { usage >&2; exit 2; }; KEY_NAME=$2; shift ;;
+    --gpg)     GPG_MODE=yes ;;
+    --no-gpg)  GPG_MODE=no ;;
+    --no-open) OPEN_LINKS=false ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+case "$KEY_NAME" in
+  ""|*/*|.*) die "nome de chave invalido: '$KEY_NAME'." ;;
+esac
+
+need git
+setup_git
+setup_ssh
+if [ "$GPG_MODE" = ask ]; then
+  if ask_yes_no "Assinar seus commits com GPG?"; then GPG_MODE=yes; else GPG_MODE=no; fi
+fi
+[ "$GPG_MODE" != yes ] || setup_gpg
+
+msg ""
+msg "Pronto. Para clonar por HTTPS sem digitar senha, veja o guia do usuario (secao Git, SSH e GPG: gh auth setup-git)."

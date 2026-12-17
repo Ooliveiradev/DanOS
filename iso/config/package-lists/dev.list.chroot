@@ -18,3 +18,7 @@ podman
 distrobox
 flatpak
 openssh-client
+gnupg
+gpg-agent
+pinentry-qt
+ksshaskpass

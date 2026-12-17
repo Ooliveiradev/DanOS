@@ -1,0 +1,5 @@
+#!/bin/sh
+# Pinentry grafico (Qt) como padrao do GPG e agente SSH de usuario habilitado.
+set -e
+update-alternatives --set pinentry /usr/bin/pinentry-qt
+systemctl --global enable danos-ssh-agent.service
