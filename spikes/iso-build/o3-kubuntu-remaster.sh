@@ -176,7 +176,7 @@ cmd_remaster() {
   sudo unsquashfs -no-progress -d rootfs fs.squashfs > /dev/null
   t1=$(date +%s)
   echo "unsquashfs: $((t1 - t0)) s"
-  du -sh rootfs | tail -n 1
+  sudo du -sh rootfs | tail -n 1
 
   log "Personalizando no chroot"
   trap 'umount_chroot "$WORK/rootfs"' EXIT
