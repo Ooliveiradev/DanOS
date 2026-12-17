@@ -23,6 +23,8 @@ if [ -n "${DANOS_CACHE_DIR:-}" ]; then
   echo ">> Cache em $DANOS_CACHE_DIR"
 fi
 
+# $HOST_UID e $HOST_GID expandem dentro do contêiner, de propósito.
+# shellcheck disable=SC2016
 "$ENGINE" run --rm --privileged \
   -e "HOST_UID=$(id -u)" -e "HOST_GID=$(id -g)" \
   -v "$ROOT/iso:/src:ro" -v "$ROOT/.build:/out" \
