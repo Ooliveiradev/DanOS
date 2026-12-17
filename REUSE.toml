@@ -7,13 +7,14 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 DanOS contributors"
 SPDX-License-Identifier = "MIT"
 
-# Arquivos de terceiros com outra licenca: ver "Conformidade REUSE" no
-# CONTRIBUTING.md (anotacao propria com precedence = "override", texto em
-# LICENSES/ e registro em THIRD-PARTY.md).
-
 # Arte propria (papeis de parede, icones, logo).
 [[annotations]]
 path = "artwork/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 DanOS contributors"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# Arquivos de terceiros com outra licenca: ver "Conformidade REUSE" no
+# CONTRIBUTING.md. Adicione a anotacao propria (precedence = "override") AQUI,
+# depois dos blocos acima: com varios blocos casando, so o ultimo vale.
+# Tambem inclua o texto em LICENSES/ e o registro em THIRD-PARTY.md.

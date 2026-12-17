@@ -71,7 +71,7 @@ O repositório segue a especificação [REUSE](https://reuse.software/). O job `
 
 **Arquivo de terceiros com outra licença** (por exemplo, derivado do Breeze, LGPL/GPL):
 1. Baixe o texto da licença para `LICENSES/` com `reuse download <identificador SPDX>`, ou copie-o de https://spdx.org/licenses/.
-2. Declare a licença **específica** no `REUSE.toml`, com `precedence = "override"` e o caminho exato do arquivo ou pasta copiada:
+2. Declare a licença **específica** no `REUSE.toml`, com `precedence = "override"` e o caminho exato do arquivo ou pasta copiada. Coloque a anotação **no fim** do `REUSE.toml`: quando vários blocos casam com o mesmo arquivo, só o último vale, e `**` e `artwork/**` também casam com a pasta nova:
    ```toml
    [[annotations]]
    path = "artwork/icones/breeze-derivado/**"
