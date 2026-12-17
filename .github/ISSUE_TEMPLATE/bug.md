@@ -1,7 +1,7 @@
 ---
 name: Bug
 about: Algo não funciona como deveria
-labels: bug
+labels: "type: bug"
 ---
 
 **O que aconteceu**

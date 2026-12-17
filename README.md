@@ -1,23 +1,61 @@
 # DanOS
-Distribuição Linux de desktop baseada em Ubuntu LTS, com KDE Plasma, visual de vidro fosco (claro, escuro ou sem efeito) e foco em quem desenvolve.
 
-**Status:** especificação e esqueleto da ISO. Ainda não foi compilada.
+[![lint](https://github.com/Ooliveiradev/DanOS/actions/workflows/lint.yml/badge.svg)](https://github.com/Ooliveiradev/DanOS/actions/workflows/lint.yml)
+[![build-iso](https://github.com/Ooliveiradev/DanOS/actions/workflows/build.yml/badge.svg)](https://github.com/Ooliveiradev/DanOS/actions/workflows/build.yml)
+[![License: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
+[![Art: CC BY-SA 4.0](https://img.shields.io/badge/art-CC%20BY--SA%204.0-lightgrey.svg)](LICENSES/CC-BY-SA-4.0.txt)
+
+Distribuição Linux de desktop baseada em **Ubuntu LTS**, com **KDE Plasma**, visual de **vidro fosco** e foco em quem desenvolve software. Leve, bonita e compatível com o hardware que você já tem.
+
+> **Status: pré-alfa.** Existem a especificação e o esqueleto da ISO. Nenhuma ISO foi gerada ainda, então não há o que baixar. Acompanhe o progresso em [Issues](https://github.com/Ooliveiradev/DanOS/issues) e nos [milestones](https://github.com/Ooliveiradev/DanOS/milestones).
+
+## Objetivos
+- **Leve:** menos de 700 MiB de RAM em repouso após o login.
+- **Bonito:** vidro fosco por padrão, com tema claro, escuro e opção de desligar o efeito.
+- **Pronto para desenvolver:** git, compiladores, Podman, Distrobox e Flatpak desde a instalação.
+- **Compatível:** base Ubuntu, com drivers NVIDIA, AMD e Intel e repositórios amplos.
+- **Sem Snap e sem telemetria.**
+
+## Aparência
+```sh
+danos-appearance dark | light     # tema escuro ou claro
+danos-appearance blur on | off    # liga ou desliga o vidro fosco
+```
+Um app gráfico de Aparência está planejado para a v0.2.
 
 ## Gerar a ISO
-Requer Linux com Docker ou Podman, ou use o workflow `build-iso` no GitHub Actions.
+Requer Linux com Docker ou Podman, ou o workflow `build-iso` no GitHub Actions.
 
 ```sh
 ./scripts/build-iso.sh   # saída em .build/*.iso
 ```
 
-## Aparência
-```sh
-danos-appearance dark | light
-danos-appearance blur on | off
-```
+## Roadmap
+| Versão | Foco |
+|---|---|
+| v0.1 | ISO live com Plasma, instalador, tema claro/escuro com vidro fosco, ferramentas de dev. |
+| v0.2 | App de Aparência, arte própria, Secure Boot, LUKS, drivers NVIDIA automáticos, `danos-dev`. |
+| v0.3 | Snapshots Btrfs, metas de desempenho, ARM64 experimental. |
+| v1.0 | Release estável com documentação e releases assinadas. |
+| Futuro | Dual boot opcional com Windows ([issue](docs/issues/0001-dual-boot-windows.md)). |
+
+Detalhes em [docs/04-roadmap.md](docs/04-roadmap.md).
+
+## Estrutura
+| Pasta | Conteúdo |
+|---|---|
+| `iso/` | Configuração do `live-build` (pacotes, arquivos, hooks). |
+| `scripts/` | Automação de build. |
+| `artwork/` | Arte própria (CC BY-SA 4.0). |
+| `docs/` | Especificações e guias. |
 
 ## Documentação
-Índice completo em [docs/README.md](docs/README.md). Para contribuir, veja [CONTRIBUTING.md](CONTRIBUTING.md).
+Índice completo em [docs/README.md](docs/README.md).
+
+## Contribuindo
+Leia [CONTRIBUTING.md](CONTRIBUTING.md) e o [Código de Conduta](CODE_OF_CONDUCT.md). Procure issues com o rótulo `good first issue`. Falhas de segurança: veja [SECURITY.md](SECURITY.md).
 
 ## Licença
-Código sob MIT (`LICENSE`). Arte sob CC BY-SA 4.0 (`artwork/`). Pacotes de terceiros mantêm suas licenças (`THIRD-PARTY.md`). Marcas em `TRADEMARKS.md`.
+Código sob MIT ([LICENSE](LICENSE)). Arte sob CC BY-SA 4.0 (`artwork/`). Pacotes de terceiros mantêm suas licenças ([THIRD-PARTY.md](THIRD-PARTY.md)). Marcas em [TRADEMARKS.md](TRADEMARKS.md).
+
+DanOS é baseado em Ubuntu, mas não é afiliado à Canonical.
