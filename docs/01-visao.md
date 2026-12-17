@@ -8,9 +8,9 @@ Concorrentes diretos: Zorin OS e Pop!_OS.
 ## Decisões
 | Tema | Decisão | Motivo |
 |---|---|---|
-| Base | Ubuntu LTS | Repositórios grandes, drivers proprietários empacotados, compatibilidade com .deb e PPAs de terceiros. |
+| Base | Kubuntu 26.04 LTS (base Ubuntu 26.04 LTS), remasterizada a partir da ISO oficial | Repositórios grandes, drivers proprietários empacotados, compatibilidade com .deb e PPAs de terceiros. Escolha da ferramenta em `decisoes/0002-ferramenta-de-build-da-iso.md` e da versão em `decisoes/0003-base-ubuntu-e-plasma.md`. |
 | Arquitetura | x86_64 (principal). ARM64 depois. | É onde está o público de desktop e de jogos. |
-| Desktop | KDE Plasma 6 (Wayland por padrão, sessão X11 disponível) | Ver `03-arquitetura.md`. |
+| Desktop | KDE Plasma 6.6, **somente Wayland** (sem sessão X11). Apps X11 rodam via XWayland. | Ver `03-arquitetura.md` e `decisoes/0003-base-ubuntu-e-plasma.md`. |
 | Estética | Vidro fosco (blur + translucidez) por padrão. Claro e escuro. Efeito desativável. | Identidade visual do produto. |
 | Instalador | Calamares | Mesmo usado pelo Kubuntu; personalizável. |
 | Geração da ISO | `live-build`, rodando em contêiner e no CI | Reprodutível, não depende da máquina do autor. |

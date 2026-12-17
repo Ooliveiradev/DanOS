@@ -1,7 +1,9 @@
 # ADR 0003: Base do Ubuntu e versão do Plasma
 
-- **Status:** proposto (aguardando decisão do coordenador)
+- **Status:** aceito
 - **Data da proposta:** 2026-12-17
+- **Data da decisão:** 2026-12-17
+- **Decisão:** **B1, Kubuntu 26.04.1 LTS com Plasma 6.6.6**, como base da v0.1 e da v0.2. A sessão é **somente Wayland**, sem X11. Decidido pelo coordenador do projeto, com autorização do mantenedor.
 - **Issue:** #12. Depende da decisão do ADR 0002 (PR #123: **O3**, remasterizar a ISO oficial do Kubuntu).
 
 ## Contexto
@@ -57,8 +59,8 @@ Os *flavours* do Ubuntu têm **3 anos** de suporte. O calendário do Node.js vem
 - **#30 e #31 (Plasma Style vidro e sólido) e #32 (Look and Feel):** a especificação foi escrita e verificada contra a documentação do Plasma 6 (`metadata.json` com `X-Plasma-API`, pasta `translucent/`, `plasmarc`, efeito de blur do KWin 6). Não verifiquei o quanto do formato vale igual no 5.27. Escolher o 24.04 obriga a refazer o teste de decisão da #30 no Plasma 5, e a refazê-lo de novo na migração para o 6. `libplasma-dev` (para quem desenvolve widgets e efeitos) só existe no 26.04.
 - **#35 (`danos-appearance`, já mesclado):** usa `kwriteconfig6` e cai para `kwriteconfig5` se faltar. Funciona nas duas bases, mas só foi pensado e testado para o Plasma 6.
 - **#29 (esquemas de cores):** o formato `.colors` é o mesmo nas duas.
-- **#2 (épico desktop):** no 26.04 a sessão é só Wayland. Promessas de "sessão X11 disponível" precisam ser revistas (abaixo).
-- **Guia `docs/git-ssh-gpg.md`:** o roteiro de teste pede verificar "em Wayland **e** em X11". No 26.04 o X11 vira caso opcional e sem suporte.
+- **#2 (épico desktop):** no 26.04 a sessão é só Wayland. As promessas de "sessão X11 disponível" foram revistas neste PR.
+- **Guia `docs/git-ssh-gpg.md`:** o roteiro de teste pede verificar "em Wayland **e** em X11". Como o DanOS é somente Wayland, o passo em X11 sai do roteiro (consequência abaixo).
 
 ## Alternativas
 | ID | Alternativa | Observação |
@@ -89,15 +91,19 @@ Motivos, em ordem de peso:
 
 Contrapartidas a assumir:
 - **Node.js do arquivo** chega ao fim de vida antes da base (abril de 2027). Versões de Node para desenvolvimento devem vir do `danos-dev` (#56), não do `apt`.
-- **Sem sessão X11 por padrão.** Proposta: assumir Wayland como único caminho suportado e oferecer `plasma-session-x11` só como opção documentada e sem suporte, como faz o Kubuntu.
+- **Sem sessão X11.** Decidido: o DanOS é **somente Wayland**. O pacote `plasma-session-x11` não é instalado nem oferecido. Aplicativos X11 continuam rodando via XWayland.
 - **`sudo-rs` e `rust-coreutils`** são padrão no 26.04. Os scripts do DanOS devem usar só opções POSIX e GNU comuns e ser testados na base. Qualquer incompatibilidade encontrada vira issue.
 
-## Consequências se a B1 for aceita
-- Atualizar `docs/01-visao.md` e `docs/10-glossario.md`, que hoje prometem "sessão X11 disponível", para "Wayland; X11 opcional e sem suporte".
-- Remover o aviso do Plasma 5.27 em `docs/03-arquitetura.md` (seção "Pontos de atenção").
-- Testes e guias que citam X11 (`docs/git-ssh-gpg.md`) passam a tratar o X11 como opcional.
-- Trocar `ubuntu:24.04` por `ubuntu:26.04` no exemplo do Distrobox em `docs/09-guia-usuario.md`.
-- A política de suporte em `docs/08-releases.md` passa a citar o ciclo de 3 anos do *flavour* (até abril de 2029) e prever a migração para a próxima LTS do Kubuntu (28.04) dentro desse prazo.
+## Consequências da decisão (B1 aceita)
+- **Feito neste PR:** `docs/01-visao.md` e `docs/10-glossario.md` passam a dizer que a sessão é somente Wayland, sem X11, com apps X11 via XWayland. `docs/01-visao.md` também registra a base Kubuntu 26.04 LTS.
+- **`sudo-rs` e `rust-coreutils`:** são padrão no 26.04. Os scripts do DanOS usam só opções POSIX e GNU comuns e precisam ser testados na base. Qualquer incompatibilidade com `sudo` ou com os utilitários base vira issue, com o comando exato que falhou.
+- **Node.js via `danos-dev` (#56):** o Node 22 do arquivo chega ao fim de vida em 30/04/2027, antes da base. O guia do usuário e o `danos-dev` devem instalar o Node de desenvolvimento pelo `danos-dev`, e não pelo `apt`.
+- **A fazer em PRs seguintes:**
+  - Remover o aviso do Plasma 5.27 em `docs/03-arquitetura.md` (seção "Pontos de atenção").
+  - O roteiro de teste de `docs/git-ssh-gpg.md` deixa de pedir verificação em X11.
+  - Trocar `ubuntu:24.04` por `ubuntu:26.04` no exemplo do Distrobox em `docs/09-guia-usuario.md`.
+  - A política de suporte em `docs/08-releases.md` passa a citar o ciclo de 3 anos do *flavour* (até abril de 2029) e prever a migração para a próxima LTS do Kubuntu (28.04) dentro desse prazo.
+  - Revisar as menções a X11 que restam nas especificações de issues: C7 (`danos-appearance` "em Wayland e X11"), C13 (SDDM "Plasma X11 listado"), G5 (HiDPI, onde XWayland continua válido) e os épicos de tema e hardware.
 - `docs/02-requisitos.md`: nenhum requisito muda.
 
 ## Pontos em aberto
