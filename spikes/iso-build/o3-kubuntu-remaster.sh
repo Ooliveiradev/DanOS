@@ -20,7 +20,7 @@ make_test_grub_cfg() {
     printf 'terminal_input serial console\n'
     printf 'terminal_output serial console\n'
     sed -e 's/^set timeout=30/set timeout=1/' \
-        -e '0,/quiet splash/s//console=ttyS0,115200n8 console=tty0 systemd.show_status=1 loglevel=6/' \
+        -e '0,/quiet splash/s//console=tty0 console=ttyS0,115200n8 systemd.show_status=1 loglevel=6/' \
         grub.cfg
   } > grub.test.cfg
   log "grub.test.cfg (diferencas)"

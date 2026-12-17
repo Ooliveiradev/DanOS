@@ -61,7 +61,8 @@ QPID=$!
 trap 'kill "$QPID" 2>/dev/null || true' EXIT
 
 OK_RE='Reached target.*(Graphical Interface|graphical)'
-BAD_RE='Kernel panic|emergency mode|Failed to start Switch Root|BusyBox v|can.t find|unable to mount|Dependency failed for Local File Systems'
+# Somente falhas do sistema (kernel, initramfs, systemd). Mensagens do firmware nao contam.
+BAD_RE='Kernel panic|You are in emergency mode|Failed to start .*Switch Root|\(initramfs\) |Dependency failed for Local File Systems'
 START=$(date +%s)
 RESULT=timeout
 while :; do
