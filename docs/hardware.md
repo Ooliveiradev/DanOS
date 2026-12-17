@@ -9,6 +9,11 @@ Compatibilidade de hardware só existe quando alguém testou e anotou. Este docu
 4. O mantenedor confere o relato e acrescenta a linha à tabela.
 
 ## Coleta de dados
+O `inxi` não vem instalado na ISO. Instale antes (precisa de rede):
+```sh
+sudo apt install inxi
+```
+Depois colete:
 ```sh
 inxi -Fxxz
 ```
