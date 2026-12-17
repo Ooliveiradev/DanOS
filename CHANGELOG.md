@@ -5,6 +5,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 ## [Não lançado]
 
 ### Adicionado
+- Esquemas de cores `DanOSDark` e `DanOSLight` para o Plasma 6 (#29, RF10, RF11): `design/tokens.json` como fonte única dos tokens visuais, gerador `tools/gen-colorscheme.py` (Python 3, sem dependências, saída determinística, `--check` para o CI) e os dois `.colors` instalados em `/usr/share/color-schemes/`. Testes `pytest` em `tests/colorscheme/` (mapeamento, idempotência, validação e contraste AA) e job `colorscheme` no workflow `tests`. `docs/05-design-visual.md` passa a remeter ao JSON.
 - ADR 0002 (aceito, O3: remasterizar a ISO oficial do Kubuntu): comparação das ferramentas de build da ISO (O1 `livecd-rootfs`, O2 `live-build` do Debian, O3 remasterização da ISO do Kubuntu, O4 `mmdebstrap`) com notas por critério, evidências de CI e recomendação. Bancada do spike em `spikes/iso-build/` com testes de boot em BIOS, UEFI e UEFI com Secure Boot (#108, RF01, RF02, RNF02, RNF05).
 - ADR 0003 (aceito, B1: Kubuntu 26.04.1 com Plasma 6.6.6, somente Wayland): comparação entre o Kubuntu 24.04 (Plasma 5.27) e o 26.04 (Plasma 6.6) como base da remasterização, com dados das ISOs e do arquivo do Ubuntu, prazos de suporte e impacto no tema. `docs/01-visao.md` e `docs/10-glossario.md` atualizados: sessão somente Wayland, sem X11 (#12).
 - Docs: removidas as menções a sessão X11 em `docs/03-arquitetura.md`, `docs/git-ssh-gpg.md` e nas especificações C7, C13, G5 e épicos (ADR 0003, #12).

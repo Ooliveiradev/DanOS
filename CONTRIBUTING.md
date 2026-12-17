@@ -26,6 +26,13 @@ shellcheck tests/appearance/stubs/* tests/appearance/helpers.bash
 ```
 Use `-r` para entrar nas subpastas. Teste que falha por defeito conhecido do script vira `skip` com o motivo e a issue que o corrige.
 
+Os testes em Python (gerador de esquemas de cores) usam `pytest`:
+```sh
+sudo apt install python3-pytest   # Ubuntu 24.04 e 26.04
+python3 -m pytest tests/colorscheme
+python3 tools/gen-colorscheme.py --check   # esquemas instalados em dia com design/tokens.json
+```
+
 ## Estrutura
 | Pasta | Conteúdo |
 |---|---|
@@ -37,6 +44,8 @@ Use `-r` para entrar nas subpastas. Teste que falha por defeito conhecido do scr
 | `docs/` | Especificações e guias. |
 | `tests/` | Testes automatizados (`bats`), com comandos do KDE simulados. |
 | `scripts/` | Automação de build. |
+| `design/` | Tokens visuais (`tokens.json`), fonte única das cores e medidas. |
+| `tools/` | Geradores a partir dos tokens (`gen-colorscheme.py`). |
 
 ## Fluxo
 1. Faça um fork e crie uma branch: `feat/nome`, `fix/nome` ou `docs/nome`.
@@ -59,7 +68,7 @@ O CI é pequeno de propósito, e cada execução precisa ter motivo.
 | Workflow | Quando roda | Para quê |
 |---|---|---|
 | `lint` | todo PR e push em `main` | jobs `reuse`, `shellcheck`, `workflows` (cadeia de suprimentos do CI) e `signoff` (DCO, só em PR) |
-| `tests` | todo PR e push em `main` | testes `bats` (`tests/`) |
+| `tests` | todo PR e push em `main` | jobs `tests` (`bats`, `tests/`) e `colorscheme` (`pytest` e `gen-colorscheme.py --check`) |
 | `tracker` | issue aberta, fechada, reaberta, apagada ou transferida, e uma vez por dia | atualiza a issue fixada "Tracker de progresso" |
 | `build-iso` | **somente manual**, até a primeira ISO compilar | job `build`: gera a ISO com cache, resumo e artefato de 14 dias. Depois: PRs que toquem `iso/`, `scripts/` ou workflows, e nightly |
 

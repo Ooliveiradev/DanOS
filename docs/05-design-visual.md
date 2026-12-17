@@ -10,6 +10,10 @@ Valores iniciais. Devem ser validados em tela real e ajustados antes da v0.1. Qu
 
 ## Tokens
 
+A fonte única de verdade é `design/tokens.json`. As tabelas abaixo explicam os valores, mas os artefatos (esquemas de cores, SVG, Konsole, GRUB) leem o JSON. Ao mudar um valor, altere o JSON e rode `tools/gen-colorscheme.py`; o CI reprova se os esquemas gerados divergirem.
+
+Tokens que só existem no JSON: `on-accent` (texto sobre o destaque: `#14161C` no escuro, `#FFFFFF` no claro), `link` e `link-visited` (links nos esquemas do KDE) e as versões claras das cores de destaque alternativas (provisórias, até a validação do contraste em #43).
+
 ### Cores
 | Token | Escuro | Claro |
 |---|---|---|
@@ -63,6 +67,14 @@ Dois padrões (claro e escuro), gradiente suave com formas em desfoque. Resoluç
 - Hardware sem aceleração 3D: inicia com o vidro desligado (RF14).
 - Animações: duração padrão de 150 ms a 250 ms. Respeita a opção "reduzir animações" do sistema.
 
+## Verificação manual dos esquemas de cores (roteiro para o dono)
+
+Exige uma sessão Plasma 6 real. Em uma VM ou máquina com a ISO:
+1. `plasma-apply-colorscheme --list-schemes` lista `DanOSDark` e `DanOSLight`.
+2. `plasma-apply-colorscheme DanOSDark` e depois `DanOSLight` terminam sem erro (código 0).
+3. Em cada modo, abra Dolphin, Kate, Configurações do Sistema e Konsole. Confira texto legível, item selecionado com texto escuro (escuro) ou branco (claro) sobre o destaque, links visíveis e bordas de foco.
+4. Troque entre os modos com os apps abertos: as cores mudam sem reiniciá-los.
+
 ## Acessibilidade
 - Contraste AA em todos os pares de `text-*` com suas superfícies, medido com o efeito ligado sobre o pior caso de fundo (papel de parede claro no tema escuro e vice-versa).
 - Escala de fonte e de interface ajustáveis.
@@ -71,7 +83,7 @@ Dois padrões (claro e escuro), gradiente suave com formas em desfoque. Resoluç
 ## Entregáveis do tema (`danos-theme`)
 | Item | Formato |
 |---|---|
-| Esquemas de cores `DanOSDark`, `DanOSLight` | `.colors` do KDE |
+| Esquemas de cores `DanOSDark`, `DanOSLight` | `.colors` do KDE, gerados de `design/tokens.json` por `tools/gen-colorscheme.py` |
 | Tema do Plasma `danos-glass` e `danos-solid` | SVG + `metadata.json` |
 | Look and Feel `org.danos.dark` e `org.danos.light` | Pacote Look and Feel |
 | Perfil do Konsole | `.profile` |
