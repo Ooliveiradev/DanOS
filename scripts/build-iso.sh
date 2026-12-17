@@ -89,6 +89,20 @@ chroot_customize() {
   kernels_antes="$(dpkg-query -W -f='${Package} ${Version}\n' 'linux-image-*' 2> /dev/null | sort || true)"
   echo "pacotes antes: $(dpkg-query -W | wc -l)"
 
+  # A ISO traz o proprio disco como fonte do apt (file:/cdrom), que nao existe no build.
+  # Tira essas entradas do caminho (copia em .danos-bak) e restaura no fim.
+  for f in /etc/apt/sources.list /etc/apt/sources.list.d/*; do
+    [ -f "$f" ] || continue
+    grep -q 'cdrom' "$f" || continue
+    echo "fonte do apt com cdrom: $f"
+    cp -a "$f" "$f.danos-bak"
+    case "$f" in
+      *.sources) awk -v RS= -v ORS="\n\n" '!/cdrom/' "$f.danos-bak" > "$f" ;;
+      *) grep -v 'cdrom' "$f.danos-bak" > "$f" || true ;;
+    esac
+  done
+  echo "fontes do apt usadas:"
+  grep -rhE '^(deb |URIs:|Suites:)' /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list 2> /dev/null || true
   apt-get update -qq
 
   # Remocao: so o que esta instalado (nomes ou padroes de purge.list).
@@ -138,6 +152,9 @@ chroot_customize() {
     return 1
   fi
 
+  for f in /etc/apt/sources.list.danos-bak /etc/apt/sources.list.d/*.danos-bak; do
+    if [ -f "$f" ]; then mv -f "$f" "${f%.danos-bak}"; fi
+  done
   apt-get clean
   rm -rf /var/lib/apt/lists/*
   echo "pacotes depois: $(dpkg-query -W | wc -l)"
