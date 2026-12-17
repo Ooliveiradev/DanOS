@@ -31,6 +31,6 @@ jobs:
           persist-credentials: false
       - name: ShellCheck
         run: |
-          shellcheck scripts/*.sh iso/auto/config \
+          shellcheck scripts/*.sh iso/auto/config spikes/iso-build/*.sh \
             iso/config/includes.chroot/usr/bin/danos-appearance \
             iso/config/hooks/normal/*.hook.chroot
