@@ -23,7 +23,7 @@ Os testes usam [bats](https://bats-core.readthedocs.io/) e rodam sem KDE, com st
 sudo apt install bats       # Ubuntu 24.04 e 26.04
 bats -r tests/               # roda toda a suite
 shellcheck tests/appearance/stubs/* tests/appearance/helpers.bash
-```n
+```
 Use `-r` para entrar nas subpastas. Teste que falha por defeito conhecido do script vira `skip` com o motivo e a issue que o corrige.
 
 ## Estrutura
