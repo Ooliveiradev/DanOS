@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Stub de teste: repassa ao ssh-keygen real. Ao GERAR chave, injeta a senha de
+# $STUB_SSH_PASSES (lista separada por ":", uma por chamada; a ultima se repete).
+# Lista vazia ou item vazio = chave sem senha (para testar a recusa).
+for a in "$@"; do
+  if [ "$a" = "-y" ] || [ "$a" = "-l" ]; then exec "${REAL_SSH_KEYGEN:?}" "$@"; fi
+done
+IFS=: read -r -a passes <<<"${STUB_SSH_PASSES-segredo}"
+n=0
+[ ! -f "${STUB_COUNT:?}" ] || n=$(<"$STUB_COUNT")
+echo $((n + 1)) > "$STUB_COUNT"
+last=$(( ${#passes[@]} > 0 ? ${#passes[@]} - 1 : 0 ))
+i=$(( n > last ? last : n ))
+exec "${REAL_SSH_KEYGEN:?}" "$@" -N "${passes[$i]:-}"

@@ -25,6 +25,7 @@
 |---|---|
 | [09-guia-usuario.md](09-guia-usuario.md) | Instalação, aparência, desenvolvimento, problemas comuns. |
 | [10-glossario.md](10-glossario.md) | Termos usados na documentação. |
+| [git-ssh-gpg.md](git-ssh-gpg.md) | Git, SSH e GPG prontos: assistente, agente, segurança e roteiro de teste. |
 | [hardware.md](hardware.md) | Matriz de hardware testado e guia de relato. |
 
 ## Decisões e issues

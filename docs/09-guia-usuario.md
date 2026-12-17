@@ -57,6 +57,13 @@ flatpak install flathub <app>
 ```
 O DanOS não usa Snap.
 
+### Git, SSH e GPG
+Na primeira vez, rode o assistente:
+```sh
+danos-git-setup
+```
+Ele configura nome e e-mail do Git, cria uma chave SSH **com senha** e, se você quiser, uma chave GPG para assinar commits. A senha da chave SSH é pedida uma vez por sessão (e pode ficar no KWallet). Detalhes, segurança e credenciais HTTPS em [git-ssh-gpg.md](git-ssh-gpg.md).
+
 ### Terminal
 O Konsole usa JetBrains Mono, com transparência. Os atalhos do KDE podem ser editados em Configurações do Sistema.
 

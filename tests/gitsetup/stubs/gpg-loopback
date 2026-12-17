@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Stub de teste: gpg para o git assinar sem pinentry grafico.
+exec "${REAL_GPG:?}" --batch --pinentry-mode loopback --passphrase segredo "$@"

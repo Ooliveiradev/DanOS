@@ -1,0 +1,11 @@
+[Unit]
+Description=Agente SSH da sessao (DanOS)
+Documentation=man:ssh-agent(1)
+
+[Service]
+Type=simple
+ExecStartPre=/bin/rm -f %t/danos-ssh-agent.socket
+ExecStart=/usr/bin/ssh-agent -D -a %t/danos-ssh-agent.socket
+
+[Install]
+WantedBy=default.target

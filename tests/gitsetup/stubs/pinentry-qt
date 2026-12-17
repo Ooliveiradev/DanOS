@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Stub de teste: so precisa existir no PATH.
+exit 0

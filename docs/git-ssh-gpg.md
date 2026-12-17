@@ -1,0 +1,75 @@
+# Git, SSH e GPG (issue #60)
+
+O DanOS traz `danos-git-setup`, um assistente que deixa Git, chave SSH e (opcionalmente) assinatura GPG prontos na primeira sessão. Não é um gerenciador de senhas.
+
+Requisitos: RF20 (ferramentas de desenvolvimento) e RNF06 (sem telemetria). Não há RF próprio para este tema.
+
+## Uso
+```sh
+danos-git-setup                      # pergunta nome, e-mail e se quer assinar com GPG
+danos-git-setup --name "Ana" --email ana@exemplo.com --gpg
+danos-git-setup --no-open            # não abre o navegador
+```
+O assistente:
+1. grava `user.name` e `user.email` em `git config --global`;
+2. cria `~/.ssh/id_ed25519` (Ed25519) e **pede uma senha**. Chave sem senha é recusada e apagada, com até 3 tentativas;
+3. mostra a chave pública e abre as páginas do GitHub e do GitLab para colá-la;
+4. com `--gpg`: cria uma chave GPG de assinatura (Ed25519, 2 anos, com senha), liga `commit.gpgsign` e mostra a chave pública para o GitHub e o GitLab.
+
+Chaves que já existem **nunca são trocadas**. Se uma delas não tiver senha, o assistente avisa e mostra o comando para protegê-la (`ssh-keygen -p -f ~/.ssh/id_ed25519` ou `gpg --edit-key <chave> passwd`).
+
+## Como funciona o agente SSH
+| Peça | Arquivo na ISO |
+|---|---|
+| Agente de usuário no socket `$XDG_RUNTIME_DIR/danos-ssh-agent.socket` | `usr/lib/systemd/user/danos-ssh-agent.service`, habilitado por `systemctl --global enable` no hook `0110-git-ssh-gpg.hook.chroot` |
+| `SSH_AUTH_SOCK`, `SSH_ASKPASS=ksshaskpass`, `SSH_ASKPASS_REQUIRE=prefer` (a janela aparece também para pedidos feitos no terminal) | `etc/xdg/plasma-workspace/env/50-danos-ssh-agent.sh` (lido pelo `startplasma`, que também procura em `XDG_CONFIG_DIRS`) |
+| `AddKeysToAgent yes` | `etc/ssh/ssh_config.d/50-danos.conf` |
+
+Fluxo: no primeiro `ssh`, `git clone git@...` ou `git push`, o `ksshaskpass` abre uma janela pedindo a senha da chave. A chave entra no agente e fica desbloqueada até o fim da sessão. Se você marcar a opção de lembrar, a senha vai para o KWallet e as próximas sessões desbloqueiam sem digitar, desde que o KWallet abra no login (PAM, com a mesma senha da conta). Caso contrário, ele pede a senha da carteira uma vez por sessão.
+
+Ainda não foi conferido se a base Ubuntu já traz uma unidade de usuário do `ssh-agent`. O DanOS leva a sua, com nome e socket próprios (`danos-ssh-agent`), para não conflitar com uma eventual unidade da base. Conferir na primeira ISO (ver *Roteiro de teste*).
+
+## GPG
+- O `pinentry-qt` é o padrão do sistema (`update-alternatives --set pinentry /usr/bin/pinentry-qt` no hook) e, para quem usa o assistente, também fica em `~/.gnupg/gpg-agent.conf` (`pinentry-program`). Se você já tem esse arquivo com `pinentry-program`, ele não é alterado.
+- `~/.gnupg` fica com modo 700.
+- O `kleopatra` não vem instalado. Para uma interface gráfica: `sudo apt install kleopatra`.
+- Verificar um commit: `git log --show-signature -1` ou `git verify-commit HEAD`.
+
+## Credenciais HTTPS
+O pacote `git-credential-libsecret` não existe nos arquivos do Ubuntu 24.04 e 26.04 (só o código-fonte, em `/usr/share/doc/git/contrib/credential/libsecret`). Opções:
+
+| Opção | Como | Observação |
+|---|---|---|
+| **Recomendada: GitHub CLI** | `sudo apt install gh && gh auth login && gh auth setup-git` | Usa token OAuth, sem senha da conta. Cobre `github.com`. O `gh` (35 MiB) **não** vem na ISO. |
+| Chave SSH | `git clone git@github.com:...` | Já pronta pelo assistente. Cobre GitHub e GitLab. |
+| `ksshaskpass` como `core.askPass` | `git config --global core.askPass ksshaskpass` | Guarda usuário e token no KWallet. **Não validado**: entra no roteiro de teste abaixo. |
+| `credential.helper cache` | `git config --global credential.helper 'cache --timeout=3600'` | Só em memória, esquece sozinho. |
+| `credential.helper store` | — | **Evite**: grava a senha em texto puro em `~/.git-credentials`. |
+
+Para GitLab por HTTPS use um *personal access token* no lugar da senha.
+
+## Segurança
+- Nunca é criada chave sem senha por padrão. A verificação roda depois da criação: SSH com `ssh-keygen -y -P ''` e GPG assinando com `--pinentry-mode error` (só tem sucesso se a chave não tem senha).
+- `~/.ssh` com 700 e chaves privadas com 600.
+- O `openssh-server` **não** é instalado. O teste automático falha se ele aparecer em alguma lista de pacotes.
+- O socket do agente fica em `$XDG_RUNTIME_DIR` (modo 700, só o seu usuário). Evite `ssh -A` (encaminhamento do agente) para máquinas em que você não confia.
+- Chaves de hardware (`yubikey-manager`, `libfido2-1`) ficam sob demanda, na issue #56.
+
+## Pacotes adicionados (`dev.list.chroot`)
+| Pacote | Por quê | Impacto |
+|---|---|---|
+| `gnupg`, `gpg-agent` | assinatura de commits (já costumam vir na base; explícitos para não depender disso) | nenhum extra |
+| `pinentry-qt` | pedido de senha integrado ao Plasma | pequeno, libs Qt já presentes |
+| `ksshaskpass` | pede a senha da chave SSH e guarda no KWallet | pequeno, libs KDE já presentes |
+
+## Testes
+- Automáticos: `bats tests/gitsetup/` (HOME temporário, sem rede, `ssh-keygen` e `gpg` reais com senha injetada por stubs). Cobrem arquivos gerados, permissões, recusa de chave sem senha, commit assinado e verificável, e a configuração da ISO.
+- **Roteiro de teste para o dono** (precisa de ISO instalada ou sessão Plasma 6 em VM e depois em hardware real):
+  1. Login novo. `echo $SSH_AUTH_SOCK` mostra `/run/user/<uid>/danos-ssh-agent.socket` e `systemctl --user status danos-ssh-agent` está ativo. Se o `startplasma` não ler `/etc/xdg/plasma-workspace/env`, copiar o script para `/etc/skel/.config/plasma-workspace/env/`.
+  2. Em Wayland **e** em X11: `ssh-add -l` responde (sem chaves) e não "Could not open a connection".
+  3. `danos-git-setup`, senha forte, adicionar a chave no GitHub. `ssh -T git@github.com` abre a janela do `ksshaskpass`, marcar *lembrar*.
+  4. `git clone git@github.com:<seu-repo-privado>` sem pedir a senha de novo. Sair e entrar: continua sem pedir (KWallet abre no login). Sem o KWallet aberto, ele pergunta a senha da carteira uma vez.
+  5. `danos-git-setup --gpg`, `git commit --allow-empty -m teste -S`, `git log --show-signature -1` mostra *Good signature*. A janela do `pinentry-qt` aparece.
+  6. `gh auth setup-git` e um `git clone https://...` privado; depois testar `core.askPass ksshaskpass` e anotar o resultado aqui.
+  7. `ls -ld ~/.ssh ~/.gnupg` (700), `ls -l ~/.ssh/id_ed25519` (600), `ssh-keygen -y -P '' -f ~/.ssh/id_ed25519` falha.
+  8. `systemctl status ssh` não encontra o serviço (sem servidor SSH).

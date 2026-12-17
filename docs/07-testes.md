@@ -51,6 +51,7 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 | T-DEV-03 | Distrobox | RF21 | `distrobox create` e `enter` funcionam. |
 | T-DEV-04 | Flatpak | RF24 | `flatpak remotes` lista flathub. |
 | T-DEV-05 | Terminal | RF22 | Konsole translúcido, JetBrains Mono. |
+| T-DEV-06 | Git, SSH e GPG | RF20 | Roteiro de docs/git-ssh-gpg.md: clone por SSH sem redigitar a senha, commit assinado verificável, nenhuma chave sem senha. |
 
 ### Sistema
 | ID | Caso | Requisito | Esperado |

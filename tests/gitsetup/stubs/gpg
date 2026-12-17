@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Stub de teste: repassa ao gpg real. Ao GERAR chave, usa modo loopback com a
+# senha de $STUB_GPG_PASS (vazia = chave sem senha, para testar a recusa).
+for a in "$@"; do
+  if [ "$a" = "--quick-generate-key" ]; then
+    exec "${REAL_GPG:?}" --batch --pinentry-mode loopback --passphrase "${STUB_GPG_PASS-segredo}" "$@"
+  fi
+done
+exec "${REAL_GPG:?}" "$@"
