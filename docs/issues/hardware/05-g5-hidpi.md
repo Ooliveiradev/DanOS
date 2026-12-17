@@ -6,7 +6,7 @@ size: M
 **Dependências:** {{B1}}
 
 ## Problema
-Telas de alta densidade (4K em 14", 13" de 2,8K) são comuns em notebooks de desenvolvedores. Escala fracionária mal feita deixa texto borrado, e cada família de aplicativos (Qt, GTK, Electron, Java, X11) trata escala de um jeito.
+Telas de alta densidade (4K em 14", 13" de 2,8K) são comuns em notebooks de desenvolvedores. Escala fracionária mal feita deixa texto borrado, e cada família de aplicativos (Qt, GTK, Electron, Java, XWayland) trata escala de um jeito.
 
 ## Escopo
 Experiência nítida e proporcional por padrão, e uma matriz de testes de aplicativos.
@@ -18,7 +18,7 @@ Experiência nítida e proporcional por padrão, e uma matriz de testes de aplic
 - **Java e apps antigos:** testar IntelliJ ou outro app Java, e documentar o ajuste, se preciso.
 - **Fontes:** *hinting* e antialiasing adequados ({{C6}}).
 - **Cursor e ícones:** tamanhos coerentes com a escala.
-- **Matriz de teste:** Dolphin, Kate, Konsole, Firefox, VS Code (Flatpak ou deb), um app Java, um app GTK, um app X11.
+- **Matriz de teste:** Dolphin, Kate, Konsole, Firefox, VS Code (Flatpak ou deb), um app Java, um app GTK, um app X11 via XWayland.
 
 ## Tarefas
 - [ ] Definir a escala padrão por tamanho e resolução e testar em 3 telas (1080p, 1440p, 4K)

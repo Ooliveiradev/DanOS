@@ -5,7 +5,7 @@ Entregar a identidade visual do DanOS: tema claro e escuro com vidro fosco opcio
 
 ## Definição de pronto do épico
 - [ ] Uma única fonte de verdade para cores e medidas (`design/tokens.json`), da qual saem esquemas de cores, temas, terminal e GRUB.
-- [ ] `danos-appearance dark|light|blur on|off` altera a aparência inteira sem logout, em Plasma Wayland e X11.
+- [ ] `danos-appearance dark|light|blur on|off` altera a aparência inteira sem logout, em Plasma Wayland.
 - [ ] Com o vidro desligado, o visual continua coerente (superfícies opacas nas mesmas cores).
 - [ ] Contraste de texto de pelo menos 4,5:1 medido nos pares do design, inclusive com o vidro ligado sobre o pior fundo.
 - [ ] Arte própria (papéis de parede, logo, ícones) com licença CC BY-SA 4.0 e fontes editáveis no repositório.

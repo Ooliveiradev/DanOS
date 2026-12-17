@@ -19,7 +19,7 @@ size: M
 1. Chama `kwriteconfig5` como alternativa. Com a base 26.04 isso não é necessário.
 2. Chama `plasma-apply-desktoptheme --list-themes` e `plasma-apply-colorscheme --list-schemes` a cada execução. A saída e as opções devem ser conferidas no 26.04.
 3. Alterna só o esquema de cores e o tema do shell, sem ícones, cursor, GTK nem terminal.
-4. Não trata sessão X11 vs Wayland.
+4. Sessão: somente Wayland (ADR 0003); apps X11 rodam via XWayland.
 5. Não informa erro quando falta dependência.
 6. Sem testes. {{A6}} cobre isso.
 
@@ -41,7 +41,7 @@ Reescrever o script com a lógica final e cobrir com os testes de {{A6}}. A inte
 - [ ] Reescrever a aplicação com `plasma-apply-lookandfeel`
 - [ ] Integração GTK/portal/Konsole
 - [ ] Mensagens de erro e `--help` em pt-BR
-- [ ] Verificar em sessão Wayland e X11
+- [ ] Verificar na sessão Wayland, incluindo um app X11 via XWayland
 - [ ] Todos os casos T-APP-10 a T-APP-19 verdes
 - [ ] `shellcheck` limpo
 

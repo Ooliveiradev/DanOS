@@ -66,7 +66,7 @@ Para GitLab por HTTPS use um *personal access token* no lugar da senha.
 - Automáticos: `bats tests/gitsetup/` (HOME temporário, sem rede, `ssh-keygen` e `gpg` reais com senha injetada por stubs). Cobrem arquivos gerados, permissões, recusa de chave sem senha, commit assinado e verificável, e a configuração da ISO.
 - **Roteiro de teste para o dono** (precisa de ISO instalada ou sessão Plasma 6 em VM e depois em hardware real):
   1. Login novo. `echo $SSH_AUTH_SOCK` mostra `/run/user/<uid>/danos-ssh-agent.socket` e `systemctl --user status danos-ssh-agent` está ativo. Se o `startplasma` não ler `/etc/xdg/plasma-workspace/env`, copiar o script para `/etc/skel/.config/plasma-workspace/env/`.
-  2. Em Wayland **e** em X11: `ssh-add -l` responde (sem chaves) e não "Could not open a connection".
+  2. Na sessão Wayland: `ssh-add -l` responde (sem chaves) e não "Could not open a connection".
   3. `danos-git-setup`, senha forte, adicionar a chave no GitHub. `ssh -T git@github.com` abre a janela do `ksshaskpass`, marcar *lembrar*.
   4. `git clone git@github.com:<seu-repo-privado>` sem pedir a senha de novo. Sair e entrar: continua sem pedir (KWallet abre no login). Sem o KWallet aberto, ele pergunta a senha da carteira uma vez.
   5. `danos-git-setup --gpg`, `git commit --allow-empty -m teste -S`, `git log --show-signature -1` mostra *Good signature*. A janela do `pinentry-qt` aparece.

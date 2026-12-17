@@ -18,7 +18,7 @@ A tela de login é a primeira impressão do sistema instalado e roda **antes** d
 - **Visual:** papel de parede desfocado **pré-renderizado**, painel com `surface-glass` simulado por imagem, campo de senha com `accent` no foco, relógio em Inter, lista de usuários.
 - **Modos claro e escuro:** o SDDM não lê o tema do usuário. Definir uma regra simples (padrão escuro, ou seguir o tema do sistema na hora da instalação).
 - **Acessibilidade:** teclado, contraste AA, botão de teclado virtual e de acessibilidade.
-- **Sessões:** Plasma Wayland como padrão e Plasma X11 listado.
+- **Sessões:** somente Plasma Wayland (ADR 0003), sem sessão X11 na lista.
 - **Fallback:** se o QML falhar, o SDDM cai no tema Breeze, e o sistema continua utilizável.
 
 ## Tarefas
@@ -29,6 +29,6 @@ A tela de login é a primeira impressão do sistema instalado e roda **antes** d
 - [ ] Capturas e atualização de `docs/05-design-visual.md`
 
 ## Critérios de aceite
-- [ ] Login funciona com Wayland e X11
+- [ ] Login funciona na sessão Wayland
 - [ ] Contraste AA medido
 - [ ] Fallback comprovado

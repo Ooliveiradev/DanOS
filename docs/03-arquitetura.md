@@ -15,7 +15,7 @@
 Valores de RAM são estimativas e devem ser medidos na nossa imagem (RNF01).
 
 ### Razões técnicas
-1. **Blur é um efeito do KWin (compositor).** O compositor aplica blur às regiões que o tema ou o app marcam como "blur behind" via o protocolo Wayland `org_kde_kwin_blur` (e a propriedade `_KDE_NET_WM_BLUR_BEHIND_REGION` no X11). Painéis, menus e plasmoids do Plasma já pedem blur quando o tema SVG define máscara de translucidez. Desligar o efeito é desativar um plugin do KWin (`blurEnabled=false` em `kwinrc`), sem reiniciar a sessão. Isso atende RF10 e RF12 sem código gráfico próprio.
+1. **Blur é um efeito do KWin (compositor).** O compositor aplica blur às regiões que o tema ou o app marcam como "blur behind" via o protocolo Wayland `org_kde_kwin_blur`. Painéis, menus e plasmoids do Plasma já pedem blur quando o tema SVG define máscara de translucidez. Desligar o efeito é desativar um plugin do KWin (`blurEnabled=false` em `kwinrc`), sem reiniciar a sessão. Isso atende RF10 e RF12 sem código gráfico próprio.
 2. **Tema e esquema de cores são separados.** O Plasma separa Plasma Theme (SVG do shell), esquema de cores, tema de ícones e estilo de widgets. Dá para entregar claro e escuro como dois *Look and Feel* e trocar em tempo real, sem logout (RF11).
 3. **Menor custo de manutenção.** Todo o ajuste fica em arquivos de configuração e temas, empacotados em `.deb`. Sem fork nem extensões frágeis.
 4. **Peso controlável.** O Plasma 6 é mais leve que o GNOME em RAM e permite desligar serviços (Baloo, Akonadi, KDE Connect) por padrão, o que ajuda no RNF01.
