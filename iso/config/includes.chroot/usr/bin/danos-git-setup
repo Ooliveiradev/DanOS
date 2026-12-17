@@ -114,7 +114,8 @@ setup_ssh() {
     [ -e "$key" ] || die "a chave precisa ter senha. Rode o assistente de novo."
   fi
   chmod 600 "$key"
-  [ ! -e "$key.pub" ] || chmod 644 "$key.pub"
+  [ -e "$key.pub" ] || die "falta $key.pub. Recrie com: ssh-keygen -y -f $key > $key.pub"
+  chmod 644 "$key.pub"
 
   msg ""
   msg "Sua chave pública (pode compartilhar):"

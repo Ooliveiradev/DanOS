@@ -99,6 +99,16 @@ load helpers
   [[ "$output" == *"NÃO tem senha"* ]]
 }
 
+@test "chave existente sem arquivo .pub: erro claro, sem apagar a privada" {
+  mkdir -p "$HOME/.ssh"
+  "$REAL_SSH_KEYGEN" -q -t ed25519 -N antiga -f "$KEY"
+  rm "$KEY.pub"
+  setup_basico
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"falta"* ]]
+  [ -f "$KEY" ]
+}
+
 @test "--key usa outro nome de arquivo e rejeita caminhos" {
   setup_basico --key id_trabalho
   [ -f "$HOME/.ssh/id_trabalho" ]
