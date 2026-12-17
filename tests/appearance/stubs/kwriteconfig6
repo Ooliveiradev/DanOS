@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Stub de teste: registra o nome e os argumentos em $STUB_LOG.
+printf '%s' "${0##*/}" >> "${STUB_LOG:?}"
+printf ' %s' "$@" >> "$STUB_LOG"
+printf '\n' >> "$STUB_LOG"

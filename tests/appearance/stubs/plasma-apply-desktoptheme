@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Stub de teste: registra os argumentos. Com --list-*, lista $STUB_AVAILABLE.
+printf '%s' "${0##*/}" >> "${STUB_LOG:?}"
+printf ' %s' "$@" >> "$STUB_LOG"
+printf '\n' >> "$STUB_LOG"
+case "${1:-}" in
+  --list-schemes|--list-themes)
+    read -ra itens <<< "${STUB_AVAILABLE:-}"
+    [ "${#itens[@]}" -eq 0 ] || printf '%s\n' "${itens[@]}" ;;
+esac
