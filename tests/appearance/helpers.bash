@@ -26,6 +26,7 @@ preparar_ambiente() {
     printf '#!/bin/sh\nexec %s "$@"\n' "$(command -v "$t")" > "$BIN/$t"
     chmod +x "$BIN/$t"
   done
+  # shellcheck disable=SC2034 # usada pelos arquivos .bats
   CONF="$XDG_CONFIG_HOME/danos/appearance.conf"
 }
 
