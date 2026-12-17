@@ -85,10 +85,9 @@ O repositório segue a especificação [REUSE](https://reuse.software/). O job `
 
 **Verificação local.** Opcional, pois o CI já roda a verificação:
 ```sh
-sudo apt install reuse     # 2.1 no Ubuntu 24.04, 5.0 no 26.04
-reuse lint
+pipx run reuse lint        # recomendado: o REUSE.toml exige reuse 4.0 ou mais novo
 ```
-Sem instalar nada, rode `pipx run reuse lint` ou `docker run --rm -v "$PWD:/data" fsfe/reuse lint`. Rode antes de abrir qualquer PR que adicione pasta ou arquivo de terceiros.
+O pacote `reuse` do Ubuntu 24.04 é o 2.1, que não lê `REUSE.toml` e reportaria todos os arquivos sem licença; no 26.04 (`sudo apt install reuse`, versão 5.0) funciona. Alternativa: `docker run --rm -v "$PWD:/data" fsfe/reuse lint`. Rode antes de abrir qualquer PR que adicione pasta ou arquivo de terceiros.
 
 ## Checklist do PR
 - [ ] A ISO compila (CI verde).
