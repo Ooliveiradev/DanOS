@@ -27,7 +27,8 @@ permissions:
 
 concurrency:
   group: build-iso-${{ github.ref }}
-  cancel-in-progress: true
+  # Em main nao cancela: cada push precisa terminar para o resultado ficar registrado.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   packages:
