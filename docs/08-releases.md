@@ -23,7 +23,7 @@ Pré-lançamentos: `0.2.0-rc.1`, `0.2.0-beta.1`.
 1. **Congelar:** só correções entram na branch `release/x.y`.
 2. **Atualizar** `CHANGELOG.md` (mover *Não lançado* para a nova versão) e a versão em `iso/auto/config` e nos pacotes `danos-*`.
 3. **Gerar a ISO** no CI, a partir da tag candidata (`vX.Y.Z-rc.N`).
-4. **Testar** a matriz completa de `07-testes.md`. Registrar em `docs/testes/<versão>.md`. Nenhum caso de prioridade M pode falhar.
+4. **Testar** a matriz completa de `07-testes.md`. Registrar em `docs/testes/<versão>.md`, copiando o modelo [`docs/testes/_modelo.md`](testes/_modelo.md) (casos `não executado` levam o motivo). Nenhum caso de prioridade M pode falhar.
 5. **Medir** RNF01 a RNF04 e registrar.
 6. **Tag final** `vX.Y.Z`, assinada (`git tag -s`).
 7. **Gerar `SHA256SUMS`**, assinar com a chave de release e publicar tudo na página de Releases do GitHub.

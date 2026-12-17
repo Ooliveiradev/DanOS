@@ -75,7 +75,7 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 No HW-INTEL, arrastar janelas sobre o painel translúcido por 30 s e medir o tempo de quadro. Meta: 60 fps estáveis (percentil 95 do tempo de quadro abaixo de 16,7 ms). **A ferramenta de medição ainda não foi validada** no Plasma 6.6 (o efeito "Mostrar FPS" do KWin não foi confirmado). O método final é definido na issue H3 (`docs/issues/desempenho/04-h3-fluidez.md`).
 
 ## Registro
-Resultados de cada release ficam em `docs/testes/<versão>.md`, com ambiente, data e resultado de cada ID.
+Resultados de cada release ficam em `docs/testes/<versão>.md`, com ambiente, data e resultado de cada ID. Use o modelo [`docs/testes/_modelo.md`](testes/_modelo.md). Builds noturnas importantes podem usar o mesmo modelo, marcadas como "não é release".
 
 ## Automação
 - CI: `reuse lint`, `shellcheck`, build da ISO.

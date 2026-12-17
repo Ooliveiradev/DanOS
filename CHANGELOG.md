@@ -15,3 +15,4 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Regras de conformidade REUSE em `CONTRIBUTING.md`: cobertura de pastas novas, arquivos de terceiros, pacotes Debian (DEP-5) e `reuse lint` local (RNF08).
 - Pipeline de CI em jobs separados (`lint` com `reuse`, `shellcheck` e `signoff`; `build` com cache de pacotes e bootstrap, resumo e controle de disco). Cache opcional em `scripts/build-iso.sh` via `DANOS_CACHE_DIR` (RNF05).
 - Documentação do projeto: contribuição, conduta, segurança, licenças (MIT e CC BY-SA 4.0), marcas e terceiros.
+- Modelo de registro de testes por release em `docs/testes/_modelo.md` (#81).
