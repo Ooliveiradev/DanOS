@@ -30,7 +30,8 @@ SERIAL="$DIR/serial.log"
 
 log() { printf '\n==== %s ====\n' "$*"; }
 
-if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm || true; fi
+# O runner do CI nega acesso ao /dev/kvm por padrao; fora do CI nao mexe em permissao do host.
+if [ "${CI:-}" = true ] && [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm || true; fi
 if [ -w /dev/kvm ]; then
   ACCEL=(-accel kvm -cpu host)
   ACCEL_NAME=kvm
