@@ -22,6 +22,8 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 | T-BLD-02 | Tamanho da ISO | RNF02 | Menor que 3,5 GiB. |
 | T-BLD-03 | Boot da ISO em UEFI e BIOS | RF02 | Chega ao desktop live. |
 | T-BLD-04 | `snap` não instalado | RF32 | `command -v snap` vazio. |
+| T-BLD-05 | `scripts/check-packages.sh` (`tests/iso/`, T-ISO-01 a T-ISO-06) | RF01 | Reprova pacote ausente na base, proibido (`firefox`, `discover`) ou lista vazia. |
+| T-BLD-06 | Job `boot-test` do `build-iso` (`scripts/boot-test.sh`) | RF02 | Em BIOS e UEFI, log serial com `graphical.target` e `DANOS-BOOT-MARKER`, e captura de tela não vazia. |
 
 ### Instalador
 | ID | Caso | Requisito | Esperado |

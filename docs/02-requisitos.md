@@ -66,7 +66,7 @@ Prioridade: **M** = obrigatório na v0.1, **S** = v0.2 a v0.3, **C** = depois.
 ## Rastreabilidade
 | Requisito | Onde é implementado |
 |---|---|
-| RF01, RNF05 | `scripts/build-iso.sh`, `iso/auto/config` |
+| RF01, RNF05 | `scripts/build-iso.sh`, `iso/base.conf`, `scripts/check-packages.sh` |
 | RF03 | `iso/config/package-lists/danos.list.chroot` (calamares) |
 | RF10, RF22 | `iso/config/includes.chroot/etc/skel/.config/` |
 | RF11, RF12 | `iso/config/includes.chroot/usr/bin/danos-appearance` |

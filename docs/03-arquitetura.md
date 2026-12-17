@@ -36,24 +36,27 @@ Kernel     Linux (HWE do Ubuntu), drivers NVIDIA via ubuntu-drivers
 ```
 
 ## Geração da ISO
-`live-build` roda dentro de um contêiner Ubuntu (ou no CI):
-1. Instala a base Ubuntu em um chroot a partir de `iso/auto/config`.
-2. Instala os pacotes de `iso/config/package-lists/*.list.chroot`.
+`scripts/build-iso.sh` remasteriza a ISO oficial do Kubuntu (ADR 0002, O3) e roda no CI (workflow `build-iso`):
+1. Baixa a ISO base de `iso/base.conf` e confere o SHA-256 fixado.
+2. Extrai o `filesystem.squashfs` e entra em `chroot`.
 3. Copia `iso/config/includes.chroot/` para dentro do sistema (temas, `skel`, scripts).
-4. Executa hooks de `iso/config/hooks/` (remover Snap, habilitar Flathub, etc.).
-5. Gera o squashfs e a ISO híbrida (BIOS + UEFI).
+4. Remove os pacotes de `iso/config/purge.list` (Snap, LibreOffice) e instala os de `iso/config/package-lists/*.list.chroot`. `scripts/check-packages.sh` confere antes que todos existem na base.
+5. Executa os hooks de `iso/config/hooks/normal/` (remover Snap, habilitar Flathub, etc.).
+6. Recomprime o squashfs e monta a ISO híbrida (BIOS + UEFI) com as opções de boot da base (`XORRISO_BOOT_OPTS`).
+7. `scripts/boot-test.sh` inicia a ISO no QEMU em BIOS e em UEFI e guarda captura de tela e log serial.
 
 ## Estrutura do repositório
 ```
 DanOS/
 ├── docs/                    # especificações, roadmap e issues
-├── iso/                     # configuração do live-build
-│   ├── auto/config
+├── iso/                     # configuração da remasterização
+│   ├── base.conf            # ISO base (versão, SHA-256) e opções de boot
 │   └── config/
+│       ├── purge.list
 │       ├── package-lists/
 │       ├── includes.chroot/ # arquivos que vão para o sistema
 │       └── hooks/
-└── scripts/build-iso.sh     # roda o live-build em contêiner
+└── scripts/                 # build-iso.sh, check-packages.sh, boot-test.sh
 ```
 
 ## Aparência: como funciona `danos-appearance`
