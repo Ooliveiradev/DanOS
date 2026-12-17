@@ -109,8 +109,8 @@ wait "$QPID" 2>/dev/null || true
 trap - EXIT
 
 SB="desconhecido"
-if grep -qi 'secure boot enabled' "$SERIAL"; then SB="ativo"; fi
-if grep -qi 'secure boot disabled' "$SERIAL"; then SB="desativado"; fi
+# O kernel do Ubuntu registra o lockdown quando inicia sob Secure Boot.
+if grep -q 'locked down from EFI Secure Boot mode' "$SERIAL"; then SB="ativo"; else SB="inativo"; fi
 
 log "Trecho do log serial (primeiras 25 e ultimas 25 linhas)"
 sed -n '1,25p' "$SERIAL"
