@@ -5,6 +5,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 ## [Não lançado]
 
 ### Adicionado
+- ADR 0002 (aceito, O3: remasterizar a ISO oficial do Kubuntu): comparação das ferramentas de build da ISO (O1 `livecd-rootfs`, O2 `live-build` do Debian, O3 remasterização da ISO do Kubuntu, O4 `mmdebstrap`) com notas por critério, evidências de CI e recomendação. Bancada do spike em `spikes/iso-build/` com testes de boot em BIOS, UEFI e UEFI com Secure Boot (#108, RF01, RF02, RNF02, RNF05).
 - `danos-git-setup`: assistente de Git, chave SSH Ed25519 com senha (sem senha é recusada) e GPG opcional; agente SSH de sessão com `ksshaskpass`/KWallet, `pinentry-qt` como padrão e testes `bats` em `tests/gitsetup/`. Guia em `docs/git-ssh-gpg.md` (RF20, #60).
 - `scripts/audit-workflows.sh` e job `workflows` no `lint`: reprova action sem SHA ou fora da lista de permitidas, workflow sem `permissions:`, checkout sem `persist-credentials: false`, `${{ }}` em `run:` e `pull_request_target`. Testes em `tests/supply-chain/` e roteiro de revisão trimestral em `docs/seguranca-ci.md` (#66).
 - `danos-appearance` mais robusto (#35, RF11, RF12): lê `appearance.conf` sem `source` (só chaves e valores válidos), preserva `AUTO_BLUR_DISABLED` do `danos-detect-3d`, confere dependências antes de gravar e mostra o pacote que falta em pt-BR. Testes T-APP-10 a T-APP-19 verdes, com T-APP-18 sem `skip`.

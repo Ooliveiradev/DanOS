@@ -11,18 +11,29 @@ on:
         required: true
         options:
           - inspect
+          - baseline
+          - remaster
+          - o2-build
+      method:
+        description: "Como montar a ISO na O3: keep (modifica a original) ou mkisofs (recria com as opcoes de boot)"
+        type: choice
+        required: true
+        default: mkisofs
+        options:
+          - keep
+          - mkisofs
 
 permissions:
   contents: read
 
 concurrency:
-  group: spike-iso
+  group: spike-iso-${{ inputs.stage }}
   cancel-in-progress: false
 
 jobs:
   run:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,4 +41,9 @@ jobs:
       - name: Executar o estagio
         env:
           STAGE: ${{ inputs.stage }}
-        run: bash spikes/iso-build/o3-kubuntu-remaster.sh "$STAGE"
+          METHOD: ${{ inputs.method }}
+        run: |
+          case "$STAGE" in
+            o2-build) bash spikes/iso-build/o2-livebuild-debian.sh build ;;
+            *) bash spikes/iso-build/o3-kubuntu-remaster.sh "$STAGE" ;;
+          esac
