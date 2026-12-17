@@ -42,6 +42,23 @@ Teste a ISO em uma VM (QEMU/virt-manager ou VirtualBox, com UEFI) antes de abrir
 - Pacote novo: justifique em uma frase no PR (por que é necessário, tamanho instalado, impacto em RAM). O DanOS é leve de propósito.
 - Fixe versões e fontes de tudo que vier de fora da base Ubuntu (RNF05).
 
+## CI e dependências
+O CI é pequeno de propósito, e cada execução precisa ter motivo.
+
+| Workflow | Quando roda | Para quê |
+|---|---|---|
+| `lint` | todo PR e push em `main` | `reuse` e `shellcheck` |
+| `dco` | todo PR | `Signed-off-by` em cada commit |
+| `tracker` | issue aberta, fechada, reaberta, apagada ou transferida, e uma vez por dia | atualiza a issue fixada "Tracker de progresso" |
+| `build-iso` | **somente manual**, até a primeira ISO compilar | gera a ISO. Volta a rodar em PRs que toquem `iso/**` quando a build passar |
+
+**Política de atualização de dependências (inclui as actions do CI):**
+- O Dependabot **não** abre PRs de atualização de versão. Só as de **segurança** ficam ativas, que aparecem quando há uma vulnerabilidade conhecida em algo que usamos.
+- Atualizar uma action sem vulnerabilidade só vale com **motivo concreto**: aviso de runtime descontinuado nos runs, correção de bug que nos afeta, ou recurso de que precisamos. "Há versão nova" não é motivo.
+- Toda atualização manual de action: ler as notas de versão, conferir que o **SHA fixado corresponde à tag oficial**, verificar se o aviso que motivou a mudança sumiu e confirmar que o CI passa. Registrar o motivo no PR.
+- Actions continuam **fixadas por SHA**, com a tag em comentário, e só as permitidas pelo repositório (as do GitHub e `fsfe/reuse-action`).
+- Revisão manual **uma vez por trimestre**: abrir a aba Actions, ler as anotações de aviso dos últimos runs e decidir o que, se algo, atualizar.
+
 ## Licença e DCO
 O código é MIT e a arte é CC BY-SA 4.0 (ver `REUSE.toml`). Ao enviar uma contribuição, você declara que tem o direito de enviá-la sob essas licenças, conforme o [Developer Certificate of Origin](https://developercertificate.org/). Use `git commit -s`, que adiciona a linha `Signed-off-by`.
 
