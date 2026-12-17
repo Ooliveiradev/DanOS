@@ -1,4 +1,4 @@
-# DanOS <versão>: Registro de testes
+# DanOS `<versão>`: Registro de testes
 
 > Modelo reutilizável. Copie para `docs/testes/<versão>.md` (exemplo: `docs/testes/0.1.0.md`), apague as instruções em citação e preencha. Casos e metas vêm de [`docs/07-testes.md`](../07-testes.md). O processo de release está em [`docs/08-releases.md`](../08-releases.md).
 
