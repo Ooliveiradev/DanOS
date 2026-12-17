@@ -24,10 +24,10 @@ danos-appearance blur on | off    # liga ou desliga o vidro fosco
 Um app gráfico de Aparência está planejado para a v0.2.
 
 ## Gerar a ISO
-Requer Linux com Docker ou Podman, ou o workflow `build-iso` no GitHub Actions.
+A ISO é gerada pelo workflow `build-iso` no GitHub Actions (remasteriza a ISO oficial do Kubuntu 26.04.1). A build é pesada e não deve rodar na máquina de quem contribui.
 
 ```sh
-./scripts/build-iso.sh   # saída em .build/*.iso
+DANOS_ALLOW_LOCAL=1 ./scripts/build-iso.sh   # só se precisar; saída em .build/danos-*.iso
 ```
 
 ## Roadmap
@@ -44,7 +44,7 @@ Detalhes em [docs/04-roadmap.md](docs/04-roadmap.md).
 ## Estrutura
 | Pasta | Conteúdo |
 |---|---|
-| `iso/` | Configuração do `live-build` (pacotes, arquivos, hooks). |
+| `iso/` | Configuração da remasterização (base, pacotes, arquivos, hooks). |
 | `scripts/` | Automação de build. |
 | `artwork/` | Arte própria (CC BY-SA 4.0). |
 | `docs/` | Especificações e guias. |

@@ -1,121 +1,142 @@
 name: build-iso
 
-# Somente manual ate a primeira ISO compilar (issue de primeira build da ISO).
-# Motivo: enquanto o pipeline nao funciona, rodar em todo PR so gera falha e ruido.
-# Quando a build passar, reativar os gatilhos abaixo (comentados):
-#   pull_request com paths: iso/**, scripts/**, .github/workflows/**
-#   schedule (nightly)
-# Os jobs boot-test (#13) e measure (#17) entram aqui com `needs: build`.
+# Remasteriza a ISO oficial do Kubuntu (ADR 0002, O3), inicia no QEMU em BIOS e UEFI
+# e guarda a ISO como artefato por 14 dias. Builds pesadas so rodam aqui, nunca na
+# maquina de quem contribui.
+# O job measure (#17) entra aqui com `needs: build`.
 on:
   workflow_dispatch:
-  # pull_request:
-  #   paths: ["iso/**", "scripts/**", ".github/workflows/**"]
-  # schedule:
-  #   - cron: "43 4 * * *"
+  pull_request:
+    paths:
+      - "iso/**"
+      - "scripts/build-iso.sh"
+      - "scripts/check-packages.sh"
+      - "scripts/boot-test.sh"
+      - ".github/workflows/build.yml"
+  push:
+    branches: [main]
+    paths:
+      - "iso/**"
+      - "scripts/build-iso.sh"
+      - "scripts/check-packages.sh"
+      - "scripts/boot-test.sh"
+      - ".github/workflows/build.yml"
 
 permissions:
   contents: read
 
 concurrency:
   group: build-iso-${{ github.ref }}
-  cancel-in-progress: true
+  # Em main nao cancela: cada push precisa terminar para o resultado ficar registrado.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  build:
+  packages:
     runs-on: ubuntu-24.04
-    # Alvo: abaixo de 60 min. 90 e folga ate a primeira medicao real.
-    timeout-minutes: 90
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Conferir as listas de pacotes contra o indice da base
+        run: scripts/check-packages.sh
+
+  build:
+    needs: packages
+    runs-on: ubuntu-24.04
+    # Medido no spike: 13 a 16 min. 60 e folga ate a primeira medicao real.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Disco antes
-        run: |
-          echo "DISK_BEFORE=$(df -h / | awk 'NR==2 {print $4}')" >> "$GITHUB_ENV"
-          df -h /
+        run: df -h / /mnt
 
       - name: Liberar espaco no runner
         run: |
-          t0=$(date +%s)
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          echo "T_FREE=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
-          df -h /
+          df -h / /mnt
 
-      # Chaves derivam das listas de pacotes e da base. Em PR so restaura (nao grava),
-      # para nao consumir a cota de cache do repositorio.
-      - name: Restaurar cache de pacotes
-        id: cache-debs
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .cache/danos/apt
-            .cache/danos/packages
-          key: danos-debs-v1-${{ hashFiles('iso/config/package-lists/**', 'iso/auto/config', 'scripts/build-iso.sh') }}
-          restore-keys: danos-debs-v1-
-
-      - name: Restaurar cache do bootstrap
-        id: cache-bootstrap
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/danos/bootstrap
-          key: danos-bootstrap-v1-${{ hashFiles('iso/auto/config', 'scripts/build-iso.sh') }}
+      - name: Instalar ferramentas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xorriso squashfs-tools curl ca-certificates
 
       - name: Gerar ISO
         env:
-          DANOS_CACHE_DIR: ${{ github.workspace }}/.cache/danos
+          DANOS_BUILD_TEST_ISO: "1"
+          DANOS_WORK_DIR: /mnt/danos-work
+          DANOS_VERSION: ci-${{ github.run_number }}
         run: |
-          t0=$(date +%s)
+          sudo mkdir -p "$DANOS_WORK_DIR"
+          sudo chown "$(id -u):$(id -g)" "$DANOS_WORK_DIR"
           ./scripts/build-iso.sh
-          echo "T_BUILD=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
 
-      - name: Disco depois e resumo
+      - name: Disco depois
         if: always()
-        env:
-          CACHE_DEBS_HIT: ${{ steps.cache-debs.outputs.cache-hit }}
-          CACHE_BOOTSTRAP_HIT: ${{ steps.cache-bootstrap.outputs.cache-hit }}
-        run: |
-          iso=$(ls .build/*.iso 2>/dev/null | head -n1 || true)
-          {
-            echo "## Build da ISO"
-            echo
-            echo "| Item | Valor |"
-            echo "|---|---|"
-            if [ -n "$iso" ]; then
-              echo "| ISO | \`$(basename "$iso")\` |"
-              echo "| Tamanho da ISO | $(du -h "$iso" | cut -f1) |"
-            else
-              echo "| ISO | não gerada |"
-            fi
-            echo "| Liberar espaço | ${T_FREE:-?} s |"
-            echo "| Geração da ISO | ${T_BUILD:-?} s |"
-            echo "| Disco livre antes | ${DISK_BEFORE:-?} |"
-            echo "| Disco livre depois | $(df -h / | awk 'NR==2 {print $4}') |"
-            echo "| Cache de pacotes | $( [ "$CACHE_DEBS_HIT" = true ] && echo "acerto exato" || echo "sem acerto exato" ) |"
-            echo "| Cache do bootstrap | $( [ "$CACHE_BOOTSTRAP_HIT" = true ] && echo "acerto exato" || echo "sem acerto exato" ) |"
-            echo "| Tamanho do cache de pacotes | $(du -sch .cache/danos/apt .cache/danos/packages 2>/dev/null | tail -n1 | cut -f1) |"
-            echo "| Tamanho do cache do bootstrap | $(du -sh .cache/danos/bootstrap 2>/dev/null | cut -f1) |"
-          } >> "$GITHUB_STEP_SUMMARY"
-          df -h /
+        run: df -h / /mnt
 
-      - name: Salvar cache de pacotes
-        if: success() && github.event_name != 'pull_request' && steps.cache-debs.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .cache/danos/apt
-            .cache/danos/packages
-          key: danos-debs-v1-${{ hashFiles('iso/config/package-lists/**', 'iso/auto/config', 'scripts/build-iso.sh') }}
-
-      - name: Salvar cache do bootstrap
-        if: success() && github.event_name != 'pull_request' && steps.cache-bootstrap.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/danos/bootstrap
-          key: danos-bootstrap-v1-${{ hashFiles('iso/auto/config', 'scripts/build-iso.sh') }}
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      # ISO e squashfs ja sao comprimidos: compression-level 0 poupa tempo de CPU.
+      - name: Guardar a ISO (14 dias)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: danos-iso
-          path: .build/*.iso
+          path: |
+            .build/danos-*-amd64.iso
+            .build/danos-*-amd64.iso.sha256
+            .build/danos-*-manifest.txt
+            .build/build-report.md
           retention-days: 14
+          compression-level: 0
+          include-hidden-files: true
+          if-no-files-found: error
+
+      - name: Guardar a ISO de teste de boot (1 dia)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: danos-iso-boot-test
+          path: .build/test/danos-boot-test.iso
+          retention-days: 1
+          compression-level: 0
+          include-hidden-files: true
+          if-no-files-found: error
+
+  boot-test:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [bios, uefi]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Baixar a ISO de teste
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: danos-iso-boot-test
+          path: iso-test
+      - name: Instalar QEMU e OVMF
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 ovmf python3
+      - name: Iniciar a ISO no QEMU
+        env:
+          MODE: ${{ matrix.mode }}
+        run: scripts/boot-test.sh iso-test/danos-boot-test.iso "$MODE" 900
+      - name: Guardar captura de tela e log serial (14 dias)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: boot-${{ matrix.mode }}
+          path: |
+            .build/boot-${{ matrix.mode }}/screen.png
+            .build/boot-${{ matrix.mode }}/serial.log
+            .build/boot-${{ matrix.mode }}/qemu.out
+          retention-days: 14
+          include-hidden-files: true
+          if-no-files-found: warn

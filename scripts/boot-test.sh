@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+# Inicia a ISO de teste do DanOS no QEMU e decide aprovado/reprovado pelo log serial (RF01).
+# Uso: scripts/boot-test.sh <iso> <bios|uefi|uefi-sb> [limite_em_segundos]
+#
+# A ISO de teste e a gerada por `DANOS_BUILD_TEST_ISO=1 scripts/build-iso.sh`: igual a
+# ISO final, mas com console serial e o parametro `danos.boot-test` no kernel.
+# Aprovado = o log serial mostra `Reached target graphical.target` e o marcador
+# DANOS-BOOT-MARKER (prova que o rootfs do DanOS foi o que iniciou), sem falha de sistema,
+# e a captura de tela depois de DANOS_SETTLE segundos mostra imagem (nao esta preta).
+#
+# Saida em DANOS_BOOT_DIR (padrao .build/boot-<modo>): serial.log, qemu.out e screen.png.
+# Variaveis opcionais: DANOS_BOOT_DIR, DANOS_SETTLE (padrao 60), DANOS_MIN_PIXELS (padrao 5,
+# em % de pixels nao pretos). Uma linha "RESULT ..." resume o teste.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ISO="${1:?uso: boot-test.sh <iso> <bios|uefi|uefi-sb> [limite]}"
+MODE="${2:?informe o modo: bios, uefi ou uefi-sb}"
+LIMIT="${3:-900}"
+SETTLE="${DANOS_SETTLE:-60}"
+MIN_PIXELS="${DANOS_MIN_PIXELS:-5}"
+MARKER="DANOS-BOOT-MARKER"
+
+DIR="${DANOS_BOOT_DIR:-$ROOT/.build/boot-$MODE}"
+rm -rf "$DIR"
+mkdir -p "$DIR"
+DIR="$(cd "$DIR" && pwd)"
+SERIAL="$DIR/serial.log"
+: > "$SERIAL"
+
+log() { printf '\n==== %s ====\n' "$*"; }
+
+# O runner do CI nega acesso ao /dev/kvm por padrao; fora do CI nao mexe em permissao do host.
+if [ "${CI:-}" = true ] && [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm || true; fi
+if [ -w /dev/kvm ]; then
+  ACCEL=(-accel kvm -cpu host)
+  ACCEL_NAME=kvm
+else
+  ACCEL=(-accel tcg -cpu max)
+  ACCEL_NAME=tcg
+  LIMIT=$((LIMIT * 4))
+  SETTLE=$((SETTLE * 4))
+fi
+
+ARGS=(-m 4096 -smp 2 -display none -vga std -no-reboot
+      -serial "file:$SERIAL" -cdrom "$ISO" -boot d "${ACCEL[@]}"
+      -qmp "unix:$DIR/qmp.sock,server=on,wait=off")
+
+case "$MODE" in
+  bios)
+    ARGS+=(-machine q35)
+    ;;
+  uefi)
+    cp /usr/share/OVMF/OVMF_VARS_4M.fd "$DIR/vars.fd"
+    ARGS+=(-machine q35
+      -drive "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd"
+      -drive "if=pflash,format=raw,file=$DIR/vars.fd")
+    ;;
+  uefi-sb)
+    cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd "$DIR/vars.fd"
+    ARGS+=(-machine "q35,smm=on"
+      -global "driver=cfi.pflash01,property=secure,value=on"
+      -drive "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd"
+      -drive "if=pflash,format=raw,file=$DIR/vars.fd")
+    ;;
+  *)
+    echo "modo invalido: $MODE" >&2
+    exit 2
+    ;;
+esac
+
+log "QEMU ($MODE, $ACCEL_NAME, limite ${LIMIT}s)"
+qemu-system-x86_64 "${ARGS[@]}" > "$DIR/qemu.out" 2>&1 &
+QPID=$!
+trap 'kill "$QPID" 2>/dev/null || true' EXIT
+
+OK_RE='Reached target.*(Graphical Interface|graphical)'
+# Somente falhas do sistema (kernel, initramfs, systemd). Mensagens do firmware nao contam.
+BAD_RE='Kernel panic|You are in emergency mode|Failed to start .*Switch Root|\(initramfs\) |Dependency failed for Local File Systems'
+START=$(date +%s)
+RESULT="timeout"
+while :; do
+  NOW=$(( $(date +%s) - START ))
+  if grep -Eq "$OK_RE" "$SERIAL" && grep -q "$MARKER" "$SERIAL"; then RESULT=ok; break; fi
+  if grep -Eq "$BAD_RE" "$SERIAL"; then RESULT=falha; break; fi
+  if ! kill -0 "$QPID" 2>/dev/null; then RESULT=qemu-encerrou; break; fi
+  if [ "$NOW" -ge "$LIMIT" ]; then RESULT="timeout"; break; fi
+  sleep 5
+done
+BOOT_TIME=$(( $(date +%s) - START ))
+
+# Depois do alvo grafico o SDDM e o Plasma ainda precisam subir: espera antes da captura.
+PIXELS="n/d"
+if [ "$RESULT" = ok ]; then
+  log "Aguardando ${SETTLE}s para o desktop aparecer"
+  sleep "$SETTLE"
+fi
+
+# Captura de tela via QMP, convertida de PPM para PNG, e fracao de pixels nao pretos.
+screen_shot() {
+  python3 - "$DIR/qmp.sock" "$DIR/screen.ppm" "$DIR/screen.png" <<'PY'
+import json, socket, struct, sys, time, zlib
+sock_path, ppm, png = sys.argv[1:4]
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(15)
+s.connect(sock_path)
+f = s.makefile("rw")
+f.readline()
+def cmd(c):
+    f.write(json.dumps(c) + "\n"); f.flush()
+    while True:
+        r = json.loads(f.readline())
+        if "return" in r or "error" in r:
+            return r
+cmd({"execute": "qmp_capabilities"})
+r = cmd({"execute": "screendump", "arguments": {"filename": ppm}})
+if "error" in r:
+    print("screendump falhou:", r); sys.exit(1)
+time.sleep(1)
+data = open(ppm, "rb").read()
+parts = data.split(b"\n", 3)
+w, h = map(int, parts[1].split())
+px = parts[3]
+nz = sum(1 for i in range(0, len(px), 3) if px[i] or px[i + 1] or px[i + 2])
+raw = b"".join(b"\x00" + px[y * w * 3:(y + 1) * w * 3] for y in range(h))
+def chunk(t, d):
+    c = struct.pack(">I", len(d)) + t + d
+    return c + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+open(png, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                      + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+print(f"{w}x{h} {100.0 * nz / (len(px) // 3):.1f}")
+PY
+}
+if kill -0 "$QPID" 2>/dev/null; then
+  if SHOT="$(screen_shot)"; then
+    PIXELS="${SHOT#* }"
+    echo "tela ${SHOT% *}, pixels nao pretos: ${PIXELS}%"
+    rm -f "$DIR/screen.ppm"
+    if [ "$RESULT" = ok ] && awk -v p="$PIXELS" -v m="$MIN_PIXELS" 'BEGIN { exit !(p < m) }'; then RESULT="tela-vazia"; fi
+  else
+    echo "captura de tela indisponivel"
+    if [ "$RESULT" = ok ]; then RESULT="sem-captura"; fi
+  fi
+fi
+kill "$QPID" 2>/dev/null || true
+wait "$QPID" 2>/dev/null || true
+trap - EXIT
+
+# O kernel do Ubuntu registra o lockdown quando inicia sob Secure Boot.
+if grep -q 'locked down from EFI Secure Boot mode' "$SERIAL"; then SB="ativo"; else SB="inativo"; fi
+
+log "Trecho do log serial (primeiras 25 e ultimas 25 linhas)"
+sed -n '1,25p' "$SERIAL"
+echo "[...]"
+tail -n 25 "$SERIAL"
+echo "linhas no log: $(wc -l < "$SERIAL")"
+echo "saida do QEMU:"; sed -n '1,10p' "$DIR/qemu.out"
+
+LINE="RESULT mode=$MODE accel=$ACCEL_NAME result=$RESULT boot=${BOOT_TIME}s pixels=${PIXELS}% secure_boot_no_kernel=$SB"
+echo "$LINE"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "- $LINE" >> "$GITHUB_STEP_SUMMARY"; fi
+[ "$RESULT" = ok ]

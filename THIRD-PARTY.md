@@ -12,7 +12,7 @@ O DanOS é uma composição. O código próprio é MIT e a arte própria é CC B
 | Firefox | MPL-2.0 | Navegador. Marca da Mozilla, ver `TRADEMARKS.md`. |
 | Podman, Distrobox | Apache-2.0 / GPL-3.0 | Contêineres. |
 | Flatpak | LGPL-2.1-or-later | Aplicativos sandbox. Flathub é um repositório de terceiros com licenças variadas. |
-| live-build | GPL-3.0-or-later | Ferramenta de build. Não faz parte da imagem final. |
+| xorriso, squashfs-tools | GPL-3.0-or-later, GPL-2.0-or-later | Ferramentas de build (remasterização da ISO). Não fazem parte da imagem final. |
 | Inter (fonte) | OFL-1.1 | Fonte da interface. |
 | JetBrains Mono (fonte) | OFL-1.1 | Fonte do terminal. |
 

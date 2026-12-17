@@ -8,10 +8,11 @@ Obrigado por querer ajudar. Este guia explica como.
 - Siga o `CODE_OF_CONDUCT.md`.
 
 ## Ambiente
-Você precisa de Linux com Docker ou Podman. No Windows, use WSL2 com Docker. Também dá para deixar o CI gerar a ISO (workflow `build-iso`).
+A ISO é gerada pelo CI (workflow `build-iso`), que remasteriza a ISO oficial do Kubuntu 26.04.1 (ADR 0002). **Não rode a build na sua máquina**: ela baixa cerca de 5 GiB, usa cerca de 25 GiB de disco e precisa de `sudo` (mount e chroot). Quem precisa rodar mesmo assim usa Ubuntu ou Debian com `xorriso`, `squashfs-tools` e `curl`:
 
 ```sh
-./scripts/build-iso.sh          # gera .build/danos-*.iso
+DANOS_ALLOW_LOCAL=1 ./scripts/build-iso.sh   # gera .build/danos-dev-amd64.iso
+./scripts/check-packages.sh                  # leve: confere as listas de pacotes contra o índice da base
 ```
 
 Teste a ISO em uma VM (QEMU/virt-manager ou VirtualBox, com UEFI) antes de abrir o PR.
@@ -36,8 +37,9 @@ python3 tools/gen-colorscheme.py --check   # esquemas instalados em dia com desi
 ## Estrutura
 | Pasta | Conteúdo |
 |---|---|
-| `iso/auto/` | Configuração do `live-build`. |
+| `iso/base.conf` | ISO base fixada (versão, URL, SHA-256) e opções de boot do `xorriso`. |
 | `iso/config/package-lists/` | Pacotes instalados (`*.list.chroot`). |
+| `iso/config/purge.list` | Pacotes removidos da ISO do Kubuntu antes de instalar os nossos. |
 | `iso/config/includes.chroot/` | Arquivos copiados para dentro do sistema. |
 | `iso/config/hooks/` | Scripts executados durante o build. |
 | `artwork/` | Arte própria (CC BY-SA 4.0). |
@@ -70,7 +72,7 @@ O CI é pequeno de propósito, e cada execução precisa ter motivo.
 | `lint` | todo PR e push em `main` | jobs `reuse`, `shellcheck`, `workflows` (cadeia de suprimentos do CI) e `signoff` (DCO, só em PR) |
 | `tests` | todo PR e push em `main` | jobs `tests` (`bats`, `tests/`) e `colorscheme` (`pytest` e `gen-colorscheme.py --check`) |
 | `tracker` | issue aberta, fechada, reaberta, apagada ou transferida, e uma vez por dia | atualiza a issue fixada "Tracker de progresso" |
-| `build-iso` | **somente manual**, até a primeira ISO compilar | job `build`: gera a ISO com cache, resumo e artefato de 14 dias. Depois: PRs que toquem `iso/`, `scripts/` ou workflows, e nightly |
+| `build-iso` | manual, PR e push em `main` que toquem `iso/**`, `scripts/build-iso.sh`, `scripts/check-packages.sh`, `scripts/boot-test.sh` ou o próprio workflow | jobs `packages`, `build` (ISO e resumo; artefato de 14 dias) e `boot-test` (QEMU em BIOS e UEFI, com captura de tela). Nightly fica para depois |
 
 ### Desenho do pipeline e como reproduzir cada job
 Jobs com responsabilidades separadas. Nenhum job de PR usa segredos, e todos têm `timeout-minutes`.
@@ -78,19 +80,21 @@ Jobs com responsabilidades separadas. Nenhum job de PR usa segredos, e todos tê
 | Job | Workflow | Reproduzir localmente |
 |---|---|---|
 | `reuse` | `lint` | `pipx run reuse lint` |
-| `shellcheck` | `lint` | `shellcheck scripts/*.sh iso/auto/config spikes/iso-build/*.sh iso/config/includes.chroot/usr/bin/danos-appearance tests/appearance/stubs/* tests/appearance/helpers.bash iso/config/includes.chroot/usr/bin/danos-detect-3d tests/sem3d/stubs/* iso/config/includes.chroot/usr/bin/danos-git-setup tests/gitsetup/stubs/* tests/gitsetup/helpers.bash iso/config/hooks/normal/*.hook.chroot` |
+| `shellcheck` | `lint` | `shellcheck scripts/*.sh spikes/iso-build/*.sh iso/config/includes.chroot/usr/bin/danos-appearance tests/appearance/stubs/* tests/appearance/helpers.bash iso/config/includes.chroot/usr/bin/danos-detect-3d tests/sem3d/stubs/* iso/config/includes.chroot/usr/bin/danos-git-setup tests/gitsetup/stubs/* tests/gitsetup/helpers.bash iso/config/hooks/normal/*.hook.chroot` |
 | `workflows` | `lint` | `scripts/audit-workflows.sh` (regras e roteiro em `docs/seguranca-ci.md`) |
 | `signoff` | `lint` | `git log --no-merges --format=%B origin/main..HEAD \| grep -c '^Signed-off-by:'` deve igualar o número de commits |
-| `build` | `build-iso` | `DANOS_CACHE_DIR=.cache/danos ./scripts/build-iso.sh` (precisa de Docker ou Podman, vários GiB de disco e RAM) |
-| `boot-test` | `build-iso` (futuro, #13) | a definir em #13, depois de `build` |
+| `packages` | `build-iso` | `scripts/check-packages.sh` (baixa o índice `Packages.gz` da base, poucos MiB) |
+| `build` | `build-iso` | só no CI. Local: `DANOS_ALLOW_LOCAL=1 ./scripts/build-iso.sh` (~5 GiB de download, ~25 GiB de disco, `sudo`) |
+| `boot-test` | `build-iso` | `scripts/boot-test.sh <iso-de-teste> bios\|uefi` (precisa de QEMU e OVMF; a ISO de teste vem de `DANOS_BUILD_TEST_ISO=1`) |
 | `measure` | `build-iso` (futuro, #17) | a definir em #17, depois de `boot-test` |
 
 Detalhes do `build`:
-- **Cache:** `actions/cache` guarda os `.deb` e o bootstrap base. As chaves vêm do hash das listas de pacotes, de `iso/auto/config` e de `scripts/build-iso.sh`. PRs só restauram; quem grava é execução fora de PR (manual ou nightly), para não gastar a cota do repositório (10 GiB). Se o cache crescer demais, aumente o prefixo da chave (`v1` para `v2`) e apague os antigos em Actions > Caches.
-- **Disco:** o job registra `df -h` antes e depois e remove .NET, Android, GHC e CodeQL do runner com comandos próprios.
-- **Resumo:** `$GITHUB_STEP_SUMMARY` mostra tamanho da ISO, tempo das etapas, disco e acertos de cache.
-- **Limites:** `timeout-minutes: 90` até a primeira medição real; o alvo é abaixo de 60 min.
-- **Proteção do `main`:** `reuse`, `shellcheck` e `signoff` são obrigatórios. Revisar quando `boot-test` existir.
+- **Base fixada:** a ISO do Kubuntu é baixada a cada execução e conferida contra o SHA-256 de `iso/base.conf`; se não bater, a build falha. Não há cache de ISO (cota de 10 GiB do repositório; o download leva menos de 1 min no runner).
+- **Disco:** o trabalho fica em `/mnt` (`DANOS_WORK_DIR`), com .NET, Android, GHC e CodeQL removidos do runner. O job registra `df -h` antes e depois, e o resumo traz o mínimo de disco livre medido.
+- **Resumo:** `$GITHUB_STEP_SUMMARY` mostra tamanho da ISO, SHA-256, número de pacotes e tempo de cada etapa.
+- **Artefatos:** `danos-iso` (ISO, SHA-256, manifesto de pacotes e relatório; 14 dias), `danos-iso-boot-test` (ISO só para o teste de boot, com console serial; 1 dia) e `boot-bios` e `boot-uefi` (captura de tela e log serial; 14 dias).
+- **Limites:** `timeout-minutes: 60` no `build`; medido no spike: 13 a 16 min.
+- **Proteção do `main`:** `reuse`, `shellcheck` e `signoff` são obrigatórios. Incluir `packages`, `build` e `boot-test` depois que a build ficar estável no `main`.
 
 **Política de atualização de dependências (inclui as actions do CI):**
 - O Dependabot **não** abre PRs de atualização de versão. Só as de **segurança** ficam ativas, que aparecem quando há uma vulnerabilidade conhecida em algo que usamos.
