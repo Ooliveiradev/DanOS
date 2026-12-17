@@ -1,4 +1,6 @@
 # Desktop KDE Plasma (RF02, RF03, RF30, RF34)
+# Pacotes que a ISO do Kubuntu ja traz ficam aqui como declaracao do que o DanOS exige.
+# Sem `firefox` (instala o Snap, #22) e sem `calamares-settings-ubuntu` (nao existe, #45 e #46).
 kde-plasma-desktop
 sddm
 plasma-nm
@@ -12,11 +14,9 @@ konsole
 dolphin
 kate
 ark
-spectacle
-discover
+kde-spectacle
+plasma-discover
 plasma-discover-backend-flatpak
-firefox
 calamares
-calamares-settings-ubuntu
 fonts-jetbrains-mono
 fonts-inter

@@ -1,0 +1,14 @@
+[Unit]
+Description=Marcador de boot de teste do DanOS
+After=multi-user.target
+# So roda quando o teste de CI (scripts/boot-test.sh) liga o parametro no kernel.
+# Em uso normal a condicao falha e o servico nao faz nada.
+ConditionKernelCommandLine=danos.boot-test
+
+[Service]
+Type=oneshot
+ExecStart=/bin/echo DANOS-BOOT-MARKER
+StandardOutput=journal+console
+
+[Install]
+WantedBy=graphical.target
