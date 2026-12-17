@@ -56,7 +56,7 @@ cmd_inspect() {
   echo "soma de Installed-Size: $(awk '/^Installed-Size:/{s+=$2} END{printf "%.0f MiB", s/1024}' dpkg-status.txt)"
 
   log "Tamanhos: ISO e squashfs"
-  ls -l base.iso fs.squashfs | awk '{printf "%s %.2f GiB\n", $9, $5/1073741824}'
+  stat -c '%n %s' base.iso fs.squashfs | awk '{printf "%s %.2f GiB\n", $1, $2/1073741824}'
 }
 
 main() {
