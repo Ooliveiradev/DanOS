@@ -64,6 +64,32 @@ O código é MIT e a arte é CC BY-SA 4.0 (ver `REUSE.toml`). Ao enviar uma cont
 
 Arquivos derivados de terceiros mantêm a licença original e devem ser listados em `THIRD-PARTY.md`.
 
+## Conformidade REUSE (RNF08)
+O repositório segue a especificação [REUSE](https://reuse.software/). O job `reuse` do workflow `lint` reprova o PR se algum arquivo ficar sem licença ou se um identificador SPDX não tiver texto em `LICENSES/`.
+
+**Pasta nova.** O padrão `**` do `REUSE.toml` já cobre qualquer pasta nova com MIT (código e documentação: `design/`, `tools/`, `tests/`, `packages/`, `docs/`). Só `artwork/**` usa CC BY-SA 4.0. Não é preciso editar o `REUSE.toml` para pastas MIT.
+
+**Arquivo de terceiros com outra licença** (por exemplo, derivado do Breeze, LGPL/GPL):
+1. Baixe o texto da licença para `LICENSES/` com `reuse download <identificador SPDX>`, ou copie-o de https://spdx.org/licenses/.
+2. Declare a licença **específica** no `REUSE.toml`, com `precedence = "override"` e o caminho exato do arquivo ou pasta copiada:
+   ```toml
+   [[annotations]]
+   path = "artwork/icones/breeze-derivado/**"
+   precedence = "override"
+   SPDX-FileCopyrightText = "KDE Community"
+   SPDX-License-Identifier = "LGPL-2.1-or-later"
+   ```
+3. Registre o arquivo, a origem e a licença na tabela de obras derivadas de `THIRD-PARTY.md`, no mesmo PR.
+
+**Pacote Debian** em `packages/<nome>/debian/`: o arquivo `copyright` usa o formato [DEP-5](https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/) e declara as mesmas licenças do `REUSE.toml`.
+
+**Verificação local.** Opcional, pois o CI já roda a verificação:
+```sh
+sudo apt install reuse     # 2.1 no Ubuntu 24.04, 5.0 no 26.04
+reuse lint
+```
+Sem instalar nada, rode `pipx run reuse lint` ou `docker run --rm -v "$PWD:/data" fsfe/reuse lint`. Rode antes de abrir qualquer PR que adicione pasta ou arquivo de terceiros.
+
 ## Checklist do PR
 - [ ] A ISO compila (CI verde).
 - [ ] Testei em VM (descreva como).
