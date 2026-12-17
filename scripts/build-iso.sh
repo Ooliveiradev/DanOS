@@ -145,6 +145,11 @@ chroot_customize() {
       return 1
     fi
   done
+  # RF32: sem Snap. Algum pacote das listas poderia ter puxado o snapd de volta.
+  if [ "$(dpkg-query -W -f='${db:Status-Abbrev}' snapd 2> /dev/null | cut -c1-2)" = ii ]; then
+    echo "ERRO: o snapd voltou a ser instalado" >&2
+    return 1
+  fi
   kernels_depois="$(dpkg-query -W -f='${Package} ${Version}\n' 'linux-image-*' 2> /dev/null | sort || true)"
   if [ "$kernels_antes" != "$kernels_depois" ]; then
     echo "ERRO: os pacotes do kernel mudaram durante a personalizacao" >&2

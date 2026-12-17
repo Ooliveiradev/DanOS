@@ -89,6 +89,7 @@ jobs:
             .build/build-report.md
           retention-days: 14
           compression-level: 0
+          include-hidden-files: true
           if-no-files-found: error
 
       - name: Guardar a ISO de teste de boot (1 dia)
@@ -98,6 +99,7 @@ jobs:
           path: .build/test/danos-boot-test.iso
           retention-days: 1
           compression-level: 0
+          include-hidden-files: true
           if-no-files-found: error
 
   boot-test:
@@ -135,4 +137,5 @@ jobs:
             .build/boot-${{ matrix.mode }}/serial.log
             .build/boot-${{ matrix.mode }}/qemu.out
           retention-days: 14
+          include-hidden-files: true
           if-no-files-found: warn
