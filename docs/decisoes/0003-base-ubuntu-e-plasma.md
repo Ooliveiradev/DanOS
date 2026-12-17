@@ -12,7 +12,7 @@ Com a O3, a base do DanOS é **a versão da ISO do Kubuntu usada como origem**. 
 | | Kubuntu 24.04 LTS (noble) | Kubuntu 26.04 LTS (resolute) |
 |---|---|---|
 | ISO mais recente | `kubuntu-24.04.5-desktop-amd64.iso`, 5,08 GiB | `kubuntu-26.04.1-desktop-amd64.iso`, 4,72 GiB |
-| SHA-256 (do `SHA256SUMS` oficial) | `ae59e59c…5c1d6` | `831e4d4b…3090b8` |
+| SHA-256 (do `SHA256SUMS` oficial, abreviado: 8 primeiros e 5 últimos caracteres) | `ae59e59c…5c1d6` | `831e4d4b…3090b8` |
 | Pacotes na ISO (manifesto) | 2139 | 2283 |
 
 ## Dados verificados
