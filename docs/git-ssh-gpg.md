@@ -22,10 +22,10 @@ Chaves que já existem **nunca são trocadas**. Se uma delas não tiver senha, o
 | Peça | Arquivo na ISO |
 |---|---|
 | Agente de usuário no socket `$XDG_RUNTIME_DIR/danos-ssh-agent.socket` | `usr/lib/systemd/user/danos-ssh-agent.service`, habilitado por `systemctl --global enable` no hook `0110-git-ssh-gpg.hook.chroot` |
-| `SSH_AUTH_SOCK`, `SSH_ASKPASS=ksshaskpass`, `SSH_ASKPASS_REQUIRE=prefer` | `etc/xdg/plasma-workspace/env/50-danos-ssh-agent.sh` (lido pelo `startplasma`, que também procura em `XDG_CONFIG_DIRS`) |
+| `SSH_AUTH_SOCK`, `SSH_ASKPASS=ksshaskpass`, `SSH_ASKPASS_REQUIRE=prefer` (a janela aparece também para pedidos feitos no terminal) | `etc/xdg/plasma-workspace/env/50-danos-ssh-agent.sh` (lido pelo `startplasma`, que também procura em `XDG_CONFIG_DIRS`) |
 | `AddKeysToAgent yes` | `etc/ssh/ssh_config.d/50-danos.conf` |
 
-Fluxo: no primeiro `ssh`, `git clone git@...` ou `git push`, o `ksshaskpass` abre uma janela pedindo a senha da chave. A chave entra no agente e fica desbloqueada até o fim da sessão. Se você marcar a opção de lembrar, a senha vai para o KWallet e as próximas sessões desbloqueiam sem digitar (o KWallet abre no login com a senha da conta).
+Fluxo: no primeiro `ssh`, `git clone git@...` ou `git push`, o `ksshaskpass` abre uma janela pedindo a senha da chave. A chave entra no agente e fica desbloqueada até o fim da sessão. Se você marcar a opção de lembrar, a senha vai para o KWallet e as próximas sessões desbloqueiam sem digitar, desde que o KWallet abra no login (PAM, com a mesma senha da conta). Caso contrário, ele pede a senha da carteira uma vez por sessão.
 
 Ainda não foi conferido se a base Ubuntu já traz uma unidade de usuário do `ssh-agent`. O DanOS leva a sua, com nome e socket próprios (`danos-ssh-agent`), para não conflitar com uma eventual unidade da base. Conferir na primeira ISO (ver *Roteiro de teste*).
 

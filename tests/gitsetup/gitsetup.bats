@@ -16,7 +16,7 @@ load helpers
 @test "e-mail invalido falha e nao cria chave" {
   run bash "$SCRIPT" --name Ana --email invalido --no-gpg
   [ "$status" -ne 0 ]
-  [[ "$output" == *"e-mail invalido"* ]]
+  [[ "$output" == *"e-mail inválido"* ]]
   [ ! -e "$HOME/.ssh" ]
 }
 
@@ -96,7 +96,7 @@ load helpers
   "$REAL_SSH_KEYGEN" -q -t ed25519 -N "" -f "$KEY"
   setup_basico
   [ "$status" -eq 0 ]
-  [[ "$output" == *"NAO tem senha"* ]]
+  [[ "$output" == *"NÃO tem senha"* ]]
 }
 
 @test "--key usa outro nome de arquivo e rejeita caminhos" {
