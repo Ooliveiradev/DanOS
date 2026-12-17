@@ -132,3 +132,10 @@ load helpers
   run bash "$SCRIPT"
   [ ! -e "$TMPD/pwned" ]; [ ! -e "$TMPD/pwned2" ]
 }
+
+@test "autostart: detector roda antes do apply na mesma entrada (sem corrida)" {
+  d="$BATS_TEST_DIRNAME/../../iso/config/includes.chroot/etc/skel/.config/autostart"
+  [ ! -e "$d/danos-detect-3d.desktop" ]
+  run grep -E '^Exec=.*danos-detect-3d;[[:space:]]*danos-appearance apply' "$d/danos-appearance.desktop"
+  [ "$status" -eq 0 ]
+}

@@ -1,6 +1,6 @@
 # Detecção de aceleração 3D (RF14)
 
-`danos-detect-3d` roda no login (autostart, fase 2) e decide se o vidro fosco (blur) começa ligado.
+`danos-detect-3d` roda no login e decide se o vidro fosco (blur) começa ligado. Ele roda antes do `danos-appearance apply`, na mesma entrada de autostart (`danos-appearance.desktop`, fase 2). Entradas separadas na mesma fase iniciam em paralelo, e o `apply` poderia ler o estado antigo e religar o blur depois do detector.
 
 ## Como decide
 1. `glxinfo -B`, depois `eglinfo -B` (ambos vêm no pacote `mesa-utils`): o renderizador que contém `llvmpipe`, `softpipe` ou `software rasterizer` é classificado como **software**; qualquer outro, como **hardware**.
