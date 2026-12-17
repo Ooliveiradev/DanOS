@@ -69,7 +69,7 @@ Jobs com responsabilidades separadas. Nenhum job de PR usa segredos, e todos tê
 | Job | Workflow | Reproduzir localmente |
 |---|---|---|
 | `reuse` | `lint` | `pipx run reuse lint` |
-| `shellcheck` | `lint` | `shellcheck scripts/*.sh iso/auto/config spikes/iso-build/*.sh iso/config/includes.chroot/usr/bin/danos-appearance tests/appearance/stubs/* tests/appearance/helpers.bash iso/config/hooks/normal/*.hook.chroot` |
+| `shellcheck` | `lint` | `shellcheck scripts/*.sh iso/auto/config spikes/iso-build/*.sh iso/config/includes.chroot/usr/bin/danos-appearance tests/appearance/stubs/* tests/appearance/helpers.bash iso/config/includes.chroot/usr/bin/danos-detect-3d tests/sem3d/stubs/* iso/config/hooks/normal/*.hook.chroot` |
 | `signoff` | `lint` | `git log --no-merges --format=%B origin/main..HEAD \| grep -c '^Signed-off-by:'` deve igualar o número de commits |
 | `build` | `build-iso` | `DANOS_CACHE_DIR=.cache/danos ./scripts/build-iso.sh` (precisa de Docker ou Podman, vários GiB de disco e RAM) |
 | `boot-test` | `build-iso` (futuro, #13) | a definir em #13, depois de `build` |
