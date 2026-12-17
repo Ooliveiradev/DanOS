@@ -1,0 +1,33 @@
+name: spike-iso
+
+# Laboratorio do spike da ferramenta de build da ISO. Somente manual.
+# Nao publica nada e nao usa segredos.
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "Estagio do experimento"
+        type: choice
+        required: true
+        options:
+          - inspect
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-iso
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Executar o estagio
+        env:
+          STAGE: ${{ inputs.stage }}
+        run: bash spikes/iso-build/o3-kubuntu-remaster.sh "$STAGE"
