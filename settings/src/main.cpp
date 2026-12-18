@@ -15,6 +15,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QFont>
+#include <QPalette>
 #include <QProcess>
 #include <QQmlExpression>
 #include <QQmlApplicationEngine>
