@@ -136,7 +136,9 @@ private:
     // Alvo das mudancas pedidas enquanto o CLI estava ocupado (so o ultimo valor de cada campo).
     bool m_hasPending = false;
     State m_pending;
-    // Vale desde a ultima leitura: AUTO_BLUR_DISABLED=true com o vidro desligado. Ligar o vidro\n    // por outro caminho (ou desligar depois) nao o prende de novo ate a proxima leitura.\n    bool m_glassBlocked = false;
+    // Vale desde a ultima leitura: AUTO_BLUR_DISABLED=true com o vidro desligado. Ligar o vidro
+    // por outro caminho (ou desligar depois) nao o prende de novo ate a proxima leitura.
+    bool m_glassBlocked = false;
     bool m_loaded = false;
     bool m_busy = false;
     bool m_undoActive = false;
