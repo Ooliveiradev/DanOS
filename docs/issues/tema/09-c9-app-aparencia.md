@@ -54,9 +54,11 @@ Fonte: PR #128 (primeira fatia, aberto na data desta edição), índice `Package
 - O Plasma já traz módulos de Cores, Estilo, Ícones, Tema do Plasma, Papel de parede e Efeitos do KWin (`kcm_colors`, `kcm_style`, `kcm_icons`, `kcm_desktoptheme`, `kcm_wallpaper`, `kcm_kwin_effects`). O de Efeitos liga o blur do KWin, mas não conhece os limites do design.
 - **A confirmar:** em qual categoria do `systemsettings` o KCM aparece sem a reorganização da Fase 2 (arquivo `.desktop` e categoria pai).
 
-## Escopo e fora de escopo
-- **Escopo:** o KCM "DanOS Aparência" (E-11 do épico {{ECF}}), nas três fatias acima. A fatia 1 é o PR #128.
-- **Fora de escopo:** reorganização de categorias, busca com sugestões e página Início (Fase 2); app unificado (Fase 3); papel de parede, ícones, fontes e cursor (seguem nos módulos do Plasma, com atalho na página).
+## Escopo
+- O KCM "DanOS Aparência" (E-11 do épico {{ECF}}), nas três fatias acima. A fatia 1 é o PR #128.
+
+## Fora de escopo
+- Reorganização de categorias, busca com sugestões e página Início (Fase 2); app unificado (Fase 3); papel de parede, ícones, fontes e cursor (seguem nos módulos do Plasma, com atalho na página).
 
 ## Decisões de design pendentes do dono
 - Nome e ícone final do módulo (provisório: "DanOS Appearance" / "Aparência do DanOS", ícone do Breeze até a {{C11}}).
