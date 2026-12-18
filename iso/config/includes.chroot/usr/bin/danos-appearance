@@ -1,9 +1,26 @@
 #!/usr/bin/env bash
-# danos-appearance: tema claro/escuro e efeito de vidro fosco (RF11, RF12)
+# danos-appearance: tema claro/escuro, vidro fosco, cor de destaque e intensidade
+# do blur (RF11, RF12, RF13). É o motor dos módulos de Configurações: a interface
+# sempre chama este comando.
 set -euo pipefail
 
 CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/danos"
 CONF="$CONF_DIR/appearance.conf"
+
+# Fonte única das cores de destaque: design/tokens.json, instalado na ISO.
+TOKENS="${DANOS_TOKENS:-/usr/share/danos/tokens.json}"
+
+# Versão do formato de "status --json". Só sobe se o formato mudar de forma incompatível.
+JSON_VERSION=1
+
+# Intensidade do blur na escala do KWin (BlurStrength, 1 a 15). Os níveis oferecidos
+# ao usuário (soft, default, intense) são decisão do dono; o intervalo interno fica aqui.
+BLUR_MIN=1
+BLUR_MAX=15
+BLUR_SOFT=4
+BLUR_DEFAULT=8   # igual a glass.blur-strength em design/tokens.json
+BLUR_INTENSE=12
+ACCENT_DEFAULT=blue
 
 usage() {
   cat <<EOF
@@ -11,7 +28,10 @@ Uso: danos-appearance <comando>
 
   dark | light      Alterna entre tema escuro e claro
   blur on | off     Liga ou desliga o vidro fosco (blur e translucidez)
-  status            Mostra a configuração atual
+  accent <nome>     Cor de destaque: blue, violet, pink, green ou orange
+  blur-strength <n> Intensidade do blur: soft (4), default (8), intense (12)
+                    ou um número de 1 a 15
+  status [--json]   Mostra a configuração atual
   apply             Reaplica a configuração salva (usado no login)
 EOF
 }
@@ -20,8 +40,54 @@ erro() { printf 'danos-appearance: %s\n' "$*" >&2; }
 
 THEME=dark
 BLUR=on
+ACCENT=$ACCENT_DEFAULT
+BLUR_STRENGTH=$BLUR_DEFAULT
 # Chave escrita por danos-detect-3d; preservada em todo salvamento.
 AUTO_BLUR_DISABLED=
+
+# Lê as variantes de destaque de $TOKENS sem jq e sem executar nada: percorre o
+# arquivo linha a linha contando chaves. Preenche ACCENT_NAMES (ordem do arquivo)
+# e ACCENT_HEX["nome.dark"] / ACCENT_HEX["nome.light"]. Retorna 1 se o arquivo
+# não existe ou não tem variantes válidas.
+declare -A ACCENT_HEX=()
+ACCENT_NAMES=()
+TOKENS_LOADED=0
+scan_tokens() {
+  [ "$TOKENS_LOADED" -eq 0 ] || return 0
+  [ -r "$TOKENS" ] || return 1
+  local line before depth=0 inside=0 name='' mode='' abre fecha
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [ "$inside" -eq 0 ]; then
+      [[ $line == *'"accent-variants"'* ]] || continue
+      inside=1
+    elif [ "$depth" -eq 1 ] && [[ $line =~ ^[[:space:]]*\"([a-z]+)\"[[:space:]]*:[[:space:]]*\{ ]]; then
+      name=${BASH_REMATCH[1]}
+      ACCENT_NAMES+=("$name")
+    elif [ "$depth" -eq 2 ] && [[ $line =~ ^[[:space:]]*\"(dark|light)\"[[:space:]]*:[[:space:]]*\{ ]]; then
+      mode=${BASH_REMATCH[1]}
+    fi
+    if [ -n "$name" ] && [ -n "$mode" ] \
+      && [[ $line =~ \"hex\"[[:space:]]*:[[:space:]]*\"(#[0-9A-Fa-f]{6})\" ]]; then
+      ACCENT_HEX["$name.$mode"]=${BASH_REMATCH[1]}
+    fi
+    before=${line//[!\{]/}; abre=${#before}
+    before=${line//[!\}]/}; fecha=${#before}
+    depth=$((depth + abre - fecha))
+    [ "$depth" -ge 2 ] || mode=''
+    [ "$depth" -ge 1 ] || name=''
+    if [ "$depth" -le 0 ]; then break; fi
+  done < "$TOKENS"
+  [ "${#ACCENT_NAMES[@]}" -gt 0 ] || return 1
+  TOKENS_LOADED=1
+}
+
+# $1 = nome. Verdadeiro se for uma das variantes de destaque de design/tokens.json.
+is_accent() {
+  local n
+  scan_tokens || return 1
+  for n in "${ACCENT_NAMES[@]}"; do [ "$n" = "$1" ] && return 0; done
+  return 1
+}
 
 # Lê appearance.conf sem executá-lo: linha a linha, só chaves conhecidas,
 # só valores válidos. O resto é ignorado.
@@ -38,6 +104,14 @@ load_state() {
       THEME=dark|THEME=light) THEME=$val ;;
       BLUR=on|BLUR=off) BLUR=$val ;;
       AUTO_BLUR_DISABLED=true|AUTO_BLUR_DISABLED=false) AUTO_BLUR_DISABLED=$val ;;
+      ACCENT=*)
+        # Sem o tokens.json não há como conferir o nome: aceita só letras minúsculas.
+        if is_accent "$val" || { ! scan_tokens && [[ $val =~ ^[a-z]{1,20}$ ]]; }; then ACCENT=$val
+        else erro "valor inválido ignorado em $CONF: $key"; fi ;;
+      BLUR_STRENGTH=*)
+        if [[ $val =~ ^[0-9]{1,2}$ ]] && [ "$((10#$val))" -ge "$BLUR_MIN" ] && [ "$((10#$val))" -le "$BLUR_MAX" ]; then
+          BLUR_STRENGTH=$((10#$val))
+        else erro "valor inválido ignorado em $CONF: $key"; fi ;;
       THEME=*|BLUR=*|AUTO_BLUR_DISABLED=*) erro "valor inválido ignorado em $CONF: $key" ;;
     esac
   done < "$CONF"
@@ -47,6 +121,7 @@ save() {
   mkdir -p "$CONF_DIR"
   {
     printf 'THEME=%s\nBLUR=%s\n' "$THEME" "$BLUR"
+    printf 'ACCENT=%s\nBLUR_STRENGTH=%s\n' "$ACCENT" "$BLUR_STRENGTH"
     if [ -n "$AUTO_BLUR_DISABLED" ]; then printf 'AUTO_BLUR_DISABLED=%s\n' "$AUTO_BLUR_DISABLED"; fi
   } > "$CONF"
 }
@@ -84,15 +159,31 @@ apply() {
   local scheme fallback shell
   if [ "$THEME" = dark ]; then scheme=DanOSDark; fallback=BreezeDark; else scheme=DanOSLight; fallback=BreezeLight; fi
   has_scheme "$scheme" || scheme=$fallback
-  plasma-apply-colorscheme "$scheme" >/dev/null
+  # Cor de destaque (RF13): hex do design/tokens.json para o modo atual, aplicado
+  # pela opção --accent-color do plasma-apply-colorscheme (Plasma 6.1 ou mais novo).
+  local hex=''
+  if scan_tokens; then hex=${ACCENT_HEX["$ACCENT.$THEME"]:-}
+  elif [ "$ACCENT" != "$ACCENT_DEFAULT" ]; then
+    erro "não foi possível ler $TOKENS; a cor de destaque não foi aplicada."
+  fi
+  # NÃO VERIFICADO no Plasma real: se a opção não existir, o tema ainda é aplicado
+  # (sem destaque) e o aviso aparece, em vez de quebrar claro/escuro e o apply do login.
+  if [ -n "$hex" ]; then
+    plasma-apply-colorscheme "$scheme" --accent-color "$hex" >/dev/null || {
+      erro "não foi possível aplicar a cor de destaque (exige o Plasma 6.1 ou mais novo); o tema foi aplicado sem ela."
+      plasma-apply-colorscheme "$scheme" >/dev/null
+    }
+  else plasma-apply-colorscheme "$scheme" >/dev/null; fi
 
   # Tema do shell: variante translúcida (vidro) ou opaca.
   if [ "$BLUR" = on ]; then shell=danos-glass; else shell=danos-solid; fi
   if has_desktoptheme "$shell"; then plasma-apply-desktoptheme "$shell" >/dev/null; fi
 
-  # Efeito de blur do KWin.
+  # Efeito de blur do KWin. NÃO VERIFICADO no Plasma real: a chave [Effect-blur]
+  # BlurStrength (Plasma 6.6) ainda não foi confirmada em hardware ou VM.
   if [ "$BLUR" = on ]; then "$KWRITE" --file kwinrc --group Plugins --key blurEnabled true
   else "$KWRITE" --file kwinrc --group Plugins --key blurEnabled false; fi
+  "$KWRITE" --file kwinrc --group Effect-blur --key BlurStrength "$BLUR_STRENGTH"
   dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure \
     || erro "não foi possível recarregar o KWin; a mudança vale no próximo login."
 }
@@ -105,10 +196,44 @@ case "${1:-}" in
       *) usage; exit 2 ;;
     esac ;;
   status)
-    load_state
-    echo "Tema: $THEME"
-    echo "Vidro fosco: $BLUR"
-    if [ "$AUTO_BLUR_DISABLED" = true ] && [ "$BLUR" = off ]; then echo "Vidro fosco desligado automaticamente (sem aceleração 3D)"; fi ;;
+    case "${2:-}" in
+      '')
+        load_state
+        echo "Tema: $THEME"
+        echo "Vidro fosco: $BLUR"
+        if [ "$AUTO_BLUR_DISABLED" = true ] && [ "$BLUR" = off ]; then echo "Vidro fosco desligado automaticamente (sem aceleração 3D)"; fi ;;
+      --json)
+        # Uma linha, chaves em ordem fixa, sem texto traduzido. Os valores já foram
+        # validados em load_state (só letras minúsculas e inteiros), então não há o que escapar.
+        [ "$#" -eq 2 ] || { usage; exit 2; }
+        load_state
+        printf '{"version":%s,"theme":"%s","blur":"%s","accent":"%s","blur_strength":%s}\n' \
+          "$JSON_VERSION" "$THEME" "$BLUR" "$ACCENT" "$BLUR_STRENGTH" ;;
+      *) usage; exit 2 ;;
+    esac ;;
+  accent)
+    if [ "$#" -ne 2 ] || [ -z "$2" ]; then usage; exit 2; fi
+    scan_tokens || { erro "não foi possível ler as cores de destaque em $TOKENS."; exit 1; }
+    if ! is_accent "$2"; then
+      erro "cor de destaque desconhecida: $(printf '%q' "$2"). Use uma destas: ${ACCENT_NAMES[*]}."
+      exit 2
+    fi
+    load_state; ACCENT=$2; check_deps; save; apply ;;
+  blur-strength)
+    if [ "$#" -ne 2 ] || [ -z "$2" ]; then usage; exit 2; fi
+    case "$2" in
+      soft) valor=$BLUR_SOFT ;;
+      default) valor=$BLUR_DEFAULT ;;
+      intense) valor=$BLUR_INTENSE ;;
+      *)
+        if [[ $2 =~ ^[0-9]{1,2}$ ]] && [ "$((10#$2))" -ge "$BLUR_MIN" ] && [ "$((10#$2))" -le "$BLUR_MAX" ]; then
+          valor=$((10#$2))
+        else
+          erro "intensidade do blur inválida: $(printf '%q' "$2"). Use soft, default, intense ou um número de $BLUR_MIN a $BLUR_MAX."
+          exit 2
+        fi ;;
+    esac
+    load_state; BLUR_STRENGTH=$valor; check_deps; save; apply ;;
   apply) load_state; check_deps; apply ;;
   -h|--help) usage ;;
   *) usage; exit 2 ;;

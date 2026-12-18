@@ -23,7 +23,7 @@ jobs:
       - name: Instalar bats
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends bats
+          sudo apt-get install -y --no-install-recommends bats jq
       - name: Rodar testes
         run: bats -r tests/
   colorscheme:

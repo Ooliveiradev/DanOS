@@ -195,6 +195,8 @@ extrair_e_personalizar() {
   # includes.chroot primeiro: o nosnap.pref ja vale durante a instalacao. cp -a preserva modos;
   # ownership vira root (o checkout pode ter outro dono).
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/includes.chroot/." rootfs/
+  # Fonte única das cores de destaque para o danos-appearance (CF10): copia, não duplica.
+  "${SUDO[@]}" install -D -m 0644 "$ROOT/design/tokens.json" rootfs/usr/share/danos/tokens.json
   "${SUDO[@]}" chmod 0755 rootfs/usr/bin/danos-appearance rootfs/usr/bin/danos-detect-3d rootfs/usr/bin/danos-git-setup
   "${SUDO[@]}" mkdir -p rootfs/tmp/danos
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/package-lists" "$CONFIG/hooks/normal" "$CONFIG/purge.list" rootfs/tmp/danos/

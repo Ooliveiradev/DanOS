@@ -14,6 +14,8 @@ preparar_ambiente() {
   export STUB_LOG="$BATS_TEST_TMPDIR/chamadas.log"
   : > "$STUB_LOG"
   unset STUB_AVAILABLE
+  # Cores de destaque vem do tokens.json do repositorio (na ISO fica em /usr/share/danos/).
+  export DANOS_TOKENS="$BATS_TEST_DIRNAME/../../design/tokens.json"
 
   BIN="$BATS_TEST_TMPDIR/bin"
   mkdir -p "$BIN"
@@ -23,7 +25,7 @@ preparar_ambiente() {
     chmod +x "$BIN/${f##*/}"
   done
   for t in bash env mkdir cat grep; do
-    printf '#!/bin/sh\nexec %s "$@"\n' "$(command -v "$t")" > "$BIN/$t"
+    printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v "$t")" > "$BIN/$t"
     chmod +x "$BIN/$t"
   done
   # shellcheck disable=SC2034 # usada pelos arquivos .bats
