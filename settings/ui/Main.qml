@@ -127,11 +127,26 @@ Kirigami.ApplicationWindow {
         title: win.shell.appName
         titleIcon: win.shell.appIcon
 
-        Sidebar {
-            id: sidebar
-            shell: win.shell
-            onPageRequested: pageId => win.shell.openPage(pageId)
+        // Mede o titulo com a mesma fonte do cabecalho do drawer (Heading nivel 1).
+        Kirigami.Heading {
+            id: titleProbe
+            visible: false
+            text: win.shell.appName
         }
+
+        // topContent: a lista fica logo abaixo do titulo, nao no fim do drawer.
+        topContent: [
+            Sidebar {
+                id: sidebar
+                shell: win.shell
+                // O drawer ajusta a largura ao conteudo; sem isto o titulo (icone, espaco e
+                // texto) encostava na borda e era cortado quando o nome e longo.
+                implicitWidth: Math.max(Kirigami.Units.gridUnit * 14,
+                                        titleProbe.implicitWidth + Kirigami.Units.iconSizes.medium
+                                        + Kirigami.Units.gridUnit * 2)
+                onPageRequested: pageId => win.shell.openPage(pageId)
+            }
+        ]
     }
 
     Component {
