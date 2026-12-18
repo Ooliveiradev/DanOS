@@ -16,7 +16,7 @@ O PR #128 criou o workflow `kcm` com dois jobs (`motor` no runner e `modulo` em 
 ## Dados verificados
 - **[V na `main`, #128]** `.github/workflows/kcm.yml`: disparo por `kcm/**`, `scripts/build-kcm.sh` e o próprio workflow; `permissions: contents: read`; actions fixadas por SHA; contêiner `ubuntu:26.04@sha256:...` em `scripts/build-kcm.sh`; artefato `.deb` por 14 dias. O runner é `ubuntu-24.04`, que não tem KDE Frameworks 6 (por isso o contêiner).
 - **[V]** `scripts/audit-workflows.sh` reprova action sem SHA, workflow sem `permissions:`, checkout sem `persist-credentials: false` e `${{ }}` em `run:` (job `workflows` do `lint`).
-- **A confirmar:** se o `resolute-updates` altera a ABI usada pelos KCMs (Plasma 6.6.7 contra 6.6.4 do `release`). O job em `-updates` serve para descobrir.
+- **A confirmar:** se o `resolute-updates` altera a ABI usada pelos KCMs (Plasma 6.6.7 de `resolute-updates` contra 6.6.6 da ISO, ADR 0003). O job em `-updates` serve para descobrir.
 
 ## Escopo
 Estender o workflow `kcm` existente: matriz com um item por KCM em `kcm/*/` e uma execução extra com `resolute-updates` habilitado.
