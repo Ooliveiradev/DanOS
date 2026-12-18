@@ -14,8 +14,8 @@ reaplica o esquema ATUAL (`[General] ColorScheme` do `kdeglobals`) com a cor nov
 - O `[General] AccentColor` não é gravado pelo `plasma-apply-colorscheme`, então o destaque se perdia na
   próxima troca de esquema feita por outra ferramenta.
 
-Formato aceito por `--accent-color`: qualquer valor que `QColor::isValidColorName` aceite (hex `#RRGGBB`
-entre aspas, ou nome SVG). RGB `r,g,b` não é aceito. O destaque é aplicado a `DecorationFocus`,
+Formato de `--accent-color`: o programa valida com `QColor::isValidColorName`; a ajuda dele documenta hex
+`#RRGGBB` (entre aspas, por causa do shell) e nomes SVG. O motor passa sempre o hex do `tokens.json`. O destaque é aplicado a `DecorationFocus`,
 `DecorationHover`, `ForegroundActive` e `ForegroundLink` (este clareado ou escurecido até contraste 5:1) de
 todos os grupos `Colors:*`, e o fundo de `Colors:Selection` e `BackgroundAlternate` do botão são derivados dele.
 Os esquemas gerados (`DanOSDark`, `DanOSLight`) não têm `TintFactor` nem `TitlebarIsAccentColored`, então fundos
