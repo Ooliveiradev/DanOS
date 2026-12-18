@@ -3,7 +3,7 @@ key: CF36
 parent: ECF
 title: Teste de aceite do RF26: 35 tarefas sem terminal
 labels: type: chore | area: theme | priority: medium
-milestone: 2
+milestone: 3
 size: M
 ---
 **Épico:** {{ECF}}
