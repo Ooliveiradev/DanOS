@@ -236,7 +236,13 @@ extrair_e_personalizar() {
   # TEMP(R9-3): diagnostico da base real para validar os caminhos da marca. Remover antes do merge.
   echo "TEMP casper.conf:"; cat rootfs/etc/casper.conf 2> /dev/null || echo "(sem /etc/casper.conf)"
   echo "TEMP calamares:"; find rootfs/etc/calamares rootfs/usr/share/calamares -maxdepth 3 2> /dev/null | head -n 60 || true
-  echo "TEMP grep marca:"; grep -rliE 'ubuntu' rootfs/etc --include='*' 2> /dev/null | head -n 80 || true
+  echo "TEMP prompt live:"
+  ls rootfs/etc/xdg/autostart rootfs/etc/skel/.config/autostart 2> /dev/null || true
+  grep -rlaE 'Try Kubuntu|Install Kubuntu|Try %1' rootfs/usr/bin rootfs/usr/lib rootfs/usr/share rootfs/etc 2> /dev/null \
+    | grep -v '/locale/' | head -n 40 > "$WORK/temp-prompt.txt" || true
+  cat "$WORK/temp-prompt.txt"
+  while IFS= read -r f; do "${SUDO[@]}" chroot rootfs dpkg -S "${f#rootfs}" 2> /dev/null || echo "sem pacote: $f"; done < "$WORK/temp-prompt.txt"
+  grep -rlaE 'Try Kubuntu|Install Kubuntu' rootfs/usr/share/locale/pt_BR 2> /dev/null | head -n 10 || true
   "$ROOT/scripts/check-brand.sh" rootfs rootfs
   "${SUDO[@]}" du -sh rootfs | tail -n 1
   medir_disco
