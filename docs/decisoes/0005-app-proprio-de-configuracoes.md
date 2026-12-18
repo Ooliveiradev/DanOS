@@ -129,6 +129,7 @@ Decisões tomadas depois da primeira versão deste ADR. Na seção "Pendências 
 | Tema | 2 cartões (claro e escuro) com prévia. |
 | Layout padrão do Painel e do Dock | Barra **flutuante e translúcida**, ícones **centralizados**, bandeja de sistema **à direita**. Há **3 layouts** predefinidos; o usuário escolhe o lado (embaixo, topo, esquerda ou direita) e pode trocá-lo depois de aplicar um layout. Nomes, miniaturas e os dois layouts além do padrão seguem pendentes (CF17); nenhum valor novo de cor, raio ou tamanho foi decidido. |
 | Ícone do app | **Controles deslizantes (sliders)**, provisório até a issue #40. |
+| Marca na ISO | Por ora, o nome **DanOS** em texto simples, na fonte do tema. Logo própria depois, na issue #40. |
 | Nome do app | **Ainda não decidido.** Usa-se **"Configurações do DanOS"** como nome provisório, definido em **um só lugar** (constante única do app, CF22) para trocar sem caçar ocorrências; o diretório `settings/`, o pacote e o `.desktop` também derivam dele. |
 
 Escopo deste adendo: só documentação. Nenhum código, cor, ícone ou texto de marca foi criado.

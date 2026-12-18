@@ -136,7 +136,7 @@ O layout é a **barra lateral agrupada (estilo B)**, com páginas em linhas "ró
 ## Decisões de design e produto pendentes do dono
 Nenhuma é decidida aqui. Cada issue lista as suas.
 1. **Nome do app** (e do pacote, do diretório e do `.desktop`): **ainda não decidido**. Provisório: "Configurações do DanOS", definido em um só lugar (CF22).
-2. **Ícone** do app e das páginas. O do app é provisório: controles deslizantes (sliders), até a #40; os das páginas, Breeze. Inclui os ícones do CF14 e da #39.
+2. **Ícone** do app e das páginas. O do app é provisório: controles deslizantes (sliders), até a #40; os das páginas, Breeze. Inclui os ícones do CF14 e da #39. Marca na ISO por ora: texto simples "DanOS" na fonte do tema; logo própria depois (#40).
 3. **Cores, tipografia, raios, espaçamentos, densidade.** Vale `docs/05-design-visual.md` e `design/tokens.json`.
 4. **Textos:** tom, nomes finais de grupos e páginas, pt-BR e en-US.
 5. Nomes, miniaturas e comportamento dos 2 layouts do Painel e do Dock além do padrão (CF17). Decidido: são 3 layouts e o padrão é a barra flutuante translúcida, ícones centralizados e bandeja à direita.
