@@ -81,6 +81,17 @@ if [ -f "$R/etc/casper.conf" ]; then
     "$R/etc/casper.conf"
 fi
 
+# Mensagem do dia no terminal (tty e ssh): o texto de ajuda aponta para o Ubuntu e o motd-news
+# baixa noticias de motd.ubuntu.com (rede sem pedido do usuario). O texto de ajuda e desviado
+# para 10-help-text.distrib, que o run-parts ignora (nome com ponto).
+if [ -f "$R/etc/update-motd.d/10-help-text" ]; then
+  if [ -z "$R" ]; then
+    dpkg-divert --local --rename --add /etc/update-motd.d/10-help-text > /dev/null
+  else
+    mv "$R/etc/update-motd.d/10-help-text" "$R/etc/update-motd.d/10-help-text.distrib"
+  fi
+fi
+printf 'ENABLED=0\n' | gravar /etc/default/motd-news
 # "Sobre" do Plasma (kcm_about_distro): so o nome e o endereco, sem LogoPath.
 gravar /etc/xdg/kcm-about-distrorc << EOF
 [General]

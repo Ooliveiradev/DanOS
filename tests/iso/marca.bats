@@ -36,6 +36,9 @@ EOF
   printf '127.0.0.1\tlocalhost\n127.0.1.1\tkubuntu\n' > "$RF/etc/hosts"
   printf '# USERNAME, HOST, FLAVOUR\nexport USERNAME="kubuntu"\nexport USERFULLNAME="Live session user"\nexport HOST="kubuntu"\nexport BUILD_SYSTEM="Ubuntu"\n\n# export FLAVOUR="Ubuntu"\n' > "$RF/etc/casper.conf"
   printf 'Kubuntu comes with ABSOLUTELY NO WARRANTY.\n' > "$RF/usr/share/doc/base-files/copyright"
+  mkdir -p "$RF/etc/update-motd.d" "$RF/etc/default"
+  printf '#!/bin/sh\nprintf " * Documentation:  https://help.ubuntu.com\\n"\n' > "$RF/etc/update-motd.d/10-help-text"
+  printf 'ENABLED=1\n' > "$RF/etc/default/motd-news"
   cat > "$RF/usr/share/calamares/branding/kubuntu/branding.desc" << 'EOF'
 componentName:  kubuntu
 strings:
@@ -48,13 +51,14 @@ EOF
   : > "$RF/usr/share/plymouth/themes/kubuntu-logo/kubuntu-logo.png"
 
   cat > "$TREE/boot/grub/grub.cfg" << 'EOF'
+# Formato real do grub.cfg do Kubuntu 26.04.1 (log do CI, run 50216511759).
 set timeout=30
 menuentry "Try or Install Kubuntu" {
-	linux	/casper/vmlinuz   quiet splash ---
+    linux  /casper/vmlinuz  --- quiet splash
 	initrd	/casper/initrd
 }
 menuentry "Kubuntu (safe graphics)" {
-	linux	/casper/vmlinuz   quiet splash nomodeset ---
+    linux  /casper/vmlinuz nomodeset  --- quiet splash
 }
 EOF
   printf 'Kubuntu 26.04.1 LTS "Resolute Raccoon" - Release amd64 (20260415)\n' > "$TREE/.disk/info"
@@ -140,7 +144,7 @@ aplicar_hook() { DANOS_BRANDING_ROOT="$RF" sh "$HOOK"; }
 @test "T-MARCA-08: arvore da ISO de origem reprova; depois do brand-tree passa" {
   run bash "$CHECK" tree "$TREE"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"PROIBIDO: boot/grub/grub.cfg:2"* ]]
+  [[ "$output" == *"PROIBIDO: boot/grub/grub.cfg:3:menuentry"* ]]
   run bash "$BRAND_TREE" "$TREE" 0.1.0
   [ "$status" -eq 0 ]
   run bash "$CHECK" tree "$TREE"
@@ -155,8 +159,8 @@ aplicar_hook() { DANOS_BRANDING_ROOT="$RF" sh "$HOOK"; }
   [ -f "$TREE/.disk/info" ]
   diff <(grep -v menuentry "$BATS_TEST_TMPDIR/antes.cfg" | sed 's/ hostname=danos username=danos//') \
        <(grep -v menuentry "$TREE/boot/grub/grub.cfg" | sed 's/ hostname=danos username=danos//')
-  grep -qxP '\tlinux\t/casper/vmlinuz   quiet splash hostname=danos username=danos ---' "$TREE/boot/grub/grub.cfg"
-  grep -qxP '\tlinux\t/casper/vmlinuz   quiet splash nomodeset hostname=danos username=danos ---' "$TREE/boot/grub/grub.cfg"
+  grep -qxF '    linux  /casper/vmlinuz  hostname=danos username=danos --- quiet splash' "$TREE/boot/grub/grub.cfg"
+  grep -qxF '    linux  /casper/vmlinuz nomodeset  hostname=danos username=danos --- quiet splash' "$TREE/boot/grub/grub.cfg"
   # Idempotente: rodar de novo nao duplica os parametros.
   bash "$BRAND_TREE" "$TREE" 0.1.0
   [ "$(grep -c 'hostname=danos' "$TREE/boot/grub/grub.cfg")" -eq 2 ]
@@ -195,4 +199,13 @@ aplicar_hook() { DANOS_BRANDING_ROOT="$RF" sh "$HOOK"; }
 @test "T-MARCA-13: o repositorio nao traz Ubuntu/Kubuntu nos arquivos copiados para o sistema" {
   # Fonte da marca e includes.chroot (o que o usuario recebe) ficam limpos.
   if grep -rniE 'ubuntu' "$REPO/iso/config/includes.chroot" "$REPO/iso/branding.conf"; then false; fi
+}
+
+@test "T-MARCA-14: motd do terminal sem o texto de ajuda do Ubuntu e sem motd-news (rede)" {
+  run bash "$CHECK" rootfs "$RF"
+  [[ "$output" == *"PROIBIDO: etc/update-motd.d/10-help-text"* ]]
+  aplicar_hook
+  [ ! -e "$RF/etc/update-motd.d/10-help-text" ]
+  [ -f "$RF/etc/update-motd.d/10-help-text.distrib" ]
+  grep -qx 'ENABLED=0' "$RF/etc/default/motd-news"
 }

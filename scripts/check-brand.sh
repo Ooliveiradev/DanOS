@@ -65,7 +65,8 @@ checar_rootfs() {
   local base="$1" f
   [ -e "$base/etc/os-release" ] || { echo "ERRO: $base/etc/os-release nao existe" >&2; exit 2; }
   local fixos=(usr/lib/os-release etc/os-release etc/lsb-release etc/issue etc/issue.net
-               etc/hostname etc/hosts etc/casper.conf etc/xdg/kcm-about-distrorc)
+               etc/hostname etc/hosts etc/casper.conf etc/xdg/kcm-about-distrorc
+               etc/update-motd.d/10-help-text)
   varrer "$base" "${fixos[@]}"
   while IFS= read -r f; do
     [ -n "$f" ] && varrer "$base" "$f"
