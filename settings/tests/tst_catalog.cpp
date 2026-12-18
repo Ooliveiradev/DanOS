@@ -25,21 +25,20 @@ QByteArray readAll(const QString &path)
     return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
 }
 
-const char *kTwoGroups = R"({
-  "version": 1,
-  "groups": [
-    {"id": "a", "title": "Group A", "pages": [
-      {"id": "one", "title": "One", "icon": "configure", "description": "First", "keywords": ["x", "y"],
-       "source": {"type": "kcm", "id": "kcm_one"}},
-      {"id": "two", "title": "Two", "icon": "configure", "source": {"type": "qml", "url": "qrc:/Two.qml"}}
-    ]},
-    {"id": "empty", "title": "Empty group", "pages": []},
-    {"id": "b", "title": "Group B", "pages": [
-      {"id": "three", "title": "Three", "icon": "configure"}
-    ]}
-  ]
-})";
-} // namespace
+// Catalogo de teste em JSON de uma linha por trecho (o moc nao le literal bruto com varias linhas).
+const QByteArray kTwoGroups = QByteArray(R"({"version": 1, "groups": [)")
+    + R"({"id": "a", "title": "Group A", "pages": [)"
+    + R"({"id": "one", "title": "One", "icon": "configure", "description": "First", "keywords": ["x", "y"], )"
+    + R"("source": {"type": "kcm", "id": "kcm_one"}},)"
+    + R"({"id": "two", "title": "Two", "icon": "configure", "source": {"type": "qml", "url": "qrc:/Two.qml"}}]},)"
+    + R"({"id": "empty", "title": "Empty group", "pages": []},)"
+    + R"({"id": "b", "title": "Group B", "pages": [{"id": "three", "title": "Three", "icon": "configure"}]}]})";
+
+// Catalogo com uma unica pagina, para os casos invalidos.
+QByteArray withPage(const char *pageJson)
+{
+    return QByteArray(R"({"version": 1, "groups": [{"id": "a", "title": "A", "pages": [)") + pageJson + "]}]}";
+}} // namespace
 
 class TstCatalog : public QObject
 {
@@ -122,26 +121,22 @@ void TstCatalog::rejectsInvalidCatalog_data()
     QTest::newRow("version") << QByteArray(R"({"version": 2, "groups": []})") << QStringLiteral("version");
     QTest::newRow("groups not a list") << QByteArray(R"({"version": 1, "groups": {}})") << QStringLiteral("groups");
     QTest::newRow("group without title") << QByteArray(R"({"version": 1, "groups": [{"id": "a"}]})") << QStringLiteral("title");
-    QTest::newRow("duplicate group") << QByteArray(R"({"version": 1, "groups": [
-        {"id": "a", "title": "A"}, {"id": "a", "title": "B"}]})") << QStringLiteral("duplicate");
-    QTest::newRow("duplicate page") << QByteArray(R"({"version": 1, "groups": [
-        {"id": "a", "title": "A", "pages": [{"id": "p", "title": "P", "icon": "i"}]},
-        {"id": "b", "title": "B", "pages": [{"id": "p", "title": "P", "icon": "i"}]}]})") << QStringLiteral("duplicate");
-    QTest::newRow("page without icon") << QByteArray(R"({"version": 1, "groups": [
-        {"id": "a", "title": "A", "pages": [{"id": "p", "title": "P"}]}]})") << QStringLiteral("icon");
-    QTest::newRow("bad page id") << QByteArray(R"({"version": 1, "groups": [
-        {"id": "a", "title": "A", "pages": [{"id": "Bad Id", "title": "P", "icon": "i"}]}]})") << QStringLiteral("invalid id");
-    QTest::newRow("unknown source") << QByteArray(R"({"version": 1, "groups": [
-        {"id": "a", "title": "A", "pages": [{"id": "p", "title": "P", "icon": "i", "source": {"type": "shell"}}]}]})")
+    QTest::newRow("duplicate group")
+        << QByteArray(R"({"version": 1, "groups": [{"id": "a", "title": "A"}, {"id": "a", "title": "B"}]})")
+        << QStringLiteral("duplicate");
+    QTest::newRow("duplicate page")
+        << QByteArray(R"({"version": 1, "groups": [{"id": "a", "title": "A", "pages": [{"id": "p", "title": "P", "icon": "i"}]},)"
+                      R"({"id": "b", "title": "B", "pages": [{"id": "p", "title": "P", "icon": "i"}]}]})")
+        << QStringLiteral("duplicate");
+    QTest::newRow("page without icon") << withPage(R"({"id": "p", "title": "P"})") << QStringLiteral("icon");
+    QTest::newRow("bad page id") << withPage(R"({"id": "Bad Id", "title": "P", "icon": "i"})") << QStringLiteral("invalid id");
+    QTest::newRow("unknown source") << withPage(R"({"id": "p", "title": "P", "icon": "i", "source": {"type": "shell"}})")
                                     << QStringLiteral("unknown source type");
-    QTest::newRow("kcm without id") << QByteArray(R"({"version": 1, "groups": [
-        {"id": "a", "title": "A", "pages": [{"id": "p", "title": "P", "icon": "i", "source": {"type": "kcm"}}]}]})")
+    QTest::newRow("kcm without id") << withPage(R"({"id": "p", "title": "P", "icon": "i", "source": {"type": "kcm"}})")
                                     << QStringLiteral("\"id\"");
-    QTest::newRow("qml without url") << QByteArray(R"({"version": 1, "groups": [
-        {"id": "a", "title": "A", "pages": [{"id": "p", "title": "P", "icon": "i", "source": {"type": "qml"}}]}]})")
+    QTest::newRow("qml without url") << withPage(R"({"id": "p", "title": "P", "icon": "i", "source": {"type": "qml"}})")
                                      << QStringLiteral("\"url\"");
 }
-
 void TstCatalog::rejectsInvalidCatalog()
 {
     QFETCH(QByteArray, json);

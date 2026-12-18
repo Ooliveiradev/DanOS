@@ -58,10 +58,9 @@ QByteArray testCatalog()
         page(QStringLiteral("bad-state"), QStringLiteral("Bad state"), qml("BadStatePage.qml")),
         page(QStringLiteral("no-source"), QStringLiteral("No source"), none),
     };
-    return QStringLiteral(R"({"version": 1, "groups": [
-        {"id": "basics", "title": "Basics", "pages": [%1]},
-        {"id": "empty", "title": "Empty", "pages": []},
-        {"id": "problems", "title": "Problems", "pages": [%2]}]})")
+    return QStringLiteral(R"({"version": 1, "groups": [{"id": "basics", "title": "Basics", "pages": [%1]},)"
+                          R"({"id": "empty", "title": "Empty", "pages": []},)"
+                          R"({"id": "problems", "title": "Problems", "pages": [%2]}]})")
         .arg(basics.join(QLatin1Char(',')), problems.join(QLatin1Char(',')))
         .toUtf8();
 }
