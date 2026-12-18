@@ -46,6 +46,7 @@ strings:
     shortProductName:    Kubuntu
     productUrl:          https://kubuntu.org/
     releaseNotesUrl:     https://wiki.ubuntu.com/ReleaseNotes
+    bootloaderEntryName: Kubuntu
 EOF
   printf 'Text { font.family: "Ubuntu"; text: "Welcome to Kubuntu" }\nImage {\n    source: "01-welcome-to-kubuntu.png"\n}\n' > "$RF/usr/share/calamares/branding/kubuntu/show.qml"
   : > "$RF/usr/share/plymouth/themes/kubuntu-logo/kubuntu-logo.png"
@@ -115,6 +116,7 @@ aplicar_hook() { DANOS_BRANDING_ROOT="$RF" sh "$HOOK"; }
   local d="$RF/usr/share/calamares/branding/kubuntu"
   grep -qx '    productName:         DanOS' "$d/branding.desc"
   grep -q 'componentName:  kubuntu' "$d/branding.desc"
+  grep -q 'bootloaderEntryName: Kubuntu' "$d/branding.desc"
   grep -qF 'productUrl:' "$d/branding.desc"
   if grep -qi 'kubuntu.org' "$d/branding.desc"; then false; fi
   grep -q 'font.family: "Ubuntu"' "$d/show.qml"

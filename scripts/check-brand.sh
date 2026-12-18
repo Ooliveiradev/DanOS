@@ -18,10 +18,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # Marcas proibidas (sem diferenciar maiusculas): "ubuntu" casa tambem "kubuntu".
 PROIBIDO_RE='ubuntu'
-# Linhas permitidas: comentarios, relacao de origem do os-release, componentName do Calamares
-# (nome de pasta interno, nao aparece na tela), nome de fonte (font.family) e, no QML, o nome
-# de arquivo das imagens do slideshow (source: "...png"; a arte em si e da #40).
-PERMITIDO_RE='[[:space:]]*#|(ID_LIKE|UBUNTU_CODENAME)=|[[:space:]]*componentName:|.*font[.-]?family|[[:space:]]*source:[[:space:]]*"[^"]*[.](png|jpe?g|svg|webp)"'
+# Linhas permitidas: comentarios, relacao de origem do os-release, componentName e
+# bootloaderEntryName do Calamares (nome de pasta e id da entrada EFI, nao aparecem na tela;
+# #46), nome de fonte (font.family) e, no QML, o nome de arquivo das imagens do slideshow
+# (source: "...png"; a arte em si e da #40).
+PERMITIDO_RE='[[:space:]]*#|(ID_LIKE|UBUNTU_CODENAME)=|[[:space:]]*(componentName|bootloaderEntryName):|.*font[.-]?family|[[:space:]]*source:[[:space:]]*"[^"]*[.](png|jpe?g|svg|webp)"'
 
 falhas=0
 falha() { echo "$*"; falhas=$((falhas + 1)); }

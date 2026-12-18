@@ -92,6 +92,7 @@ if [ -f "$R/etc/update-motd.d/10-help-text" ]; then
   fi
 fi
 printf 'ENABLED=0\n' | gravar /etc/default/motd-news
+
 # "Sobre" do Plasma (kcm_about_distro): so o nome e o endereco, sem LogoPath.
 gravar /etc/xdg/kcm-about-distrorc << EOF
 [General]
@@ -107,7 +108,9 @@ for d in "$R/etc/calamares" "$R/usr/share/calamares"; do
     # No QML so "Kubuntu": "Ubuntu" aparece tambem como nome de fonte (font.family).
     case "$f" in
       */branding.desc)
-        sed -i -e "s/Kubuntu/$DANOS_NAME/g" -e "s/Ubuntu/$DANOS_NAME/g" "$f"
+        # bootloaderEntryName fica: ele pode virar o id da entrada EFI, que o shim e o GRUB
+        # assinados esperam (/EFI/ubuntu); a troca e da configuracao propria (#46).
+        sed -i -e "/bootloaderEntryName:/!s/Kubuntu/$DANOS_NAME/g" -e "/bootloaderEntryName:/!s/Ubuntu/$DANOS_NAME/g" "$f"
         sed -i -E \
           -e "s#^([[:space:]]*(productUrl|supportUrl|knownIssuesUrl):).*#\\1 \"$DANOS_HOME_URL\"#" \
           -e "s#^([[:space:]]*releaseNotesUrl:).*#\\1 \"$DANOS_RELEASE_NOTES_URL\"#" "$f"
