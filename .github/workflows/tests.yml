@@ -41,3 +41,42 @@ jobs:
         run: python3 tools/gen-colorscheme.py --check
       - name: Rodar testes do gerador
         run: python3 -m pytest -q tests/colorscheme
+
+  plasma-theme:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instalar pytest
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pytest
+      - name: Temas do Plasma em dia
+        run: python3 tools/gen-plasma-theme.py --check
+      - name: Validar SVG, metadata.json e plasmarc, e rodar testes do gerador
+        run: python3 -m pytest -q tests/plasma-theme
+      # Opcional: nao reprova o PR. Nao e captura real, so uma previa montada dos SVG do tema.
+      - name: Instalar rsvg-convert (previa estatica, opcional)
+        id: rsvg
+        continue-on-error: true
+        run: sudo apt-get install -y --no-install-recommends librsvg2-bin fonts-dejavu-core
+      - name: Gerar PREVIA RENDERIZADA (NAO E CAPTURA REAL)
+        if: steps.rsvg.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python3 tools/gen-plasma-theme.py --preview .build/previa-renderizada
+          for svg in .build/previa-renderizada/*.svg; do
+            rsvg-convert "$svg" -o "${svg%.svg}.png"
+          done
+      - name: Guardar a PREVIA RENDERIZADA (NAO E CAPTURA REAL, 14 dias)
+        if: steps.rsvg.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: previa-renderizada-NAO-E-CAPTURA-REAL
+          path: .build/previa-renderizada/*.png
+          retention-days: 14
+          include-hidden-files: true
+          if-no-files-found: warn

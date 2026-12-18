@@ -24,7 +24,7 @@ Se um tema ou ícone do DanOS for derivado de uma obra existente (por exemplo, B
 
 | Arquivo/tema | Origem | Licença |
 |---|---|---|
-| (nenhum ainda) | | |
+| `packages/danos-theme/**/*.svg` (temas do Plasma `danos-glass` e `danos-solid`) | Vocabulário de elementos (ids `topleft`, `hint-top-margin`, `shadow-*`, `mask-*`) do tema Breeze (KDE libplasma, `src/desktoptheme/breeze`), em arquivos gerados por `tools/gen-plasma-theme.py`. Nenhum byte do Breeze é copiado. | LGPL-2.0-or-later (por precaução, igual ao Breeze; a confirmar com o dono) |
 
 ## Manutenção
 Ao adicionar pacote, fonte ou arte de terceiros, atualize esta página no mesmo PR. Para arquivos copiados no repositório, declare também a licença no `REUSE.toml` e inclua o texto em `LICENSES/` (ver `CONTRIBUTING.md`).

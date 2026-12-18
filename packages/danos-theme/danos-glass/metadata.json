@@ -1,0 +1,15 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "DanOS contributors"
+            }
+        ],
+        "Description": "Plasma Style translucido (vidro fosco), com imagens base opacas de reserva.",
+        "Id": "danos-glass",
+        "License": "LGPL-2.0-or-later",
+        "Name": "DanOS Glass",
+        "Version": "0.1.89672"
+    },
+    "X-Plasma-API": "5.0"
+}
