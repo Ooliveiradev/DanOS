@@ -4,6 +4,10 @@
 printf '%s' "${0##*/}" >> "${STUB_LOG:?}"
 printf ' %s' "$@" >> "$STUB_LOG"
 printf '\n' >> "$STUB_LOG"
+# STUB_SEM_ACCENT=1 simula um Plasma sem a opcao --accent-color (falha com codigo 2).
+if [ -n "${STUB_SEM_ACCENT:-}" ]; then
+  for a in "$@"; do [ "$a" != --accent-color ] || exit 2; done
+fi
 case "${1:-}" in
   --list-schemes|--list-themes)
     read -ra itens <<< "${STUB_AVAILABLE:-}"

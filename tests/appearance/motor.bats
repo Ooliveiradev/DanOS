@@ -341,3 +341,50 @@ JSON
   [ "$status" -eq 0 ]
   [[ "$output" == *"a cor de destaque não foi aplicada"* ]]
 }
+
+# Revisao R7-2 (rodada 1)
+@test "T-APP-21: plasma sem --accent-color: tema e aplicado sem destaque e avisa em pt-BR" {
+  export STUB_SEM_ACCENT=1
+  run danos accent pink
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"não foi possível aplicar a cor de destaque"* ]]
+  chamou 'plasma-apply-colorscheme BreezeDark --accent-color'
+  chamou 'plasma-apply-colorscheme BreezeDark'
+  chamou 'BlurStrength 8'
+  grep -qx 'ACCENT=pink' "$CONF"
+}
+
+@test "T-APP-21: plasma sem --accent-color nao quebra dark e light com o destaque padrao" {
+  export STUB_SEM_ACCENT=1
+  run danos light
+  [ "$status" -eq 0 ]
+  run danos dark
+  [ "$status" -eq 0 ]
+}
+
+@test "T-APP-20: status --json com argumento extra sai com codigo 2" {
+  run danos status --json extra
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"Uso: danos-appearance"* ]]
+}
+
+@test "T-APP-21: accent e blur-strength com argumento extra saem com codigo 2 e nao gravam" {
+  run danos accent blue extra
+  [ "$status" -eq 2 ]
+  run danos blur-strength soft extra
+  [ "$status" -eq 2 ]
+  [ ! -e "$CONF" ]
+  [ ! -s "$STUB_LOG" ]
+}
+
+@test "T-APP-21: accent com nome vazio sai com codigo 2" {
+  run danos accent ''
+  [ "$status" -eq 2 ]
+  [ ! -e "$CONF" ]
+}
+
+@test "T-APP-21: build-iso.sh copia design/tokens.json para /usr/share/danos/tokens.json" {
+  grep -qE 'install -D .*"\$ROOT/design/tokens\.json" rootfs/usr/share/danos/tokens\.json' \
+    "$BATS_TEST_DIRNAME/../../scripts/build-iso.sh"
+  grep -qF '/usr/share/danos/tokens.json' "$SCRIPT"
+}

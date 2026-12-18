@@ -166,14 +166,21 @@ apply() {
   elif [ "$ACCENT" != "$ACCENT_DEFAULT" ]; then
     erro "não foi possível ler $TOKENS; a cor de destaque não foi aplicada."
   fi
-  if [ -n "$hex" ]; then plasma-apply-colorscheme "$scheme" --accent-color "$hex" >/dev/null
+  # NÃO VERIFICADO no Plasma real: se a opção não existir, o tema ainda é aplicado
+  # (sem destaque) e o aviso aparece, em vez de quebrar claro/escuro e o apply do login.
+  if [ -n "$hex" ]; then
+    plasma-apply-colorscheme "$scheme" --accent-color "$hex" >/dev/null || {
+      erro "não foi possível aplicar a cor de destaque (exige o Plasma 6.1 ou mais novo); o tema foi aplicado sem ela."
+      plasma-apply-colorscheme "$scheme" >/dev/null
+    }
   else plasma-apply-colorscheme "$scheme" >/dev/null; fi
 
   # Tema do shell: variante translúcida (vidro) ou opaca.
   if [ "$BLUR" = on ]; then shell=danos-glass; else shell=danos-solid; fi
   if has_desktoptheme "$shell"; then plasma-apply-desktoptheme "$shell" >/dev/null; fi
 
-  # Efeito de blur do KWin.
+  # Efeito de blur do KWin. NÃO VERIFICADO no Plasma real: a chave [Effect-blur]
+  # BlurStrength (Plasma 6.6) ainda não foi confirmada em hardware ou VM.
   if [ "$BLUR" = on ]; then "$KWRITE" --file kwinrc --group Plugins --key blurEnabled true
   else "$KWRITE" --file kwinrc --group Plugins --key blurEnabled false; fi
   "$KWRITE" --file kwinrc --group Effect-blur --key BlurStrength "$BLUR_STRENGTH"
@@ -198,6 +205,7 @@ case "${1:-}" in
       --json)
         # Uma linha, chaves em ordem fixa, sem texto traduzido. Os valores já foram
         # validados em load_state (só letras minúsculas e inteiros), então não há o que escapar.
+        [ "$#" -eq 2 ] || { usage; exit 2; }
         load_state
         printf '{"version":%s,"theme":"%s","blur":"%s","accent":"%s","blur_strength":%s}\n' \
           "$JSON_VERSION" "$THEME" "$BLUR" "$ACCENT" "$BLUR_STRENGTH" ;;
