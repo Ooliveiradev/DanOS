@@ -8,7 +8,9 @@ size: M
 ---
 **Épico:** {{ECF}}
 **Requisitos:** RF10, RF11, RF12, RF13, RF14
-**Dependências:** {{CF04}}, {{CF12}}
+**Dependências:** {{CF04}}, {{CF12}}, {{CF24}}
+
+> **Ajuste R8-1 (ADR 0005):** os casos `T-KCM-APP-nn` rodam **também pelo app** (`settings --page <id>`) e pelo KCM (`kcmshell6`), com o mesmo estado esperado (`danos-appearance status --json`).
 
 ## Problema
 O KCM da Aparência precisa ser exercitado num Plasma 6 de verdade nos quatro estados (claro ou escuro, com blur ligado ou desligado), mais o caso sem 3D, e os resultados precisam ficar registrados de forma reproduzível.

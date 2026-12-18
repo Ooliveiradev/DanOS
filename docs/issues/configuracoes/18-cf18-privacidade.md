@@ -7,8 +7,10 @@ milestone: 1
 size: M
 ---
 **Épico:** {{ECF}}
-**Requisitos:** RF18, RNF06.
-**Dependências:** {{CF02}}, {{F1}}
+**Requisitos:** RF18, RNF06, RF26 (tarefa RF26-30).
+**Dependências:** {{CF22}}, {{CF02}}, {{F1}}
+
+> **Ajuste R8-1 (ADR 0005):** a página é do app de Configurações ({{CF22}}), na página "Privacidade e segurança", que a {{CF34}} estende (firewall, bloqueio, permissões e criptografia). O arquivo declarativo de coletores vive em `settings/pages/privacidade/coletores.json` (caminho **provisório**, segue a estrutura do {{CF22}}), no lugar de `kcm/privacidade/`.
 
 ## Problema
 "Nenhuma telemetria" (RNF06) é uma promessa. O usuário precisa poder **ver** que ela é cumprida, em uma página só, e desligar sozinho qualquer coletor que apareça depois (por exemplo, numa atualização).
@@ -27,7 +29,7 @@ Uma página que lista cada coletor conhecido com seu **estado real** (ligado, de
 A auditoria de tráfego (é da {{F1}}). Remover pacotes. Permissões de aplicativos Flatpak (já existem em `kcm_app-permissions`, a confirmar na pergunta 11).
 
 ## Especificação
-- **Lista de coletores:** arquivo declarativo em `kcm/privacidade/coletores.json` (`id`, nome pt-BR e en-US, como ler o estado, como desligar). Cada entrada traz o comando exato, **sem shell** (lista de argumentos).
+- **Lista de coletores:** arquivo declarativo em `settings/pages/privacidade/coletores.json` (caminho provisório) (`id`, nome pt-BR e en-US, como ler o estado, como desligar). Cada entrada traz o comando exato, **sem shell** (lista de argumentos).
 - **Estados:** `ligado`, `desligado`, `ausente` (pacote não instalado) e `desconhecido` (falha na leitura). Qualquer falha de leitura aparece como `desconhecido`, nunca como `desligado`.
 - **Desligar tudo:** desliga os coletores `ligado` e relê o estado. Só ações que não pedem administrador na primeira versão; as que pedem aparecem com aviso e ação separada **[decisão do DanOSeiro antes de implementar]**.
 - **Sem rede:** a página não faz nenhuma requisição de rede nem abre link externo automaticamente (RNF06).

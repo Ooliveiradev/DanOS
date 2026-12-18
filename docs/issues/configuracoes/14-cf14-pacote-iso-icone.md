@@ -8,7 +8,9 @@ size: S
 ---
 **Épico:** {{ECF}}
 **Requisitos:** RF13, RNF02
-**Dependências:** {{C9}}, {{A9}}, {{C11}}
+**Dependências:** {{C9}}, {{CF22}}, {{A9}}, {{C11}}
+
+> **Ajuste R8-1 (ADR 0005):** o pacote da ISO inclui o **app de Configurações** (`.deb` do {{CF22}}) além do `danos-appearance-kcm`, com entrada no menu (ícone provisório do Breeze; nome é pendência do dono). A retirada do lançador antigo de Aparência continua. Se o {{CF24}} usar o caminho de extração, o pacote do KCM e o do app podem compartilhar uma biblioteca (a decidir no {{CF21}}).
 
 ## Problema
 O KCM só ajuda o usuário se vier instalado na ISO, com ícone e sem entradas de menu que apontem para um app de Aparência separado, decisão revertida pelo ADR 0004. Os pacotes de desenvolvimento não podem ir para a imagem (RNF02).
@@ -44,6 +46,7 @@ Criar o ícone final (é da {{C11}}). Repositório apt (é da {{A8}}).
 ## Critérios de aceite
 - [ ] A ISO gerada contém `danos-appearance-kcm` e não contém nenhum pacote terminado em `-dev` que não estivesse antes
 - [ ] ISO abaixo de 3,5 GiB (RNF02), com o tamanho medido registrado
+- [ ] A ISO contém o pacote do app e `settings --page <id>` abre na VM de teste (captura anexada)
 - [ ] Nenhuma entrada de menu aponta para app de Aparência inexistente
 - [ ] O módulo aparece em Configurações do Sistema na VM de teste (captura de tela anexada ao PR)
 - [ ] `scripts/check-packages.sh` e `build-iso` verdes

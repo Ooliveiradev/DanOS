@@ -10,6 +10,8 @@ size: S
 **Requisitos:** RNF07
 **Dependências:** {{C9}}
 
+> **Ajuste R8-1 (ADR 0005):** as regras de tradução e acessibilidade desta issue valem como **modelo para todas as páginas do app**: o {{CF22}} e cada issue de página repetem os critérios (`Accessible.name`, teclado completo, `i18n()`). Esta issue cobre só a página Aparência.
+
 ## Problema
 Os KCMs do DanOS precisam estar em pt-BR e en-US (RNF07) e ser usáveis só com o teclado e com leitor de tela. A pergunta 12 do épico (critério "100% navegável") está em aberto, então este critério entra como **provisório**.
 
@@ -42,7 +44,7 @@ Tradução de outros KCMs ({{CF16}} a {{CF20}} fazem a sua). Auditoria de contra
 - [ ] Com `LANGUAGE=pt_BR` e `LANGUAGE=en_US`, nenhum texto do KCM aparece no outro idioma ou sem tradução (teste automatizado sobre os `.po` e captura de tela nos dois idiomas em {{CF04}})
 - [ ] Todas as ações do KCM são feitas só com o teclado (roteiro manual executado e registrado)
 - [ ] Cada controle tem `Accessible.name` não vazio, inclusive os cartões de tema, os 5 círculos de cor e os botões Manter e Reverter (teste automatizado sobre o QML)
-- [ ] **Provisório (pergunta 12):** o leitor de tela anuncia o nome e o estado de cada controle (roteiro manual com Orca; se a pergunta 12 for respondida "não", vira meta da Fase 2)
+- [ ] **Provisório (pergunta 12):** o leitor de tela anuncia o nome e o estado de cada controle (roteiro manual com Orca; se a pergunta 12 for respondida "não", vira meta posterior, fora da Fase 1)
 
 ## Decisões de design pendentes do dono
 - Pergunta 12: o critério "100% navegável por teclado e leitor de tela" é obrigatório na Fase 1?

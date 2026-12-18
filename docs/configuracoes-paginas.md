@@ -1,0 +1,195 @@
+# Configurações do DanOS: mapa de páginas e requisito RF26
+
+Mapa do app de Configurações do DanOS (ADR 0005). Para cada página: o que o app Configurações do Windows mostra (**só conteúdo funcional**, sem texto, ícone, cor ou layout copiado), como o DanOS cumpre **sem terminal** (RF26) e qual issue entrega. Os nomes de grupos e páginas são **descritivos e provisórios**: nome final é pendência do dono (ADR 0005).
+
+## Como ler
+- **Motor** é o que já faz a coisa no sistema. A página só chama o motor e nunca duplica a lógica dele.
+- **Caminho** é a técnica provisória da página, decidida por página depois do spike CF21: **KCM** (hospedar o módulo do Plasma, se ele for QML e carregar no shell), **própria** (QML nosso falando com o motor) ou **a confirmar**.
+- **"QtWidgets [V]"** nas tabelas significa: o plugin está em `systemsettings_qwidgets/` (**[V]**, no `Contents-amd64`); que ele seja de fato QtWidgets e não hospede no shell é **[NV]** até o spike CF21.
+- **[V]** verificado no arquivo do Ubuntu `resolute` (índices `Packages` e `Contents-amd64`, 2026-12-17). **[NV]** não verificado. A lista do que o Windows 11 mostra foi escrita de memória do autor e **[NV]** contra a versão atual do Windows; o dono confere.
+- Ação que pede administrador passa por `polkit` (janela de senha do sistema), nunca por terminal.
+
+## Estrutura de grupos (barra lateral agrupada, estilo B, decidido; nomes provisórios)
+| Grupo | Páginas |
+|---|---|
+| Conectividade | Rede e Internet, Bluetooth e dispositivos |
+| Pessoal | Aparência, Painel e Dock, Aplicativos, Contas, Hora e idioma, Acessibilidade, Privacidade e segurança |
+| Sistema | Sistema (Tela, Som, Notificações, Armazenamento, Multitarefa, Recuperação), Energia e bateria, Atualização, Snapshots, Sobre |
+
+O dono decidiu manter a barra lateral agrupada; a página inicial de cartões do Windows 11 não entra.
+
+## Conectividade
+
+### Rede e Internet (CF28)
+| O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
+|---|---|---|---|
+| Estado da conexão e propriedades da rede ativa | Lista a conexão ativa com IP, gateway, DNS e tipo | NetworkManager (D-Bus), `libkf6networkmanagerqt` **[V]** | própria |
+| Wi-Fi: ligar, listar redes, conectar com senha, redes conhecidas, esquecer rede, endereço MAC aleatório, rede limitada (medida) | Página lista, conecta, esquece; opções por conexão | NetworkManager | própria |
+| Ethernet: estado, IP fixo ou automático, DNS | Editor de IPv4/IPv6 e DNS por conexão | NetworkManager | própria |
+| VPN: adicionar, conectar, desconectar, remover | Importar perfil (OpenVPN, WireGuard) e conectar | NetworkManager; plugins de VPN **[NV]** | própria |
+| Modo avião | Interruptor de rádios (Wi-Fi e Bluetooth) | NetworkManager (`WirelessEnabled`) e `rfkill` via serviço | própria |
+| Ponto de acesso móvel | Criar hotspot com nome e senha | NetworkManager (modo AP) | própria, se o hardware permitir **[NV]** |
+| Proxy: automático, manual, exceções | Campos de proxy do sistema | configuração do KDE (`kcm_proxy`, QtWidgets **[V]**) e variáveis do ambiente | própria |
+| Ferramentas: uso de dados, redefinir rede | Esquecer todas as conexões, com confirmação | NetworkManager | própria |
+
+### Bluetooth e dispositivos (CF29)
+| O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
+|---|---|---|---|
+| Bluetooth: ligar, buscar, parear, conectar, remover | Lista de dispositivos pareados e descoberta | BlueZ (`libkf6bluezqt` **[V]**; `kcm_bluetooth` existe **[V]**, QML provável **[NV]**) | KCM ou própria |
+| Impressoras e scanners: adicionar, padrão, remover, fila | Adicionar e gerenciar impressoras | CUPS; `kcm_printer_manager` existe **[V]** | KCM ou própria |
+| Mouse: botão principal, velocidade, rolagem | Opções do ponteiro | `kcm_mouse` **[V]** | KCM |
+| Touchpad: ligar, toque para clicar, rolagem, gestos | Opções do touchpad | `kcm_touchpad` **[V]** | KCM |
+| Teclado e digitação: repetição, atalhos | Repetição de teclas e atalhos | `kcm_keyboard`, `kcm_keys` **[V]** | KCM |
+| Caneta e tablet, tela de toque | Opções de tablet e toque | `kcm_tablet`, `kcm_touchscreen` **[V]** | KCM |
+| Controles de jogo | Calibrar e testar | `kcm_gamecontroller` **[V]** | KCM |
+| USB e armazenamento removível: ação ao conectar (reprodução automática) | Ação por tipo de dispositivo | `kcm_solid_actions`, `kcm_device_automounter` **[V]** | KCM |
+| Câmeras | Lista de câmeras | PipeWire/portal **[NV]** | a confirmar |
+
+## Pessoal
+
+### Aparência (CF24; CF10, CF12 a CF15)
+| O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
+|---|---|---|---|
+| Tema: claro, escuro | Dois cartões com prévia | `danos-appearance dark\|light` | KCM `kcm/appearance` (PR #128), reaproveitado |
+| Cor de destaque, transparência | 5 cores de destaque; vidro fosco liga e desliga; intensidade em 3 níveis | `danos-appearance accent`, `blur`, `blur-strength` (CF10) | idem |
+| Plano de fundo (imagem, cor, apresentação) | Escolher imagem e modo | `kcm_wallpaper` **[V]** | KCM |
+| Temas de cores, tela de bloqueio, fontes, ícones, cursor | Atalhos e módulos do Plasma | `kcm_colors`, `kcm_fonts`, `kcm_icons`, `kcm_cursortheme`, `kcm_screenlocker`, `kcm_splashscreen` **[V]** | KCM |
+| Desfazer rápido | Diálogo Manter/Reverter por 10 s | motor `AppearanceBackend` (#128) | idem |
+
+### Painel e Dock (CF16, CF17)
+| O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
+|---|---|---|---|
+| Barra de tarefas: alinhamento, ocultar automaticamente, comportamentos | **Lado do painel e do dock: embaixo, topo, esquerda ou direita** (pedido do dono), tamanho, flutuante, ocultar | scripting do `plasmashell` **[NV]** | própria (não há KCM de painel **[V]**) |
+| Início, ícones da bandeja | Layouts predefinidos com prévia e Reverter (CF17) | idem | própria |
+
+### Aplicativos (CF30)
+| O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
+|---|---|---|---|
+| Aplicativos instalados: lista, tamanho, desinstalar | Lista de pacotes `.deb` com ícone e Flatpak; desinstalar com `polkit` | PackageKit (`.deb`) **[NV]**, `flatpak` | própria |
+| Aplicativos padrão por tipo de arquivo e por protocolo | Navegador, e-mail, arquivos, terminal e tipos de arquivo | `kcm_componentchooser`, `kcm_filetypes` (QtWidgets **[V]**) | KCM ou própria |
+| Aplicativos de inicialização | Ligar e desligar o que inicia com a sessão | `kcm_autostart` **[V]** | KCM |
+| Permissões e recursos opcionais | Permissões de aplicativos Flatpak | `kcm_app-permissions` **[V]** | KCM |
+
+### Contas (CF31)
+| O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
+|---|---|---|---|
+| Suas informações: nome, foto | Nome de exibição e foto | AccountsService **[NV]**; `kcm_users` **[V]** | KCM |
+| Opções de entrada: senha, entrada automática | Trocar senha; login automático ligado ou desligado | `kcm_users`, `kcm_sddm` **[V]** | KCM ou própria |
+| Outros usuários: adicionar, remover, tipo (administrador ou padrão) | Criar e remover usuário, tipo de conta, com `polkit` | AccountsService **[NV]** | KCM ou própria |
+| E-mail e contas online | Contas online do KDE | `kcm_kaccounts` **[V]** | KCM |
+| Bloqueio e tempo ocioso | Bloquear a tela, tempo, ao despertar | `kcm_screenlocker` **[V]** | KCM |
+
+### Hora e idioma (CF32)
+| O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
+|---|---|---|---|
+| Data e hora: automática, fuso, formato | Hora por rede (NTP) ligada ou desligada, fuso, 12 ou 24 h | `timedated` (D-Bus) **[NV]**; `kcm_clock` é QtWidgets **[V]** | própria |
+| Idioma e região: idioma de exibição, idiomas preferidos, formatos regionais | Idioma do sistema (pt-BR, en-US), formatos | `localed` **[NV]**; `kcm_regionandlang` **[V]** | KCM ou própria |
+| Digitação: layouts, atalhos de troca | Adicionar e remover layouts de teclado | `kcm_keyboard` **[V]** | KCM |
+
+### Acessibilidade (CF33)
+| O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
+|---|---|---|---|
+| Visão: tamanho do texto, tamanho do cursor, contraste, lupa, leitor de tela | Escala de fonte, cursor, lupa e zoom, tema de alto contraste, interruptor do Orca | KWin (zoom), `kcm_fonts`, `kcm_cursortheme`, Orca **[NV]** | própria |
+| Efeitos visuais, animações | Reduzir animações | KWin (`kcm_animations` **[V]**) | KCM |
+| Audição: áudio mono, avisos visuais | Áudio mono e aviso visual do sistema | PipeWire; `kcm_access` **[V]** | KCM ou própria |
+| Interação: teclas de aderência e filtro, mouse por teclado | Teclas de aderência, lentas e filtro | `kcm_access` **[V]** | KCM |
+
+### Privacidade e segurança (CF18, CF34)
+| O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
+|---|---|---|---|
+| Diagnóstico e comentários (telemetria) | Estado real de cada coletor e "Desligar tudo" (RF18) | `kcm_feedback` **[V]**, `kcm_whoopsie` **[V]** (módulo Qt 5, não hospedável) e arquivo declarativo (CF18) | própria |
+| Permissões: localização, câmera, microfone, arquivos, etc. | Permissões dos aplicativos Flatpak e acesso à câmera e ao microfone | `kcm_app-permissions` **[V]**, portais **[NV]** | KCM ou própria |
+| Histórico de atividades e arquivos recentes | Ligar e apagar o histórico | `kcm_recentFiles` (QtWidgets **[V]**), `kcm_activities` **[V]** | própria |
+| Segurança: firewall, criptografia de dispositivo, tela de bloqueio | Firewall liga e desliga; estado do LUKS somente leitura; bloqueio de tela | `plasma-firewall` (`kcm_firewall`) **[V]**; `cryptsetup` só leitura **[NV]** | KCM ou própria |
+
+## Sistema
+
+### Sistema: Tela, Som, Notificações (CF25)
+| O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
+|---|---|---|---|
+| Tela: resolução, escala, orientação, taxa de atualização, vários monitores, brilho, luz noturna | Disposição e escala por monitor; luz noturna | KWin/KScreen (`kcm_kscreen`, `kcm_nighttime` **[V]**) | KCM |
+| Som: saída e entrada, volume, volume por aplicativo, mono | Dispositivo padrão e volumes | PipeWire (`kcm_pulseaudio` **[V]**) | KCM |
+| Notificações: ligar, por aplicativo, não incomodar | Por aplicativo e modo Não perturbe | `kcm_notifications` **[V]** | KCM |
+
+### Sistema: Armazenamento, Multitarefa, Recuperação (CF26)
+| O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
+|---|---|---|---|
+| Armazenamento: uso por disco e por categoria, limpeza de temporários | Uso por montagem, esvaziar lixeira e cache do usuário | `statvfs`/UDisks2 **[NV]**; lixeira do KIO | própria |
+| Multitarefa: áreas de trabalho, encaixe de janelas, alternar janelas | Áreas de trabalho virtuais, bordas e alternador | `kcm_kwin_virtualdesktops`, `kcm_kwintabbox`, `kcm_kwinscreenedges` **[V]** | KCM |
+| Recuperação: redefinir, inicialização avançada | Atalho para Snapshots (CF19) e instruções de recuperação do instalador | CF19, D8 | própria |
+| Para desenvolvedores | Ambiente de desenvolvimento: instalar stacks sob demanda | `danos-dev` (RF23) | própria |
+| Área de transferência (histórico) | Histórico do Klipper | **a confirmar** (não há KCM próprio **[NV]**) | a confirmar |
+
+### Energia e bateria (CF27)
+| O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
+|---|---|---|---|
+| Modo de energia (desempenho, equilibrado, economia) | Perfil de energia | `power-profiles-daemon` ou equivalente **[NV]**, `powerdevil` **[V]** | KCM ou própria |
+| Tela e suspensão: tempo ocioso | Desligar tela, suspender, na tomada e na bateria | `kcm_powerdevilprofilesconfig` **[V]** | KCM |
+| Bateria: nível, saúde, uso, economia de bateria | Estado e histórico da bateria | UPower **[NV]**; `kcm_energyinfo` **[V]** | própria |
+| Botões de energia e tampa | Ação ao fechar a tampa e ao apertar o botão | `kcm_powerdevilprofilesconfig` | KCM |
+
+### Atualização (CF35)
+| O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
+|---|---|---|---|
+| Verificar e instalar atualizações, estado, reinício necessário | Verificar e instalar atualizações do sistema e dos Flatpak, sem reinício forçado (RF35) | PackageKit **[NV]**, Flatpak, Discover (`kcm_updates` **[V]**) | própria |
+| Histórico de atualizações | Lista do que foi instalado e quando | PackageKit **[NV]**, `/var/log/apt/history.log` (somente leitura) | própria |
+| Opções avançadas: reinício, outros produtos | Automático ou manual | `kcm_updates` **[V]** | KCM ou própria |
+| Pausar atualizações | Adiar por um período **[NV]** | própria | a confirmar |
+
+### Snapshots e Sobre (CF19, CF20)
+| O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
+|---|---|---|---|
+| Recuperação e ponto de restauração | Listar, criar, restaurar e apagar snapshots Btrfs (RF33) | Snapper ou Timeshift (D8) | própria |
+| Sobre: nome do dispositivo, processador, memória, versão do sistema, copiar | Versão do DanOS, base, kernel, licenças, "Copiar informações" sem identificadores únicos (RF19) | `/etc/os-release`, `uname` | própria |
+
+## Fora do mapa (decisão a confirmar com o dono)
+| Item do Windows | Motivo |
+|---|---|
+| Jogos (modo jogo, captura) | Sem equivalente funcional no Plasma; fora do essencial. |
+| Contas: família, trabalho ou escola, Windows Hello | Serviços da Microsoft. |
+| Windows Insider, ativação, chave de produto | Específicos do Windows. |
+| Projetar para este PC, Área de Trabalho Remota | O KRDP (`kcm_krdpserver`) existe **[V]**; fica como pergunta ao dono. |
+| Anúncios, sugestões, "Obter ajuda" | Proibido pelo RNF06: nenhuma página mostra promoção. |
+
+## Tarefas comuns do RF26
+Lista fixa usada pelo critério do RF26 (`docs/02-requisitos.md`) e pelo teste do CF36. Cada tarefa deve ser concluída **só pelo app**, sem abrir terminal e sem a página mandar copiar um comando. Alterar a lista exige alterar o RF26.
+
+| ID | Tarefa | Página | Issue |
+|---|---|---|---|
+| RF26-01 | Trocar entre tema claro e escuro | Aparência | CF24 |
+| RF26-02 | Mudar a cor de destaque | Aparência | CF24 |
+| RF26-03 | Ligar e desligar o vidro fosco e mudar a intensidade | Aparência | CF24 |
+| RF26-04 | Trocar o papel de parede | Aparência | CF24 |
+| RF26-05 | Mover o painel para outro lado (embaixo, topo, esquerda, direita) | Painel e Dock | CF16 |
+| RF26-06 | Conectar a uma rede Wi-Fi com senha | Rede e Internet | CF28 |
+| RF26-07 | Configurar IP fixo e DNS em uma conexão cabeada | Rede e Internet | CF28 |
+| RF26-08 | Adicionar e ligar uma VPN | Rede e Internet | CF28 |
+| RF26-09 | Configurar proxy | Rede e Internet | CF28 |
+| RF26-10 | Ligar o modo avião | Rede e Internet | CF28 |
+| RF26-11 | Parear um dispositivo Bluetooth | Bluetooth e dispositivos | CF29 |
+| RF26-12 | Adicionar uma impressora | Bluetooth e dispositivos | CF29 |
+| RF26-13 | Ajustar velocidade do mouse e rolagem do touchpad | Bluetooth e dispositivos | CF29 |
+| RF26-14 | Mudar resolução, escala e orientação da tela | Sistema | CF25 |
+| RF26-15 | Ligar a luz noturna | Sistema | CF25 |
+| RF26-16 | Escolher a saída de som e ajustar o volume | Sistema | CF25 |
+| RF26-17 | Silenciar as notificações de um aplicativo | Sistema | CF25 |
+| RF26-18 | Ver o uso do disco e esvaziar a lixeira | Sistema | CF26 |
+| RF26-19 | Escolher o perfil de energia e o tempo para suspender | Energia e bateria | CF27 |
+| RF26-20 | Desinstalar um aplicativo | Aplicativos | CF30 |
+| RF26-21 | Definir o navegador padrão | Aplicativos | CF30 |
+| RF26-22 | Impedir um aplicativo de iniciar com a sessão | Aplicativos | CF30 |
+| RF26-23 | Criar um usuário e trocar a senha | Contas | CF31 |
+| RF26-24 | Ligar e desligar o login automático | Contas | CF31 |
+| RF26-25 | Mudar o fuso horário e ligar a hora automática | Hora e idioma | CF32 |
+| RF26-26 | Mudar o idioma do sistema | Hora e idioma | CF32 |
+| RF26-27 | Adicionar um layout de teclado | Hora e idioma | CF32 |
+| RF26-28 | Aumentar o tamanho do texto | Acessibilidade | CF33 |
+| RF26-29 | Ligar o leitor de tela | Acessibilidade | CF33 |
+| RF26-30 | Desligar todos os coletores de dados | Privacidade e segurança | CF18 |
+| RF26-31 | Ligar o firewall | Privacidade e segurança | CF34 |
+| RF26-32 | Revogar a permissão de um aplicativo Flatpak | Privacidade e segurança | CF34 |
+| RF26-33 | Verificar e instalar atualizações | Atualização | CF35 |
+| RF26-34 | Criar e restaurar um snapshot | Snapshots | CF19 |
+| RF26-35 | Ver a versão do DanOS e copiar as informações | Sobre | CF20 |
+
+Medição: 35 tarefas; meta de 35 de 35 (100%) no roteiro do CF36. Tarefa que depende de hardware que a VM não tem (Bluetooth, impressora, Wi-Fi) é marcada "não executada, hardware" e fica com roteiro para o dono; ela não conta como aprovada.

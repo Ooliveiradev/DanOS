@@ -8,7 +8,9 @@ size: S
 ---
 **Épico:** {{ECF}}
 **Requisitos:** RNF05, RNF07, RNF08
-**Dependências:** {{CF01}}. Parte do PR #128 [R5-1] (primeira fatia da {{C9}}, mesclado), que criou o esqueleto original.
+**Dependências:** {{CF01}}. Parte do PR #128 [R5-1] (primeira fatia da {{C9}}, mesclado), que criou o esqueleto original. Relacionada com {{CF21}} e {{CF22}} (ADR 0005).
+
+> **Ajuste R8-1 (ADR 0005):** o KCM continua sendo a tecnologia de várias páginas, e o esqueleto `kcm/<nome>/` segue como descrito. O app (`settings/`, {{CF22}}) tem estrutura e build próprios; esta issue **não** cria o app. A convenção de `kcm/README.md` passa a incluir uma seção "Como um KCM vira página do app", com o resultado do spike {{CF21}} (carregar ou extrair o QML). A regra "o módulo só chama o CLI ou serviço do sistema" vale também para as páginas próprias do app. Sem outras mudanças de escopo.
 
 ## Problema
 O PR #128 criou o primeiro KCM do DanOS em `kcm/appearance/`, com CMake, tradução e `.deb` próprios. Os outros KCMs do épico ({{CF16}}, {{CF18}}, {{CF19}}, {{CF20}}) precisam da mesma estrutura. Sem uma convenção escrita e parametrizada, cada um copia e adapta o que o anterior fez.

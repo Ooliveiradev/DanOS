@@ -28,9 +28,10 @@ Prioridade: **M** = obrigatório na v0.1, **S** = v0.2 a v0.3, **C** = depois.
 ### Configurações
 | ID | Requisito | Prio. | Verificação |
 |---|---|---|---|
-| RF17 | O usuário deve poder mudar posição, tamanho e modo flutuante do painel, e aplicar layouts predefinidos do painel e do dock, pelas Configurações, com prévia e opção de reverter. | S | Página "Painel e Dock" altera o painel sem logout; Desfazer em 10 s restaura o estado. |
+| RF17 | O usuário deve poder escolher o lado do painel e do dock (embaixo, topo, esquerda ou direita), mudar posição, tamanho e modo flutuante, e aplicar layouts predefinidos, pelas Configurações, com prévia e opção de reverter. | S | Página "Painel e Dock" move o painel para cada um dos 4 lados sem logout; Desfazer em 10 s restaura o estado. |
 | RF18 | As Configurações devem ter uma página de Privacidade que mostra o estado real de cada coletor de dados conhecido e oferece a ação "Desligar tudo", sem acessar a rede. | S | Coletor simulado ligado aparece como "ligado" e passa a "desligado" em "Desligar tudo"; nenhuma conexão de saída da página. |
 | RF19 | As Configurações devem ter uma página "Sobre o DanOS" somente leitura, com versão, base, licenças e informações de marca, lidas localmente. | S | Versão igual à de `/etc/os-release`; "Copiar informações" sem identificadores únicos. |
+| RF26 | Nenhuma tarefa comum de configuração deve exigir terminal: cada tarefa da lista fixa em `docs/configuracoes-paginas.md` (seção "Tarefas comuns do RF26") deve poder ser feita pelo app de Configurações do DanOS, com ações privilegiadas pedidas por `polkit`. | S | Roteiro da lista executado em VM sem emulador de terminal instalado: 100% das tarefas concluídas só pelo app (nenhuma abre terminal nem mostra comando para copiar); qualquer tarefa que exija terminal reprova. |
 
 ### Ambiente de desenvolvimento
 | ID | Requisito | Prio. | Verificação |
@@ -77,10 +78,11 @@ Prioridade: **M** = obrigatório na v0.1, **S** = v0.2 a v0.3, **C** = depois.
 | RF03 | `iso/config/package-lists/danos.list.chroot` (calamares) |
 | RF10, RF22 | `iso/config/includes.chroot/etc/skel/.config/` |
 | RF11, RF12 | `iso/config/includes.chroot/usr/bin/danos-appearance` |
-| RF13 | `kcm/appearance/` (módulo das Configurações do Sistema; chama `danos-appearance`) |
+| RF13 | `kcm/appearance/` (módulo das Configurações do Sistema; chama `danos-appearance`; será também a página Aparência do app, ADR 0005, CF24) |
 | RF17 | Especificações CF16 e CF17 em `docs/issues/configuracoes/` (ainda não implementado) |
 | RF18 | Especificação CF18 em `docs/issues/configuracoes/` (ainda não implementado) |
 | RF19 | Especificação CF20 em `docs/issues/configuracoes/` (ainda não implementado) |
+| RF26 | Especificações CF21 a CF36 em `docs/issues/configuracoes/` e lista de tarefas em `docs/configuracoes-paginas.md` (ainda não implementado); decisão no ADR 0005 |
 | RF20 | iso/config/includes.chroot/usr/bin/danos-git-setup, iso/config/includes.chroot/usr/lib/systemd/user/danos-ssh-agent.service |
 | RF20, RF21, RF24, RF30–RF34 | `iso/config/package-lists/` |
 | RF32 | `iso/config/includes.chroot/etc/apt/preferences.d/nosnap.pref` |

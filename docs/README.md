@@ -27,10 +27,13 @@
 | [10-glossario.md](10-glossario.md) | Termos usados na documentação. |
 | [git-ssh-gpg.md](git-ssh-gpg.md) | Git, SSH e GPG prontos: assistente, agente, segurança e roteiro de teste. |
 | [hardware.md](hardware.md) | Matriz de hardware testado e guia de relato. |
+| [configuracoes-paginas.md](configuracoes-paginas.md) | App de Configurações: o que cada página cobre, como cumpre sem terminal e as 35 tarefas do RF26. |
 
 ## Decisões e issues
 - [ADR 0001: boot e Secure Boot para dual boot](decisoes/0001-dual-boot-boot-e-secure-boot.md)
-- [ADR 0004: Configurações do DanOS (estilo B, KCMs em fases)](decisoes/0004-configuracoes-estilo-b-e-kcms.md)
+- [ADR 0004: Configurações do DanOS (estilo B, KCMs em fases)](decisoes/0004-configuracoes-estilo-b-e-kcms.md) (histórico, substituído em parte pelo 0005)
+- [ADR 0005: App próprio de Configurações do DanOS (Qt 6 e Kirigami)](decisoes/0005-app-proprio-de-configuracoes.md)
+- [Configurações: mapa de páginas e tarefas do RF26](configuracoes-paginas.md)
 - [0001: Dual boot com Windows](issues/0001-dual-boot-windows.md)
 - [Issues como código](issues/README.md)
 
