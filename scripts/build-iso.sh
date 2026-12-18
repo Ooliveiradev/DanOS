@@ -49,8 +49,10 @@ if [ "${#missing[@]}" -gt 0 ]; then
   die "faltam ferramentas: ${missing[*]}. No Ubuntu: sudo apt-get install xorriso squashfs-tools curl"
 fi
 
+declare -A TEMPO=()
 MIN_LIVRE=""
 fase_inicio() { FASE="$1"; FASE_T0=$SECONDS; log "$1"; }
+fase_fim() { TEMPO["$FASE"]=$((SECONDS - FASE_T0)); echo "[$FASE: ${TEMPO[$FASE]} s]"; medir_disco; }
 medir_disco() {
   local livre
   livre="$(df --output=avail -B1 "$WORK" | tail -n 1 | tr -d ' ')"
@@ -314,6 +316,7 @@ relatorio() {
   linhas+=("| Pacotes na ISO | $(wc -l < "$OUT_DIR/danos-$VERSION-manifest.txt") |")
   for fase in "ISO base $BASE_VERSION" "Extrair o squashfs" "Personalizar no chroot" \
               "Recomprimir o squashfs (xz, bloco de 128 KiB, como o original)" "Montar a ISO"; do
+    linhas+=("| $fase | ${TEMPO[$fase]:-?} s |")
   done
   linhas+=("| Disco livre no diretorio de trabalho (minimo) | $(gib "$MIN_LIVRE") |")
   printf '%s\n' "${linhas[@]}" | tee "$OUT_DIR/build-report.md"
