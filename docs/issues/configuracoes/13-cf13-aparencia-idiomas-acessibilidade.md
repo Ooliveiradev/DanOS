@@ -1,0 +1,53 @@
+---
+key: CF13
+parent: ECF
+title: KCM Aparência: textos pt-BR e en-US, teclado e leitor de tela
+labels: type: feature | area: theme | priority: medium
+milestone: 1
+size: S
+---
+**Épico:** {{ECF}}
+**Requisitos:** RNF07
+**Dependências:** {{C9}}
+
+## Problema
+Os KCMs do DanOS precisam estar em pt-BR e en-US (RNF07) e ser usáveis só com o teclado e com leitor de tela. A pergunta 12 do épico (critério "100% navegável") está em aberto, então este critério entra como **provisório**.
+
+## Dados verificados
+- A convenção de tradução vem do PR #128 (na `main`): KI18n (gettext), texto de origem em inglês (en-US) e `po/pt_BR/`, domínio `kcm_danos_<nome>`. O en-US é o texto de origem, e não um `.po`.
+- O Kirigami e o Qt Quick Controls expõem propriedades de acessibilidade (`Accessible.name`, `Accessible.role`, `focus`, `KeyNavigation`) **[a confirmar nos nomes exatos para a versão 6.24 e Qt 6.10.2, na implementação]**.
+- O leitor de tela do Plasma é o Orca; a disponibilidade e o comportamento dele em sessão Wayland do Kubuntu 26.04 **não foram verificados**. O teste com leitor de tela é manual e fica **a confirmar** (hardware ou VM).
+
+## Escopo
+Tradução completa das páginas da Aparência ({{C9}} e {{CF12}}) e acessibilidade por teclado e leitor de tela.
+
+## Fora de escopo
+Tradução de outros KCMs ({{CF16}} a {{CF20}} fazem a sua). Auditoria de contraste ({{C15}}).
+
+## Especificação
+- Todo texto visível, dica e mensagem de erro do KCM passa por `i18n()`. Sem texto fixo em QML ou C++.
+- O texto de origem em inglês (en-US) fica no código; `pt_BR.po` completo. Teste que falha se faltar tradução.
+- **Teclado:** ordem de tabulação lógica; todo controle alcançável e acionável por teclado (Tab, Shift+Tab, setas, Espaço, Enter); foco visível (usa o do tema).
+- **Leitor de tela:** todo controle tem nome acessível e papel; o aviso de Desfazer ({{CF12}}) é anunciado.
+- Sem texto de promoção ou link externo na página (RNF06).
+
+## Tarefas
+- [ ] Revisão de todos os textos do KCM e extração para `.pot`
+- [ ] `pt_BR.po` completo e textos de origem em en-US revisados, com teste de cobertura
+- [ ] Ordem de foco e atalhos de teclado
+- [ ] Nomes e papéis acessíveis em todos os controles
+- [ ] Roteiro de teste manual com Orca em `docs/testes` (execução na {{CF15}})
+
+## Critérios de aceite
+- [ ] Com `LANGUAGE=pt_BR` e `LANGUAGE=en_US`, nenhum texto do KCM aparece no outro idioma ou sem tradução (teste automatizado sobre os `.po` e captura de tela nos dois idiomas em {{CF04}})
+- [ ] Todas as ações do KCM são feitas só com o teclado (roteiro manual executado e registrado)
+- [ ] Cada controle tem `Accessible.name` não vazio (teste automatizado sobre o QML)
+- [ ] **Provisório (pergunta 12):** o leitor de tela anuncia o nome e o estado de cada controle (roteiro manual com Orca; se a pergunta 12 for respondida "não", vira meta da Fase 2)
+
+## Decisões de design pendentes do dono
+- Pergunta 12: o critério "100% navegável por teclado e leitor de tela" é obrigatório na Fase 1?
+- Tom e vocabulário dos textos (os nomes de categoria são provisórios, pergunta 2).
+
+## Riscos
+- Textos de interface mudarem com os nomes finais das categorias. Mitigação: textos só nos `.po`, fáceis de ajustar.
+- Falta de ambiente para testar com Orca. Mitigação: marcar como "a confirmar" e documentar o roteiro para o dono executar.
