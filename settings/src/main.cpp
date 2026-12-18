@@ -12,6 +12,7 @@
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <memory>
 
 int main(int argc, char **argv)
 {
@@ -24,16 +25,20 @@ int main(int argc, char **argv)
     QString catalogError;
     const Catalog catalog = Catalog::fromFile(QStringLiteral(":/danos/settings/catalog.json"), &catalogError);
 
-    QQmlApplicationEngine engine;
-    auto *i18nContext = new KLocalizedContext(&engine);
+    auto engine = std::make_unique<QQmlApplicationEngine>();
+    auto *i18nContext = new KLocalizedContext(engine.get());
     i18nContext->setTranslationDomain(QStringLiteral("danos_settings"));
-    engine.rootContext()->setContextObject(i18nContext);
+    engine->rootContext()->setContextObject(i18nContext);
 
-    Shell shell(catalog, catalogError, &engine);
-    engine.setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&shell)}});
-    engine.loadFromModule(QStringLiteral("Danos.Settings"), QStringLiteral("Main"));
-    if (engine.rootObjects().isEmpty()) {
+    Shell shell(catalog, catalogError, engine.get());
+    engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&shell)}});
+    engine->loadFromModule(QStringLiteral("Danos.Settings"), QStringLiteral("Main"));
+    if (engine->rootObjects().isEmpty()) {
         return 1;
     }
-    return app.exec();
+    const int rc = app.exec();
+    // A pagina e o modulo hospedado saem antes do motor QML.
+    shell.shutdown();
+    engine.reset();
+    return rc;
 }

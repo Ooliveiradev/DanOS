@@ -53,7 +53,7 @@ Kirigami.ApplicationWindow {
     }
 
     function showMessage() {
-        pageStack.push(messageComponent)
+        pageStack.push(messageComponent, {"shell": win.shell})
         shownKind = "message"
     }
 

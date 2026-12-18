@@ -32,8 +32,10 @@ class Shell : public QObject
 public:
     // `engine` hospeda os KCMs; o Shell nao e dono dele.
     Shell(const Catalog &catalog, const QString &catalogError, QQmlEngine *engine, QObject *parent = nullptr);
-    // O Shell deve morrer antes do motor QML: a interface larga a pagina antes do modulo sumir.
     ~Shell() override;
+    // Chamar antes de destruir o motor QML: a interface larga a pagina e o modulo hospedado
+    // e descarregado, sem a janela ainda apontar para ele.
+    void shutdown();
 
     QString appName() const;
     QString appIcon() const;

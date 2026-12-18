@@ -30,6 +30,11 @@ Shell::Shell(const Catalog &catalog, const QString &catalogError, QQmlEngine *en
 
 Shell::~Shell()
 {
+    shutdown();
+}
+
+void Shell::shutdown()
+{
     Q_EMIT aboutToChangePage();
     m_host->close();
 }

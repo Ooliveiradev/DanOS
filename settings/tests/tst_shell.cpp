@@ -121,8 +121,9 @@ private:
     }
 
     QElapsedTimer m_clock;
+    // O Shell sobrevive ao motor (cleanup() descarrega a pagina e desfaz o motor primeiro).
+    std::unique_ptr<Shell> m_shell;
     std::unique_ptr<QQmlApplicationEngine> m_engine;
-    std::unique_ptr<Shell> m_shell; // declarado depois do motor: morre antes dele
     std::unique_ptr<QSignalSpy> m_frames;
     QQuickWindow *m_win = nullptr;
 };
@@ -136,6 +137,7 @@ void TstShell::init()
 
     m_engine = std::make_unique<QQmlApplicationEngine>();
     auto *i18nContext = new KLocalizedContext(m_engine.get());
+    i18nContext->setTranslationDomain(QStringLiteral("danos_settings"));
     m_engine->rootContext()->setContextObject(i18nContext);
     m_shell = std::make_unique<Shell>(catalog, QString(), m_engine.get());
     m_engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(m_shell.get())}});
@@ -150,8 +152,11 @@ void TstShell::init()
 void TstShell::cleanup()
 {
     m_frames.reset();
-    m_shell.reset();
+    if (m_shell) {
+        m_shell->shutdown(); // como no main(): a pagina sai antes do motor
+    }
     m_engine.reset();
+    m_shell.reset();
     m_win = nullptr;
 }
 
@@ -300,7 +305,11 @@ void TstShell::escapeReturnsToSidebar()
     QMetaObject::invokeMethod(m_win, "focusSidebar");
     QVERIFY(sidebar()->hasActiveFocus());
     // Tira o foco da lista (como se o usuario tivesse ido para a pagina) e aperta Esc.
-    m_win->contentItem()->forceActiveFocus();
+    auto *stack = m_win->property("pageStack").value<QObject *>();
+    QVERIFY(stack);
+    auto *current = stack->property("currentItem").value<QQuickItem *>();
+    QVERIFY(current);
+    current->forceActiveFocus();
     QVERIFY(!sidebar()->hasActiveFocus());
     QTest::keyClick(m_win, Qt::Key_Escape);
     QTRY_VERIFY(sidebar()->hasActiveFocus());
