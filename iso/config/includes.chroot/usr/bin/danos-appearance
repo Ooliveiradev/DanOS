@@ -173,11 +173,14 @@ apply() {
   # trocado. Provado no Plasma 6.6.7 pelo job appearance-plasma do CI.
   plasma-apply-colorscheme "$scheme" >/dev/null
   if [ -n "$hex" ]; then
-    # O plasma-apply-colorscheme não grava [General] AccentColor; o KCM de cores do
-    # Plasma grava, e o destaque sobrevive a uma troca de esquema só se a chave existir.
-    # Grava antes, para a notificação de paleta já ver a chave.
+    # O plasma-apply-colorscheme --accent-color não grava [General] AccentColor (lido em
+    # colorsapplicator.cpp, Plasma 6.6); o KCM de Cores grava. Sem a chave, o próximo
+    # plasma-apply-colorscheme <esquema> volta ao azul padrão e o KCM não mostra a cor.
+    # Formato R,G,B, o mesmo que o QColor grava. Com set -e, uma falha aqui abortaria
+    # o tema do shell e o blur: vira aviso e o destaque ainda é aplicado abaixo.
     "$KWRITE" --file kdeglobals --group General --key AccentColor \
-      "$((16#${hex:1:2})),$((16#${hex:3:2})),$((16#${hex:5:2}))"
+      "$((16#${hex:1:2})),$((16#${hex:3:2})),$((16#${hex:5:2}))" \
+      || erro "não foi possível gravar AccentColor no kdeglobals; o destaque não persiste ao trocar de esquema."
     # Se a opção não existir (Plasma anterior ao 6.1), o tema já foi aplicado acima
     # e só o aviso aparece, em vez de quebrar claro/escuro e o apply do login.
     plasma-apply-colorscheme --accent-color "$hex" >/dev/null \

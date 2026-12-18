@@ -455,3 +455,39 @@ JSON
   [ "$status" -eq 0 ]
   nao_chamou 'AccentColor'
 }
+
+@test "R10-3: falha ao gravar AccentColor avisa em pt-BR, nao aborta e ainda aplica o destaque, o shell e o blur" {
+  export STUB_AVAILABLE="DanOSDark DanOSLight"
+  export STUB_KWRITE_FALHA=1
+  run danos accent pink
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"não foi possível gravar AccentColor no kdeglobals"* ]]
+  chamou "plasma-apply-colorscheme --accent-color $(hex_do_token pink dark)"
+  chamou 'BlurStrength 8'
+  chamou 'dbus-send'
+  grep -qx 'ACCENT=pink' "$CONF"
+}
+
+@test "R10-3: sem kwriteconfig6, o kwriteconfig5 grava o AccentColor no kdeglobals" {
+  export STUB_AVAILABLE="DanOSDark DanOSLight"
+  remover_stub kwriteconfig6
+  run danos accent green
+  [ "$status" -eq 0 ]
+  local hex rgb
+  hex=$(hex_do_token green dark)
+  rgb=$(printf '%d,%d,%d' "0x${hex:1:2}" "0x${hex:3:2}" "0x${hex:5:2}")
+  chamou "kwriteconfig5 --file kdeglobals --group General --key AccentColor $rgb"
+  nao_chamou 'kwriteconfig6'
+  chamou "plasma-apply-colorscheme --accent-color $hex"
+}
+
+@test "R10-3: Plasma sem --accent-color ainda grava o AccentColor e o tema segue aplicado" {
+  export STUB_AVAILABLE="DanOSDark DanOSLight"
+  export STUB_SEM_ACCENT=1
+  run danos accent orange
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"não foi possível aplicar a cor de destaque"* ]]
+  chamou 'plasma-apply-colorscheme DanOSDark'
+  chamou 'AccentColor'
+  chamou 'BlurStrength 8'
+}
