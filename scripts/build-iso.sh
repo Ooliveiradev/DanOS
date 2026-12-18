@@ -49,10 +49,8 @@ if [ "${#missing[@]}" -gt 0 ]; then
   die "faltam ferramentas: ${missing[*]}. No Ubuntu: sudo apt-get install xorriso squashfs-tools curl"
 fi
 
-declare -A TEMPO=()
 MIN_LIVRE=""
 fase_inicio() { FASE="$1"; FASE_T0=$SECONDS; log "$1"; }
-fase_fim() { TEMPO["$FASE"]=$((SECONDS - FASE_T0)); echo "[$FASE: ${TEMPO[$FASE]} s]"; medir_disco; }
 medir_disco() {
   local livre
   livre="$(df --output=avail -B1 "$WORK" | tail -n 1 | tr -d ' ')"
@@ -233,21 +231,6 @@ extrair_e_personalizar() {
   fi
   "${SUDO[@]}" cp rootfs/tmp/manifest.txt "$WORK/manifest.txt"
   "${SUDO[@]}" rm -rf rootfs/tmp/danos rootfs/tmp/manifest.txt
-  # TEMP(R9-3): diagnostico da base real para validar os caminhos da marca. Remover antes do merge.
-  echo "TEMP casper.conf:"; cat rootfs/etc/casper.conf 2> /dev/null || echo "(sem /etc/casper.conf)"
-  echo "TEMP calamares:"; find rootfs/etc/calamares rootfs/usr/share/calamares -maxdepth 3 2> /dev/null | head -n 60 || true
-  echo "TEMP prompt live:"
-  ls rootfs/etc/xdg/autostart rootfs/etc/skel/.config/autostart 2> /dev/null || true
-  grep -rlaE 'Try Kubuntu|Install Kubuntu|Try %1' rootfs/usr/bin rootfs/usr/lib rootfs/usr/share rootfs/etc 2> /dev/null \
-    | grep -v '/locale/' | head -n 40 > "$WORK/temp-prompt.txt" || true
-  cat "$WORK/temp-prompt.txt"
-  while IFS= read -r f; do "${SUDO[@]}" chroot rootfs dpkg -S "${f#rootfs}" 2> /dev/null || echo "sem pacote: $f"; done < "$WORK/temp-prompt.txt"
-  echo "TEMP arquivos do prompt:"; "${SUDO[@]}" chroot rootfs dpkg -L kubuntu-installer-prompt 2> /dev/null || true
-  "${SUDO[@]}" chroot rootfs apt-cache show kubuntu-installer-prompt 2> /dev/null | grep -E '^(Version|Depends|Source):' || true
-  echo "TEMP quem chama o prompt:"; grep -rlas 'kubuntu-installer-prompt' rootfs/etc rootfs/usr/share/xsessions rootfs/usr/share/wayland-sessions rootfs/usr/lib/systemd rootfs/usr/share/initramfs-tools rootfs/usr/share/casper 2> /dev/null | head -n 20 || true
-  for f in rootfs/usr/share/wayland-sessions/* rootfs/usr/share/xsessions/*; do [ -f "$f" ] && { echo "== $f"; grep -E '^(Name|Exec)=' "$f"; }; done
-  echo "TEMP desktop com marca:"; grep -lE '^(Name|GenericName|Comment)(\[[^]]*\])?=.*[Uu]buntu' rootfs/usr/share/applications/*.desktop 2> /dev/null || true
-  grep -E '^(Name|Exec|Comment)=' rootfs/usr/share/applications/kubuntu-calamares.desktop 2> /dev/null || true
   "$ROOT/scripts/check-brand.sh" rootfs rootfs
   "${SUDO[@]}" du -sh rootfs | tail -n 1
   medir_disco
@@ -296,9 +279,6 @@ montar_isos() {
   xorriso -osirrox on -indev base.iso -extract / tree > xorriso-extract.log 2>&1 || { tail -n 20 xorriso-extract.log; die "nao foi possivel extrair a base"; }
   chmod -R u+w tree
   # Marca em texto no menu de boot e em .disk/ (antes de md5sum e da copia do grub de teste).
-  # TEMP(R9-3): diagnostico da arvore real da base. Remover antes do merge.
-  echo "TEMP arvore:"; find tree -maxdepth 2 ! -path 'tree/pool*' | sort | head -n 80
-  echo "TEMP grub.cfg:"; cat tree/boot/grub/grub.cfg; cat tree/.disk/info 2> /dev/null || true
   "$ROOT/scripts/brand-tree.sh" tree "$VERSION"
   "$ROOT/scripts/check-brand.sh" tree tree
   "$ROOT/scripts/check-brand.sh" volume "$VOLUME_ID"
@@ -334,7 +314,6 @@ relatorio() {
   linhas+=("| Pacotes na ISO | $(wc -l < "$OUT_DIR/danos-$VERSION-manifest.txt") |")
   for fase in "ISO base $BASE_VERSION" "Extrair o squashfs" "Personalizar no chroot" \
               "Recomprimir o squashfs (xz, bloco de 128 KiB, como o original)" "Montar a ISO"; do
-    linhas+=("| $fase | ${TEMPO[$fase]:-?} s |")
   done
   linhas+=("| Disco livre no diretorio de trabalho (minimo) | $(gib "$MIN_LIVRE") |")
   printf '%s\n' "${linhas[@]}" | tee "$OUT_DIR/build-report.md"
