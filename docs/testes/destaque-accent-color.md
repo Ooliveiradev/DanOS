@@ -24,7 +24,7 @@ e barra de título não mudam. Os esquemas já trazem o azul padrão; o gerador 
 
 ## O que o motor faz agora
 
-Três chamadas, nesta ordem:
+Três chamadas, nesta ordem (`kwriteconfig6`, ou `kwriteconfig5` se for o único instalado):
 
 1. `plasma-apply-colorscheme DanOSDark` (ou `DanOSLight`)
 2. `kwriteconfig6 --file kdeglobals --group General --key AccentColor R,G,B`
@@ -60,5 +60,13 @@ Os testes bats (`tests/appearance/motor.bats`, stubs) conferem a sequência exat
    KCM de cores lê `[General] AccentColor`).
 6. Reabra um app Qt e um app GTK já abertos: apps abertos podem exigir reinício para mostrar a cor nova
    (não provado).
-7. Sem o `plasma-apply-colorscheme` no PATH ou com Plasma anterior ao 6.1, o motor avisa em pt-BR e o
-   tema continua aplicado.
+7. Com Plasma anterior ao 6.1 (sem `--accent-color`), o motor avisa em pt-BR e o tema continua aplicado.
+   Sem o `plasma-apply-colorscheme` no PATH, o motor para antes de mudar qualquer coisa e diz qual pacote instalar.
+8. Se o `kdeglobals` não puder ser gravado, o motor avisa em pt-BR, ainda aplica o destaque e o resto do tema.
+
+## Versão do Plasma (a confirmar)
+
+O dono reproduziu o bug no Plasma 6.6.6 (VM). O job `appearance-plasma` roda o 6.6.7 (pacote do Ubuntu 26.04).
+O código lido (`plasma-apply-colorscheme.cpp` e `colorsapplicator.cpp`, ramo Plasma/6.6) explica o
+comportamento nas duas, mas a sequência de três chamadas ainda precisa ser conferida no 6.6.6 da VM
+(passos 1 a 4 acima). Fica como [a confirmar] até o dono rodar.
