@@ -34,7 +34,7 @@ EOF
   printf 'Ubuntu 26.04.1 LTS\n' > "$RF/etc/issue.net"
   printf 'kubuntu\n' > "$RF/etc/hostname"
   printf '127.0.0.1\tlocalhost\n127.0.1.1\tkubuntu\n' > "$RF/etc/hosts"
-  printf 'export USERNAME="kubuntu"\nexport USERFULLNAME="Live session user"\nexport HOST="kubuntu"\nexport BUILD_SYSTEM="Ubuntu"\nexport FLAVOUR="Kubuntu"\n' > "$RF/etc/casper.conf"
+  printf '# USERNAME, HOST, FLAVOUR\nexport USERNAME="kubuntu"\nexport USERFULLNAME="Live session user"\nexport HOST="kubuntu"\nexport BUILD_SYSTEM="Ubuntu"\n\n# export FLAVOUR="Ubuntu"\n' > "$RF/etc/casper.conf"
   printf 'Kubuntu comes with ABSOLUTELY NO WARRANTY.\n' > "$RF/usr/share/doc/base-files/copyright"
   cat > "$RF/usr/share/calamares/branding/kubuntu/branding.desc" << 'EOF'
 componentName:  kubuntu
@@ -44,7 +44,7 @@ strings:
     productUrl:          https://kubuntu.org/
     releaseNotesUrl:     https://wiki.ubuntu.com/ReleaseNotes
 EOF
-  printf 'Text { font.family: "Ubuntu"; text: "Welcome to Kubuntu" }\n' > "$RF/usr/share/calamares/branding/kubuntu/show.qml"
+  printf 'Text { font.family: "Ubuntu"; text: "Welcome to Kubuntu" }\nImage {\n    source: "01-welcome-to-kubuntu.png"\n}\n' > "$RF/usr/share/calamares/branding/kubuntu/show.qml"
   : > "$RF/usr/share/plymouth/themes/kubuntu-logo/kubuntu-logo.png"
 
   cat > "$TREE/boot/grub/grub.cfg" << 'EOF'
@@ -115,6 +115,7 @@ aplicar_hook() { DANOS_BRANDING_ROOT="$RF" sh "$HOOK"; }
   if grep -qi 'kubuntu.org' "$d/branding.desc"; then false; fi
   grep -q 'font.family: "Ubuntu"' "$d/show.qml"
   grep -q 'Welcome to DanOS' "$d/show.qml"
+  grep -q 'source: "01-welcome-to-kubuntu.png"' "$d/show.qml"
   run bash "$CHECK" rootfs "$RF"
   [ "$status" -eq 0 ]
   [[ "$output" == *"PENDENTE (arte, #40)"* ]]

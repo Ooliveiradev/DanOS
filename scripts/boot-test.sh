@@ -5,7 +5,8 @@
 # A ISO de teste e a gerada por `DANOS_BUILD_TEST_ISO=1 scripts/build-iso.sh`: igual a
 # ISO final, mas com console serial e o parametro `danos.boot-test` no kernel.
 # Aprovado = o log serial mostra `Reached target graphical.target` e o marcador
-# DANOS-BOOT-MARKER (prova que o rootfs do DanOS foi o que iniciou), `Welcome to DanOS` do systemd\n# (marca em texto, sem Ubuntu/Kubuntu; #11), sem falha de sistema,
+# DANOS-BOOT-MARKER (prova que o rootfs do DanOS foi o que iniciou), `Welcome to DanOS` do systemd
+# (marca em texto, sem Ubuntu/Kubuntu; #11), sem falha de sistema,
 # e a captura de tela depois de DANOS_SETTLE segundos mostra imagem (nao esta preta).
 #
 # Saida em DANOS_BOOT_DIR (padrao .build/boot-<modo>): serial.log, qemu.out e screen.png.

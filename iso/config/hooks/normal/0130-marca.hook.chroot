@@ -71,11 +71,12 @@ else
 fi
 
 # Sessao live (casper): nome de maquina, usuario e nome do sistema. Os demais campos ficam.
+# Sem FLAVOUR (a base o traz comentado) o casper ignora USERNAME e HOST: por isso ele e ligado.
 if [ -f "$R/etc/casper.conf" ]; then
   sed -i \
     -e "s|^export HOST=.*|export HOST=\"$DANOS_HOSTNAME\"|" \
     -e "s|^export USERNAME=.*|export USERNAME=\"$DANOS_LIVE_USER\"|" \
-    -e "s|^export FLAVOUR=.*|export FLAVOUR=\"$DANOS_NAME\"|" \
+    -e "s|^#*[[:space:]]*export FLAVOUR=.*|export FLAVOUR=\"$DANOS_NAME\"|" \
     -e "s|^export BUILD_SYSTEM=.*|export BUILD_SYSTEM=\"$DANOS_NAME\"|" \
     "$R/etc/casper.conf"
 fi
