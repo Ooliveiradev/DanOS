@@ -70,7 +70,8 @@ int AppearanceBackend::undoSecondsLeft() const
         return 0;
     }
     // Com a janela pausada (CLI aplicando uma mudanca) a contagem recomeca cheia.
-    const int ms = m_expire.isActive() ? m_expire.remainingTime() : m_undoTimeoutMs;
+    // O QTimer pode devolver um pouco mais que o intervalo logo apos iniciar: limita a ele.
+    const int ms = m_expire.isActive() ? qMin(m_expire.remainingTime(), m_undoTimeoutMs) : m_undoTimeoutMs;
     return qCeil(ms / 1000.0);
 }
 
