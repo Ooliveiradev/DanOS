@@ -65,6 +65,8 @@ Fonte: índices `Packages.gz` (`main` e `universe`) e `Contents-amd64` do arquiv
 
 ### Como a Aparência entra no app
 Decisão adiada para o spike CF21, que mede e decide. Os critérios estão no CF21; a recomendação inicial é a extração, pelo motivo abaixo.
+
+> **Adendo (2026-12-18, spike CF21, #148):** o spike mediu e recomenda **L** (carregar por `KQuickConfigModuleLoader`, API pública do KCMUtils). A Aparência carrega no app próprio, o Desfazer funciona, Aplicar, Restaurar e Padrões funcionam pelo host, e 8 dos 10 módulos do KDE testados carregam (os 2 QtWidgets não). Números, tabela por página e o que falta confirmar em Plasma real: [ADR 0006](0006-shell-configuracoes-hospedagem-de-paginas.md).
 | ID | Alternativa | Observação |
 |---|---|---|
 | L | Carregar o KCM `kcm_danos_appearance` por KCMUtils dentro do shell | Zero duplicação e o KCM segue funcionando no `systemsettings`. Depende de a API de hospedagem existir e de o módulo não exigir o host do `systemsettings` **[NV]**. |
