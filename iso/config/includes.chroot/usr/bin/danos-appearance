@@ -166,14 +166,23 @@ apply() {
   elif [ "$ACCENT" != "$ACCENT_DEFAULT" ]; then
     erro "não foi possível ler $TOKENS; a cor de destaque não foi aplicada."
   fi
-  # NÃO VERIFICADO no Plasma real: se a opção não existir, o tema ainda é aplicado
-  # (sem destaque) e o aviso aparece, em vez de quebrar claro/escuro e o apply do login.
+  # Duas chamadas, nesta ordem. Com --accent-color o plasma-apply-colorscheme IGNORA o
+  # nome do esquema e só reaplica o esquema atual (kdeglobals, [General] ColorScheme)
+  # com a cor nova (Plasma 6.6, kcms/colors/plasma-apply-colorscheme.cpp). Por isso
+  # primeiro troca o esquema e depois aplica o destaque, o que lê o esquema recém-
+  # trocado. Provado no Plasma 6.6.7 pelo job appearance-plasma do CI.
+  plasma-apply-colorscheme "$scheme" >/dev/null
   if [ -n "$hex" ]; then
-    plasma-apply-colorscheme "$scheme" --accent-color "$hex" >/dev/null || {
-      erro "não foi possível aplicar a cor de destaque (exige o Plasma 6.1 ou mais novo); o tema foi aplicado sem ela."
-      plasma-apply-colorscheme "$scheme" >/dev/null
-    }
-  else plasma-apply-colorscheme "$scheme" >/dev/null; fi
+    # O plasma-apply-colorscheme não grava [General] AccentColor; o KCM de cores do
+    # Plasma grava, e o destaque sobrevive a uma troca de esquema só se a chave existir.
+    # Grava antes, para a notificação de paleta já ver a chave.
+    "$KWRITE" --file kdeglobals --group General --key AccentColor \
+      "$((16#${hex:1:2})),$((16#${hex:3:2})),$((16#${hex:5:2}))"
+    # Se a opção não existir (Plasma anterior ao 6.1), o tema já foi aplicado acima
+    # e só o aviso aparece, em vez de quebrar claro/escuro e o apply do login.
+    plasma-apply-colorscheme --accent-color "$hex" >/dev/null \
+      || erro "não foi possível aplicar a cor de destaque (exige o Plasma 6.1 ou mais novo); o tema foi aplicado sem ela."
+  fi
 
   # Tema do shell: variante translúcida (vidro) ou opaca.
   if [ "$BLUR" = on ]; then shell=danos-glass; else shell=danos-solid; fi
