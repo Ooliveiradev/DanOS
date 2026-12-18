@@ -62,8 +62,10 @@ QByteArray testCatalog()
     };
     return QStringLiteral("{\"version\": 1, \"groups\": [{\"id\": \"basics\", \"title\": \"Basics\", \"pages\": [%1]},"
                           "{\"id\": \"empty\", \"title\": \"Empty\", \"pages\": []},"
-                          "{\"id\": \"problems\", \"title\": \"Problems\", \"pages\": [%2]}]}")
-        .arg(basics.join(QLatin1Char(',')), problems.join(QLatin1Char(',')))
+                          "{\"id\": \"problems\", \"title\": \"Problems\", \"pages\": [%2]},"
+                          "{\"id\": \"more\", \"title\": \"More\", \"pages\": [%3]}]}")
+        .arg(basics.join(QLatin1Char(',')), problems.join(QLatin1Char(',')),
+             page(QStringLiteral("fields"), QStringLiteral("Fields"), qml("FieldsPage.qml")))
         .toUtf8();
 }
 qint64 rssKiB()
@@ -100,6 +102,7 @@ private Q_SLOTS:
     void footerButtonsStayInPageArea();
     void keyboardOnly();
     void escapeReturnsToSidebar();
+    void escapeLeavesFieldsAndPopupsAlone();
     void everySidebarItemHasAnAccessibleName();
     void startupBudget();
 
@@ -165,8 +168,8 @@ void TstShell::cleanup()
 
 void TstShell::groupsAndItems()
 {
-    // 9 paginas em 2 grupos com paginas; o grupo vazio nao aparece.
-    QCOMPARE(m_shell->sidebar()->rowCount(), 9);
+    // 10 paginas em 3 grupos com paginas; o grupo vazio nao aparece.
+    QCOMPARE(m_shell->sidebar()->rowCount(), 10);
     QCOMPARE(m_shell->sidebar()->index(0).data(SidebarModel::GroupTitleRole).toString(), QStringLiteral("Basics"));
     QCOMPARE(m_shell->sidebar()->index(3).data(SidebarModel::GroupTitleRole).toString(), QStringLiteral("Problems"));
     // A primeira pagina abre sozinha.
@@ -392,6 +395,39 @@ void TstShell::escapeReturnsToSidebar()
     QTRY_VERIFY(sidebar()->hasActiveFocus());
 }
 
+// Esc nao e do app quando um campo de texto ou um popup o usa.
+void TstShell::escapeLeavesFieldsAndPopupsAlone()
+{
+    QVERIFY(QTest::qWaitForWindowActive(m_win));
+    open(QStringLiteral("fields"));
+    QCOMPARE(shown(), QStringLiteral("qml"));
+    auto *stack = m_win->property("pageStack").value<QObject *>();
+    QVERIFY(stack);
+    auto *page = stack->property("currentItem").value<QQuickItem *>();
+    QVERIFY(page);
+
+    // Campo de texto com foco: Esc fica com o campo.
+    QMetaObject::invokeMethod(page, "focusField");
+    QTRY_VERIFY(page->property("fieldFocused").toBool());
+    QTest::keyClick(m_win, Qt::Key_Escape);
+    QTest::qWait(100);
+    QVERIFY(!sidebar()->hasActiveFocus());
+    QVERIFY(page->property("fieldFocused").toBool());
+
+    // Popup aberto: Esc fecha o popup (sem atalho ambiguo) e nao mexe na lateral.
+    QMetaObject::invokeMethod(page, "openPopup");
+    QTRY_VERIFY(page->property("popupOpen").toBool());
+    QTest::keyClick(m_win, Qt::Key_Escape);
+    QTRY_VERIFY(!page->property("popupOpen").toBool());
+    QVERIFY(!sidebar()->hasActiveFocus());
+
+    // Foco na pagina, fora de campo e de popup: Esc volta para a lateral.
+    page->forceActiveFocus();
+    QVERIFY(!sidebar()->hasActiveFocus());
+    QTest::keyClick(m_win, Qt::Key_Escape);
+    QTRY_VERIFY(sidebar()->hasActiveFocus());
+}
+
 void TstShell::everySidebarItemHasAnAccessibleName()
 {
     QVariant names;
@@ -399,7 +435,7 @@ void TstShell::everySidebarItemHasAnAccessibleName()
     QTRY_VERIFY2(
         [&] {
             QMetaObject::invokeMethod(sidebar(), "accessibleNames", Q_RETURN_ARG(QVariant, names));
-            return names.toStringList().size() == 9 && !names.toStringList().contains(QString());
+            return names.toStringList().size() == 10 && !names.toStringList().contains(QString());
         }(),
         qPrintable(names.toStringList().join(QLatin1Char('|'))));
     QCOMPARE(names.toStringList().first(), QStringLiteral("Ok"));

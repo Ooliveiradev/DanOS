@@ -116,10 +116,29 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // Esc so e nosso quando ninguem mais o usa: nao com a lista ja focada, nao em campo de
+    // texto (TextInput/TextEdit, inclusive o de um SpinBox) e nao dentro de um popup ou dialogo
+    // (o popup registra o proprio Esc; dois atalhos iguais ficariam ambiguos e nenhum agiria).
+    function escapeIsFree() {
+        const f = win.activeFocusItem
+        if (!f || sidebar.activeFocus) {
+            return false
+        }
+        if (f instanceof TextInput || f instanceof TextEdit) {
+            return false
+        }
+        for (let p = f; p; p = p.parent) {
+            if (p === win.overlay) {
+                return false
+            }
+        }
+        return true
+    }
+
     // Esc leva o foco de volta para a barra lateral.
     Shortcut {
         sequence: "Escape"
-        enabled: !sidebar.activeFocus
+        enabled: win.escapeIsFree()
         onActivated: win.focusSidebar()
     }
 
@@ -159,15 +178,22 @@ Kirigami.ApplicationWindow {
     }
 
     // Os mesmos tres botoes do systemsettings: so aparecem se o modulo pede (buttons()).
-    footer: QQC2.ToolBar {
+    // Nao usa `footer` da janela: o Kirigami prende footer.x em -contentItem.x, e com a lateral
+    // aberta a barra comecava fora da janela, com Padroes sob a lateral (provado pelo teste
+    // footerButtonsStayInPageArea). Aqui a barra e filha da area de conteudo, presa a pilha de
+    // paginas: segue a largura util ao lado da lateral, aberta ou recolhida.
+    pageStack.anchors.bottomMargin: footerBar.visible ? footerBar.height : 0
+
+    QQC2.ToolBar {
         id: footerBar
         objectName: "buttonBar"
+        position: QQC2.ToolBar.Footer
         visible: win.shownKind === "kcm" && (win.shell.host.showApply || win.shell.host.showDefaults)
-        // Largura da janela toda: sem isso a captura do CI mostrou o botao Padroes escondido.
-        width: win.width
+        anchors.left: win.pageStack.left
+        anchors.right: win.pageStack.right
+        anchors.top: win.pageStack.bottom
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: win.globalDrawer.width
             QQC2.Button {
                 objectName: "btnDefaults"
                 text: i18n("Defaults")
