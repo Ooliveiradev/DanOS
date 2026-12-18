@@ -1,6 +1,6 @@
 # ADR 0004: Configurações do DanOS (estilo B, formato híbrido em fases, Aparência como KCM)
 
-- **Status:** aceito
+- **Status:** aceito, **substituído em parte pelo [0005](0005-app-proprio-de-configuracoes.md)** (2026-12-17). Fica como histórico. Continuam valendo o estilo B como ponto de partida, o KCM de Aparência como tecnologia e o adendo (RF17 a RF19). Deixam de valer o formato híbrido, a Fase 2 (reorganizar o `systemsettings`, cancelada) e a Fase 3 condicional (absorvida pelo app próprio).
 - **Data da proposta:** 2026-12-17
 - **Data da decisão:** 2026-12-17
 - **Decisão:** **estilo B** (barra lateral agrupada com busca inteligente, referência macOS e Zorin); **formato híbrido em fases** (KCMs próprios dentro das Configurações do Sistema do KDE agora, reorganização e app próprio depois); **a Aparência é um KCM** ("DanOS Aparência"), com o `danos-appearance` como motor. Autorizadas só as **Fases 0 e 1**. Decisão do dono do projeto, repassada pelo coordenador (data do registro: 2026-12-17).
