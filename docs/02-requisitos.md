@@ -1,6 +1,6 @@
 # DanOS: Requisitos
 
-Prioridade: **M** = obrigatório na v0.1, **S** = v0.2 a v0.3, **C** = depois.
+Prioridade: **M** = obrigatório na v0.1, **S** = v0.2 a v0.3, **C** = depois. Exceção: o **RF26** tem prioridade **M** por decisão do dono (2026-12-17), mas é cumulativo: cada página entra no marco do seu requisito e a cobertura total da lista de tarefas é exigida na **v1.0** (`docs/04-roadmap.md`).
 
 ## Requisitos funcionais
 
@@ -28,10 +28,10 @@ Prioridade: **M** = obrigatório na v0.1, **S** = v0.2 a v0.3, **C** = depois.
 ### Configurações
 | ID | Requisito | Prio. | Verificação |
 |---|---|---|---|
-| RF17 | O usuário deve poder escolher o lado do painel e do dock (embaixo, topo, esquerda ou direita), mudar posição, tamanho e modo flutuante, e aplicar layouts predefinidos, pelas Configurações, com prévia e opção de reverter. | S | Página "Painel e Dock" move o painel para cada um dos 4 lados sem logout; Desfazer em 10 s restaura o estado. |
+| RF17 | O usuário deve poder escolher o lado do painel e do dock (embaixo, topo, esquerda ou direita), mudar posição, tamanho e modo flutuante, e aplicar um de 3 layouts predefinidos, pelas Configurações, com prévia e opção de reverter. O layout padrão é uma barra flutuante translúcida, com ícones centralizados e bandeja de sistema à direita. O lado pode ser trocado depois de aplicar qualquer layout. | S | Página "Painel e Dock" move o painel para cada um dos 4 lados sem logout; os 3 layouts podem ser aplicados e revertidos; Desfazer em 10 s restaura o estado. |
 | RF18 | As Configurações devem ter uma página de Privacidade que mostra o estado real de cada coletor de dados conhecido e oferece a ação "Desligar tudo", sem acessar a rede. | S | Coletor simulado ligado aparece como "ligado" e passa a "desligado" em "Desligar tudo"; nenhuma conexão de saída da página. |
 | RF19 | As Configurações devem ter uma página "Sobre o DanOS" somente leitura, com versão, base, licenças e informações de marca, lidas localmente. | S | Versão igual à de `/etc/os-release`; "Copiar informações" sem identificadores únicos. |
-| RF26 | Nenhuma tarefa comum de configuração deve exigir terminal: cada tarefa da lista fixa em `docs/configuracoes-paginas.md` (seção "Tarefas comuns do RF26") deve poder ser feita pelo app de Configurações do DanOS, com ações privilegiadas pedidas por `polkit`. | S | Roteiro da lista executado em VM sem emulador de terminal instalado: 100% das tarefas concluídas só pelo app (nenhuma abre terminal nem mostra comando para copiar); qualquer tarefa que exija terminal reprova. |
+| RF26 | Nenhuma tarefa comum de configuração deve exigir terminal: cada tarefa da lista fixa em `docs/configuracoes-paginas.md` (seção "Tarefas comuns do RF26") deve poder ser feita pelo app de Configurações do DanOS, com ações privilegiadas pedidas por `polkit`. | M | Roteiro da lista executado em VM sem emulador de terminal instalado: 100% das tarefas concluídas só pelo app (nenhuma abre terminal nem mostra comando para copiar); qualquer tarefa que exija terminal reprova. Cobertura total exigida na v1.0; antes disso, cada página cumpre as tarefas do seu marco. |
 
 ### Ambiente de desenvolvimento
 | ID | Requisito | Prio. | Verificação |

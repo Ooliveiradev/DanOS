@@ -32,8 +32,9 @@ A busca ({{CF23}}), as páginas reais ({{CF24}} a {{CF35}}), a página inicial d
 - **Sem terminal (RF26):** nenhum componente do shell abre terminal nem mostra comando para o usuário copiar.
 - **Navegação:** teclado completo (Tab, setas, Enter, Esc), foco visível, `Accessible.name` em cada item. `Ctrl+F` foca a busca ({{CF23}}).
 - **Linha de comando:** `--page <id>` abre direto na página (usado por atalhos e pelo {{CF23}}); `id` desconhecido abre a primeira página e informa em pt-BR.
+- **Nome e ícone provisórios (decisão do dono, 2026-12-17):** o nome é **"Configurações do DanOS"** até o dono decidir, e fica definido em **um só lugar** (constante única em CMake, da qual saem o título da janela, o `.desktop`, o pacote e o texto de `--help`), de modo que trocar o nome seja uma mudança em um arquivo. O ícone é o de **controles deslizantes (sliders)**, provisório até a #40; use o ícone de tema equivalente do Breeze se existir, e não desenhe arte nova. Nenhuma cor, logo ou texto de marca é criado aqui.
 - **Instância única:** abrir de novo traz a janela existente. Sem processo residente depois de fechar (RNF01).
-- **Empacotamento:** `.deb` do app (nome do pacote provisório), `Depends` mínimo, sem `-dev` (RNF02); lançador `.desktop` com nome e ícone provisórios; textos em pt-BR e en-US (RNF07); SPDX MIT em todo arquivo (RNF08).
+- **Empacotamento:** `.deb` do app (nome do pacote provisório), `Depends` mínimo, sem `-dev` (RNF02); lançador `.desktop` com nome e ícone provisórios (ver "Nome e ícone provisórios"); textos em pt-BR e en-US (RNF07); SPDX MIT em todo arquivo (RNF08).
 - **CI:** `scripts/build-kcm.sh` estendido ou script novo `scripts/build-settings.sh` (decisão no PR) e job no workflow `kcm`, em contêiner `ubuntu:26.04` fixado por digest, actions por SHA.
 - **Plano de PRs (cabe em ~2000 linhas cada):** PR 1: modelo de navegação, registro, janela, estados de página e testes Qt Test. PR 2: linha de comando, instância única, empacotamento, tradução e CI.
 
@@ -43,6 +44,7 @@ A busca ({{CF23}}), as páginas reais ({{CF24}} a {{CF35}}), a página inicial d
 - [ ] Barra lateral agrupada, carregamento sob demanda e estados da página
 - [ ] `--page`, instância única e fechamento sem processo residente
 - [ ] Teclado e nomes acessíveis
+- [ ] Nome do app em um só lugar e ícone de sliders provisório (teste: trocar o nome muda janela, `.desktop` e pacote sem outra edição)
 - [ ] `.deb`, `.desktop`, traduções pt-BR e en-US e job de CI
 - [ ] Nota no `README.md` do app: como criar uma página em menos de uma página de texto
 
@@ -57,7 +59,7 @@ A busca ({{CF23}}), as páginas reais ({{CF24}} a {{CF35}}), a página inicial d
 - [ ] `.deb` não tem `Depends` com pacote `-dev`; `reuse lint` e `shellcheck` passam; job de CI verde
 
 ## Decisões de design pendentes do dono
-- Nome do app, ícone, cores, tipografia e densidade. Provisório: componentes padrão do Kirigami e do Breeze, grupos descritivos do épico.
+- Nome final do app (**ainda não decidido**), cores, tipografia e densidade. Provisório: componentes padrão do Kirigami e do Breeze, grupos descritivos do épico. O ícone provisório já está decidido (sliders), até a #40.
 
 ## Riscos
 - Tamanho L ultrapassar 2000 linhas. Mitigação: os 2 PRs acima.

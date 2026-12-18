@@ -87,7 +87,7 @@ As chaves `CFnn` de CF01 a CF20 mantêm o número do identificador da proposta d
 | {{CF35}} | Atualização | M | v0.3 | {{CF22}}, {{D8}} (snapshot antes de atualizar) |
 | {{CF36}} | Teste de aceite do RF26: 35 tarefas sem terminal | M | v0.3 | {{CF22}} e as páginas CF24 a CF35, CF16, CF18, CF19, CF20 |
 
-Todos os marcos das páginas novas são **provisórios** até o dono encaixá-los em `docs/04-roadmap.md`. Os marcos v0.2 e v0.3 seguem o roadmap atual (v0.2: app de Aparência, RF13; v0.3: snapshots, RF33).
+Marcos decididos pelo dono (2026-12-17, ADR 0005, adendo, registrados em `docs/04-roadmap.md`): RF17 (CF16, CF17) na v0.3; RF18 (CF18) e RF19 (CF20) na v0.2; RF26 com cobertura total na v1.0 (CF36 fecha o critério). Os marcos das páginas CF25 a CF35 seguem **provisórios** até o dono encaixá-los.
 
 Total: **31 issues** (CF01 concluída; C9 reescrita): 6 S, 15 M e 10 L, nenhuma XL. Novas deste ADR: 16 (CF21 a CF36), com 11 M e 5 L. **Cada issue cabe em um PR de cerca de 2000 linhas de diff**; as L trazem o plano de divisão em PRs sequenciais na própria spec.
 
@@ -135,13 +135,13 @@ O layout é a **barra lateral agrupada (estilo B)**, com páginas em linhas "ró
 
 ## Decisões de design e produto pendentes do dono
 Nenhuma é decidida aqui. Cada issue lista as suas.
-1. **Nome do app** (e do pacote, do diretório e do `.desktop`). Provisório: "Configurações do DanOS".
-2. **Ícone** do app e das páginas (provisório: Breeze). Inclui os ícones do CF14 e da #39.
+1. **Nome do app** (e do pacote, do diretório e do `.desktop`): **ainda não decidido**. Provisório: "Configurações do DanOS", definido em um só lugar (CF22).
+2. **Ícone** do app e das páginas. O do app é provisório: controles deslizantes (sliders), até a #40; os das páginas, Breeze. Inclui os ícones do CF14 e da #39. Marca na ISO por ora: texto simples "DanOS" na fonte do tema; logo própria depois (#40).
 3. **Cores, tipografia, raios, espaçamentos, densidade.** Vale `docs/05-design-visual.md` e `design/tokens.json`.
 4. **Textos:** tom, nomes finais de grupos e páginas, pt-BR e en-US.
-5. Layouts predefinidos do Painel e do Dock e seus nomes (CF17).
-6. Marcos das páginas novas em `docs/04-roadmap.md`.
-7. Prioridade do RF26 (assumida **S**).
+5. Nomes, miniaturas e comportamento dos 2 layouts do Painel e do Dock além do padrão (CF17). Decidido: são 3 layouts e o padrão é a barra flutuante translúcida, ícones centralizados e bandeja à direita.
+6. Marcos das páginas CF25 a CF35 em `docs/04-roadmap.md` (RF17, RF18, RF19 e RF26 já decididos).
+7. ~~Prioridade do RF26~~: decidida, **M**, com cobertura total na v1.0.
 8. Se o `systemsettings` do KDE continua visível ao lado do app (hoje: sim, sem esconder).
 
 ## Perguntas em aberto (revisão do ADR 0005)
@@ -149,7 +149,7 @@ Nenhuma é decidida aqui. Cada issue lista as suas.
 |---|---|---|
 | 2 | Nomes de categoria: aceitar os provisórios ou o dono define? | Em aberto (item 4 acima) |
 | 3 | Quantidade de categorias | Em aberto |
-| 4 | Painel e Dock agora ou depois? Quais layouts? | Painel e Dock entra na Fase 1 (marco v0.3 provisório). **Lado: embaixo, topo, esquerda, direita, decidido.** Layouts predefinidos em aberto |
+| 4 | Painel e Dock agora ou depois? Quais layouts? | Painel e Dock entra na Fase 1 (marco v0.3, decidido). **Lado: embaixo, topo, esquerda, direita, decidido.** 3 layouts, com o padrão decidido; nomes e comportamento dos outros 2 em aberto |
 | 5 | Renomear a #37 para "KCM DanOS Aparência" | Em aberto para confirmação |
 | 6 | Fork ou não do `systemsettings` | **Decidida:** sem fork, e a Fase 2 está cancelada |
 | 7 | Quais pacotes `kde-config-*` e `kcm_*` já estão no manifesto da ISO 26.04.1? | Em aberto (a confirmar no manifesto). Agora também define quais páginas hospedam KCMs |

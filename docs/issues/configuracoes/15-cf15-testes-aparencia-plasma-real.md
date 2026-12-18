@@ -29,7 +29,7 @@ Auditoria de contraste (é da {{C15}}). Testes dos outros KCMs.
 
 ## Especificação
 - **Automático (CI):** para cada combinação de tema (`dark`, `light`) e vidro (`on`, `off`): aplicar via KCM ou `danos-appearance`, ler `status --json`, abrir o KCM, capturar a tela e verificar que o estado mostrado coincide com o JSON (comparação do estado exposto pelo KCM, não de pixels).
-- **Casos novos** em `docs/07-testes.md`, prefixo `T-KCM-APP-nn`: abrir módulo; trocar tema; trocar destaque (5 opções); blur ligado e desligado; intensidade nos 3 níveis (Suave, Padrão, Intenso); Desfazer em até 10 s (diálogo Manter/Reverter); diálogo expirado sem escolha (resultado pendente da decisão do dono); sem 3D; mudança pelo terminal refletida; idiomas pt-BR e en-US.
+- **Casos novos** em `docs/07-testes.md`, prefixo `T-KCM-APP-nn`: abrir módulo; trocar tema; trocar destaque (5 opções); blur ligado e desligado; intensidade nas 3 marcas da barra deslizante (Suave 4, Padrão 8, Intenso 12); Desfazer em até 10 s (diálogo Manter/Reverter); diálogo expirado sem escolha (resultado esperado: reverte, decisão do dono de 2026-12-17); sem 3D; mudança pelo terminal refletida; idiomas pt-BR e en-US.
 - **Manual (roteiro para o dono):** teclado só, leitor de tela, GPU real com blur ligado, capturas para anexar.
 - **RAM:** medir uso em repouso com o KCM instalado e fechado, comparando com a linha de base, para provar que o RNF01 não regride.
 - Resultados em `docs/testes/<versão>.md` seguindo o modelo.
@@ -43,8 +43,8 @@ Auditoria de contraste (é da {{C15}}). Testes dos outros KCMs.
 
 ## Critérios de aceite
 - [ ] Os 4 estados (claro/escuro com vidro ligado/desligado) passam no CI, com captura de tela de cada um como artefato
-- [ ] O caso VM sem 3D (VM-NOGPU) passa: blur desligado e interruptor desabilitado
-- [ ] Desfazer dentro e fora da janela de 10 s testado automaticamente
+- [ ] O caso VM sem 3D (VM-NOGPU) passa: blur desligado, interruptor e barra deslizante desabilitados
+- [ ] Desfazer dentro e fora da janela de 10 s testado automaticamente; o diálogo sem escolha ao fim dos 10 s reverte o estado (decisão do dono)
 - [ ] RAM em repouso após login abaixo de 700 MiB com o KCM instalado (RNF01), medida registrada. **Meta herdada do requisito, medida no ambiente do CI e no do dono**
 - [ ] Itens que exigem hardware real constam como "não executado" com o roteiro, e não como aprovados
 

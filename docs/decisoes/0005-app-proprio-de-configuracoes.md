@@ -114,3 +114,22 @@ O ADR 0004 recebe a nota "substituído em parte pelo 0005" e permanece como hist
 | Dois lugares para a mesma opção (app do DanOS e `systemsettings` do KDE) | O app é o caminho documentado; o `systemsettings` segue instalado e não é escondido. Decisão de esconder fica com o dono. |
 | Páginas dependem de motores que ainda não existem (instalador D8, privacidade F1) | Dependências explícitas nas issues; página mostra estado "indisponível" com explicação, nunca erro silencioso. |
 | Cópia de nomes ou arte do Windows | Só estrutura funcional; nomes descritivos; revisão de `TRADEMARKS.md`. |
+
+## Adendo de 2026-12-17: decisões do dono (R9-2)
+Decisões tomadas depois da primeira versão deste ADR. Resolvem as pendências 2 (parcial), 5, 6 e 7 da seção "Pendências do dono" acima; as demais seguem em aberto.
+
+| Tema | Decisão |
+|---|---|
+| Referência e navegação | Referência única: o app Configurações do Windows (só conteúdo funcional, sem arte, nome ou layout copiado). Barra lateral **agrupada**, como já decidido. |
+| RF26 | Sem terminal em nenhuma tarefa comum. Prioridade **M** (substitui a "S" assumida). Cobertura total da lista de tarefas na **v1.0**. |
+| Marcos | RF17 (Painel e Dock) na **v0.3**; RF18 (Privacidade) e RF19 (Sobre) na **v0.2**; RF26 na **v1.0** (cumulativo, página a página). Registrados em `docs/04-roadmap.md`. |
+| Desfazer | Diálogo **Manter/Reverter**. Ao fim de **10 s sem escolha, o sistema reverte**. Vale para todas as páginas que usam o componente (CF12, CF16, CF17 e as páginas de Tela e Acessibilidade). |
+| Blur | **Barra deslizante com 3 marcas**: Suave 4, Padrão 8 e Intenso 12 (substitui o controle de escolha única provisório da CF12). |
+| Cor de destaque | 5 círculos de cor, com o nome ao passar o mouse. |
+| Tema | 2 cartões (claro e escuro) com prévia. |
+| Layout padrão do Painel e do Dock | Barra **flutuante e translúcida**, ícones **centralizados**, bandeja de sistema **à direita**. Há **3 layouts** predefinidos; o usuário escolhe o lado (embaixo, topo, esquerda ou direita) e pode trocá-lo depois de aplicar um layout. Nomes, miniaturas e os dois layouts além do padrão seguem pendentes (CF17); nenhum valor novo de cor, raio ou tamanho foi decidido. |
+| Ícone do app | **Controles deslizantes (sliders)**, provisório até a issue #40. |
+| Marca na ISO | Por ora, o nome **DanOS** em texto simples, na fonte do tema. Logo própria depois, na issue #40. |
+| Nome do app | **Ainda não decidido.** Usa-se **"Configurações do DanOS"** como nome provisório, definido em **um só lugar** (constante única do app, CF22) para trocar sem caçar ocorrências; o diretório `settings/`, o pacote e o `.desktop` também derivam dele. |
+
+Escopo deste adendo: só documentação. Nenhum código, cor, ícone ou texto de marca foi criado.
