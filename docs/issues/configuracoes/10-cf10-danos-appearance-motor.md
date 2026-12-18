@@ -70,4 +70,4 @@ O Desfazer (fica no KCM, como no #128). A interface gráfica ({{C9}}, {{CF12}}).
 ## Decisões do dono (2026-12-17) e entrega
 - Intensidade do blur: 3 níveis, `soft` = 4, `default` = 8 e `intense` = 12 (escala `BlurStrength` do KWin, 1 a 15). O CLI também aceita o número de 1 a 15, validado internamente.
 - Destaque: 5 nomes lidos de `design/tokens.json` (`blue`, `violet`, `pink`, `green`, `orange`). Na ISO o arquivo é copiado para `/usr/share/danos/tokens.json` pelo `scripts/build-iso.sh`; nenhum hex fica no script.
-- Formato para máquina: `status --json`. Aplicação do destaque: `plasma-apply-colorscheme --accent-color <hex>` (Plasma 6.1+), a confirmar no Plasma real junto com a chave `[Effect-blur] BlurStrength` do `kwinrc`.
+- Formato para máquina: `status --json`. Aplicação do destaque: `plasma-apply-colorscheme --accent-color <hex>` (Plasma 6.1+), NÃO VERIFICADO no Plasma real (sem KDE); confirmar no spike, junto com a chave `[Effect-blur] BlurStrength` do `kwinrc`.
