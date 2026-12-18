@@ -8,7 +8,9 @@ size: S
 ---
 **Épico:** {{ECF}}
 **Requisitos:** RNF05, RNF08
-**Dependências:** {{CF02}}. Parte do workflow `kcm` criado pelo PR #128 [R5-1] (mesclado).
+**Dependências:** {{CF02}}, {{CF22}} (para incluir o app na matriz). Parte do workflow `kcm` criado pelo PR #128 [R5-1] (mesclado).
+
+> **Ajuste R8-1 (ADR 0005):** a matriz passa a ter um item por KCM em `kcm/*/` **e** um item para o app (`settings/`, {{CF22}}), cada um com seu script de build. O job em `resolute-updates` cobre os dois. O título da issue não muda, para a sincronização reaproveitar a issue existente.
 
 ## Problema
 O PR #128 criou o workflow `kcm` com dois jobs (`motor` no runner e `modulo` em contêiner `ubuntu:26.04` fixado por digest) para um único KCM. Com vários KCMs, o CI precisa compilar cada um sem copiar jobs, e precisa avisar quando uma atualização do Plasma (`resolute-updates`, 6.6.7) quebra algum módulo.
@@ -41,6 +43,7 @@ Testes em sessão gráfica ({{CF04}}). Repositório apt ({{A8}}). Reescrever o q
 ## Critérios de aceite
 - [ ] Acrescentar uma pasta `kcm/<nome>/` cria um novo item de build sem editar o workflow (verificado com o KCM de exemplo da {{CF02}})
 - [ ] Erro de compilação em qualquer KCM reprova o PR (verificado com um erro proposital em PR de teste)
+- [ ] O app (`settings/`) compila no mesmo workflow e erro de compilação nele reprova o PR
 - [ ] O job em `-updates` mostra o resultado no resumo, mesmo sem bloquear
 - [ ] `scripts/audit-workflows.sh` passa
 

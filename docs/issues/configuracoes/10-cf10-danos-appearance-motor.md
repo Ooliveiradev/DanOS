@@ -10,6 +10,8 @@ size: M
 **Requisitos:** RF11, RF12, RF13
 **Dependências:** {{C7}}
 
+> **Ajuste R8-1 (ADR 0005):** o `danos-appearance` continua o motor da página Aparência, tanto no KCM quanto no app ({{CF24}}). Nenhuma mudança de escopo.
+
 ## Problema
 A {{C9}} (agora um KCM) exige que **toda ação passe pelo `danos-appearance`**, sem duplicar lógica na interface. O comando não tem o que a fatia seguinte do KCM precisa: cor de destaque, intensidade do blur e uma saída estável para máquina. O Desfazer fica no KCM (decisão alinhada ao PR #128), então não é parte desta issue.
 

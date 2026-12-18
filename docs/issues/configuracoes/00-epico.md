@@ -4,145 +4,181 @@ title: [Épico] Configurações do DanOS
 labels: type: epic | area: theme | priority: medium
 milestone: 1
 ---
-Dar ao DanOS Configurações próprias, completas e fáceis de achar, **dentro das Configurações do Sistema do KDE** (`systemsettings`), com o estilo B (barra lateral agrupada com busca inteligente, referência macOS e Zorin). Decisão do dono registrada no ADR 0004 (`docs/decisoes/0004-configuracoes-estilo-b-e-kcms.md`). A pesquisa que originou o épico está na proposta de 2026-12-17 (resumida abaixo, com as fontes).
+Dar ao DanOS um **aplicativo próprio de Configurações**, em Qt 6 com Kirigami (C++/QML), inspirado de forma principal e única no app Configurações do Windows e em tudo o que ele contém (só o conteúdo funcional), para que **nenhuma tarefa comum exija terminal** (RF26). Os KCMs do Plasma continuam como a tecnologia de várias páginas, e não mais como destino final. Decisão do dono em 2026-12-17, registrada no ADR 0005 (`docs/decisoes/0005-app-proprio-de-configuracoes.md`), que substitui em parte o ADR 0004 (`docs/decisoes/0004-configuracoes-estilo-b-e-kcms.md`, histórico). O mapa do que o Windows mostra e de como o DanOS cumpre sem terminal está em `docs/configuracoes-paginas.md`.
 
-## Decisão do dono (ADR 0004)
-1. **Estilo de layout: B.** Barra lateral dividida em grupos, busca com sugestões e recentes, páginas em linhas "rótulo à esquerda, controle à direita".
-2. **Formato híbrido em fases.** KCMs próprios dentro das Configurações do KDE (Fase 1), reorganização das categorias e da busca (Fase 2), app próprio só se as duas primeiras não bastarem (Fase 3).
-3. **A Aparência é um KCM** ("DanOS Aparência"), e não um app PyQt6. O `danos-appearance` continua sendo só o motor (linha de comando). A {{C9}} já foi ajustada para isso pelo PR #128; este épico acrescenta os links.
-4. **Autorização: só as Fases 0 e 1.** As Fases 2 e 3 **não** têm issues agora.
+## Decisões (ADR 0005, 2026-12-17)
+1. **Meta principal:** app próprio de Configurações do DanOS. Referência única e principal: o app Configurações do Windows. Nenhum texto, ícone, cor, nome ou arte copiado; só a estrutura funcional (`TRADEMARKS.md`).
+2. **RF26 aprovado:** "Nenhuma tarefa comum exige terminal", com lista fixa de 35 tarefas e critério medido (`docs/02-requisitos.md`).
+3. **Arquitetura (decisão do DanOSeiro):** Qt 6 com Kirigami (C++/QML), uma só base de código, shell mais páginas modulares. Cada página chama os motores do sistema (`danos-appearance` e os demais) e nunca duplica lógica. O KCM de Aparência já na `main` (`kcm/appearance`, PR #128) é reaproveitado como página, por KCMUtils ou por extração do QML (spike CF21), sem perder o trabalho do #128.
+4. **Painel e Dock:** a página oferece a escolha do lado (embaixo, topo, esquerda, direita), registrada em CF16 e CF17 (RF17).
+5. **Estilo B** (barra lateral agrupada, escolhida no ADR 0004) segue como ponto de partida, mas o layout final é pendência do dono (abaixo).
+6. **Autorização:** Fase 1 reescrita ("app shell e páginas"). A Fase 2 antiga (reorganizar o `systemsettings`) está **cancelada** e sai do caminho crítico; a Fase 3 antiga (app unificado) foi absorvida.
 
 ## Base existente: PR #128 [R5-1]
-Este épico parte do **PR #128** (primeira fatia da {{C9}}, mesclado na `main`). Ele cria `kcm/appearance/` (motor em Qt Core, plugin QML/Kirigami, tradução KI18n, `.deb` por CPack), `scripts/build-kcm.sh` e o workflow `kcm`, e guarda o Desfazer de 10 s no motor do próprio KCM. As issues {{CF02}} e {{CF03}} generalizam isso para vários KCMs, e o `danos-appearance` não ganha `undo` ({{CF10}}). O que as issues citam do #128 foi conferido na `main` depois do merge.
+O **PR #128** (mesclado) criou `kcm/appearance/` (motor `AppearanceBackend` em Qt Core, plugin QML/Kirigami, tradução KI18n, `.deb` por CPack), `scripts/build-kcm.sh` e o workflow `kcm`, e guarda o Desfazer de 10 s no motor. Ele vira a **página Aparência** do app (CF24). As issues CF02 e CF03 generalizam o esqueleto e o CI, o `danos-appearance` não ganha `undo` (CF10), e o KCM segue instalável no `systemsettings` do KDE.
 
-## Escopo deste épico (agora)
+## Fases e escopo
 | Fase | Conteúdo | Situação |
 |---|---|---|
-| 0 | Decisão e fundação: ADR, generalização do esqueleto de KCM, CI de build, CI em Plasma real | Especificada ({{CF01}} a {{CF04}}) |
-| 1 | KCMs próprios: Aparência primeiro, depois Painel e Dock, Privacidade, Snapshots e Sobre | Especificada ({{CF10}}, {{C9}}, {{CF12}} a {{CF20}}) |
-| 2 | Reorganizar categorias e busca do `systemsettings` | **Fora de escopo agora.** Sem issues. Depende do spike de viabilidade (E-30 da proposta) |
-| 3 | App unificado próprio | **Fora de escopo agora.** Só se as Fases 1 e 2 não bastarem |
+| 0 | Decisão e fundação: ADR, esqueleto de módulo, CI de build, CI em Plasma real | Especificada (CF01 a CF04). CF02 a CF04 são ajustadas ao app |
+| 1 | **App shell e páginas:** spike, shell Kirigami com barra lateral agrupada, busca e carregamento de páginas; página Aparência reaproveitando o KCM; páginas mínimas por categoria para o essencial do Windows; teste do RF26 | **Especificada** (CF10, C9, CF12 a CF36) |
+| 2 (antiga) | Reorganizar as categorias e a busca do `systemsettings` | **Cancelada.** Opcional no futuro, sem prazo; sem issues |
+| 3 (antiga) | App unificado próprio | **Absorvida** pela Fase 1 |
 
 ## Fora de escopo
-- Fases 2 e 3 (ver acima). Nenhuma issue delas é aberta até nova autorização do dono.
-- Qualquer escolha de design: paleta, tipografia, ícones, raios, espaçamentos, densidade, nomes finais das categorias. As issues usam só o que já está em `docs/05-design-visual.md` e `design/tokens.json`; o resto fica **provisório** e listado como pendência do dono.
-- Fork do `systemsettings`.
-- Cópia de nomes, layouts ou arte do Windows, macOS ou Zorin: só a ideia de estrutura. Conferir `TRADEMARKS.md`.
+- Reorganizar, aplicar patch ou fazer fork do `systemsettings` do KDE (cancelado).
+- Qualquer escolha de design: layout final, nome do app, ícone, cores, tipografia, raios, espaçamentos, textos finais. As issues usam só `docs/05-design-visual.md` e `design/tokens.json`; o resto fica **provisório** e listado como pendência do dono.
+- Página inicial de cartões e barra de busca no alto (estrutura do Windows 11): só se o dono escolher essa estrutura; não tem issue ainda.
+- Cópia de nomes, textos, layouts ou arte do Windows, macOS ou Zorin (`TRADEMARKS.md`).
+- Serviços da Microsoft e recursos sem equivalente (lista em `docs/configuracoes-paginas.md`, "Fora do mapa").
 
 ## Requisitos
-Existentes: **RF10, RF11, RF12, RF13, RF14, RF33, RNF01, RNF02, RNF05, RNF06, RNF07, RNF08**; novos aprovados: **RF17, RF18, RF19** (`docs/02-requisitos.md`). Cada issue cita os que atende.
-
-**Requisitos novos aprovados pelo dono (2026-12-17).** Entraram em `docs/02-requisitos.md` com número definitivo. Os Novos D a F ficam para a Fase 2 e seguem sem número.
-| Requisito | Assunto | Issue | Também relacionado |
-|---|---|---|---|
-| RF17 (antes Novo A) | Painel e Dock com layouts predefinidos | {{CF16}}, {{CF17}} | RF10 (parcial: painel translúcido) |
-| RF18 (antes Novo B) | Página de Privacidade das Configurações | {{CF18}} | RNF06 |
-| RF19 (antes Novo C) | Página Sobre o DanOS | {{CF20}} | RNF08 e RNF07 |
-| Novos D a F (a aprovar, Fase 2) | Mapa de categorias, busca, Início | nenhuma | fora de escopo agora |
-
-Nota de numeração: a proposta sugeriu RF17 a RF22, mas `RF20` a `RF22` **já existem** em `docs/02-requisitos.md` (ambiente de desenvolvimento: ferramentas, Podman e Distrobox, Konsole). Por isso só RF17 a RF19 foram usados. O número de cada um dos Novos D a F será escolhido pelo dono ao aprová-los, na Fase 2.
+Existentes: **RF10, RF11, RF12, RF13, RF14, RF30, RF33, RF34, RF35, RNF01, RNF02, RNF05, RNF06, RNF07, RNF08**. Aprovados nas rodadas anteriores: **RF17, RF18, RF19**. Novo, aprovado em 2026-12-17: **RF26**. Cada issue cita os que atende.
+| Requisito | Assunto | Issues |
+|---|---|---|
+| RF17 | Painel e Dock: lado, posição, tamanho, flutuação e layouts | CF16, CF17 |
+| RF18 | Página de Privacidade | CF18 |
+| RF19 | Página Sobre o DanOS | CF20 |
+| **RF26** | Nenhuma tarefa comum exige terminal | CF21 a CF36 (transversal); teste em CF36 |
 
 ## Chaves e mapa de issues
-As chaves `CFnn` mantêm o número do identificador da proposta (E-nn) para facilitar a rastreabilidade. Os `#N` das issues novas só existem depois da sincronização.
-| Chave | Proposta | Título | Tam. | Marco | Depende de |
-|---|---|---|---|---|---|
-| {{CF01}} | E-01 | ADR 0004: Configurações, estilo B e KCMs | S | v0.2 | nenhuma (concluída pelo PR que cria o ADR) |
-| {{CF02}} | E-02 | Generalizar o esqueleto do KCM (`kcm/<nome>/`) para os demais módulos | S | v0.2 | {{CF01}}, PR #128 |
-| {{CF03}} | E-03 | CI de build dos KCMs: matriz por módulo e teste em `resolute-updates` | S | v0.2 | {{CF02}}, PR #128 |
-| {{CF04}} | E-04 | CI de teste em Plasma 6 real (VM Wayland, `kcmshell6`, captura de tela) | L | v0.2 | {{CF03}} |
-| {{CF10}} | E-10 | `danos-appearance`: `status --json`, `accent` e `blur-strength` | M | v0.2 | {{C7}} |
-| {{C9}} | E-11 | **KCM DanOS Aparência** (#37, em fatias): a fatia 1 (tema, vidro, Desfazer) é o PR #128 | L | v0.2 | {{CF10}} (fatia 2) |
-| {{CF12}} | E-12 | KCM Aparência: cartões de tema, intensidade do blur, estado sem 3D e Manter/Reverter | M | v0.2 | {{C9}}, {{CF10}} |
-| {{CF13}} | E-13 | KCM Aparência: pt-BR e en-US, teclado e leitor de tela | S | v0.2 | {{C9}} |
-| {{CF14}} | E-14 | Pacote do KCM (`danos-appearance-kcm`) na ISO, ícone e retirada do lançador antigo | S | v0.2 | {{C9}}, {{A9}}, {{C11}} |
-| {{CF15}} | E-15 | Testes do KCM de Aparência em Plasma real | M | v0.2 | {{CF04}}, {{CF12}} |
-| {{CF16}} | E-16 | KCM Painel e Dock, parte 1: ler e gravar posição, tamanho e flutuação | L | v0.3 | {{CF02}} |
-| {{CF17}} | E-17 | KCM Painel e Dock, parte 2: layouts predefinidos, prévia e reverter | L | v0.3 | {{CF16}} |
-| {{CF18}} | E-18 | Página Privacidade do DanOS | M | v0.2 | {{CF02}}, {{F1}} |
-| {{CF19}} | E-19 | Página Snapshots (Btrfs com Timeshift ou Snapper) | L | v0.3 | {{CF02}}, {{D8}} |
-| {{CF20}} | E-20 | Página Sobre o DanOS | S | v0.2 | {{CF02}} |
+As chaves `CFnn` de CF01 a CF20 mantêm o número do identificador da proposta de 2026-12-17 (E-nn). CF21 em diante são do ADR 0005. Os `#N` só existem depois da sincronização. **Títulos das issues existentes não mudam** neste PR, para a sincronização reaproveitar as issues já abertas; o dono decide se renomeia depois.
 
-Marcos conforme `docs/04-roadmap.md`: v0.2 reúne o app de Aparência (RF13); v0.3 reúne os snapshots (RF33). RF17 a RF19 foram aprovados com prioridade S (v0.2 a v0.3), mas ainda não constam do `docs/04-roadmap.md`. O marco v0.3 do Painel e Dock ({{CF16}}, {{CF17}}) segue **provisório** e depende da pergunta 4 abaixo. O marco v0.2 de Privacidade ({{CF18}}) e Sobre ({{CF20}}) também é **provisório**, para acompanhar o épico, até o dono encaixá-los no roadmap.
+**Fundação e motores (Fase 0 e CF10)**
+| Chave | Título | Tam. | Marco | Depende de |
+|---|---|---|---|---|
+| {{CF01}} | ADR 0004: Configurações, estilo B e KCMs (histórico; ver ADR 0005) | S | v0.2 | nenhuma (concluída) |
+| {{CF02}} | Generalizar o esqueleto de módulo (`kcm/<nome>/`) e a convenção de páginas | S | v0.2 | {{CF01}}, PR #128 |
+| {{CF03}} | CI de build dos KCMs e do app: matriz por módulo e teste em `resolute-updates` | S | v0.2 | {{CF02}}, {{CF22}} |
+| {{CF04}} | CI de teste em Plasma 6 real (VM Wayland, captura de tela): KCMs e app | L | v0.2 | {{CF03}} |
+| {{CF10}} | `danos-appearance`: `status --json`, `accent` e `blur-strength` | M | v0.2 | {{C7}} |
 
-Total: 15 issues (14 novas e a {{C9}} reescrita): 6 S, 4 M e 5 L. Nenhuma é XL.
+**App shell (caminho crítico)**
+| Chave | Título | Tam. | Marco | Depende de |
+|---|---|---|---|---|
+| {{CF21}} | Spike do shell: carregar KCMs por KCMUtils ou extrair o QML | M | v0.2 | {{CF01}}, PR #128 |
+| {{CF22}} | Shell do app: janela, barra lateral agrupada, registro e carregamento de páginas | L | v0.2 | {{CF21}} |
+| {{CF23}} | Motor de busca das Configurações | M | v0.2 | {{CF22}} |
+
+**Páginas**
+| Chave | Página | Tam. | Marco | Depende de |
+|---|---|---|---|---|
+| {{C9}} | KCM DanOS Aparência (#37, em fatias): a fatia 1 é o PR #128 | L | v0.2 | {{CF10}} (fatia 2) |
+| {{CF12}} | Aparência: cartões de tema, intensidade do blur, estado sem 3D e Manter/Reverter | M | v0.2 | {{C9}}, {{CF10}} |
+| {{CF13}} | Aparência: pt-BR e en-US, teclado e leitor de tela | S | v0.2 | {{C9}} |
+| {{CF14}} | Pacote na ISO: app e KCM de Aparência, ícone, retirada do lançador antigo | S | v0.2 | {{C9}}, {{CF22}}, {{A9}}, {{C11}} |
+| {{CF15}} | Testes da página Aparência em Plasma real | M | v0.2 | {{CF04}}, {{CF12}} |
+| {{CF24}} | Página Aparência dentro do app (reaproveita o KCM do #128) | M | v0.2 | {{CF21}}, {{CF22}}, {{C9}} |
+| {{CF16}} | Painel e Dock, parte 1: lado, posição, tamanho e flutuação | L | v0.3 | {{CF22}}, {{CF02}} |
+| {{CF17}} | Painel e Dock, parte 2: layouts predefinidos, prévia e reverter | L | v0.3 | {{CF16}} |
+| {{CF18}} | Privacidade: estado dos coletores e desligar tudo | M | v0.2 | {{CF22}}, {{F1}} |
+| {{CF19}} | Snapshots (Btrfs com Timeshift ou Snapper) | L | v0.3 | {{CF22}}, {{D8}} |
+| {{CF20}} | Sobre o DanOS | S | v0.2 | {{CF22}} |
+| {{CF25}} | Sistema: Tela, Som e Notificações | L | v0.3 | {{CF22}} |
+| {{CF26}} | Sistema: Armazenamento, Multitarefa, Recuperação e Desenvolvedores | M | v0.3 | {{CF22}} |
+| {{CF27}} | Energia e bateria | M | v0.3 | {{CF22}} |
+| {{CF28}} | Rede e Internet | L | v0.3 | {{CF22}} |
+| {{CF29}} | Bluetooth e dispositivos | L | v0.3 | {{CF22}} |
+| {{CF30}} | Aplicativos | L | v0.3 | {{CF22}} |
+| {{CF31}} | Contas | M | v0.3 | {{CF22}} |
+| {{CF32}} | Hora e idioma | M | v0.3 | {{CF22}} |
+| {{CF33}} | Acessibilidade | M | v0.3 | {{CF22}} |
+| {{CF34}} | Privacidade e segurança, parte 2: firewall, bloqueio, permissões e criptografia | M | v0.3 | {{CF22}}, {{CF18}} |
+| {{CF35}} | Atualização | M | v0.3 | {{CF22}}, {{D8}} (snapshot antes de atualizar) |
+| {{CF36}} | Teste de aceite do RF26: 35 tarefas sem terminal | M | v0.3 | {{CF22}} e as páginas CF24 a CF35, CF16, CF18, CF19, CF20 |
+
+Todos os marcos das páginas novas são **provisórios** até o dono encaixá-los em `docs/04-roadmap.md`. Os marcos v0.2 e v0.3 seguem o roadmap atual (v0.2: app de Aparência, RF13; v0.3: snapshots, RF33).
+
+Total: **31 issues** (CF01 concluída; C9 reescrita): 6 S, 15 M e 10 L, nenhuma XL. Novas deste ADR: 16 (CF21 a CF36), com 11 M e 5 L. **Cada issue cabe em um PR de cerca de 2000 linhas de diff**; as L trazem o plano de divisão em PRs sequenciais na própria spec.
 
 ## Ordem sugerida e caminho crítico
-- Fundação: {{CF01}}, {{CF02}}, {{CF03}}, {{CF04}}, em paralelo com {{CF10}}.
-- Aparência (fecha a {{C9}}): {{C9}}, {{CF12}}, {{CF13}}, {{CF14}}, {{CF15}}.
-- Em paralelo, depois da {{CF02}}: {{CF16}} e {{CF17}}, {{CF18}}, {{CF19}}, {{CF20}}.
-- Caminho crítico da Aparência: {{CF10}}, fatia 2 da {{C9}}, {{CF12}}, {{CF15}} (que também precisa de {{CF02}}, {{CF03}} e {{CF04}}).
+- **Fundação, em paralelo:** CF02, CF10, CF21 (spike).
+- **Shell:** CF22, depois CF23 (busca) e CF24 (Aparência no app). CF03 e CF04 acompanham o CF22.
+- **Aparência:** C9, CF12, CF13, CF14, CF15 (já especificadas; as páginas rodam também como KCM).
+- **Páginas, em paralelo depois do CF22:** CF16 e CF17, CF18, CF19, CF20, CF25 a CF35.
+- **Fecho:** CF36 (RF26).
+- **Caminho crítico:** CF21, CF22, CF23, páginas, CF36. O primeiro marco útil é CF21, CF22 e CF24: o app abre com a página Aparência funcionando.
 
-## Definição de pronto do épico (Fases 0 e 1)
-- [ ] Cada KCM do DanOS (`kcm/<nome>/`) compila no CI em contêiner `ubuntu:26.04` e instala na ISO, sem pacotes `-dev` na imagem (RNF02, RNF05).
-- [ ] O KCM "DanOS Aparência" aparece em Configurações do Sistema e faz tudo o que o `danos-appearance` faz, sem duplicar lógica (RF11 a RF14).
-- [ ] Teste em Plasma 6 real (VM Wayland) abre cada KCM do DanOS com `kcmshell6` e guarda captura de tela.
-- [ ] Textos em pt-BR e en-US (RNF07). Navegação por teclado completa nos KCMs do DanOS.
-- [ ] Nenhuma página do DanOS coleta ou envia dados (RNF06).
-- [ ] RAM em repouso continua abaixo de 700 MiB (RNF01), medida antes e depois.
-- [ ] Todas as decisões de design pendentes foram respondidas pelo dono ou estão marcadas como provisórias na interface entregue.
+## Definição de pronto do épico
+- [ ] O app abre pelo menu (ícone provisório) e mostra todos os grupos e páginas do mapa `docs/configuracoes-paginas.md`, com a Aparência funcionando (CF22, CF24).
+- [ ] A busca encontra cada página e cada opção indexada em até 200 ms por consulta, no índice completo (meta **provisória**, confirmada no spike; CF23).
+- [ ] **RF26:** as 35 tarefas do mapa são concluídas só pelo app, em VM sem emulador de terminal; as que dependem de hardware ficam "não executadas" com roteiro (CF36).
+- [ ] Cada página só chama motores do sistema; revisão e teste mostram que não há lógica duplicada (por exemplo, o app nunca grava `appearance.conf`).
+- [ ] O app e cada KCM do DanOS compilam no CI em contêiner `ubuntu:26.04` e instalam na ISO sem pacotes `-dev` (RNF02, RNF05).
+- [ ] Teste em Plasma 6 real (VM Wayland) abre o app e cada página com captura de tela (CF04).
+- [ ] Textos em pt-BR e en-US (RNF07). Navegação por teclado completa nas páginas (CF13 e demais).
+- [ ] Nenhuma página coleta ou envia dados nem mostra promoção (RNF06).
+- [ ] RAM em repouso continua abaixo de 700 MiB (RNF01), medida antes e depois, sem processo residente do app.
+- [ ] As decisões de design pendentes do dono foram respondidas ou estão marcadas como provisórias na interface entregue.
 
 ## Dados verificados
-Fonte principal: proposta de 2026-12-17 (pesquisa feita sobre o arquivo oficial do Ubuntu `resolute` e a documentação do KDE). Os dados brutos (índices de pacotes e lista de `kcm_*`) ficam fora do repositório. Convenção da proposta: **[V]** verificado em fonte pública citada, **[NV]** não verificado. Os itens **[V]** sem marca "na `main`" vêm da proposta, que fica fora do repositório, e não foram reconferidos na revisão do PR #129.
-- **[V]** Pacotes de desenvolvimento de KCM no 26.04 (índice `Packages.gz` de `universe` do `resolute`): `libkf6kcmutils-dev` 6.24.0-0ubuntu1, `libkirigami-dev` 6.24.0-0ubuntu1, `qml6-module-org-kde-kcmutils` 6.24.0-0ubuntu1, `qt6-declarative-dev` 6.10.2+dfsg-3, `libkf6i18n-dev`, `extra-cmake-modules` e `libkf6config-dev` 6.24.0-0ubuntu1.
-- **[V]** Como um KCM é feito no Plasma 6: KPackage com a interface QML e biblioteca C++ com a lógica; QtWidgets não é recomendado; carregável por `systemsettings`, `plasma-settings` ou `kcmshell6`. Fonte: `develop.kde.org/docs/features/configuration/kcm/` (lida na pesquisa de 2026-12-17).
-- **[V]** O arquivo `resolute` traz mais de 60 módulos `kcm_*` (lista extraída do `Contents-amd64`). A proposta cita `systemsettings` 6.6.4 (`release`) e 6.6.7 (`-updates`) e `kde-config-flatpak` 6.6.4, **sem reconferência nesta revisão**; o ADR 0003 dá 6.6.6 para `plasma-desktop` na ISO (**a confirmar** a versão do `systemsettings`).
-- **[V]** A KDE já reorganizou a barra lateral do `systemsettings` no Plasma 6 (MR !259, 2023).
-- **[V, na `main`]** `danos-appearance` hoje aceita `dark`, `light`, `blur on\|off`, `status` e `apply` (`iso/config/includes.chroot/usr/bin/danos-appearance`, linhas 8 a 15 e 100 a 114). Não tem cor de destaque, intensidade do blur, saída `--json` nem `undo`.
-- **[V, na `main`]** `design/tokens.json` define 5 cores de destaque (`accent-variants`: blue, violet, pink, green, orange) e `glass.blur-strength` = 8 na escala 1 a 15 de `docs/05-design-visual.md`.
-- **[A confirmar]** Quais pacotes `kde-config-*` e `kcm_*` já estão no manifesto da ISO Kubuntu 26.04.1 (pergunta 7).
-- **[A confirmar]** Aparência, texto e visibilidade em desktop de cada KCM no Plasma 6 real. Vários são de Plasma Mobile.
-- **[A confirmar]** Se o `systemsettings` 6.6 oferece sugestões e recentes na busca (só importa na Fase 2).
+Fonte principal: índices `Packages.gz` (`main` e `universe`) e `Contents-amd64` do arquivo oficial do Ubuntu `resolute` (26.04), consultados em 2026-12-17 nos pockets `resolute` e `resolute-updates` (**[V]**); onde não houve consulta, **[NV]**. Os dados brutos ficam fora do repositório.
+- **[V]** Pacotes de desenvolvimento: `libkf6kcmutils-dev`, `libkirigami-dev`, `libkf6i18n-dev`, `libkf6config-dev`, `libkf6coreaddons-dev` e `extra-cmake-modules` em 6.24.0-0ubuntu1; `qt6-declarative-dev` 6.10.2+dfsg-3; `qt6-base-dev` 6.10.2+dfsg-7; `kirigami-addons-dev` 1.11.0-2ubuntu2.
+- **[V]** Em execução: `qml6-module-org-kde-kirigami`, `qml6-module-org-kde-kcmutils`, `qml6-module-org-kde-config`, `qml6-module-org-kde-kitemmodels` 6.24.0-0ubuntu1; módulos `kirigamiaddons` (`formcard`, `settings`, `delegates`) 1.11.0.
+- **[V]** Bibliotecas dos motores: `libkf6networkmanagerqt-dev`, `libkf6bluezqt-dev`, `libkf6solid-dev`, `libkf6runner-dev` 6.24.0-0ubuntu1.
+- **[V]** `systemsettings` 4:6.6.4-0ubuntu1 (`resolute`) e 4:6.6.7-0ubuntu0.1 (`resolute-updates`); a versão na ISO (ADR 0003 cita 6.6.6 para o Plasma) é **a confirmar**.
+- **[V]** O arquivo traz mais de 60 módulos `kcm_*` utilizáveis. Entre eles os usados no mapa: `kcm_networkmanagement`, `kcm_bluetooth`, `kcm_pulseaudio`, `kcm_kscreen`, `kcm_powerdevilprofilesconfig`, `kcm_users`, `kcm_regionandlang`, `kcm_keyboard`, `kcm_mouse`, `kcm_touchpad`, `kcm_access`, `kcm_notifications`, `kcm_autostart`, `kcm_app-permissions`, `kcm_updates`, `kcm_firewall`. **Não existe** módulo de painel nem de dock.
+- **[V]** Seis módulos do mapa instalam o plugin em `systemsettings_qwidgets/` (`kcm_clock`, `kcm_networkmanagement`, `kcm_filetypes`, `kcm_kup`, `kcm_proxy`, `kcm_recentFiles`): são provavelmente QtWidgets e **não** hospedáveis em QML. **[NV]** até o spike carregar cada um.
+- **[NV]** API para carregar um KCM QML fora do `systemsettings` (`libkf6kcmutilsquick6` existe **[V]**, mas o uso não foi conferido). Primeira tarefa do CF21.
+- **[V, na `main`]** `danos-appearance` aceita `dark`, `light`, `blur on|off`, `status` e `apply` (`iso/config/includes.chroot/usr/bin/danos-appearance`). Sem destaque, intensidade, `--json` nem `undo`. `design/tokens.json` tem 5 cores de destaque, `glass.blur-strength` = 8, `panel.height` = 44 e `panel.margin` = 8.
+- **[V, na `main`]** `kcm/appearance/` tem `src/appearancebackend.*`, `src/danosappearancekcm.cpp`, `ui/main.qml`, `kcm_danos_appearance.json`, `po/pt_BR/` e `tests/`; `kcmutils_add_qml_kcm` e `ki18n_install(po)`.
+- **[NV]** Conteúdo atual do app Configurações do Windows 11 (mapa escrito de memória, só o funcional): o dono confere.
+- **[NV]** Se `kcm_*` do KDE aparecem sem ajuste no shell, e quais carregam. Entrega do CF21.
 
-## Categorias do estilo B (provisórias)
-Nomes e agrupamento vêm da proposta e **não são decisão de design**: o dono define os nomes finais (pergunta 2). Os grupos abaixo são a sugestão da proposta para o estilo B.
-| Grupo | Categorias provisórias |
+## Layout e estilo (pendência)
+O estilo B (barra lateral dividida em grupos, páginas em linhas "rótulo à esquerda, controle à direita") é o ponto de partida. O shell (CF22) separa o **modelo de navegação** (grupos, páginas, ordem, ícone, palavras de busca) da **apresentação**, de modo que trocar a barra lateral por uma página inicial de cartões não muda as páginas. Grupos provisórios (nomes descritivos, não decisão de design):
+| Grupo | Páginas |
 |---|---|
-| Conectividade | Rede e Internet, Bluetooth e Dispositivos |
-| Pessoal | Aparência, Painel e Dock, Janelas (Área de Trabalho e Janelas), Aplicativos, Entrada, Idioma e Hora, Acessibilidade |
-| Sistema | Telas e Som, Energia e Bateria, Contas e Segurança (inclui Privacidade), Sistema e Sobre (inclui Snapshots) |
-A categoria "Início" (página de entrada) é da Fase 2 e não é entregue agora. Na Fase 1, cada KCM novo do DanOS deve aparecer em uma categoria já existente do `systemsettings` (**a confirmar** no spike da {{C9}}); o reagrupamento é da Fase 2.
+| Conectividade | Rede e Internet, Bluetooth e dispositivos |
+| Pessoal | Aparência, Painel e Dock, Aplicativos, Contas, Hora e idioma, Acessibilidade, Privacidade e segurança |
+| Sistema | Sistema (Tela, Som, Notificações, Armazenamento, Multitarefa, Recuperação), Energia e bateria, Atualização, Snapshots, Sobre |
 
-## Decisões de design pendentes do dono
+## Decisões de design e produto pendentes do dono
 Nenhuma é decidida aqui. Cada issue lista as suas.
-1. Nomes finais das categorias e dos grupos da barra lateral (pt-BR e en-US).
-2. Ícones das categorias e das páginas (coloridos ou monocromáticos) e o ícone dos módulos do DanOS ({{C11}}).
-3. Densidade, espaçamentos, raio de cantos, tipografia e cores das páginas dos KCMs. Até a decisão, valem `docs/05-design-visual.md` e `design/tokens.json`.
-4. Limites da intensidade do blur oferecidos ao usuário (a escala do KWin é 1 a 15, padrão 8).
-5. Quais layouts predefinidos de Painel e Dock existem e como se chamam (risco de marca nas comparações).
-6. Comportamento visual de Desfazer (aviso, contagem regressiva, posição).
+1. **Layout:** estilo B (grupos na barra lateral) **ou** estrutura do Windows 11 (página inicial de cartões e barra de busca). Afeta CF22, CF23 e uma página inicial futura (sem chave).
+2. **Nome do app** (e do pacote, do diretório e do `.desktop`). Provisório: "Configurações do DanOS".
+3. **Ícone** do app e das páginas (provisório: Breeze). Inclui os ícones do CF14 e da #39.
+4. **Cores, tipografia, raios, espaçamentos, densidade.** Vale `docs/05-design-visual.md` e `design/tokens.json`.
+5. **Textos:** tom, nomes finais de grupos e páginas, pt-BR e en-US.
+6. Limites do blur oferecidos ao usuário: decididos para a Aparência (Suave 4, Padrão 8, Intenso 12; ADR 0004, adendo).
+7. Layouts predefinidos do Painel e do Dock e seus nomes (CF17).
+8. Marcos das páginas novas em `docs/04-roadmap.md`.
+9. Prioridade do RF26 (assumida **S**).
+10. Se o `systemsettings` do KDE continua visível ao lado do app (hoje: sim, sem esconder).
 
-## Perguntas em aberto
-A pergunta 1 da proposta (estilo) está **decidida** (estilo B). As perguntas 2 a 13 continuam **em aberto** e aguardam o dono.
-| # | Pergunta | Situação | Onde afeta |
-|---|---|---|---|
-| 2 | Aceitar os nomes de categoria da proposta ou o dono define? | Em aberto | Todas as issues (textos provisórios) |
-| 3 | 13 categorias é demais? Fundir "Idioma e Hora" e "Acessibilidade" em "Sistema"? | Em aberto | Fase 2 |
-| 4 | Painel e Dock entra agora (E-16, E-17) ou depois da Aparência? Quais layouts e quais nomes? | Em aberto. {{CF16}} e {{CF17}} estão especificadas por constarem da Fase 1 da proposta, mas podem ser adiadas | {{CF16}}, {{CF17}} |
-| 5 | Renomear a #37 para "KCM DanOS Aparência" e reescrever o texto | Em aberto para confirmação: o texto da {{C9}} já foi ajustado a pedido do dono | {{C9}} |
-| 6 | Decidir "fork ou não" do `systemsettings` só depois do spike da Fase 2? | Em aberto | Fase 2 |
-| 7 | Quais pacotes `kde-config-*` e `kcm_*` já estão no manifesto da ISO 26.04.1? Os que faltam entram na ISO (RNF02)? | Em aberto (a confirmar no manifesto) | {{CF14}}, {{CF18}}, {{CF19}} |
-| 8 | O `systemsettings` 6.6 permite sugestões e recentes na busca? Contribuir upstream ou manter camada do DanOS? | Em aberto | Fase 2 |
-| 9 | Privacidade: desligar `kcm_feedback` e `kcm_whoopsie` por padrão e esconder as páginas, ou mostrá-las com o estado "desligado"? | Em aberto | {{CF18}} |
-| 10 | Requisitos novos: RF17 a RF19 aprovados (Novos A a C). Novos D a F (Fase 2) seguem sem número. Os números RF20 a RF22 sugeridos pela proposta já existem com outro assunto e não foram usados | Decidida (A a C, 2026-12-17); D a F pendentes da Fase 2 | {{CF16}}, {{CF17}}, {{CF18}}, {{CF20}} |
-| 11 | Apps de terceiros (KDE Connect, Kup, Discover) ficam nas categorias do DanOS ou como links? | Em aberto | Fase 2; {{CF19}} (Kup e Timeshift) |
-| 12 | Critério "100% navegável por teclado e leitor de tela" já na Fase 1? | Em aberto. Está como critério de aceite **provisório** em {{CF13}} | {{CF13}} |
-| 13 | Que dados o dono aceita como gatilho para "ir" na Fase 3? | Em aberto | Fase 3 |
+## Perguntas em aberto (revisão do ADR 0005)
+| # | Pergunta | Situação |
+|---|---|---|
+| 2 | Nomes de categoria: aceitar os provisórios ou o dono define? | Em aberto (item 5 acima) |
+| 3 | Quantidade de categorias | Em aberto; revista com o layout |
+| 4 | Painel e Dock agora ou depois? Quais layouts? | Painel e Dock entra na Fase 1 (marco v0.3 provisório). **Lado: embaixo, topo, esquerda, direita, decidido.** Layouts predefinidos em aberto |
+| 5 | Renomear a #37 para "KCM DanOS Aparência" | Em aberto para confirmação |
+| 6 | Fork ou não do `systemsettings` | **Decidida:** sem fork, e a Fase 2 está cancelada |
+| 7 | Quais pacotes `kde-config-*` e `kcm_*` já estão no manifesto da ISO 26.04.1? | Em aberto (a confirmar no manifesto). Agora também define quais páginas hospedam KCMs |
+| 8 | Busca com sugestões e recentes no `systemsettings` | **Perdeu o sentido:** a busca é do app (CF23) |
+| 9 | Privacidade: esconder ou mostrar páginas de coleta do KDE | Em aberto; afeta CF18 |
+| 10 | Requisitos novos | **Decidida:** RF17 a RF19 e RF26 aprovados |
+| 11 | Apps de terceiros (KDE Connect, Kup, Discover): nas categorias ou como links? | Em aberto; afeta CF19 e CF35 |
+| 12 | Critério "100% navegável por teclado e leitor de tela" já na Fase 1? | Em aberto; **provisório** como critério em CF13 |
+| 13 | Gatilho para a antiga Fase 3 | **Perdeu o sentido:** absorvida |
 
 ## Riscos
 | Risco | Mitigação |
 |---|---|
-| KCM em C++ exige `libkf6kcmutils-dev`, `libkirigami-dev` e `qt6-declarative-dev` no build | Build em contêiner `ubuntu:26.04` com versões fixadas (RNF05); pacotes `-dev` fora da ISO (RNF02) ({{CF03}}) |
-| Nada do `systemsettings` roda em CI sem sessão gráfica | {{CF04}}: VM com Wayland, `kcmshell6` e captura de tela. Testes manuais registrados em `docs/testes` |
-| ABI/API do KCM muda entre versões do KF6 (ISO em KF 6.24; `-updates` do Plasma em 6.6.7) | Faixa de versão no `Depends` do `.deb` e teste em `resolute-updates` ({{CF03}}) |
-| Páginas coletoras (`kcm_feedback`, `kcm_whoopsie`) podem enviar dados | Auditoria em {{CF18}} e em {{F1}} |
-| Painel e Dock depende do formato interno do Plasma, que não é API estável **[a confirmar]** | Preferir a API de scripting do Plasma a editar arquivo; spike dentro de {{CF16}} |
-| Escopo grande (o KDE já cobre mais de 60 módulos) | Começar pela Aparência, medir, só então liberar o resto. Fases 2 e 3 não entram |
-| Marca: copiar nomes e layouts de Windows, macOS ou Zorin | Usar só a ideia; nomes e arte próprios; conferir `TRADEMARKS.md` |
-| Promoção ou anúncio dentro de Configurações (lição do Zorin Appearance) | Proibido pelo RNF06 e pela boa prática: nenhuma página mostra promoção |
+| Escopo grande: cobrir o essencial do app do Windows com 16 issues novas | Páginas independentes; ordem por valor (Aparência, depois Rede, Som, Tela); hospedar KCMs QML do KDE quando carregarem; páginas L divididas em PRs |
+| Hospedar KCM fora do `systemsettings` depende de API que pode mudar entre versões do KF6 | Spike CF21 mede e decide; faixa de versão no `Depends`; teste em `resolute-updates` (CF03) |
+| Módulos QtWidgets (`kcm_networkmanagement`, `kcm_clock`) não hospedáveis em QML | Páginas próprias para eles, usando os motores (NetworkManager, `timedated`); previsto em CF28 e CF32 |
+| Páginas que dependem de motores ainda inexistentes (instalador D8, auditoria F1, `plasmashell` scripting) | Dependências explícitas; página mostra estado "indisponível" com explicação |
+| Duplicar lógica na interface (regra do projeto desde o #128) | Critério de aceite em cada página; revisão busca escrita direta de configuração |
+| Ação privilegiada sem terminal | `polkit` com ação nomeada; app nunca roda como administrador; testes por UID |
+| RAM e tempo de abertura do app (RNF01) | Meta e medição no CF21 e no CF22; sem processo residente |
+| Marca: copiar nomes, textos ou arte do Windows | Só estrutura funcional; nomes descritivos; revisão de `TRADEMARKS.md` |
+| Promoção ou anúncio dentro das Configurações | Proibido pelo RNF06: nenhuma página mostra promoção |
 | O script `sync-spec-issues.ps1` só trata como épico as chaves do `backlog.json` e a `EJ` | A lista de issues filhas está escrita à mão em "Chaves e mapa de issues". Ajustar o script ou aceitar a lista manual ao sincronizar |
-| Uso de RAM pela Fase 2 (daemon de busca) | Fora de escopo agora. Medir RNF01 antes e depois de cada KCM |
 
 ## Referências
-- Proposta de 2026-12-17 (documento de pesquisa mantido fora do repositório pelo coordenador do projeto).
-- `develop.kde.org/docs/features/configuration/kcm/` e `invent.kde.org/plasma/systemsettings/-/merge_requests/259`.
-- `docs/decisoes/0003-base-ubuntu-e-plasma.md` (base e somente Wayland) e `docs/decisoes/0004-configuracoes-estilo-b-e-kcms.md`.
+- `docs/decisoes/0005-app-proprio-de-configuracoes.md` e `docs/decisoes/0004-configuracoes-estilo-b-e-kcms.md` (histórico).
+- `docs/configuracoes-paginas.md`: mapa do que o Windows mostra e como o DanOS cumpre sem terminal; lista das 35 tarefas do RF26.
+- `develop.kde.org/docs/features/configuration/kcm/`.
+- `docs/decisoes/0003-base-ubuntu-e-plasma.md` (base e somente Wayland).
+- Proposta de 2026-12-17 (pesquisa mantida fora do repositório pelo coordenador do projeto).

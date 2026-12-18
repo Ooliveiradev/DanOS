@@ -7,8 +7,10 @@ milestone: 1
 size: S
 ---
 **Épico:** {{ECF}}
-**Requisitos:** RF19, RNF08, RNF07.
-**Dependências:** {{CF02}}
+**Requisitos:** RF19, RNF08, RNF07, RF26 (tarefa RF26-35).
+**Dependências:** {{CF22}}, {{CF02}}
+
+> **Ajuste R8-1 (ADR 0005):** a página é do app de Configurações ({{CF22}}); onde o texto abaixo diz "pacote do KCM", leia "pacote do app". A dúvida de substituir ou somar com o `kcm_about-distro` do KDE deixa de depender da antiga Fase 2: a página do DanOS é a do app, e o módulo do KDE segue instalado no `systemsettings`.
 
 ## Problema
 O módulo "Sobre o sistema" do KDE (`kcm_about-distro`, pacote `kinfocenter`) mostra as informações da distribuição, e **não foi verificado** como ele exibe o nome e o logo do DanOS. O DanOS precisa de uma página que diga o que ele é: versão, base, Plasma, licença e informações de marca, sem afirmar nada que não seja verdade.
@@ -29,7 +31,7 @@ Informações de hardware (já cobertas pelo `kinfocenter`). Registro, atualiza�
 
 ## Especificação
 - Dados lidos localmente: `/etc/os-release` (nome, versão), `uname -r`, versão do Plasma, e licenças do repositório. Nada vindo da rede.
-- Texto de licença e marca copiado de `LICENSE`, `THIRD-PARTY.md` e `TRADEMARKS.md` empacotados (cópias instaladas em `/usr/share/doc/<pacote do KCM>/`), não duplicado à mão.
+- Texto de licença e marca copiado de `LICENSE`, `THIRD-PARTY.md` e `TRADEMARKS.md` empacotados (cópias instaladas em `/usr/share/doc/<pacote do app>/`), não duplicado à mão.
 - Botão "Copiar informações" para relatos de problema, **sem** número de série, MAC, UUID de disco ou identificador único da máquina (mesma regra de `docs/hardware.md`).
 - Links abrem só por ação do usuário (clique).
 - Textos por `i18n()` em pt-BR e en-US.
@@ -55,4 +57,4 @@ Informações de hardware (já cobertas pelo `kinfocenter`). Registro, atualiza�
 
 ## Riscos
 - Afirmar na página algo sobre a marca que ainda não foi definido. Mitigação: só texto vindo de `TRADEMARKS.md`.
-- Duplicação com o `kcm_about-distro`. Mitigação: o dono decide, na Fase 2, se esta página substitui ou se soma à do KDE.
+- Duplicação com o `kcm_about-distro`. Mitigação: a página do DanOS é a do app; o módulo do KDE segue instalado e o dono decide se o esconde (épico, item 10).

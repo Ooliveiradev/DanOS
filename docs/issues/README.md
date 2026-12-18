@@ -17,7 +17,7 @@ O progresso fica na issue fixada **Tracker de progresso**, gerada por `scripts/u
 | `hardware/` | Épico G: kernel, notebooks, HiDPI, impressoras, ARM64 (G1 a G7) |
 | `desempenho/` | Épico H: RAM, boot, fluidez, tamanho (H1 a H4) |
 | `comunidade/` | Épico I: documentação, REUSE, comunidade, site (I1 a I6) |
-| `configuracoes/` | Épico ECF: Configurações do DanOS, Fases 0 e 1 (CF01 a CF20). A #37 (C9) é o KCM de Aparência |
+| `configuracoes/` | Épico ECF: app próprio de Configurações do DanOS (CF01 a CF36, ADR 0005). A #37 (C9) é o KCM de Aparência, reaproveitado como página do app |
 | `dual-boot/` | Épico J e issues relacionadas, incluindo o Secure Boot (D5) |
 | `backlog.json` | Semente inicial (89 issues). Usada uma vez por `scripts/create-issues.ps1`. Depois disso, a fonte de verdade são estes arquivos e o GitHub. |
 | `0001-dual-boot-windows.md` | Resumo original da ideia de dual boot. A decisão está em `../decisoes/0001-dual-boot-boot-e-secure-boot.md`. |

@@ -47,3 +47,5 @@ Nenhuma nova: o ADR apenas lista as já abertas no épico.
 - A decisão do dono vem da conversa com o coordenador, e não de uma issue pública. Mitigação: o ADR cita a data e quem repassou a decisão (o coordenador), sem inferir o canal.
 
 **Situação:** concluída pelo PR que introduz este arquivo. Fechar a issue ao sincronizar, depois do merge.
+
+**Atualização R8-1 (ADR 0005):** o ADR 0004 passa a ser histórico, "substituído em parte pelo 0005" (app próprio de Configurações). Esta issue segue concluída: ela entregou o 0004, e o 0005 é entregue pelo PR [R8-1]. Os critérios acima descrevem o 0004 como foi aceito.

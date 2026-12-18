@@ -9,7 +9,9 @@ size: M
 ---
 **Épico:** {{ECF}}
 **Requisitos:** RF10, RF12, RF14
-**Dependências:** {{C9}} (fatia 1, PR #128, mesclado), {{CF10}}
+**Dependências:** {{C9}} (fatia 1, PR #128, mesclado), {{CF10}}. A página roda no KCM e no app ({{CF24}}).
+
+> **Ajuste R8-1 (ADR 0005):** o diálogo **Manter/Reverter** é construído como **componente reutilizável** (QML e motor), para ser usado também pelas páginas de Tela ({{CF25}}), Painel e Dock ({{CF16}}) e Acessibilidade ({{CF33}}). A localização do componente (KCM, módulo comum) segue a decisão do {{CF21}}. Sem outras mudanças de escopo.
 
 ## Problema
 A primeira fatia do KCM (PR #128) já tem alternador claro/escuro, interruptor de vidro fosco e Desfazer de 10 s para essas duas ações. Faltam o controle de tema em cartões com prévia, a **intensidade do blur** (RF10), o comportamento em hardware **sem aceleração 3D** (RF14) e a extensão do Desfazer para as ações novas, inclusive a cor de destaque da fatia 2 da {{C9}}. Sem isso, uma combinação ilegível (por exemplo, blur alto sobre um papel de parede claro) deixa o usuário sem caminho fácil de volta.

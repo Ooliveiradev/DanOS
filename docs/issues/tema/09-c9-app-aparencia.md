@@ -19,6 +19,8 @@ size: L
 | App independente em QML com PyQt6 | Rápido de iniciar. `python3-pyqt6` e `qml6-module-org-kde-kirigami` existem no 26.04 | Fica fora das Configurações. |
 | App independente em C++/QML | Desempenho e integração | Mesmo custo de build do KCM |
 
+**Atualização R8-1 (ADR 0005, 2026-12-17):** a meta das Configurações passou a ser um app próprio (`docs/decisoes/0005-app-proprio-de-configuracoes.md`). O KCM descrito aqui **continua** e vira também a página Aparência do app ({{CF24}}); a decisão por KCM abaixo vale como tecnologia da página.
+
 **Decisão do dono (#37): KCM em C++/QML com Kirigami**, dentro das Configurações do Sistema, e não um app PyQt6 separado. O PyQt6 foi descartado. O módulo é só a interface: chama `danos-appearance` (o motor) e nunca repete a lógica dele. Código em `kcm/appearance/` (ver o README dele). Registro: `docs/decisoes/0004-configuracoes-estilo-b-e-kcms.md`.
 
 ## Especificação

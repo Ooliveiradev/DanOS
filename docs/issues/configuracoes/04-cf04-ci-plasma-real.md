@@ -8,7 +8,9 @@ size: L
 ---
 **Épico:** {{ECF}}
 **Requisitos:** RNF01 (não regredir), RNF05
-**Dependências:** {{CF03}}
+**Dependências:** {{CF03}}. Cobre também o app de Configurações ({{CF22}}).
+
+> **Ajuste R8-1 (ADR 0005):** além de cada KCM com `kcmshell6`, o job abre o **app** (`settings --page <id>`) e captura a tela de cada página registrada; falha se uma página registrada não abrir. É a base dos testes de página e do {{CF36}}.
 
 ## Problema
 Um KCM só mostra defeitos quando carregado por um Plasma 6 de verdade. Testes unitários e o build não pegam QML quebrado, módulo ausente ou texto cortado. O CI atual não tem sessão gráfica com Plasma.
@@ -24,7 +26,7 @@ Um KCM só mostra defeitos quando carregado por um Plasma 6 de verdade. Testes u
 Um job de CI que sobe uma sessão Plasma 6 em Wayland (VM ou `kwin_wayland --virtual` em contêiner, conforme o spike), abre um KCM com `kcmshell6`, faz captura de tela e falha se o módulo não carregar.
 
 ## Fora de escopo
-Testar a ISO inteira (isso é do `build-iso`). Reorganização de categorias (Fase 2).
+Testar a ISO inteira (isso é do `build-iso`). Reorganização de categorias do `systemsettings` (cancelada pelo ADR 0005).
 
 ## Especificação
 1. **Spike (primeira tarefa):** comparar (a) VM QEMU com a ISO remasterizada e um script de teste pelo `qemu-guest-agent` ou SSH, (b) uma sessão de KWin sem monitor físico (a opção `--virtual` do `kwin_wayland` **a confirmar**) num contêiner `ubuntu:26.04` com `plasma-workspace`. Critérios: tempo de execução, estabilidade, captura de tela, custo de manutenção. A decisão (e a alternativa descartada) vão para um registro curto em `kcm/README.md` ({{CF02}}). Se a escolha envolver custo recorrente ou mudança de arquitetura, **perguntar ao DanOSeiro antes de implementar**.
@@ -43,6 +45,7 @@ Testar a ISO inteira (isso é do `build-iso`). Reorganização de categorias (Fa
 
 ## Critérios de aceite
 - [ ] O job abre `kcm_lookandfeel` e o KCM de teste, e gera uma captura de tela não vazia de cada um
+- [ ] O job abre o app com `--page` para a página Aparência ({{CF24}}) e gera uma captura de tela não vazia
 - [ ] O job falha quando o módulo não existe (teste negativo automatizado)
 - [ ] Três execuções seguidas no CI passam (estabilidade medida)
 - [ ] Tempo total do job registrado no resumo (meta a fixar depois do spike)

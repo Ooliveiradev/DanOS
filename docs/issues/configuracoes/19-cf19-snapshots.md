@@ -8,7 +8,10 @@ size: L
 ---
 **Épico:** {{ECF}}
 **Requisitos:** RF33
-**Dependências:** {{CF02}}, {{D8}}
+**Requisitos adicionais:** RF26 (tarefa RF26-34).
+**Dependências:** {{CF22}}, {{CF02}}, {{D8}}
+
+> **Ajuste R8-1 (ADR 0005):** a página é do app de Configurações ({{CF22}}), na seção Recuperação do grupo Sistema (que a {{CF26}} liga a esta página). O texto "página de KCM" abaixo vale como "página do app".
 
 ## Problema
 O RF33 pede snapshots do sistema antes de atualizações, com rollback. A {{D8}} entrega o instalador e a ferramenta. Falta uma página nas Configurações em que o usuário veja os snapshots, crie um, restaure e ajuste a retenção sem terminal.
@@ -22,7 +25,7 @@ O RF33 pede snapshots do sistema antes de atualizações, com rollback. A {{D8}}
 - **A confirmar:** como a ferramenta escolhida expõe a lista de snapshots de forma estável (formato de saída, D-Bus) e se pode rodar sem administrador (provável que a restauração exija `polkit`).
 
 ## Escopo
-Página de KCM que lista snapshots, cria, apaga e restaura, usando o adaptador da ferramenta escolhida na {{D8}}.
+Página do app que lista snapshots, cria, apaga e restaura, usando o adaptador da ferramenta escolhida na {{D8}}.
 
 ## Fora de escopo
 Escolher e instalar a ferramenta, o particionamento Btrfs e os ganchos de `apt` ({{D8}}). Backup em outro disco (snapshots não substituem backup). Entrada de rollback no GRUB.
