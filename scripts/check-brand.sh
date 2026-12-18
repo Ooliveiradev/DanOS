@@ -81,7 +81,12 @@ checar_rootfs() {
       grep -n -- '' "$base/$f" | grep -iE '^[0-9]+:(Name|GenericName|Comment)(\[[^]]*\])?=.*ubuntu' \
         | sed "s|^|PROIBIDO: $f:|" || true
     done)
-  exige "$base" etc/os-release "^NAME=\"?$DANOS_NAME\"?\$" "os-release NAME"
+  # Tela de boas-vindas do Kubuntu (texto compilado no binario): removida por decisao do dono.
+  if [ -e "$base/usr/bin/kubuntu-installer-prompt" ]; then
+    falha "PROIBIDO: usr/bin/kubuntu-installer-prompt (tela Try/Install Kubuntu; deve sair pela purge.list)"
+  fi
+  # O instalador continua no menu, com o nome do DanOS.
+  exige "$base" usr/share/applications/kubuntu-calamares.desktop "^Name=Install $DANOS_NAME\$" "atalho do instalador"  exige "$base" etc/os-release "^NAME=\"?$DANOS_NAME\"?\$" "os-release NAME"
   exige "$base" etc/os-release "^PRETTY_NAME=\"?$DANOS_NAME" "os-release PRETTY_NAME"
   exige "$base" etc/os-release '^ID_LIKE=.*ubuntu' "os-release ID_LIKE mantem ubuntu"
   exige "$base" etc/lsb-release "^DISTRIB_ID=$DANOS_NAME\$" "lsb-release"

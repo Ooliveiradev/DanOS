@@ -40,10 +40,10 @@ Kernel     Linux (HWE do Ubuntu), drivers NVIDIA via ubuntu-drivers
 1. Baixa a ISO base de `iso/base.conf` e confere o SHA-256 fixado.
 2. Extrai o `filesystem.squashfs` e entra em `chroot`.
 3. Copia `iso/config/includes.chroot/` para dentro do sistema (temas, `skel`, scripts).
-4. Remove os pacotes de `iso/config/purge.list` (Snap, LibreOffice) e instala os de `iso/config/package-lists/*.list.chroot`. `scripts/check-packages.sh` confere antes que todos existem na base.
+4. Remove os pacotes de `iso/config/purge.list` (Snap, LibreOffice, a tela de boas-vindas do Kubuntu) e instala os de `iso/config/package-lists/*.list.chroot`. `scripts/check-packages.sh` confere antes que todos existem na base.
 5. Executa os hooks de `iso/config/hooks/normal/` (remover Snap, habilitar Flathub, etc.). O hook `0130-marca` troca a marca Ubuntu/Kubuntu pelo nome do DanOS em texto simples (`os-release`, `lsb-release`, `/etc/issue`, nome de máquina, sessão live, motd, "Sobre" do Plasma, textos do Calamares e dos atalhos `.desktop`), mantendo `ID_LIKE` com `ubuntu` e as licenças. O nome vem só de `iso/branding.conf`; logo e arte ficam na #40.
 6. Recomprime o squashfs e monta a ISO híbrida (BIOS + UEFI) com as opções de boot da base (`XORRISO_BOOT_OPTS`). Antes, `scripts/brand-tree.sh` troca a marca no menu do GRUB e do isolinux, em `.disk/` e no rótulo do volume (`DanOS <versão> amd64`), e acrescenta `hostname=` e `username=` do casper. `scripts/check-brand.sh` reprova a build se sobrar Ubuntu/Kubuntu em texto fora das licenças e do aviso de marcas (`TRADEMARKS.md`, copiado para a ISO e para `/usr/share/doc/danos/`).
-7. `scripts/boot-test.sh` inicia a ISO no QEMU em BIOS e em UEFI, exige `Welcome to DanOS` no log serial e guarda captura de tela e log serial.
+7. `scripts/boot-test.sh` inicia a ISO no QEMU em BIOS e em UEFI, exige `Welcome to DanOS` e a sonda `DANOS-SESSION` (Plasma no ar, sem a tela Try/Install do Kubuntu) no log serial e guarda captura de tela e log serial.
 
 ## Estrutura do repositório
 ```

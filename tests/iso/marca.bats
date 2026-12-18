@@ -217,6 +217,22 @@ aplicar_hook() { DANOS_BRANDING_ROOT="$RF" sh "$HOOK"; }
   grep -qx 'ENABLED=0' "$RF/etc/default/motd-news"
 }
 
+@test "T-MARCA-16: o prompt Try/Install do Kubuntu reprova e o atalho do instalador e exigido" {
+  aplicar_hook
+  mkdir -p "$RF/usr/bin"
+  : > "$RF/usr/bin/kubuntu-installer-prompt"
+  run bash "$CHECK" rootfs "$RF"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"PROIBIDO: usr/bin/kubuntu-installer-prompt"* ]]
+  rm "$RF/usr/bin/kubuntu-installer-prompt" "$RF/usr/share/applications/kubuntu-calamares.desktop"
+  run bash "$CHECK" rootfs "$RF"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"AUSENTE: usr/share/applications/kubuntu-calamares.desktop"* ]]
+}
+
+@test "T-MARCA-17: a purge.list remove o prompt do Kubuntu" {
+  grep -qx 'kubuntu-installer-prompt' "$REPO/iso/config/purge.list"
+}
 @test "T-MARCA-15: atalhos e sessoes (.desktop) mostram DanOS so no texto visivel" {
   run bash "$CHECK" rootfs "$RF"
   [[ "$output" == *"PROIBIDO: usr/share/applications/kubuntu-calamares.desktop:2:Name=Install Kubuntu 26.04"* ]]

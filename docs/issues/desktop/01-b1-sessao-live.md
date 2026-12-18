@@ -15,7 +15,7 @@ Configurar a sessão live: usuário, login automático, sessão Wayland, atalho 
 ## Especificação
 - **Login automático só na sessão live:** arquivo `/etc/sddm.conf.d/` com `[Autologin]`, `User=<usuário live>` e `Session=<arquivo da sessão Wayland do Plasma>`. O nome do arquivo de sessão deve ser **confirmado** em `/usr/share/wayland-sessions/` da base escolhida. No 26.04 a sessão vem do pacote `plasma-session-wayland`.
 - **Usuário live:** sem senha. Criado pelo mecanismo de live da ferramenta escolhida em {{A11}} (por exemplo, o `casper`, que existe nas duas bases: 1.498 e 26.04.2).
-- **Desktop live:** atalho "Instalar DanOS" na área de trabalho e no painel. O nome do `.desktop` do Calamares deve ser confirmado após a instalação do pacote.
+- **Desktop live:** atalho "Instalar DanOS" na área de trabalho e no painel. Confirmado no CI (R9-3, #11): o atalho é `kubuntu-calamares.desktop` (de `calamares-settings-kubuntu`), com o nome trocado para "Install DanOS" pelo hook `0130-marca`. A tela de boas-vindas do Kubuntu (`kubuntu-installer-prompt`) foi removida por decisão do dono, então o live abre direto no Plasma, sem escolha de idioma e rede antes do desktop.
 - **Energia e bloqueio:** desativar bloqueio de tela, suspensão e proteção de tela na sessão live, para que a instalação não seja interrompida.
 - **Mensagens:** aviso discreto, na primeira tela, de que se trata de uma sessão de teste e de que alterações não persistem.
 - **Idioma:** seguir o idioma escolhido no menu de boot ({{B5}}).

@@ -205,7 +205,8 @@ extrair_e_personalizar() {
   # Marca em texto: a fonte unica (iso/branding.conf) e o aviso de marcas vao para o hook 0130-marca.
   "${SUDO[@]}" install -D -m 0644 "$ROOT/iso/branding.conf" rootfs/usr/share/danos/branding.conf
   "${SUDO[@]}" install -D -m 0644 "$ROOT/TRADEMARKS.md" rootfs/usr/share/danos/TRADEMARKS.md
-  "${SUDO[@]}" chmod 0755 rootfs/usr/bin/danos-appearance rootfs/usr/bin/danos-detect-3d rootfs/usr/bin/danos-git-setup
+  "${SUDO[@]}" chmod 0755 rootfs/usr/bin/danos-appearance rootfs/usr/bin/danos-detect-3d rootfs/usr/bin/danos-git-setup \
+    rootfs/usr/lib/danos/danos-boot-session-probe
   "${SUDO[@]}" mkdir -p rootfs/tmp/danos
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/package-lists" "$CONFIG/hooks/normal" "$CONFIG/purge.list" rootfs/tmp/danos/
   "${SUDO[@]}" mv rootfs/tmp/danos/normal rootfs/tmp/danos/hooks
