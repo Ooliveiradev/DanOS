@@ -16,7 +16,7 @@ O ADR 0005 manda reaproveitar o KCM de Aparência (`kcm/appearance`, PR #128) co
 - **Medição:** `scripts/build-settings-spike.sh` roda `settings/spike/run-spike.sh` no contêiner `ubuntu:26.04` fixado pelo mesmo digest de `scripts/build-kcm.sh`, com `QT_QPA_PLATFORM=offscreen`, `QT_QUICK_BACKEND=software`, sessão D-Bus própria (`dbus-run-session`) e o dublê `kcm/appearance/tests/fake-danos-appearance` no lugar do CLI. Cada módulo roda em um processo próprio. Workflow `settings-spike`; resultado no resumo do job e no artefato `settings-spike-resultados`.
 - **Fonte da API:** `kquickconfigmoduleloader.h` e `kquickconfigmodule.h` em `invent.kde.org/frameworks/kcmutils` (ramo `master`, consultado em 2026-12-18): `KQuickConfigModuleLoader::loadModule(metaData, parent, args, engine)` é exportada (`KCMUTILSQUICK_EXPORT`), documentada e existe desde o KF 6.0. O protótipo compila contra os cabeçalhos instalados de `libkf6kcmutils-dev` 6.24.0, então a API está no pacote do `resolute`.
 
-Convenção: **[V]** verificado no CI deste PR (execução `settings-spike` na cabeça do PR), **[A confirmar]** não verificado, fica para a VM ou o Plasma real do dono.
+Convenção: **[V]** verificado no CI deste PR (execução 50300719570 do workflow `settings-spike`, commit `9b53cf8`, runner `ubuntu-24.04` do GitHub), **[A confirmar]** não verificado, fica para a VM ou o Plasma real do dono.
 
 ## Versões testadas
 | Pacote | Versão | Origem |
@@ -48,7 +48,7 @@ Medido no contêiner, sem Plasma, sem barramento do sistema (só a sessão D-Bus
 Todos os módulos QML mostram o aviso "Trying to use rootObject before initialization is completed, whilst using setInitializationDelayed" ao criar o `mainUi()`. É um aviso interno do KCMUtils e não impede a página de abrir. **[A confirmar]** se aparece também no `systemsettings`.
 
 ## Medições da Aparência
-Cinco execuções seguidas, depois de uma de aquecimento (execução `settings-spike` na cabeça do PR):
+Cinco execuções seguidas, depois de uma de aquecimento (execução 50300719570):
 
 | Medida | Valor |
 |---|---|
@@ -114,7 +114,7 @@ Critério da issue: **L vence** se o `kcm_danos_appearance` carregar com os bot�
 
 ## Roteiro para o dono (Plasma real)
 1. Baixe o artefato `settings-spike-resultados` do workflow `settings-spike` só para conferir os números do CI.
-2. Em uma VM ou no DanOS com Plasma 6, compile `kcm/appearance` e `settings` (`cmake -S <pasta> -B build && cmake --build build && sudo cmake --install build`) ou peça ao DanOSeiro um `.deb` do protótipo.
+2. Em uma VM ou no DanOS com Plasma 6, compile `kcm/appearance` e `settings` (`cmake -S <pasta> -B build && cmake --build build && sudo cmake --install build`) ou peça ao DanOSeiro um `.deb` do protótipo. O `cmake --install` de `settings` também instala o KCM de teste (`kcm_danos_spike_probe`), que aparece no `systemsettings`; remova-o depois com `sudo xargs rm < build/install_manifest.txt`.
 3. Rode `danos-settings-spike`. Abra Aparência pela barra lateral, troque para Claro e confira o tema e `danos-appearance status`; clique em Desfazer.
 4. Rode `danos-settings-spike --probe kcm_pulseaudio` (e os outros ids da tabela) e anote a linha `SPIKE_RESULT` (tempo e RSS). Abra cada um pela opção "Módulo extra" (`danos-settings-spike --extra <id>`) e confira se a página funciona como no `systemsettings`.
 5. Registre o resultado na issue #148 ou no #163.
