@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Dublê do `danos-appearance` para os testes do motor do KCM. Guarda o estado em
-# $FAKE_DIR/state e cada chamada em $FAKE_DIR/calls. FAKE_FAIL=1 simula falha.
+# Duble do `danos-appearance` para os testes do motor e da pagina do KCM. Guarda o
+# estado em $FAKE_DIR/appearance.conf (mesmo formato do real) e cada chamada em
+# $FAKE_DIR/calls. FAKE_FAIL=1 simula falha; FAKE_BAD_STATUS=1, uma saida ilegivel;
+# FAKE_SLOW=<segundos> atrasa os comandos que mudam algo.
 set -euo pipefail
 
 dir="${FAKE_DIR:?FAKE_DIR nao definido}"
-state="$dir/state"
-[ -f "$state" ] || printf 'THEME=dark\nBLUR=on\n' > "$state"
+state="$dir/appearance.conf"
+[ -f "$state" ] || printf 'THEME=dark\nBLUR=on\nACCENT=blue\nBLUR_STRENGTH=8\n' > "$state"
 echo "$*" >> "$dir/calls"
 
 if [ "${FAKE_FAIL:-}" = 1 ]; then
   echo "danos-appearance: falha simulada" >&2
   exit 1
 fi
+
+get() { grep "^$1=" "$state" | cut -d= -f2 || true; }
 
 set_key() {
   local key=$1 val=$2
@@ -22,14 +26,27 @@ set_key() {
 }
 
 case "${1:-}" in
-  dark | light) set_key THEME "$1" ;;
-  blur) set_key BLUR "${2:?}" ;;
+  dark | light)
+    [ -z "${FAKE_SLOW:-}" ] || sleep "$FAKE_SLOW"
+    set_key THEME "$1" ;;
+  blur)
+    [ -z "${FAKE_SLOW:-}" ] || sleep "$FAKE_SLOW"
+    set_key BLUR "${2:?}" ;;
+  accent)
+    [ -z "${FAKE_SLOW:-}" ] || sleep "$FAKE_SLOW"
+    set_key ACCENT "${2:?}" ;;
+  blur-strength)
+    [ -z "${FAKE_SLOW:-}" ] || sleep "$FAKE_SLOW"
+    set_key BLUR_STRENGTH "${2:?}" ;;
   status)
     if [ "${FAKE_BAD_STATUS:-}" = 1 ]; then echo "algo inesperado"; exit 0; fi
-    theme=$(grep '^THEME=' "$state" | cut -d= -f2)
-    blur=$(grep '^BLUR=' "$state" | cut -d= -f2)
-    echo "Tema: $theme"
-    echo "Vidro fosco: $blur"
-    ;;
+    if [ "${2:-}" != "--json" ]; then
+      # Texto livre do CLI real (o spike do shell, settings/, ainda o le).
+      echo "Tema: $(get THEME)"
+      echo "Vidro fosco: $(get BLUR)"
+      exit 0
+    fi
+    printf '{"version":1,"theme":"%s","blur":"%s","accent":"%s","blur_strength":%s}\n' \
+      "$(get THEME)" "$(get BLUR)" "$(get ACCENT)" "$(get BLUR_STRENGTH)" ;;
   *) exit 2 ;;
 esac

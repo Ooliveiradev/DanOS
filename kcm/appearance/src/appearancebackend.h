@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Motor do modulo de Aparencia: chama o CLI `danos-appearance` e nunca repete a
-// logica dele (RF13). Depende so do Qt Core, para compilar e testar sem Plasma.
+// logica dele (RF13). Depende so do Qt Core e do Qt Gui (QColor), para compilar e
+// testar sem Plasma.
 #pragma once
 
+#include <QColor>
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QProcess>
@@ -10,15 +13,26 @@
 #include <QStringList>
 #include <QTimer>
 
+#include <functional>
+
 class AppearanceBackend : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool dark READ dark NOTIFY stateChanged)
     Q_PROPERTY(bool glass READ glass NOTIFY stateChanged)
+    Q_PROPERTY(QString accent READ accent NOTIFY stateChanged)
+    // Intensidade real lida do CLI (1 a 15) e o nivel mais proximo (0 Suave, 1 Padrao, 2 Intenso).
+    Q_PROPERTY(int blurStrength READ blurStrength NOTIFY stateChanged)
+    Q_PROPERTY(int blurLevel READ blurLevel NOTIFY stateChanged)
+    // Vidro desligado pelo danos-detect-3d por falta de aceleracao 3D (RF14), lido em refresh().
+    Q_PROPERTY(bool glassBlocked READ glassBlocked NOTIFY stateChanged)
     Q_PROPERTY(bool loaded READ loaded NOTIFY stateChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    // Janela Manter/Reverter aberta, e segundos que faltam para reverter sozinha.
     Q_PROPERTY(bool undoAvailable READ undoAvailable NOTIFY undoChanged)
     Q_PROPERTY(int undoSecondsLeft READ undoSecondsLeft NOTIFY undoChanged)
+    // Nomes das cores de destaque (ordem de exibicao) presentes em design/tokens.json.
+    Q_PROPERTY(QStringList accents READ accents NOTIFY tokensChanged)
     // Codigo do erro (a interface traduz): "", "cli-missing", "cli-failed", "bad-status".
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     // Texto cru do erro (stderr do CLI, ja em pt-BR) ou caminho que nao abriu.
@@ -28,41 +42,76 @@ public:
     struct State {
         bool dark = true;
         bool glass = true;
+        QString accent = QStringLiteral("blue");
+        int blurStrength = 8;
         bool operator==(const State &other) const = default;
     };
 
-    explicit AppearanceBackend(QString program = QStringLiteral("danos-appearance"), int undoTimeoutMs = 10000, QObject *parent = nullptr);
+    // Niveis da barra deslizante na escala BlurStrength do KWin (1 a 15): Suave, Padrao
+    // (igual a glass.blur-strength de design/tokens.json) e Intenso. Fonte unica no KCM.
+    static constexpr int kBlurLevels[3] = {4, 8, 12};
+    static constexpr int kUndoTimeoutMs = 10000;
+
+    explicit AppearanceBackend(QString program = QStringLiteral("danos-appearance"), int undoTimeoutMs = kUndoTimeoutMs, QObject *parent = nullptr);
 
     bool dark() const { return m_state.dark; }
     bool glass() const { return m_state.glass; }
+    QString accent() const { return m_state.accent; }
+    int blurStrength() const { return m_state.blurStrength; }
+    int blurLevel() const;
+    bool glassBlocked() const { return m_glassBlocked; }
     bool loaded() const { return m_loaded; }
     bool busy() const { return m_busy; }
     bool undoAvailable() const { return m_undoActive; }
     int undoSecondsLeft() const;
+    QStringList accents() const { return m_accents; }
     QString error() const { return m_error; }
     QString errorDetail() const { return m_errorDetail; }
 
-    // Le a configuracao atual com `danos-appearance status`.
+    // Arquivos so de leitura. O padrao segue o CLI: $XDG_CONFIG_HOME/danos/appearance.conf
+    // e $DANOS_TOKENS (ou /usr/share/danos/tokens.json). Chame antes de refresh().
+    void setConfigPath(const QString &path) { m_configPath = path; }
+    void setTokensPath(const QString &path) { m_tokensPath = path; }
+
+    // Le a configuracao atual com `danos-appearance status --json`.
     Q_INVOKABLE void refresh();
-    // Aplicam na hora (`dark`/`light` e `blur on|off`) e abrem a janela de Desfazer.
+    // Aplicam na hora e abrem (ou reiniciam) a janela Manter/Reverter. Mudancas pedidas
+    // com o CLI ocupado sao serializadas: vale o ultimo valor de cada campo.
     Q_INVOKABLE void setDark(bool dark);
     Q_INVOKABLE void setGlass(bool glass);
-    // Volta ao estado de antes da primeira mudanca da janela de Desfazer.
-    Q_INVOKABLE void undo();
+    Q_INVOKABLE void setAccent(const QString &name);
+    // `level` e 0 (Suave 4), 1 (Padrao 8) ou 2 (Intenso 12). Outro valor e ignorado.
+    Q_INVOKABLE void setBlurLevel(int level);
+    // Manter confirma o estado atual. Reverter (ou o fim dos 10 s sem escolha) volta ao
+    // estado de antes da primeira mudanca da janela.
+    Q_INVOKABLE void keep();
+    Q_INVOKABLE void revert();
     Q_INVOKABLE void clearError();
 
-    // Interpreta a saida de `danos-appearance status`. Falso se faltar uma das linhas.
+    // Cores de design/tokens.json (invalidas se o arquivo faltar ou a chave nao existir).
+    Q_INVOKABLE QColor tokenColor(const QString &name, bool dark) const;
+    Q_INVOKABLE QColor accentColor(const QString &name, bool dark) const;
+    // Raios de design/tokens.json ("window" ou "control"); 0 se faltar.
+    Q_INVOKABLE int tokenRadius(const QString &name) const;
+
+    // Interpreta a saida de `danos-appearance status --json`. Falso se o formato nao bater.
     static bool parseStatus(const QString &output, State &state);
+    // Interpreta appearance.conf: verdadeiro se tiver AUTO_BLUR_DISABLED=true.
+    static bool parseAutoBlurDisabled(const QString &conf);
+    // Comandos do CLI que levam `from` a `to`.
+    static QList<QStringList> commandsFor(const State &from, const State &to);
 
 Q_SIGNALS:
     void stateChanged();
     void busyChanged();
     void undoChanged();
     void errorChanged();
+    void tokensChanged();
 
 private:
-    enum class Op { Refresh, Change, Undo };
+    enum class Op { Refresh, Change, Revert };
 
+    void change(const std::function<void(State &)> &edit);
     void run(Op op, const QList<QStringList> &commands, const State &target);
     void startNext();
     void onFinished(int exitCode, QProcess::ExitStatus status);
@@ -71,14 +120,23 @@ private:
     void setBusy(bool busy);
     void setError(const QString &kind, const QString &detail);
     void startUndoWindow();
+    void pauseUndoWindow();
     void stopUndoWindow();
     void setState(const State &state);
+    void loadTokens();
+    void loadConfig(bool glassOn);
 
     QString m_program;
     int m_undoTimeoutMs;
+    QString m_configPath;
+    QString m_tokensPath;
     State m_state;
     State m_snapshot;
     State m_target;
+    // Alvo das mudancas pedidas enquanto o CLI estava ocupado (so o ultimo valor de cada campo).
+    bool m_hasPending = false;
+    State m_pending;
+    // Vale desde a ultima leitura: AUTO_BLUR_DISABLED=true com o vidro desligado. Ligar o vidro\n    // por outro caminho (ou desligar depois) nao o prende de novo ate a proxima leitura.\n    bool m_glassBlocked = false;
     bool m_loaded = false;
     bool m_busy = false;
     bool m_undoActive = false;
@@ -87,6 +145,9 @@ private:
     QProcess *m_process = nullptr;
     QString m_error;
     QString m_errorDetail;
+    QStringList m_accents;
+    QHash<QString, QColor> m_colors; // "dark/surface-base", "light/accent:blue"
+    QHash<QString, int> m_radius;
     QTimer m_expire;
     QTimer m_tick;
 };
