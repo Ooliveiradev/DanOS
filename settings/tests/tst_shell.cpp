@@ -96,6 +96,8 @@ private Q_SLOTS:
     void unavailableAndNoPermissionStates();
     void unknownPageIsIgnored();
     void kcmButtonsFollowTheModule();
+    void footerButtonsStayInPageArea_data();
+    void footerButtonsStayInPageArea();
     void keyboardOnly();
     void escapeReturnsToSidebar();
     void everySidebarItemHasAnAccessibleName();
@@ -251,7 +253,7 @@ void TstShell::kcmButtonsFollowTheModule()
     // O KCM de teste pede Aplicar (com Restaurar) e Padroes, e o rodape os mostra.
     QVERIFY(host->showApply());
     QVERIFY(host->showDefaults());
-    auto *footer = m_win->property("footer").value<QQuickItem *>();
+    auto *footer = m_win->property("buttonBar").value<QQuickItem *>();
     QVERIFY(footer);
     QTRY_VERIFY(footer->isVisible());
 
@@ -276,6 +278,76 @@ void TstShell::kcmButtonsFollowTheModule()
     QTRY_VERIFY(!footer->isVisible());
 }
 
+void TstShell::footerButtonsStayInPageArea_data()
+{
+    QTest::addColumn<int>("width");
+    QTest::addColumn<int>("height");
+    QTest::addColumn<bool>("drawerOpen");
+    QTest::newRow("800x600, lateral aberta") << 800 << 600 << true;
+    QTest::newRow("800x600, lateral recolhida") << 800 << 600 << false;
+    QTest::newRow("1280x720, lateral aberta") << 1280 << 720 << true;
+    QTest::newRow("1280x720, lateral recolhida") << 1280 << 720 << false;
+}
+
+// Aplicar, Restaurar e Padroes pertencem a area da pagina: nenhum botao sob a lateral, a
+// barra cobre a largura da pagina e Aplicar fica na borda direita.
+void TstShell::footerButtonsStayInPageArea()
+{
+    QFETCH(int, width);
+    QFETCH(int, height);
+    QFETCH(bool, drawerOpen);
+
+    m_win->resize(width, height);
+    QTRY_COMPARE(m_win->width(), width);
+    auto *drawer = m_win->property("globalDrawer").value<QObject *>();
+    QVERIFY(drawer);
+    drawer->setProperty("drawerOpen", drawerOpen);
+    QTRY_COMPARE(drawer->property("position").toReal(), drawerOpen ? 1.0 : 0.0);
+    open(QStringLiteral("probe"));
+
+    auto *bar = m_win->property("buttonBar").value<QQuickItem *>();
+    QVERIFY(bar);
+    QTRY_VERIFY(bar->isVisible());
+    QTest::qWait(300); // deixa as animacoes do Kirigami acabarem
+    auto *stack = m_win->property("pageStack").value<QQuickItem *>();
+    QVERIFY(stack);
+
+    const qreal drawerRight = drawer->property("width").toReal() * drawer->property("position").toReal();
+    const QRectF area(stack->mapToScene(QPointF(0, 0)), stack->size());
+    const QRectF barRect(bar->mapToScene(QPointF(0, 0)), bar->size());
+    const auto where = [&](const char *what, const QRectF &r) {
+        return QStringLiteral("%1 em x=%2 largura=%3; pagina x=%4 largura=%5; lateral ate %6; janela %7")
+            .arg(QLatin1String(what))
+            .arg(r.x())
+            .arg(r.width())
+            .arg(area.x())
+            .arg(area.width())
+            .arg(drawerRight)
+            .arg(m_win->width());
+    };
+    QVERIFY2(area.width() > 0, qPrintable(where("pagina", area)));
+    QVERIFY2(barRect.left() >= drawerRight - 0.5, qPrintable(where("barra", barRect)));
+    QVERIFY2(qAbs(barRect.left() - area.left()) <= 0.5, qPrintable(where("barra", barRect)));
+    QVERIFY2(qAbs(barRect.right() - area.right()) <= 0.5, qPrintable(where("barra", barRect)));
+    QVERIFY2(barRect.right() <= m_win->width() + 0.5, qPrintable(where("barra", barRect)));
+    // A barra fica embaixo da pagina, sem cobri-la.
+    QVERIFY2(barRect.top() >= area.bottom() - 0.5, qPrintable(where("barra", barRect)));
+
+    for (const char *name : {"btnDefaults", "btnReset", "btnApply"}) {
+        auto *button = bar->findChild<QQuickItem *>(QLatin1String(name));
+        QVERIFY2(button, name);
+        QVERIFY2(button->isVisible(), name);
+        const QRectF r(button->mapToScene(QPointF(0, 0)), button->size());
+        QVERIFY2(r.left() >= drawerRight - 0.5, qPrintable(where(name, r)));
+        QVERIFY2(r.left() >= area.left() - 0.5 && r.right() <= area.right() + 0.5, qPrintable(where(name, r)));
+    }
+    if (width == 800 && drawerOpen) {
+        shot(QStringLiteral("rodape-800x600"));
+    }
+    if (width == 1280 && drawerOpen) {
+        shot(QStringLiteral("rodape-1280x720"));
+    }
+}
 void TstShell::keyboardOnly()
 {
     QVERIFY(QTest::qWaitForWindowActive(m_win));

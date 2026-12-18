@@ -18,6 +18,8 @@ Kirigami.ApplicationWindow {
     readonly property string shownMessage: shownKind === "message" ? shell.pageMessage : ""
     readonly property int pageDepth: pageStack.depth
     property alias sidebarItem: sidebar
+    // A barra de botoes Aplicar, Restaurar e Padroes (para os testes de geometria).
+    readonly property Item buttonBar: footerBar
 
     // Pagina QML propria criada por esta janela (a do KCM pertence ao modulo hospedado).
     property Item qmlPage: null
@@ -158,6 +160,8 @@ Kirigami.ApplicationWindow {
 
     // Os mesmos tres botoes do systemsettings: so aparecem se o modulo pede (buttons()).
     footer: QQC2.ToolBar {
+        id: footerBar
+        objectName: "buttonBar"
         visible: win.shownKind === "kcm" && (win.shell.host.showApply || win.shell.host.showDefaults)
         // Largura da janela toda: sem isso a captura do CI mostrou o botao Padroes escondido.
         width: win.width
@@ -165,6 +169,7 @@ Kirigami.ApplicationWindow {
             anchors.fill: parent
             anchors.leftMargin: win.globalDrawer.width
             QQC2.Button {
+                objectName: "btnDefaults"
                 text: i18n("Defaults")
                 visible: win.shell.host.showDefaults
                 enabled: !win.shell.host.representsDefaults
@@ -174,12 +179,14 @@ Kirigami.ApplicationWindow {
                 Layout.fillWidth: true
             }
             QQC2.Button {
+                objectName: "btnReset"
                 text: i18n("Reset")
                 visible: win.shell.host.showApply
                 enabled: win.shell.host.needsSave
                 onClicked: win.shell.host.reset()
             }
             QQC2.Button {
+                objectName: "btnApply"
                 text: i18n("Apply")
                 visible: win.shell.host.showApply
                 enabled: win.shell.host.needsSave
