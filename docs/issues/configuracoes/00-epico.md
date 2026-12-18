@@ -62,7 +62,7 @@ As chaves `CFnn` mantêm o número do identificador da proposta (E-nn) para faci
 | {{CF19}} | E-19 | Página Snapshots (Btrfs com Timeshift ou Snapper) | L | v0.3 | {{CF02}}, {{D8}} |
 | {{CF20}} | E-20 | Página Sobre o DanOS | S | v0.2 | {{CF02}} |
 
-Marcos conforme `docs/04-roadmap.md`: v0.2 reúne o app de Aparência (RF13); v0.3 reúne os snapshots (RF33). Painel e Dock não tem requisito no roadmap, então o marco v0.3 é **provisório** e depende da pergunta 4 abaixo.
+Marcos conforme `docs/04-roadmap.md`: v0.2 reúne o app de Aparência (RF13); v0.3 reúne os snapshots (RF33). Painel e Dock não tem requisito no roadmap, então o marco v0.3 é **provisório** e depende da pergunta 4 abaixo. Privacidade ({{CF18}}) e Sobre ({{CF20}}) também não constam do roadmap (RNF06, RNF07 e RNF08 não aparecem em nenhum marco); o marco v0.2 delas é **provisório**, para acompanhar o épico, até o dono aprovar os requisitos novos (pergunta 10).
 
 Total: 15 issues (14 novas e a {{C9}} reescrita): 6 S, 4 M e 5 L. Nenhuma é XL.
 
@@ -82,10 +82,10 @@ Total: 15 issues (14 novas e a {{C9}} reescrita): 6 S, 4 M e 5 L. Nenhuma é XL.
 - [ ] Todas as decisões de design pendentes foram respondidas pelo dono ou estão marcadas como provisórias na interface entregue.
 
 ## Dados verificados
-Fonte principal: proposta de 2026-12-17 (pesquisa feita sobre o arquivo oficial do Ubuntu `resolute` e a documentação do KDE). Os dados brutos (índices de pacotes e lista de `kcm_*`) ficam fora do repositório. Convenção da proposta: **[V]** verificado em fonte pública citada, **[NV]** não verificado.
+Fonte principal: proposta de 2026-12-17 (pesquisa feita sobre o arquivo oficial do Ubuntu `resolute` e a documentação do KDE). Os dados brutos (índices de pacotes e lista de `kcm_*`) ficam fora do repositório. Convenção da proposta: **[V]** verificado em fonte pública citada, **[NV]** não verificado. Os itens **[V]** sem marca "na `main`" vêm da proposta, que fica fora do repositório, e não foram reconferidos na revisão do PR #129.
 - **[V]** Pacotes de desenvolvimento de KCM no 26.04 (índice `Packages.gz` de `universe` do `resolute`): `libkf6kcmutils-dev` 6.24.0-0ubuntu1, `libkirigami-dev` 6.24.0-0ubuntu1, `qml6-module-org-kde-kcmutils` 6.24.0-0ubuntu1, `qt6-declarative-dev` 6.10.2+dfsg-3, `libkf6i18n-dev`, `extra-cmake-modules` e `libkf6config-dev` 6.24.0-0ubuntu1.
 - **[V]** Como um KCM é feito no Plasma 6: KPackage com a interface QML e biblioteca C++ com a lógica; QtWidgets não é recomendado; carregável por `systemsettings`, `plasma-settings` ou `kcmshell6`. Fonte: `develop.kde.org/docs/features/configuration/kcm/` (lida na pesquisa de 2026-12-17).
-- **[V]** O arquivo `resolute` traz mais de 60 módulos `kcm_*` (lista extraída do `Contents-amd64`). Versões: `systemsettings` 6.6.4 (`release`) e 6.6.7 (`-updates`); `kde-config-flatpak` 6.6.4.
+- **[V]** O arquivo `resolute` traz mais de 60 módulos `kcm_*` (lista extraída do `Contents-amd64`). A proposta cita `systemsettings` 6.6.4 (`release`) e 6.6.7 (`-updates`) e `kde-config-flatpak` 6.6.4, **sem reconferência nesta revisão**; o ADR 0003 dá 6.6.6 para `plasma-desktop` na ISO (**a confirmar** a versão do `systemsettings`).
 - **[V]** A KDE já reorganizou a barra lateral do `systemsettings` no Plasma 6 (MR !259, 2023).
 - **[V, na `main`]** `danos-appearance` hoje aceita `dark`, `light`, `blur on\|off`, `status` e `apply` (`iso/config/includes.chroot/usr/bin/danos-appearance`, linhas 8 a 15 e 100 a 114). Não tem cor de destaque, intensidade do blur, saída `--json` nem `undo`.
 - **[V, na `main`]** `design/tokens.json` define 5 cores de destaque (`accent-variants`: blue, violet, pink, green, orange) e `glass.blur-strength` = 8 na escala 1 a 15 de `docs/05-design-visual.md`.
