@@ -1,0 +1,113 @@
+#!/bin/sh
+# Marca em texto do DanOS no sistema (#11, ADR 0002 condicao 1): os-release, lsb-release,
+# issue, nome de maquina, usuario e nome do sistema da sessao live (casper), "Sobre" do
+# Plasma e textos do Calamares. So o nome em texto simples: sem logo e sem arte (#40).
+# Mantem ID_LIKE com ubuntu, o codinome da base e as licencas.
+#
+# Arquivos de outros pacotes (base-files etc.) NAO sao editados no lugar: o original e
+# desviado com dpkg-divert, entao uma atualizacao do pacote nao desfaz a marca.
+# DANOS_BRANDING_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_BRANDING_ROOT:-}"
+# shellcheck source=/dev/null
+. "${DANOS_BRANDING_CONF:-$R/usr/share/danos/branding.conf}"
+
+# Le uma chave do os-release original da base (valores entre aspas ou nao).
+BASE_OS="$R/usr/lib/os-release"
+[ -r "$BASE_OS" ] || BASE_OS="$R/etc/os-release"
+base_valor() { sed -n "s/^$1=//p" "$BASE_OS" | head -n 1 | tr -d '"'; }
+VERSION_ID="$(base_valor VERSION_ID)"
+CODENAME="$(base_valor VERSION_CODENAME)"
+UBUNTU_CN="$(base_valor UBUNTU_CODENAME)"
+[ -n "$UBUNTU_CN" ] || UBUNTU_CN="$CODENAME"
+
+# Grava o conteudo de stdin em $1. Se o arquivo pertence a um pacote, desvia o original.
+gravar() {
+  dest="$R$1"
+  mkdir -p "$(dirname "$dest")"
+  if [ -z "$R" ] && [ -f "$1" ] && [ ! -L "$1" ] && dpkg -S "$1" > /dev/null 2>&1; then
+    dpkg-divert --local --rename --add "$1" > /dev/null
+  fi
+  cat > "$dest"
+}
+
+gravar /usr/lib/os-release << EOF
+PRETTY_NAME="$DANOS_NAME"
+NAME="$DANOS_NAME"
+VERSION_ID="$VERSION_ID"
+VERSION="$VERSION_ID"
+VERSION_CODENAME=$CODENAME
+ID=danos
+ID_LIKE="ubuntu debian"
+HOME_URL="$DANOS_HOME_URL"
+SUPPORT_URL="$DANOS_HOME_URL"
+BUG_REPORT_URL="$DANOS_BUG_URL"
+UBUNTU_CODENAME=$UBUNTU_CN
+EOF
+# /etc/os-release e um link para ../usr/lib/os-release; se a base trouxer arquivo, vira link.
+if [ ! -L "$R/etc/os-release" ]; then
+  rm -f "$R/etc/os-release"
+  ln -s ../usr/lib/os-release "$R/etc/os-release"
+fi
+
+gravar /etc/lsb-release << EOF
+DISTRIB_ID=$DANOS_NAME
+DISTRIB_RELEASE=$VERSION_ID
+DISTRIB_CODENAME=$CODENAME
+DISTRIB_DESCRIPTION="$DANOS_NAME"
+EOF
+
+# Tela de login em modo texto (getty).
+printf '%s \\n \\l\n\n' "$DANOS_NAME" | gravar /etc/issue
+printf '%s\n' "$DANOS_NAME" | gravar /etc/issue.net
+
+# Nome de maquina. O /etc/hosts da base aponta 127.0.1.1 para o nome antigo.
+printf '%s\n' "$DANOS_HOSTNAME" > "$R/etc/hostname"
+if [ -f "$R/etc/hosts" ] && grep -q '^127\.0\.1\.1' "$R/etc/hosts"; then
+  sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$DANOS_HOSTNAME/" "$R/etc/hosts"
+else
+  printf '127.0.1.1\t%s\n' "$DANOS_HOSTNAME" >> "$R/etc/hosts"
+fi
+
+# Sessao live (casper): nome de maquina, usuario e nome do sistema. Os demais campos ficam.
+if [ -f "$R/etc/casper.conf" ]; then
+  sed -i \
+    -e "s|^export HOST=.*|export HOST=\"$DANOS_HOSTNAME\"|" \
+    -e "s|^export USERNAME=.*|export USERNAME=\"$DANOS_LIVE_USER\"|" \
+    -e "s|^export FLAVOUR=.*|export FLAVOUR=\"$DANOS_NAME\"|" \
+    -e "s|^export BUILD_SYSTEM=.*|export BUILD_SYSTEM=\"$DANOS_NAME\"|" \
+    "$R/etc/casper.conf"
+fi
+
+# "Sobre" do Plasma (kcm_about_distro): so o nome e o endereco, sem LogoPath.
+gravar /etc/xdg/kcm-about-distrorc << EOF
+[General]
+Name=$DANOS_NAME
+Website=$DANOS_HOME_URL
+EOF
+
+# Calamares: so os textos de branding.desc e dos QML do slideshow. Os nomes de pasta
+# (componentName) e as imagens ficam: a configuracao propria e a arte vem na #46 e na #40.
+for d in "$R/etc/calamares" "$R/usr/share/calamares"; do
+  [ -d "$d" ] || continue
+  find "$d" -type f \( -name branding.desc -o -name '*.qml' \) | while IFS= read -r f; do
+    # No QML so "Kubuntu": "Ubuntu" aparece tambem como nome de fonte (font.family).
+    case "$f" in
+      */branding.desc)
+        sed -i -e "s/Kubuntu/$DANOS_NAME/g" -e "s/Ubuntu/$DANOS_NAME/g" "$f"
+        sed -i -E \
+          -e "s#^([[:space:]]*(productUrl|supportUrl|knownIssuesUrl):).*#\\1 \"$DANOS_HOME_URL\"#" \
+          -e "s#^([[:space:]]*releaseNotesUrl:).*#\\1 \"$DANOS_RELEASE_NOTES_URL\"#" "$f"
+        ;;
+      *) sed -i -e "s/Kubuntu/$DANOS_NAME/g" "$f" ;;
+    esac
+  done
+done
+
+# Aviso de marcas do projeto junto da documentacao do sistema (baseado em Ubuntu, sem afiliacao).
+if [ -f "$R/usr/share/danos/TRADEMARKS.md" ]; then
+  mkdir -p "$R/usr/share/doc/danos"
+  cp "$R/usr/share/danos/TRADEMARKS.md" "$R/usr/share/doc/danos/TRADEMARKS.md"
+fi
+echo "marca em texto: $DANOS_NAME"

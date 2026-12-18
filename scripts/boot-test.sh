@@ -5,7 +5,7 @@
 # A ISO de teste e a gerada por `DANOS_BUILD_TEST_ISO=1 scripts/build-iso.sh`: igual a
 # ISO final, mas com console serial e o parametro `danos.boot-test` no kernel.
 # Aprovado = o log serial mostra `Reached target graphical.target` e o marcador
-# DANOS-BOOT-MARKER (prova que o rootfs do DanOS foi o que iniciou), sem falha de sistema,
+# DANOS-BOOT-MARKER (prova que o rootfs do DanOS foi o que iniciou), `Welcome to DanOS` do systemd\n# (marca em texto, sem Ubuntu/Kubuntu; #11), sem falha de sistema,
 # e a captura de tela depois de DANOS_SETTLE segundos mostra imagem (nao esta preta).
 #
 # Saida em DANOS_BOOT_DIR (padrao .build/boot-<modo>): serial.log, qemu.out e screen.png.
@@ -20,6 +20,8 @@ LIMIT="${3:-900}"
 SETTLE="${DANOS_SETTLE:-60}"
 MIN_PIXELS="${DANOS_MIN_PIXELS:-5}"
 MARKER="DANOS-BOOT-MARKER"
+# shellcheck source=/dev/null
+. "$ROOT/iso/branding.conf"
 
 DIR="${DANOS_BOOT_DIR:-$ROOT/.build/boot-$MODE}"
 rm -rf "$DIR"
@@ -88,6 +90,19 @@ while :; do
   sleep 5
 done
 BOOT_TIME=$(( $(date +%s) - START ))
+# Marca em texto (#11): o systemd mostra "Welcome to <PRETTY_NAME>!" ao iniciar o rootfs.
+# Tem que ser o nome do DanOS, nunca Ubuntu/Kubuntu.
+if [ "$RESULT" = ok ]; then
+  if grep -Eq 'Welcome to .*[Uu]buntu' "$SERIAL"; then
+    echo "marca: o systemd ainda mostra Ubuntu/Kubuntu:"; grep -E 'Welcome to ' "$SERIAL" | head -n 3
+    RESULT="marca-ubuntu"
+  elif ! grep -Eq "Welcome to .*$DANOS_NAME" "$SERIAL"; then
+    echo "marca: o log serial nao mostra 'Welcome to $DANOS_NAME'"
+    RESULT="marca-ausente"
+  else
+    echo "marca: $(grep -E 'Welcome to ' "$SERIAL" | head -n 1)"
+  fi
+fi
 
 # Depois do alvo grafico o SDDM e o Plasma ainda precisam subir: espera antes da captura.
 PIXELS="n/d"

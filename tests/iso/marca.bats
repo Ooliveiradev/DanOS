@@ -1,0 +1,197 @@
+#!/usr/bin/env bats
+# SPDX-License-Identifier: MIT
+# Marca em texto da ISO (#11, ADR 0002 condicao 1): o hook 0130-marca, scripts/brand-tree.sh e
+# scripts/check-brand.sh, sobre um rootfs e uma arvore de ISO de mentira (sem rede, sem root).
+
+REPO="$BATS_TEST_DIRNAME/../.."
+HOOK="$REPO/iso/config/hooks/normal/0130-marca.hook.chroot"
+BRAND_TREE="$REPO/scripts/brand-tree.sh"
+CHECK="$REPO/scripts/check-brand.sh"
+
+setup() {
+  RF="$BATS_TEST_TMPDIR/rootfs"
+  TREE="$BATS_TEST_TMPDIR/tree"
+  mkdir -p "$RF/usr/lib" "$RF/etc/xdg" "$RF/usr/share/doc/base-files" \
+    "$RF/usr/share/calamares/branding/kubuntu" "$RF/usr/share/plymouth/themes/kubuntu-logo" \
+    "$RF/usr/share/danos" "$TREE/boot/grub" "$TREE/.disk"
+  cp "$REPO/iso/branding.conf" "$RF/usr/share/danos/branding.conf"
+  cp "$REPO/TRADEMARKS.md" "$RF/usr/share/danos/TRADEMARKS.md"
+  cat > "$RF/usr/lib/os-release" << 'EOF'
+PRETTY_NAME="Ubuntu 26.04.1 LTS"
+NAME="Ubuntu"
+VERSION_ID="26.04"
+VERSION="26.04.1 LTS (Resolute Raccoon)"
+VERSION_CODENAME=resolute
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+LOGO=ubuntu-logo
+UBUNTU_CODENAME=resolute
+EOF
+  ln -s ../usr/lib/os-release "$RF/etc/os-release"
+  printf 'DISTRIB_ID=Ubuntu\nDISTRIB_RELEASE=26.04\nDISTRIB_CODENAME=resolute\nDISTRIB_DESCRIPTION="Ubuntu 26.04.1 LTS"\n' > "$RF/etc/lsb-release"
+  printf 'Ubuntu 26.04.1 LTS \\n \\l\n\n' > "$RF/etc/issue"
+  printf 'Ubuntu 26.04.1 LTS\n' > "$RF/etc/issue.net"
+  printf 'kubuntu\n' > "$RF/etc/hostname"
+  printf '127.0.0.1\tlocalhost\n127.0.1.1\tkubuntu\n' > "$RF/etc/hosts"
+  printf 'export USERNAME="kubuntu"\nexport USERFULLNAME="Live session user"\nexport HOST="kubuntu"\nexport BUILD_SYSTEM="Ubuntu"\nexport FLAVOUR="Kubuntu"\n' > "$RF/etc/casper.conf"
+  printf 'Kubuntu comes with ABSOLUTELY NO WARRANTY.\n' > "$RF/usr/share/doc/base-files/copyright"
+  cat > "$RF/usr/share/calamares/branding/kubuntu/branding.desc" << 'EOF'
+componentName:  kubuntu
+strings:
+    productName:         Kubuntu
+    shortProductName:    Kubuntu
+    productUrl:          https://kubuntu.org/
+    releaseNotesUrl:     https://wiki.ubuntu.com/ReleaseNotes
+EOF
+  printf 'Text { font.family: "Ubuntu"; text: "Welcome to Kubuntu" }\n' > "$RF/usr/share/calamares/branding/kubuntu/show.qml"
+  : > "$RF/usr/share/plymouth/themes/kubuntu-logo/kubuntu-logo.png"
+
+  cat > "$TREE/boot/grub/grub.cfg" << 'EOF'
+set timeout=30
+menuentry "Try or Install Kubuntu" {
+	linux	/casper/vmlinuz   quiet splash ---
+	initrd	/casper/initrd
+}
+menuentry "Kubuntu (safe graphics)" {
+	linux	/casper/vmlinuz   quiet splash nomodeset ---
+}
+EOF
+  printf 'Kubuntu 26.04.1 LTS "Resolute Raccoon" - Release amd64 (20260415)\n' > "$TREE/.disk/info"
+  printf 'http://www.ubuntu.com/getubuntu/releasenotes?os=ubuntu&ver=26.04&lang=pt\n' > "$TREE/.disk/release_notes_url"
+  printf '#define DISKNAME  Kubuntu 26.04.1 LTS "Resolute Raccoon" - Release amd64\n#define ARCH  amd64\n' > "$TREE/README.diskdefines"
+}
+
+aplicar_hook() { DANOS_BRANDING_ROOT="$RF" sh "$HOOK"; }
+
+@test "T-MARCA-01: rootfs de origem (Ubuntu) reprova e aponta o arquivo" {
+  run bash "$CHECK" rootfs "$RF"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"PROIBIDO: etc/lsb-release"* ]]
+  [[ "$output" == *"PROIBIDO: etc/hostname"* ]]
+  [[ "$output" == *"PENDENTE (arte, #40): /usr/share/plymouth/themes/kubuntu-logo"* ]]
+}
+
+@test "T-MARCA-02: depois do hook o rootfs passa, com o nome DanOS em texto" {
+  run aplicar_hook
+  [ "$status" -eq 0 ]
+  run bash "$CHECK" rootfs "$RF"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"OK:"* ]]
+  grep -qx 'NAME="DanOS"' "$RF/etc/os-release"
+  grep -qx 'PRETTY_NAME="DanOS"' "$RF/etc/os-release"
+  grep -qx 'ID=danos' "$RF/etc/os-release"
+  grep -qx 'DISTRIB_ID=DanOS' "$RF/etc/lsb-release"
+  grep -qx 'danos' "$RF/etc/hostname"
+  grep -q 'DanOS' "$RF/etc/issue"
+}
+
+@test "T-MARCA-03: os-release mantem ID_LIKE com ubuntu, o codinome e o link, e nao traz logo" {
+  aplicar_hook
+  grep -qx 'ID_LIKE="ubuntu debian"' "$RF/etc/os-release"
+  grep -qx 'UBUNTU_CODENAME=resolute' "$RF/etc/os-release"
+  grep -qx 'VERSION_ID="26.04"' "$RF/etc/os-release"
+  if grep -q '^LOGO=' "$RF/etc/os-release"; then false; fi
+  [ -L "$RF/etc/os-release" ]
+  grep -qF 'https://github.com/Ooliveiradev/DanOS' "$RF/etc/os-release"
+}
+
+@test "T-MARCA-04: hostname, hosts e sessao live (casper) usam o nome do DanOS" {
+  aplicar_hook
+  grep -qP '^127\.0\.1\.1\tdanos$' "$RF/etc/hosts"
+  grep -qx 'export HOST="danos"' "$RF/etc/casper.conf"
+  grep -qx 'export USERNAME="danos"' "$RF/etc/casper.conf"
+  grep -qx 'export BUILD_SYSTEM="DanOS"' "$RF/etc/casper.conf"
+  grep -qx 'export FLAVOUR="DanOS"' "$RF/etc/casper.conf"
+  grep -qx 'export USERFULLNAME="Live session user"' "$RF/etc/casper.conf"
+}
+
+@test "T-MARCA-05: Calamares troca o texto, mantem componentName e a fonte e deixa a arte pendente" {
+  aplicar_hook
+  local d="$RF/usr/share/calamares/branding/kubuntu"
+  grep -qx '    productName:         DanOS' "$d/branding.desc"
+  grep -q 'componentName:  kubuntu' "$d/branding.desc"
+  grep -qF 'productUrl:' "$d/branding.desc"
+  if grep -qi 'kubuntu.org' "$d/branding.desc"; then false; fi
+  grep -q 'font.family: "Ubuntu"' "$d/show.qml"
+  grep -q 'Welcome to DanOS' "$d/show.qml"
+  run bash "$CHECK" rootfs "$RF"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PENDENTE (arte, #40)"* ]]
+}
+
+@test "T-MARCA-06: o aviso de marcas (baseado em Ubuntu, sem afiliacao) fica na documentacao" {
+  aplicar_hook
+  grep -q 'Canonical' "$RF/usr/share/doc/danos/TRADEMARKS.md"
+  grep -q 'Kubuntu comes with' "$RF/usr/share/doc/base-files/copyright"
+  run bash "$CHECK" rootfs "$RF"
+  [ "$status" -eq 0 ]
+}
+
+@test "T-MARCA-07: rootfs sem os-release e uso errado dao codigo 2" {
+  run bash "$CHECK" rootfs "$BATS_TEST_TMPDIR/vazio"
+  [ "$status" -eq 2 ]
+  mkdir "$BATS_TEST_TMPDIR/vazio"
+  run bash "$CHECK" rootfs "$BATS_TEST_TMPDIR/vazio"
+  [ "$status" -eq 2 ]
+}
+
+@test "T-MARCA-08: arvore da ISO de origem reprova; depois do brand-tree passa" {
+  run bash "$CHECK" tree "$TREE"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"PROIBIDO: boot/grub/grub.cfg:2"* ]]
+  run bash "$BRAND_TREE" "$TREE" 0.1.0
+  [ "$status" -eq 0 ]
+  run bash "$CHECK" tree "$TREE"
+  [ "$status" -eq 0 ]
+  grep -qx 'menuentry "Try or Install DanOS" {' "$TREE/boot/grub/grub.cfg"
+  grep -qx 'menuentry "DanOS (safe graphics)" {' "$TREE/boot/grub/grub.cfg"
+}
+
+@test "T-MARCA-09: brand-tree nao mexe em caminhos nem em parametros do kernel e mantem /.disk/info" {
+  cp "$TREE/boot/grub/grub.cfg" "$BATS_TEST_TMPDIR/antes.cfg"
+  bash "$BRAND_TREE" "$TREE" 0.1.0
+  [ -f "$TREE/.disk/info" ]
+  diff <(grep -v menuentry "$BATS_TEST_TMPDIR/antes.cfg" | sed 's/ hostname=danos username=danos//') \
+       <(grep -v menuentry "$TREE/boot/grub/grub.cfg" | sed 's/ hostname=danos username=danos//')
+  grep -qxP '\tlinux\t/casper/vmlinuz   quiet splash hostname=danos username=danos ---' "$TREE/boot/grub/grub.cfg"
+  grep -qxP '\tlinux\t/casper/vmlinuz   quiet splash nomodeset hostname=danos username=danos ---' "$TREE/boot/grub/grub.cfg"
+  # Idempotente: rodar de novo nao duplica os parametros.
+  bash "$BRAND_TREE" "$TREE" 0.1.0
+  [ "$(grep -c 'hostname=danos' "$TREE/boot/grub/grub.cfg")" -eq 2 ]
+  grep -q '^DanOS 0.1.0 - Release amd64' "$TREE/.disk/info"
+  grep -q '^#define DISKNAME  DanOS 0.1.0 - Release amd64$' "$TREE/README.diskdefines"
+  grep -q '^#define ARCH  amd64$' "$TREE/README.diskdefines"
+  [ -f "$TREE/TRADEMARKS.md" ]
+}
+
+@test "T-MARCA-10: menu do isolinux tambem e trocado (menu label)" {
+  mkdir "$TREE/isolinux"
+  printf 'label live\n  menu label ^Try or Install Kubuntu\n  kernel /casper/vmlinuz\n  append initrd=/casper/initrd quiet splash ---\n' > "$TREE/isolinux/txt.cfg"
+  bash "$BRAND_TREE" "$TREE" 0.1.0
+  grep -q 'menu label ^Try or Install DanOS' "$TREE/isolinux/txt.cfg"
+  grep -q 'append initrd=/casper/initrd quiet splash hostname=danos username=danos ---' "$TREE/isolinux/txt.cfg"
+  run bash "$CHECK" tree "$TREE"
+  [ "$status" -eq 0 ]
+}
+
+@test "T-MARCA-11: arvore sem menu de boot da codigo 2 (a checagem nunca passa no vazio)" {
+  rm -rf "$TREE/boot"
+  run bash "$CHECK" tree "$TREE"
+  [ "$status" -eq 2 ]
+}
+
+@test "T-MARCA-12: rotulo do volume precisa do nome do DanOS e sem Ubuntu/Kubuntu" {
+  run bash "$CHECK" volume "DanOS 0.1.0 amd64"
+  [ "$status" -eq 0 ]
+  run bash "$CHECK" volume "Kubuntu 26.04.1 LTS amd64"
+  [ "$status" -eq 1 ]
+  run bash "$CHECK" volume "ISOIMAGE"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"SEM O NOME"* ]]
+}
+
+@test "T-MARCA-13: o repositorio nao traz Ubuntu/Kubuntu nos arquivos copiados para o sistema" {
+  # Fonte da marca e includes.chroot (o que o usuario recebe) ficam limpos.
+  if grep -rniE 'ubuntu' "$REPO/iso/config/includes.chroot" "$REPO/iso/branding.conf"; then false; fi
+}
