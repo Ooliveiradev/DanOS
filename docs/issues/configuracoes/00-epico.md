@@ -30,17 +30,17 @@ Este épico parte do **PR #128** (primeira fatia da {{C9}}, mesclado na `main`).
 - Cópia de nomes, layouts ou arte do Windows, macOS ou Zorin: só a ideia de estrutura. Conferir `TRADEMARKS.md`.
 
 ## Requisitos
-Existentes: **RF10, RF11, RF12, RF13, RF14, RF33, RNF01, RNF02, RNF05, RNF06, RNF07, RNF08** (`docs/02-requisitos.md`). Cada issue cita os que atende.
+Existentes: **RF10, RF11, RF12, RF13, RF14, RF33, RNF01, RNF02, RNF05, RNF06, RNF07, RNF08**; novos aprovados: **RF17, RF18, RF19** (`docs/02-requisitos.md`). Cada issue cita os que atende.
 
-**Requisitos novos a aprovar (pendente do dono).** Nenhum foi criado e **nenhum tem número definitivo**: `docs/02-requisitos.md` não muda neste épico. Onde falta requisito existente, a issue diz "requisito novo a aprovar" com o rótulo provisório abaixo e usa o requisito existente mais próximo.
-| Rótulo provisório (sem número) | Assunto | Issue | Requisito existente usado até a aprovação |
+**Requisitos novos aprovados pelo dono (2026-12-17).** Entraram em `docs/02-requisitos.md` com número definitivo. Os Novos D a F ficam para a Fase 2 e seguem sem número.
+| Requisito | Assunto | Issue | Também relacionado |
 |---|---|---|---|
-| Novo A (a aprovar) | Painel e Dock com layouts predefinidos | {{CF16}}, {{CF17}} | RF10 (parcial: painel translúcido) |
-| Novo B (a aprovar) | Página de Privacidade das Configurações | {{CF18}} | RNF06 |
-| Novo C (a aprovar) | Página Sobre o DanOS | {{CF20}} | RNF08 e RNF07 |
-| Novos D a F (a aprovar) | Fase 2 (mapa de categorias, busca, Início) | nenhuma | fora de escopo agora |
+| RF17 (antes Novo A) | Painel e Dock com layouts predefinidos | {{CF16}}, {{CF17}} | RF10 (parcial: painel translúcido) |
+| RF18 (antes Novo B) | Página de Privacidade das Configurações | {{CF18}} | RNF06 |
+| RF19 (antes Novo C) | Página Sobre o DanOS | {{CF20}} | RNF08 e RNF07 |
+| Novos D a F (a aprovar, Fase 2) | Mapa de categorias, busca, Início | nenhuma | fora de escopo agora |
 
-Nota de numeração: a proposta sugeriu RF17 a RF22, mas `RF20` a `RF22` **já existem** em `docs/02-requisitos.md` (ambiente de desenvolvimento: ferramentas, Podman e Distrobox, Konsole). Por isso esses números não são usados aqui. O número de cada requisito novo é escolhido pelo dono ao aprová-lo. **Decisão do dono, em aberto.**
+Nota de numeração: a proposta sugeriu RF17 a RF22, mas `RF20` a `RF22` **já existem** em `docs/02-requisitos.md` (ambiente de desenvolvimento: ferramentas, Podman e Distrobox, Konsole). Por isso só RF17 a RF19 foram usados. O número de cada um dos Novos D a F será escolhido pelo dono ao aprová-los, na Fase 2.
 
 ## Chaves e mapa de issues
 As chaves `CFnn` mantêm o número do identificador da proposta (E-nn) para facilitar a rastreabilidade. Os `#N` das issues novas só existem depois da sincronização.
@@ -52,7 +52,7 @@ As chaves `CFnn` mantêm o número do identificador da proposta (E-nn) para faci
 | {{CF04}} | E-04 | CI de teste em Plasma 6 real (VM Wayland, `kcmshell6`, captura de tela) | L | v0.2 | {{CF03}} |
 | {{CF10}} | E-10 | `danos-appearance`: `status --json`, `accent` e `blur-strength` | M | v0.2 | {{C7}} |
 | {{C9}} | E-11 | **KCM DanOS Aparência** (#37, em fatias): a fatia 1 (tema, vidro, Desfazer) é o PR #128 | L | v0.2 | {{CF10}} (fatia 2) |
-| {{CF12}} | E-12 | KCM Aparência: intensidade do blur, estado sem 3D e Desfazer estendido | M | v0.2 | {{C9}}, {{CF10}} |
+| {{CF12}} | E-12 | KCM Aparência: cartões de tema, intensidade do blur, estado sem 3D e Manter/Reverter | M | v0.2 | {{C9}}, {{CF10}} |
 | {{CF13}} | E-13 | KCM Aparência: pt-BR e en-US, teclado e leitor de tela | S | v0.2 | {{C9}} |
 | {{CF14}} | E-14 | Pacote do KCM (`danos-appearance-kcm`) na ISO, ícone e retirada do lançador antigo | S | v0.2 | {{C9}}, {{A9}}, {{C11}} |
 | {{CF15}} | E-15 | Testes do KCM de Aparência em Plasma real | M | v0.2 | {{CF04}}, {{CF12}} |
@@ -62,7 +62,7 @@ As chaves `CFnn` mantêm o número do identificador da proposta (E-nn) para faci
 | {{CF19}} | E-19 | Página Snapshots (Btrfs com Timeshift ou Snapper) | L | v0.3 | {{CF02}}, {{D8}} |
 | {{CF20}} | E-20 | Página Sobre o DanOS | S | v0.2 | {{CF02}} |
 
-Marcos conforme `docs/04-roadmap.md`: v0.2 reúne o app de Aparência (RF13); v0.3 reúne os snapshots (RF33). Painel e Dock não tem requisito no roadmap, então o marco v0.3 é **provisório** e depende da pergunta 4 abaixo. Privacidade ({{CF18}}) e Sobre ({{CF20}}) também não constam do roadmap (RNF06, RNF07 e RNF08 não aparecem em nenhum marco); o marco v0.2 delas é **provisório**, para acompanhar o épico, até o dono aprovar os requisitos novos (pergunta 10).
+Marcos conforme `docs/04-roadmap.md`: v0.2 reúne o app de Aparência (RF13); v0.3 reúne os snapshots (RF33). RF17 a RF19 foram aprovados com prioridade S (v0.2 a v0.3), mas ainda não constam do `docs/04-roadmap.md`. O marco v0.3 do Painel e Dock ({{CF16}}, {{CF17}}) segue **provisório** e depende da pergunta 4 abaixo. O marco v0.2 de Privacidade ({{CF18}}) e Sobre ({{CF20}}) também é **provisório**, para acompanhar o épico, até o dono encaixá-los no roadmap.
 
 Total: 15 issues (14 novas e a {{C9}} reescrita): 6 S, 4 M e 5 L. Nenhuma é XL.
 
@@ -123,7 +123,7 @@ A pergunta 1 da proposta (estilo) está **decidida** (estilo B). As perguntas 2 
 | 7 | Quais pacotes `kde-config-*` e `kcm_*` já estão no manifesto da ISO 26.04.1? Os que faltam entram na ISO (RNF02)? | Em aberto (a confirmar no manifesto) | {{CF14}}, {{CF18}}, {{CF19}} |
 | 8 | O `systemsettings` 6.6 permite sugestões e recentes na busca? Contribuir upstream ou manter camada do DanOS? | Em aberto | Fase 2 |
 | 9 | Privacidade: desligar `kcm_feedback` e `kcm_whoopsie` por padrão e esconder as páginas, ou mostrá-las com o estado "desligado"? | Em aberto | {{CF18}} |
-| 10 | Aprovar os requisitos novos (Novo A a F, sem número definitivo) ou reaproveitar os existentes? Os números RF20 a RF22 sugeridos pela proposta já existem com outro assunto e não serão usados | Em aberto | {{CF16}}, {{CF17}}, {{CF18}}, {{CF20}} |
+| 10 | Requisitos novos: RF17 a RF19 aprovados (Novos A a C). Novos D a F (Fase 2) seguem sem número. Os números RF20 a RF22 sugeridos pela proposta já existem com outro assunto e não foram usados | Decidida (A a C, 2026-12-17); D a F pendentes da Fase 2 | {{CF16}}, {{CF17}}, {{CF18}}, {{CF20}} |
 | 11 | Apps de terceiros (KDE Connect, Kup, Discover) ficam nas categorias do DanOS ou como links? | Em aberto | Fase 2; {{CF19}} (Kup e Timeshift) |
 | 12 | Critério "100% navegável por teclado e leitor de tela" já na Fase 1? | Em aberto. Está como critério de aceite **provisório** em {{CF13}} | {{CF13}} |
 | 13 | Que dados o dono aceita como gatilho para "ir" na Fase 3? | Em aberto | Fase 3 |

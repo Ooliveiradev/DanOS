@@ -27,8 +27,8 @@ Tradução de outros KCMs ({{CF16}} a {{CF20}} fazem a sua). Auditoria de contra
 ## Especificação
 - Todo texto visível, dica e mensagem de erro do KCM passa por `i18n()`. Sem texto fixo em QML ou C++.
 - O texto de origem em inglês (en-US) fica no código; `pt_BR.po` completo. Teste que falha se faltar tradução.
-- **Teclado:** ordem de tabulação lógica; todo controle alcançável e acionável por teclado (Tab, Shift+Tab, setas, Espaço, Enter); foco visível (usa o do tema).
-- **Leitor de tela:** todo controle tem nome acessível e papel; o aviso de Desfazer ({{CF12}}) é anunciado.
+- **Teclado:** ordem de tabulação lógica; todo controle alcançável e acionável por teclado (Tab, Shift+Tab, setas, Espaço, Enter); foco visível (usa o do tema). Os dois cartões de tema e os 5 círculos de destaque formam grupos de escolha única, navegáveis por setas. O diálogo Manter/Reverter recebe o foco ao abrir, aceita Esc como Reverter **[a confirmar com o dono]** e devolve o foco ao fechar.
+- **Leitor de tela:** todo controle tem nome acessível e papel; os cartões anunciam "claro" ou "escuro" e se estão selecionados; cada círculo de cor anuncia o nome da cor (o mesmo mostrado ao passar o mouse; a cor sozinha nunca é a única informação); o diálogo Manter/Reverter ({{CF12}}) é anunciado com a contagem.
 - Sem texto de promoção ou link externo na página (RNF06).
 
 ## Tarefas
@@ -41,7 +41,7 @@ Tradução de outros KCMs ({{CF16}} a {{CF20}} fazem a sua). Auditoria de contra
 ## Critérios de aceite
 - [ ] Com `LANGUAGE=pt_BR` e `LANGUAGE=en_US`, nenhum texto do KCM aparece no outro idioma ou sem tradução (teste automatizado sobre os `.po` e captura de tela nos dois idiomas em {{CF04}})
 - [ ] Todas as ações do KCM são feitas só com o teclado (roteiro manual executado e registrado)
-- [ ] Cada controle tem `Accessible.name` não vazio (teste automatizado sobre o QML)
+- [ ] Cada controle tem `Accessible.name` não vazio, inclusive os cartões de tema, os 5 círculos de cor e os botões Manter e Reverter (teste automatizado sobre o QML)
 - [ ] **Provisório (pergunta 12):** o leitor de tela anuncia o nome e o estado de cada controle (roteiro manual com Orca; se a pergunta 12 for respondida "não", vira meta da Fase 2)
 
 ## Decisões de design pendentes do dono

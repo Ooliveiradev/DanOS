@@ -7,7 +7,7 @@ milestone: 2
 size: L
 ---
 **Épico:** {{ECF}}
-**Requisitos:** RF10 (parcial: painel translúcido). **Requisito novo a aprovar** ("Novo A" no épico, sem número definitivo).
+**Requisitos:** RF17, RF10 (parcial: painel translúcido).
 **Dependências:** {{CF02}}
 
 ## Problema
@@ -52,7 +52,6 @@ Layouts predefinidos ({{CF17}}). Edição de widgets do painel (continua no modo
 ## Decisões de design pendentes do dono
 - Se esta página entra agora (pergunta 4) e se fica em "Pessoal" (grupo provisório).
 - Intervalos de altura e margem permitidos, e comportamento do modo flutuante (raio de cantos, margem), além do padrão de `design/tokens.json`.
-- Aprovar o requisito novo (pergunta 10).
 
 ## Riscos
 - O formato do painel muda entre versões do Plasma. Mitigação: scripting e teste em `-updates` ({{CF03}}).

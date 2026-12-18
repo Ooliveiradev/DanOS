@@ -7,7 +7,7 @@ milestone: 2
 size: L
 ---
 **Épico:** {{ECF}}
-**Requisitos:** RF10 (parcial). **Requisito novo a aprovar** ("Novo A" no épico, sem número definitivo).
+**Requisitos:** RF17, RF10 (parcial).
 **Dependências:** {{CF16}}. **Bloqueada por decisão de design** (layouts e nomes).
 
 ## Problema
