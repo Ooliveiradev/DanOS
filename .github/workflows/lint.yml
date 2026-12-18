@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
       - name: ShellCheck
         run: |
-          shellcheck scripts/*.sh settings/spike/*.sh spikes/iso-build/*.sh \
+          shellcheck scripts/*.sh spikes/iso-build/*.sh \
             iso/config/includes.chroot/usr/bin/danos-appearance \
             tests/appearance/stubs/* tests/appearance/helpers.bash \
             iso/config/includes.chroot/usr/bin/danos-detect-3d \

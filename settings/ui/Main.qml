@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: MIT
+// Janela das Configuracoes (CF22, #149): barra lateral agrupada a esquerda, pagina a direita e
+// os botoes Aplicar, Restaurar e Padroes que o modulo hospedado pede (buttons()). So
+// componentes padrao do Kirigami; textos provisorios, em ingles como origem (KI18n traduz).
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+
+Kirigami.ApplicationWindow {
+    id: win
+
+    // O Shell (C++): catalogo, pagina aberta e estado dela.
+    required property var shell
+
+    // Estado visivel da area da pagina, para os testes: "none", "kcm", "qml" ou "message".
+    property string shownKind: "none"
+    readonly property string shownMessage: shownKind === "message" ? shell.pageMessage : ""
+    readonly property int pageDepth: pageStack.depth
+    property alias sidebarItem: sidebar
+
+    // Pagina QML propria criada por esta janela (a do KCM pertence ao modulo hospedado).
+    property Item qmlPage: null
+
+    title: shell.appName
+    width: Kirigami.Units.gridUnit * 50
+    height: Kirigami.Units.gridUnit * 34
+    visible: true
+
+    // Larga a pagina atual. O KCM hospedado morre junto com o modulo, entao a pilha
+    // precisa soltar o item antes (o Shell avisa por aboutToChangePage).
+    function dropPage() {
+        pageStack.clear()
+        if (qmlPage) {
+            qmlPage.destroy()
+            qmlPage = null
+        }
+        shownKind = "none"
+    }
+
+    function loadQmlPage(url) {
+        const comp = Qt.createComponent(url)
+        if (comp.status !== Component.Ready) {
+            shell.reportLoadError(comp.errorString())
+            return null
+        }
+        const item = comp.createObject(null)
+        if (!item) {
+            shell.reportLoadError(comp.errorString())
+            return null
+        }
+        return item
+    }
+
+    function showMessage() {
+        pageStack.push(messageComponent)
+        shownKind = "message"
+    }
+
+    // Monta a area da pagina conforme o estado do Shell.
+    function showCurrent() {
+        // O Kirigami leva o foco para a pagina nova; quem navega pela lista continua nela.
+        const keepFocus = sidebar.activeFocus
+        buildCurrent()
+        if (keepFocus) {
+            sidebar.forceActiveFocus()
+        }
+    }
+
+    function buildCurrent() {
+        dropPage()
+        if (shell.pageState === "ready") {
+            if (shell.pageKind === "kcm") {
+                if (shell.host.mainUi) {
+                    pageStack.push(shell.host.mainUi)
+                    shownKind = "kcm"
+                    return
+                }
+                shell.reportLoadError("module without a main UI")
+            } else if (shell.pageKind === "qml") {
+                const page = loadQmlPage(shell.qmlSource)
+                if (page) {
+                    // Contrato da pagina: `pageState` e `pageReason` opcionais.
+                    const declared = (typeof page.pageState === "string") ? page.pageState : "ready"
+                    shell.reportPageState(declared, (typeof page.pageReason === "string") ? page.pageReason : "")
+                    if (shell.pageState === "ready") {
+                        qmlPage = page
+                        pageStack.push(page)
+                        shownKind = "qml"
+                        return
+                    }
+                    page.destroy()
+                }
+            }
+        }
+        showMessage()
+    }
+
+    function focusSidebar() {
+        sidebar.forceActiveFocus()
+    }
+
+    Connections {
+        target: win.shell
+        function onAboutToChangePage() { win.dropPage() }
+        function onPageChanged() { win.showCurrent() }
+    }
+
+    Component.onCompleted: {
+        if (shell.initialPageId.length > 0) {
+            shell.openPage(shell.initialPageId)
+        } else {
+            showMessage()
+        }
+    }
+
+    // Esc leva o foco de volta para a barra lateral.
+    Shortcut {
+        sequence: "Escape"
+        enabled: !sidebar.activeFocus
+        onActivated: win.focusSidebar()
+    }
+
+    globalDrawer: Kirigami.GlobalDrawer {
+        modal: false
+        collapsible: false
+        title: win.shell.appName
+        titleIcon: win.shell.appIcon
+
+        Sidebar {
+            id: sidebar
+            shell: win.shell
+            onPageRequested: pageId => win.shell.openPage(pageId)
+        }
+    }
+
+    Component {
+        id: messageComponent
+        PageMessage {
+            shell: win.shell
+        }
+    }
+
+    // Os mesmos tres botoes do systemsettings: so aparecem se o modulo pede (buttons()).
+    footer: QQC2.ToolBar {
+        visible: win.shownKind === "kcm" && (win.shell.host.showApply || win.shell.host.showDefaults)
+        RowLayout {
+            anchors.fill: parent
+            QQC2.Button {
+                text: i18n("Defaults")
+                visible: win.shell.host.showDefaults
+                enabled: !win.shell.host.representsDefaults
+                onClicked: win.shell.host.restoreDefaults()
+            }
+            Item {
+                Layout.fillWidth: true
+            }
+            QQC2.Button {
+                text: i18n("Reset")
+                visible: win.shell.host.showApply
+                enabled: win.shell.host.needsSave
+                onClicked: win.shell.host.reset()
+            }
+            QQC2.Button {
+                text: i18n("Apply")
+                visible: win.shell.host.showApply
+                enabled: win.shell.host.needsSave
+                onClicked: win.shell.host.apply()
+            }
+        }
+    }
+}

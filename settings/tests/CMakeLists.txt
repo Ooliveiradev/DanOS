@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MIT
+find_package(Qt6 6.4 REQUIRED COMPONENTS Test)
+
+# KCM de teste (Aplicar, Restaurar e Padroes). So dos testes: nao instalar (veja o README).
+add_subdirectory(probe-kcm)
+
+set(_offscreen "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+
+add_executable(tst_catalog tst_catalog.cpp)
+target_compile_definitions(tst_catalog PRIVATE
+    CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json"
+    PO_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../po/pt_BR/danos_settings.po"
+    SOURCE_DIRS="${CMAKE_CURRENT_SOURCE_DIR}/../src|${CMAKE_CURRENT_SOURCE_DIR}/../ui")
+target_link_libraries(tst_catalog PRIVATE danos_settings_core Qt6::Test)
+add_test(NAME catalog COMMAND tst_catalog)
+set_tests_properties(catalog PROPERTIES ENVIRONMENT "${_offscreen}")
+
+add_executable(tst_shell tst_shell.cpp)
+target_compile_definitions(tst_shell PRIVATE
+    UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui"
+    FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+    PROBE_KCM="$<TARGET_FILE:kcm_danos_spike_probe>")
+target_link_libraries(tst_shell PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami)
+add_dependencies(tst_shell kcm_danos_spike_probe)
+add_test(NAME shell COMMAND tst_shell)
+set_tests_properties(shell PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 120)
+
+# O nome do app vem de um unico lugar: o .desktop e o appinfo.h gerados precisam te-lo.
+add_test(NAME app-name
+    COMMAND ${CMAKE_COMMAND}
+        -DNAME=${DANOS_SETTINGS_APP_NAME}
+        -DICON=${DANOS_SETTINGS_APP_ICON}
+        -DDESKTOP=${CMAKE_BINARY_DIR}/${DANOS_SETTINGS_APP_ID}.desktop
+        -DHEADER=${CMAKE_BINARY_DIR}/appinfo.h
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/check-app-name.cmake)

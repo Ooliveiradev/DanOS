@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: MIT
+# Portugues do Brasil (pt-BR) para as Configuracoes do DanOS.
+# Idioma de origem dos textos: ingles (en-US). Os textos dos grupos e das paginas vem de
+# data/catalog.json; o teste tst_catalog confere que todo texto de origem tem traducao aqui.
+msgid ""
+msgstr ""
+"Project-Id-Version: danos_settings\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: data/catalog.json
+msgid "Connectivity"
+msgstr "Conectividade"
+
+#: data/catalog.json
+msgid "Personal"
+msgstr "Pessoal"
+
+#: data/catalog.json
+msgid "System"
+msgstr "Sistema"
+
+#: data/catalog.json
+msgid "Appearance"
+msgstr "Aparência"
+
+#: data/catalog.json
+msgid "Theme, accent color and frosted glass"
+msgstr "Tema, cor de destaque e vidro fosco"
+
+#: ui/Sidebar.qml
+#, kde-format
+msgid "Settings pages"
+msgstr "Páginas das configurações"
+
+#: ui/Main.qml
+#, kde-format
+msgid "Defaults"
+msgstr "Padrões"
+
+#: ui/Main.qml
+#, kde-format
+msgid "Reset"
+msgstr "Restaurar"
+
+#: ui/Main.qml
+#, kde-format
+msgid "Apply"
+msgstr "Aplicar"
+
+#: src/shell.cpp
+#, kde-format
+msgid "This page could not be loaded. The other pages still work."
+msgstr "Não foi possível carregar esta página. As outras páginas continuam funcionando."
+
+#: src/shell.cpp
+#, kde-format
+msgid "The list of pages could not be read."
+msgstr "Não foi possível ler a lista de páginas."
+
+#: src/shell.cpp
+#, kde-format
+msgid "You do not have permission to change these settings."
+msgstr "Você não tem permissão para alterar estas configurações."
+
+#: src/shell.cpp
+#, kde-format
+msgid "This page is not available."
+msgstr "Esta página não está disponível."

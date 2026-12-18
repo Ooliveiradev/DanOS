@@ -125,3 +125,6 @@ Critério da issue: **L vence** se o `kcm_danos_appearance` carregar com os bot�
 | Uma versão futura do KCMUtils muda `loadModule` | A API é pública e exportada. A política de compatibilidade do KDE Frameworks dentro da série 6 **[A confirmar]** (não verificada neste spike); o plano B é a alternativa X. |
 | KCMs do KDE dependem de serviços ausentes e mostram erro | Cada página declara o estado `indisponível` (CF22); o teste em Plasma real decide página por página. |
 | O app hospeda um KCM que trava | Cada página carrega sob demanda; o #149 trata a falha de carga sem derrubar o app (o protótipo já mostra o erro na área da página). |
+
+## Adendo (CF22, #149, R10-1): o protótipo virou o shell
+O protótipo do spike foi substituído pelo shell real em `settings/` (`danos-settings`): o `ModuleHost` e a decisão **L** continuam; o catálogo declarativo, a barra lateral agrupada e os estados de página são novos. O modo `--probe`, `settings/spike/run-spike.sh`, `scripts/build-settings-spike.sh` e o workflow `settings-spike` foram removidos. O KCM de teste passou para `settings/tests/probe-kcm/` e serve só aos testes. Para repetir as medições do spike (passos 3 e 4 do roteiro acima), use o commit `035ada5` (`git checkout 035ada5`): a execução citada neste ADR e o artefato `settings-spike-resultados` seguem valendo como registro.

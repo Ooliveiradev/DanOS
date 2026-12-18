@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: MIT
+#include "catalog.h"
+
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include <QSet>
+
+namespace
+{
+bool validId(const QString &id)
+{
+    static const QRegularExpression re(QStringLiteral("^[a-z0-9][a-z0-9_-]*$"));
+    return re.match(id).hasMatch();
+}
+
+// Le um texto obrigatorio; devolve false e preenche `error` se faltar ou nao for texto.
+bool requiredString(const QJsonObject &o, const QString &key, const QString &where, QString *out, QString *error)
+{
+    const QJsonValue v = o.value(key);
+    if (!v.isString() || v.toString().trimmed().isEmpty()) {
+        *error = QStringLiteral("%1: missing or empty \"%2\"").arg(where, key);
+        return false;
+    }
+    *out = v.toString();
+    return true;
+}
+
+bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *seen, CatalogPage *page, QString *error)
+{
+    QString id;
+    const QString where = QStringLiteral("group \"%1\"").arg(group.id);
+    if (!requiredString(o, QStringLiteral("id"), where, &id, error)) {
+        return false;
+    }
+    const QString pageWhere = QStringLiteral("page \"%1\"").arg(id);
+    if (!validId(id)) {
+        *error = pageWhere + QStringLiteral(": invalid id (use a-z, 0-9, - and _)");
+        return false;
+    }
+    if (seen->contains(id)) {
+        *error = pageWhere + QStringLiteral(": duplicate id");
+        return false;
+    }
+    page->id = id;
+    if (!requiredString(o, QStringLiteral("title"), pageWhere, &page->title, error)
+        || !requiredString(o, QStringLiteral("icon"), pageWhere, &page->icon, error)) {
+        return false;
+    }
+    page->description = o.value(QStringLiteral("description")).toString();
+    const QJsonValue kw = o.value(QStringLiteral("keywords"));
+    if (!kw.isUndefined() && !kw.isArray()) {
+        *error = pageWhere + QStringLiteral(": \"keywords\" must be a list");
+        return false;
+    }
+    for (const QJsonValue &k : kw.toArray()) {
+        if (!k.isString()) {
+            *error = pageWhere + QStringLiteral(": \"keywords\" must hold only text");
+            return false;
+        }
+        page->keywords << k.toString();
+    }
+
+    const QJsonValue src = o.value(QStringLiteral("source"));
+    if (!src.isUndefined()) {
+        if (!src.isObject()) {
+            *error = pageWhere + QStringLiteral(": \"source\" must be an object");
+            return false;
+        }
+        const QJsonObject so = src.toObject();
+        const QString type = so.value(QStringLiteral("type")).toString();
+        if (type == QLatin1String("none")) {
+            page->source = {PageSource::None, QString()};
+        } else if (type == QLatin1String("kcm")) {
+            page->source.type = PageSource::Kcm;
+            if (!requiredString(so, QStringLiteral("id"), pageWhere + QStringLiteral(" source"), &page->source.value, error)) {
+                return false;
+            }
+        } else if (type == QLatin1String("qml")) {
+            page->source.type = PageSource::Qml;
+            if (!requiredString(so, QStringLiteral("url"), pageWhere + QStringLiteral(" source"), &page->source.value, error)) {
+                return false;
+            }
+        } else {
+            *error = pageWhere + QStringLiteral(": unknown source type \"%1\"").arg(type);
+            return false;
+        }
+    }
+    page->groupId = group.id;
+    page->groupTitle = group.title;
+    seen->insert(id);
+    return true;
+}
+} // namespace
+
+Catalog Catalog::fromJson(const QByteArray &json, QString *error)
+{
+    QString err;
+    if (!error) {
+        error = &err;
+    }
+    error->clear();
+
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
+    if (doc.isNull() || !doc.isObject()) {
+        *error = QStringLiteral("invalid JSON: %1").arg(parseError.errorString());
+        return {};
+    }
+    const QJsonObject root = doc.object();
+    const int version = root.value(QStringLiteral("version")).toInt(-1);
+    if (version != kSupportedVersion) {
+        *error = QStringLiteral("unsupported catalog version %1 (expected %2)").arg(version).arg(kSupportedVersion);
+        return {};
+    }
+    if (!root.value(QStringLiteral("groups")).isArray()) {
+        *error = QStringLiteral("\"groups\" must be a list");
+        return {};
+    }
+
+    Catalog catalog;
+    QSet<QString> seenPages;
+    QSet<QString> seenGroups;
+    for (const QJsonValue &gv : root.value(QStringLiteral("groups")).toArray()) {
+        const QJsonObject go = gv.toObject();
+        CatalogGroup group;
+        if (!requiredString(go, QStringLiteral("id"), QStringLiteral("group"), &group.id, error)
+            || !requiredString(go, QStringLiteral("title"), QStringLiteral("group \"%1\"").arg(group.id), &group.title, error)) {
+            return {};
+        }
+        if (!validId(group.id) || seenGroups.contains(group.id)) {
+            *error = QStringLiteral("group \"%1\": invalid or duplicate id").arg(group.id);
+            return {};
+        }
+        seenGroups.insert(group.id);
+        const QJsonValue pagesValue = go.value(QStringLiteral("pages"));
+        if (!pagesValue.isUndefined() && !pagesValue.isArray()) {
+            *error = QStringLiteral("group \"%1\": \"pages\" must be a list").arg(group.id);
+            return {};
+        }
+        for (const QJsonValue &pv : pagesValue.toArray()) {
+            CatalogPage page;
+            if (!parsePage(pv.toObject(), group, &seenPages, &page, error)) {
+                return {};
+            }
+            group.pages << page;
+        }
+        catalog.m_groups << group;
+    }
+    return catalog;
+}
+
+Catalog Catalog::fromFile(const QString &path, QString *error)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) {
+        if (error) {
+            *error = QStringLiteral("cannot read %1: %2").arg(path, f.errorString());
+        }
+        return {};
+    }
+    return fromJson(f.readAll(), error);
+}
+
+QList<CatalogPage> Catalog::pages() const
+{
+    QList<CatalogPage> all;
+    for (const CatalogGroup &g : m_groups) {
+        all << g.pages;
+    }
+    return all;
+}
+
+const CatalogPage *Catalog::page(const QString &id) const
+{
+    for (const CatalogGroup &g : m_groups) {
+        for (const CatalogPage &p : g.pages) {
+            if (p.id == id) {
+                return &p;
+            }
+        }
+    }
+    return nullptr;
+}
+
+QString Catalog::firstPageId() const
+{
+    for (const CatalogGroup &g : m_groups) {
+        if (!g.pages.isEmpty()) {
+            return g.pages.first().id;
+        }
+    }
+    return {};
+}
