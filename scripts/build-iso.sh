@@ -242,7 +242,12 @@ extrair_e_personalizar() {
     | grep -v '/locale/' | head -n 40 > "$WORK/temp-prompt.txt" || true
   cat "$WORK/temp-prompt.txt"
   while IFS= read -r f; do "${SUDO[@]}" chroot rootfs dpkg -S "${f#rootfs}" 2> /dev/null || echo "sem pacote: $f"; done < "$WORK/temp-prompt.txt"
-  grep -rlaE 'Try Kubuntu|Install Kubuntu' rootfs/usr/share/locale/pt_BR 2> /dev/null | head -n 10 || true
+  echo "TEMP arquivos do prompt:"; "${SUDO[@]}" chroot rootfs dpkg -L kubuntu-installer-prompt 2> /dev/null || true
+  "${SUDO[@]}" chroot rootfs apt-cache show kubuntu-installer-prompt 2> /dev/null | grep -E '^(Version|Depends|Source):' || true
+  echo "TEMP quem chama o prompt:"; grep -rlas 'kubuntu-installer-prompt' rootfs/etc rootfs/usr/share/xsessions rootfs/usr/share/wayland-sessions rootfs/usr/lib/systemd rootfs/usr/share/initramfs-tools rootfs/usr/share/casper 2> /dev/null | head -n 20 || true
+  for f in rootfs/usr/share/wayland-sessions/* rootfs/usr/share/xsessions/*; do [ -f "$f" ] && { echo "== $f"; grep -E '^(Name|Exec)=' "$f"; }; done
+  echo "TEMP desktop com marca:"; grep -lE '^(Name|GenericName|Comment)(\[[^]]*\])?=.*[Uu]buntu' rootfs/usr/share/applications/*.desktop 2> /dev/null || true
+  grep -E '^(Name|Exec|Comment)=' rootfs/usr/share/applications/kubuntu-calamares.desktop 2> /dev/null || true
   "$ROOT/scripts/check-brand.sh" rootfs rootfs
   "${SUDO[@]}" du -sh rootfs | tail -n 1
   medir_disco
