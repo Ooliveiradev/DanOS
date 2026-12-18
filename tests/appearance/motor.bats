@@ -1,0 +1,343 @@
+#!/usr/bin/env bats
+# SPDX-License-Identifier: MIT
+# Testes do danos-appearance como motor dos KCMs (CF10, RF11 a RF13):
+# status --json, accent e blur-strength. Sem KDE: comandos do Plasma em stubs.
+# Exigem jq (no CI: pacote jq).
+
+load helpers
+
+setup() {
+  command -v jq >/dev/null || skip "jq nao instalado"
+  preparar_ambiente
+  TOKENS="$DANOS_TOKENS"
+}
+
+# Hex de uma variante de destaque em design/tokens.json: $1 = nome, $2 = dark|light.
+hex_do_token() { jq -r --arg n "$1" --arg m "$2" '.["accent-variants"][$n][$m].hex' "$TOKENS"; }
+
+# Saida de "status --json" (so o stdout).
+json() { danos status --json 2>/dev/null; }
+
+# T-APP-20
+@test "T-APP-20: status --json e JSON valido com os 5 campos e os valores padrao" {
+  run danos status --json
+  [ "$status" -eq 0 ]
+  printf '%s' "$output" | jq -e . >/dev/null
+  printf '%s' "$output" | jq -e '
+    (keys | sort) == ["accent","blur","blur_strength","theme","version"]
+    and .version == 1 and .theme == "dark" and .blur == "on"
+    and .accent == "blue" and .blur_strength == 8' >/dev/null
+}
+
+@test "T-APP-20: status --json tem uma linha e a ordem das chaves e fixa" {
+  run danos status --json
+  [ "$status" -eq 0 ]
+  [ "${#lines[@]}" -eq 1 ]
+  [ "$output" = '{"version":1,"theme":"dark","blur":"on","accent":"blue","blur_strength":8}' ]
+}
+
+@test "T-APP-20: status --json nao altera nada no sistema" {
+  run danos status --json
+  [ "$status" -eq 0 ]
+  [ ! -s "$STUB_LOG" ]
+  [ ! -e "$CONF" ]
+}
+
+@test "T-APP-20: status --json segue o estado salvo" {
+  run danos light
+  run danos blur off
+  [ "$(json)" = '{"version":1,"theme":"light","blur":"off","accent":"blue","blur_strength":8}' ]
+}
+
+@test "T-APP-20: status sem flag segue em texto, sem as chaves novas" {
+  run danos status
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = "Tema: dark" ]
+  [ "${lines[1]}" = "Vidro fosco: on" ]
+  [ "${#lines[@]}" -eq 2 ]
+}
+
+@test "T-APP-20: status com argumento desconhecido sai com codigo 2" {
+  run danos status --porcelain
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"Uso: danos-appearance"* ]]
+}
+
+# T-APP-21
+@test "T-APP-21: accent aceita as 5 variantes e aplica o hex do tokens.json (escuro)" {
+  local nome
+  for nome in blue violet pink green orange; do
+    : > "$STUB_LOG"
+    run danos accent "$nome"
+    [ "$status" -eq 0 ]
+    chamou "plasma-apply-colorscheme BreezeDark --accent-color $(hex_do_token "$nome" dark)"
+    [ "$(json | jq -r .accent)" = "$nome" ]
+  done
+}
+
+@test "T-APP-21: no tema claro usa o hex claro do tokens.json" {
+  run danos light
+  run danos accent violet
+  [ "$status" -eq 0 ]
+  chamou "plasma-apply-colorscheme BreezeLight --accent-color $(hex_do_token violet light)"
+}
+
+@test "T-APP-21: trocar de tema reaplica o destaque salvo" {
+  run danos accent pink
+  : > "$STUB_LOG"
+  run danos light
+  [ "$status" -eq 0 ]
+  chamou "--accent-color $(hex_do_token pink light)"
+  grep -qx 'ACCENT=pink' "$CONF"
+}
+
+@test "T-APP-21: accent grava ACCENT e preserva o resto do estado" {
+  run danos light
+  run danos blur off
+  run danos accent green
+  [ "$status" -eq 0 ]
+  [ "$(json)" = '{"version":1,"theme":"light","blur":"off","accent":"green","blur_strength":8}' ]
+}
+
+@test "T-APP-21: nome invalido sai com codigo 2, lista os validos e nao grava" {
+  run danos accent roxo
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"cor de destaque desconhecida"* ]]
+  [[ "$output" == *"blue violet pink green orange"* ]]
+  [ ! -e "$CONF" ]
+  [ ! -s "$STUB_LOG" ]
+}
+
+@test "T-APP-21: nome invalido nao altera um appearance.conf existente" {
+  run danos accent pink
+  cp "$CONF" "$BATS_TEST_TMPDIR/antes"
+  run danos accent ciano
+  [ "$status" -eq 2 ]
+  diff "$BATS_TEST_TMPDIR/antes" "$CONF"
+}
+
+@test "T-APP-21: accent sem nome sai com codigo 2 e mostra o uso" {
+  run danos accent
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"Uso: danos-appearance"* ]]
+  [ ! -e "$CONF" ]
+}
+
+@test "T-APP-21: nome com metacaracteres do shell e recusado sem executar nada" {
+  run danos accent "blue; touch $BATS_TEST_TMPDIR/pwned"
+  [ "$status" -eq 2 ]
+  run danos accent "\$(touch $BATS_TEST_TMPDIR/pwned)"
+  [ "$status" -eq 2 ]
+  [ ! -e "$BATS_TEST_TMPDIR/pwned" ]
+  [ ! -e "$CONF" ]
+}
+
+@test "T-APP-21: nomes de maiusculas ou parciais sao recusados" {
+  run danos accent Blue
+  [ "$status" -eq 2 ]
+  run danos accent blu
+  [ "$status" -eq 2 ]
+}
+
+@test "T-APP-21: sem o tokens.json, accent falha em pt-BR e nao grava" {
+  export DANOS_TOKENS="$BATS_TEST_TMPDIR/nao-existe.json"
+  run danos accent blue
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"não foi possível ler as cores de destaque"* ]]
+  [ ! -e "$CONF" ]
+}
+
+@test "T-APP-21: tokens.json com chaves em varias linhas tambem e lido" {
+  cat > "$BATS_TEST_TMPDIR/tokens.json" <<'JSON'
+{
+  "color": { "accent": { "dark": { "hex": "#000001" } } },
+  "accent-variants": {
+    "teal": {
+      "dark": {
+        "hex": "#112233"
+      },
+      "light": { "hex": "#445566" }
+    }
+  }
+}
+JSON
+  export DANOS_TOKENS="$BATS_TEST_TMPDIR/tokens.json"
+  run danos accent teal
+  [ "$status" -eq 0 ]
+  chamou 'plasma-apply-colorscheme BreezeDark --accent-color #112233'
+  run danos accent blue
+  [ "$status" -eq 2 ]
+}
+
+@test "T-APP-21: os nomes da ajuda sao os do tokens.json" {
+  run danos --help
+  [ "$status" -eq 0 ]
+  local nome
+  for nome in $(jq -r '.["accent-variants"] | keys_unsorted[]' "$TOKENS" | tr -d '\r'); do
+    [[ "$output" == *"$nome"* ]]
+  done
+}
+
+@test "T-APP-21: o script nao repete nenhum hex de destaque" {
+  local hex
+  for hex in $(jq -r '.["accent-variants"][][].hex' "$TOKENS" | tr -d '\r'); do
+    ! grep -qiF "$hex" "$SCRIPT"
+  done
+}
+
+# T-APP-22
+@test "T-APP-22: os 3 niveis valem 4, 8 e 12" {
+  local par
+  for par in soft:4 default:8 intense:12; do
+    run danos blur-strength "${par%%:*}"
+    [ "$status" -eq 0 ]
+    grep -qx "BLUR_STRENGTH=${par##*:}" "$CONF"
+    [ "$(json | jq .blur_strength)" = "${par##*:}" ]
+    chamou "kwriteconfig6 --file kwinrc --group Effect-blur --key BlurStrength ${par##*:}"
+  done
+}
+
+@test "T-APP-22: aceita o numero de 1 a 15, inclusive os limites" {
+  local n
+  for n in 1 2 9 14 15; do
+    run danos blur-strength "$n"
+    [ "$status" -eq 0 ]
+    [ "$(json | jq .blur_strength)" = "$n" ]
+  done
+}
+
+@test "T-APP-22: zero a esquerda nao vira octal" {
+  run danos blur-strength 08
+  [ "$status" -eq 0 ]
+  [ "$(json | jq .blur_strength)" = 8 ]
+  run danos blur-strength 010
+  [ "$status" -eq 2 ]
+}
+
+@test "T-APP-22: fora do intervalo ou nao numerico sai com codigo 2 e nao grava" {
+  local v
+  for v in 0 16 99 100 -3 1.5 abc Soft '' ' 8' '8 '; do
+    run danos blur-strength "$v"
+    [ "$status" -eq 2 ]
+    [ ! -e "$CONF" ]
+    [ ! -s "$STUB_LOG" ]
+  done
+}
+
+@test "T-APP-22: erro e em pt-BR e mostra os niveis e o intervalo" {
+  run danos blur-strength 16
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"intensidade do blur inválida"* ]]
+  [[ "$output" == *"soft, default, intense"* ]]
+  [[ "$output" == *"1 a 15"* ]]
+}
+
+@test "T-APP-22: blur-strength sem valor sai com codigo 2 e mostra o uso" {
+  run danos blur-strength
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"Uso: danos-appearance"* ]]
+}
+
+@test "T-APP-22: valor invalido nao altera um appearance.conf existente" {
+  run danos blur-strength intense
+  cp "$CONF" "$BATS_TEST_TMPDIR/antes"
+  run danos blur-strength 16
+  [ "$status" -eq 2 ]
+  diff "$BATS_TEST_TMPDIR/antes" "$CONF"
+}
+
+@test "T-APP-22: o nivel padrao e o glass.blur-strength do tokens.json" {
+  [ "$(jq '.glass["blur-strength"]' "$TOKENS")" = 8 ]
+  [ "$(json | jq .blur_strength)" = 8 ]
+}
+
+@test "T-APP-22: sem kwriteconfig, blur-strength falha sem gravar" {
+  remover_stub kwriteconfig6
+  remover_stub kwriteconfig5
+  run danos blur-strength soft
+  [ "$status" -ne 0 ]
+  [ ! -e "$CONF" ]
+}
+
+# T-APP-23
+@test "T-APP-23: ACCENT e BLUR_STRENGTH adulterados nao executam comandos e caem no padrao" {
+  mkdir -p "$XDG_CONFIG_HOME/danos"
+  printf 'ACCENT=$(touch %s/pwned)\nBLUR_STRENGTH=`touch %s/pwned2`\n' \
+    "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" > "$CONF"
+  run danos status --json
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'{"version":1,"theme":"dark","blur":"on","accent":"blue","blur_strength":8}' ]]
+  [[ "$output" == *"valor inválido ignorado"* ]]
+  run danos apply
+  [ "$status" -eq 0 ]
+  [ ! -e "$BATS_TEST_TMPDIR/pwned" ]
+  [ ! -e "$BATS_TEST_TMPDIR/pwned2" ]
+}
+
+@test "T-APP-23: valores fora da lista ou do intervalo no arquivo sao ignorados" {
+  mkdir -p "$XDG_CONFIG_HOME/danos"
+  printf 'ACCENT=teal\nBLUR_STRENGTH=99\n' > "$CONF"
+  run danos status --json
+  [[ "$output" == *'"accent":"blue","blur_strength":8}' ]]
+  printf 'ACCENT=../../etc\nBLUR_STRENGTH=0\n' > "$CONF"
+  run danos status --json
+  [[ "$output" == *'"accent":"blue","blur_strength":8}' ]]
+}
+
+@test "T-APP-23: valores validos no arquivo sao lidos" {
+  mkdir -p "$XDG_CONFIG_HOME/danos"
+  printf 'THEME=light\nBLUR=off\nACCENT=orange\nBLUR_STRENGTH=12\n' > "$CONF"
+  [ "$(json)" = '{"version":1,"theme":"light","blur":"off","accent":"orange","blur_strength":12}' ]
+}
+
+@test "T-APP-23: arquivo antigo, sem as chaves novas, usa os padroes" {
+  mkdir -p "$XDG_CONFIG_HOME/danos"
+  printf 'THEME=light\nBLUR=off\n' > "$CONF"
+  [ "$(json)" = '{"version":1,"theme":"light","blur":"off","accent":"blue","blur_strength":8}' ]
+}
+
+@test "T-APP-23: AUTO_BLUR_DISABLED e preservado por accent e blur-strength" {
+  mkdir -p "$XDG_CONFIG_HOME/danos"
+  printf 'THEME=dark\nBLUR=off\nAUTO_BLUR_DISABLED=true\n' > "$CONF"
+  run danos accent violet
+  [ "$status" -eq 0 ]
+  run danos blur-strength soft
+  [ "$status" -eq 0 ]
+  grep -qx 'AUTO_BLUR_DISABLED=true' "$CONF"
+  grep -qx 'BLUR=off' "$CONF"
+  run danos status
+  [[ "$output" == *"desligado automaticamente"* ]]
+}
+
+@test "T-APP-23: apply repetido com destaque e intensidade e idempotente" {
+  run danos accent orange
+  run danos blur-strength intense
+  : > "$STUB_LOG"
+  run danos apply
+  [ "$status" -eq 0 ]
+  cp "$STUB_LOG" "$BATS_TEST_TMPDIR/primeira"
+  cp "$CONF" "$BATS_TEST_TMPDIR/conf1"
+  : > "$STUB_LOG"
+  run danos apply
+  diff "$BATS_TEST_TMPDIR/primeira" "$STUB_LOG"
+  diff "$BATS_TEST_TMPDIR/conf1" "$CONF"
+  chamou 'BlurStrength 12'
+  chamou "--accent-color $(hex_do_token orange dark)"
+}
+
+@test "T-APP-23: com o destaque padrao e sem tokens.json, apply segue sem aviso" {
+  export DANOS_TOKENS="$BATS_TEST_TMPDIR/nao-existe.json"
+  run danos apply
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"destaque"* ]]
+  chamou 'plasma-apply-colorscheme BreezeDark'
+  nao_chamou '--accent-color'
+}
+
+@test "T-APP-23: destaque salvo e sem tokens.json, apply avisa em pt-BR e segue" {
+  run danos accent pink
+  export DANOS_TOKENS="$BATS_TEST_TMPDIR/nao-existe.json"
+  run danos apply
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"a cor de destaque não foi aplicada"* ]]
+}

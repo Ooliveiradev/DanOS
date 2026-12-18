@@ -66,3 +66,8 @@ O Desfazer (fica no KCM, como no #128). A interface gráfica ({{C9}}, {{CF12}}).
 - O mecanismo de destaque do Plasma 6.6 pode exigir esquemas por variante, aumentando a saída do gerador da {{C1}}. Mitigação: o spike decide e a issue pode ser dividida (CLI primeiro, gerador depois) se passar de cerca de 2000 linhas de diff.
 - Mudar o formato de `status` quebraria o KCM do #128. Mitigação: o texto atual não muda; o JSON é opção nova.
 - A proposta previa `status --json` e `undo` como M; sem `undo`, e com destaque e intensidade acrescentados porque o RF13 os exige, o tamanho segue M.
+
+## Decisões do dono (2026-12-17) e entrega
+- Intensidade do blur: 3 níveis, `soft` = 4, `default` = 8 e `intense` = 12 (escala `BlurStrength` do KWin, 1 a 15). O CLI também aceita o número de 1 a 15, validado internamente.
+- Destaque: 5 nomes lidos de `design/tokens.json` (`blue`, `violet`, `pink`, `green`, `orange`). Na ISO o arquivo é copiado para `/usr/share/danos/tokens.json` pelo `scripts/build-iso.sh`; nenhum hex fica no script.
+- Formato para máquina: `status --json`. Aplicação do destaque: `plasma-apply-colorscheme --accent-color <hex>` (Plasma 6.1+), a confirmar no Plasma real junto com a chave `[Effect-blur] BlurStrength` do `kwinrc`.
