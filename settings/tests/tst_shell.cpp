@@ -6,6 +6,7 @@
 #include "shell.h"
 
 #include <KLocalizedContext>
+#include <KQuickConfigModule>
 
 #include <QElapsedTimer>
 #include <QFile>
