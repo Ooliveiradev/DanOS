@@ -86,7 +86,8 @@ checar_rootfs() {
     falha "PROIBIDO: usr/bin/kubuntu-installer-prompt (tela Try/Install Kubuntu; deve sair pela purge.list)"
   fi
   # O instalador continua no menu, com o nome do DanOS.
-  exige "$base" usr/share/applications/kubuntu-calamares.desktop "^Name=Install $DANOS_NAME\$" "atalho do instalador"  exige "$base" etc/os-release "^NAME=\"?$DANOS_NAME\"?\$" "os-release NAME"
+  exige "$base" usr/share/applications/kubuntu-calamares.desktop "^Name=Install $DANOS_NAME\$" "atalho do instalador"
+  exige "$base" etc/os-release "^NAME=\"?$DANOS_NAME\"?\$" "os-release NAME"
   exige "$base" etc/os-release "^PRETTY_NAME=\"?$DANOS_NAME" "os-release PRETTY_NAME"
   exige "$base" etc/os-release '^ID_LIKE=.*ubuntu' "os-release ID_LIKE mantem ubuntu"
   exige "$base" etc/lsb-release "^DISTRIB_ID=$DANOS_NAME\$" "lsb-release"

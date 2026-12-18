@@ -23,8 +23,8 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 | T-BLD-03 | Boot da ISO em UEFI e BIOS | RF02 | Chega ao desktop live. |
 | T-BLD-04 | `snap` não instalado | RF32 | `command -v snap` vazio. |
 | T-BLD-05 | `scripts/check-packages.sh` (`tests/iso/`, T-ISO-01 a T-ISO-06) | RF01 | Reprova pacote ausente na base, proibido (`firefox`, `discover`) ou lista vazia. |
-| T-BLD-06 | Job `boot-test` do `build-iso` (`scripts/boot-test.sh`) | RF02 | Em BIOS e UEFI, log serial com `graphical.target` e `DANOS-BOOT-MARKER`, e captura de tela não vazia. |
-| T-BLD-07 | Marca em texto (`tests/iso/marca.bats`, T-MARCA-01 a T-MARCA-17; `scripts/check-brand.sh` na build e na ISO final; `Welcome to DanOS` no `boot-test`) | RF01 | Sem Ubuntu/Kubuntu em texto no menu de boot, rótulo, `.disk/`, `os-release`, `lsb-release`, `issue`, motd, nome de máquina, sessão live, Calamares e texto dos atalhos `.desktop`; `ID_LIKE` mantém `ubuntu`; licenças e `TRADEMARKS.md` preservados. Arte com Ubuntu no nome é só listada (PENDENTE, #40). No `boot-test`, a sonda `DANOS-SESSION` confirma o Plasma no ar sem a tela Try/Install do Kubuntu (`kubuntu-installer-prompt` removido). |
+| T-BLD-06 | Job `boot-test` do `build-iso` (`scripts/boot-test.sh`) | RF02 | Em BIOS e UEFI, log serial com `graphical.target`, `DANOS-BOOT-MARKER`, `Welcome to DanOS` e `DANOS-SESSION plasmashell=1 prompt=0`, e captura de tela não vazia. |
+| T-BLD-07 | Marca em texto (`tests/iso/marca.bats`, T-MARCA-01 a T-MARCA-18; `scripts/check-brand.sh` na build e na ISO final; `Welcome to DanOS` no `boot-test`) | RF01 | Sem Ubuntu/Kubuntu em texto no menu de boot, rótulo, `.disk/`, `os-release`, `lsb-release`, `issue`, motd, nome de máquina, sessão live, Calamares e texto dos atalhos `.desktop`; `ID_LIKE` mantém `ubuntu`; licenças e `TRADEMARKS.md` preservados. Arte com Ubuntu no nome é só listada (PENDENTE, #40). No `boot-test`, a sonda `DANOS-SESSION` confirma o Plasma no ar sem a tela Try/Install do Kubuntu (`kubuntu-installer-prompt` removido). |
 
 ### Instalador
 | ID | Caso | Requisito | Esperado |

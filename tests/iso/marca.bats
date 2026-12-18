@@ -230,9 +230,18 @@ aplicar_hook() { DANOS_BRANDING_ROOT="$RF" sh "$HOOK"; }
   [[ "$output" == *"AUSENTE: usr/share/applications/kubuntu-calamares.desktop"* ]]
 }
 
+@test "T-MARCA-18: os-release sem o nome DanOS reprova" {
+  aplicar_hook
+  rm "$RF/etc/os-release"
+  printf 'NAME="Ubuntu"\nPRETTY_NAME="Ubuntu"\nID_LIKE="ubuntu debian"\n' > "$RF/etc/os-release"
+  run bash "$CHECK" rootfs "$RF"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"SEM O NOME: etc/os-release nao mostra DanOS (os-release NAME)"* ]]
+}
 @test "T-MARCA-17: a purge.list remove o prompt do Kubuntu" {
   grep -qx 'kubuntu-installer-prompt' "$REPO/iso/config/purge.list"
 }
+
 @test "T-MARCA-15: atalhos e sessoes (.desktop) mostram DanOS so no texto visivel" {
   run bash "$CHECK" rootfs "$RF"
   [[ "$output" == *"PROIBIDO: usr/share/applications/kubuntu-calamares.desktop:2:Name=Install Kubuntu 26.04"* ]]

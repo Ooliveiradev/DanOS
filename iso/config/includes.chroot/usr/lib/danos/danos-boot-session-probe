@@ -3,7 +3,9 @@
 # console serial se o Plasma subiu e se a tela de boas-vindas da base (installer-prompt) ficou
 # de fora.
 # So roda com danos.boot-test no kernel (veja danos-boot-session-probe.service).
-LIMITE="${DANOS_PROBE_LIMIT:-300}"
+# Limite folgado (20 min, cobre o QEMU sem KVM): quem decide o tempo e o boot-test, que
+# reprova com sessao-sem-sonda se a resposta nao chegar dentro do limite dele.
+LIMITE="${DANOS_PROBE_LIMIT:-1200}"
 i=0
 while [ "$i" -lt "$LIMITE" ]; do
   if pgrep -x plasmashell > /dev/null 2>&1; then break; fi
