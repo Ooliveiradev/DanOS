@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=@DANOS_SETTINGS_APP_NAME@
-Exec=danos-settings
+Exec=@DANOS_SETTINGS_APP_ID@
 Icon=@DANOS_SETTINGS_APP_ICON@
 Terminal=false
 StartupNotify=true

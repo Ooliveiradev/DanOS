@@ -7,7 +7,11 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ENGINE="$(command -v docker || command -v podman)"
+ENGINE="$(command -v docker || command -v podman || true)"
+if [ -z "$ENGINE" ]; then
+  echo "build-settings.sh: instale Docker ou Podman." >&2
+  exit 1
+fi
 # Mesma imagem do scripts/build-kcm.sh, fixada por digest (RNF05, docs/seguranca-ci.md).
 BASE_IMAGE="ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd"
 
