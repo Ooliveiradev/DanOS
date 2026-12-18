@@ -27,7 +27,7 @@ O **PR #128** (mesclado) criou `kcm/appearance/` (motor `AppearanceBackend` em Q
 
 ## Fora de escopo
 - Reorganizar, aplicar patch ou fazer fork do `systemsettings` do KDE (cancelado).
-- Qualquer escolha de design: layout final, nome do app, ícone, cores, tipografia, raios, espaçamentos, textos finais. As issues usam só `docs/05-design-visual.md` e `design/tokens.json`; o resto fica **provisório** e listado como pendência do dono.
+- Qualquer escolha de design além das já decididas (layout, tema, blur, cores de destaque): nome do app, ícone, cores, tipografia, raios, espaçamentos, textos finais. As issues usam só `docs/05-design-visual.md` e `design/tokens.json`; o resto fica **provisório** e listado como pendência do dono.
 - Página inicial de cartões e barra de busca no alto (estrutura do Windows 11): **não entra**; o dono manteve a barra lateral agrupada.
 - Cópia de nomes, textos, layouts ou arte do Windows, macOS ou Zorin (`TRADEMARKS.md`).
 - Serviços da Microsoft e recursos sem equivalente (lista em `docs/configuracoes-paginas.md`, "Fora do mapa").
