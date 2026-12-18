@@ -167,7 +167,7 @@ void TstCatalog::ptBrCoversEveryUserVisibleString()
             needed << p.title << p.description;
         }
     }
-    static const QRegularExpression literal(QStringLiteral(R"re(\bi18n\(\s*"((?:[^"\\]|\\.)*)"\s*\))re"));
+    static const QRegularExpression literal(QStringLiteral("\\bi18n\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\s*\\)"));
     for (const QString &dir : QString(SOURCE_DIRS).split(QLatin1Char('|'))) {
         const auto files = QDir(dir).entryList({QStringLiteral("*.cpp"), QStringLiteral("*.qml")}, QDir::Files);
         for (const QString &name : files) {
@@ -185,8 +185,8 @@ void TstCatalog::ptBrCoversEveryUserVisibleString()
     QString msgid;
     const QString poText = QString::fromUtf8(readAll(QStringLiteral(PO_FILE)));
     QVERIFY(!poText.isEmpty());
-    static const QRegularExpression idLine(QStringLiteral(R"re(^msgid "(.*)"$)re"));
-    static const QRegularExpression strLine(QStringLiteral(R"re(^msgstr "(.*)"$)re"));
+    static const QRegularExpression idLine(QStringLiteral("^msgid \"(.*)\"$"));
+    static const QRegularExpression strLine(QStringLiteral("^msgstr \"(.*)\"$"));
     for (const QString &line : poText.split(QLatin1Char('\n'))) {
         const auto id = idLine.match(line);
         const auto str = strLine.match(line);

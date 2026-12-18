@@ -30,21 +30,21 @@ QString fixture(const char *name)
 
 QString page(const QString &id, const QString &title, const QString &sourceJson)
 {
-    return QStringLiteral(R"({"id": "%1", "title": "%2", "icon": "configure", "description": "About %2", "source": %3})")
+    return QStringLiteral("{\"id\": \"%1\", \"title\": \"%2\", \"icon\": \"configure\", \"description\": \"About %2\", \"source\": %3}")
         .arg(id, title, sourceJson);
 }
 
 QString qml(const char *file)
 {
-    return QStringLiteral(R"({"type": "qml", "url": "%1"})").arg(fixture(file));
+    return QStringLiteral("{\"type\": \"qml\", \"url\": \"%1\"}").arg(fixture(file));
 }
 
 // Paginas boas (QML, KCM com botoes e indisponivel) e defeituosas, em 3 grupos (um vazio).
 QByteArray testCatalog()
 {
-    const QString kcm = QStringLiteral(R"({"type": "kcm", "id": "%1"})").arg(QStringLiteral(PROBE_KCM));
-    const QString kcmMissing = QStringLiteral(R"({"type": "kcm", "id": "kcm_does_not_exist"})");
-    const QString none = QStringLiteral(R"({"type": "none"})");
+    const QString kcm = QStringLiteral("{\"type\": \"kcm\", \"id\": \"%1\"}").arg(QStringLiteral(PROBE_KCM));
+    const QString kcmMissing = QStringLiteral("{\"type\": \"kcm\", \"id\": \"kcm_does_not_exist\"}");
+    const QString none = QStringLiteral("{\"type\": \"none\"}");
     const QStringList basics{
         page(QStringLiteral("ok"), QStringLiteral("Ok"), qml("OkPage.qml")),
         page(QStringLiteral("probe"), QStringLiteral("Probe"), kcm),
@@ -58,9 +58,9 @@ QByteArray testCatalog()
         page(QStringLiteral("bad-state"), QStringLiteral("Bad state"), qml("BadStatePage.qml")),
         page(QStringLiteral("no-source"), QStringLiteral("No source"), none),
     };
-    return QStringLiteral(R"({"version": 1, "groups": [{"id": "basics", "title": "Basics", "pages": [%1]},)"
-                          R"({"id": "empty", "title": "Empty", "pages": []},)"
-                          R"({"id": "problems", "title": "Problems", "pages": [%2]}]})")
+    return QStringLiteral("{\"version\": 1, \"groups\": [{\"id\": \"basics\", \"title\": \"Basics\", \"pages\": [%1]},"
+                          "{\"id\": \"empty\", \"title\": \"Empty\", \"pages\": []},"
+                          "{\"id\": \"problems\", \"title\": \"Problems\", \"pages\": [%2]}]}")
         .arg(basics.join(QLatin1Char(',')), problems.join(QLatin1Char(',')))
         .toUtf8();
 }
