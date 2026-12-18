@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: MIT
+#include "modulehost.h"
+
+#include <KPluginMetaData>
+#include <KQuickConfigModule>
+#include <KQuickConfigModuleLoader>
+
+#include <QFileInfo>
+#include <QQmlEngine>
+
+ModuleHost::ModuleHost(QQmlEngine *engine, QObject *parent)
+    : QObject(parent)
+    // O motor e do app. Um shared_ptr sem dono deixa o KCMUtils usar o mesmo motor.
+    , m_engine(engine, [](QQmlEngine *) {})
+{
+}
+
+ModuleHost::~ModuleHost()
+{
+    close();
+}
+
+bool ModuleHost::open(const QString &idOrPath)
+{
+    close();
+
+    KPluginMetaData meta;
+    if (QFileInfo::exists(idOrPath)) {
+        meta = KPluginMetaData(idOrPath);
+    } else {
+        meta = KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings"), idOrPath);
+        if (!meta.isValid()) {
+            meta = KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings_qwidgets"), idOrPath);
+        }
+    }
+    if (!meta.isValid()) {
+        setError(QStringLiteral("not-found: %1").arg(idOrPath));
+        return false;
+    }
+
+    const auto result = KQuickConfigModuleLoader::loadModule(meta, this, {}, m_engine);
+    if (!result.plugin) {
+        // Um plugin QtWidgets (KCModule) nao e KQuickConfigModule: a fabrica nao cria o objeto.
+        static const char *const reasons[] = {"ok", "invalid-plugin", "invalid-factory", "not-a-qml-kcm"};
+        const int reason = int(result.errorReason);
+        const QString text = result.errorString.isEmpty() ? result.errorText : result.errorString;
+        setError(QStringLiteral("load-failed (%1)%2")
+                     .arg(QLatin1String(reason >= 0 && reason < 4 ? reasons[reason] : "unknown"),
+                          text.isEmpty() ? QString() : QStringLiteral(": ") + text));
+        return false;
+    }
+    m_module = result.plugin;
+    connect(m_module, &KAbstractConfigModule::needsSaveChanged, this, &ModuleHost::stateChanged);
+    connect(m_module, &KAbstractConfigModule::representsDefaultsChanged, this, &ModuleHost::stateChanged);
+    connect(m_module, &KAbstractConfigModule::buttonsChanged, this, &ModuleHost::stateChanged);
+
+    // mainUi() cria a pagina QML; se falhar, errorString() diz por que.
+    if (!m_module->mainUi()) {
+        // Nao deixa um modulo sem pagina carregado: botoes e estado do host seguiriam nele.
+        const QString why = m_module->errorString();
+        close();
+        setError(QStringLiteral("no-main-ui: %1").arg(why));
+        return false;
+    }
+    setError(QString());
+    Q_EMIT moduleChanged();
+    Q_EMIT stateChanged();
+    return true;
+}
+
+void ModuleHost::close()
+{
+    if (!m_module) {
+        return;
+    }
+    // A pagina morre com o modulo; o QML solta o mainUi ao receber moduleChanged.
+    QObject *old = m_module;
+    m_module = nullptr;
+    Q_EMIT moduleChanged();
+    delete old;
+}
+
+void ModuleHost::setError(const QString &error)
+{
+    m_error = error;
+    Q_EMIT moduleChanged();
+}
+
+QQuickItem *ModuleHost::mainUi() const
+{
+    return m_module ? m_module->mainUi() : nullptr;
+}
+
+bool ModuleHost::needsSave() const
+{
+    return m_module && m_module->needsSave();
+}
+
+bool ModuleHost::representsDefaults() const
+{
+    return !m_module || m_module->representsDefaults();
+}
+
+bool ModuleHost::showApply() const
+{
+    return m_module && (m_module->buttons() & KAbstractConfigModule::Apply);
+}
+
+bool ModuleHost::showDefaults() const
+{
+    return m_module && (m_module->buttons() & KAbstractConfigModule::Default);
+}
+
+void ModuleHost::apply()
+{
+    if (m_module) {
+        m_module->save();
+    }
+}
+
+void ModuleHost::reset()
+{
+    if (m_module) {
+        m_module->load();
+    }
+}
+
+void ModuleHost::restoreDefaults()
+{
+    if (m_module) {
+        m_module->defaults();
+    }
+}
