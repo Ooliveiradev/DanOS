@@ -7,6 +7,7 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QSet>
+#include <QUrl>
 
 namespace
 {
@@ -81,6 +82,12 @@ bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *s
         } else if (type == QLatin1String("qml")) {
             page->source.type = PageSource::Qml;
             if (!requiredString(so, QStringLiteral("url"), pageWhere + QStringLiteral(" source"), &page->source.value, error)) {
+                return false;
+            }
+            // So recurso do app ou arquivo local: nunca QML baixado da rede.
+            const QString scheme = QUrl(page->source.value).scheme();
+            if (scheme != QLatin1String("qrc") && scheme != QLatin1String("file")) {
+                *error = pageWhere + QStringLiteral(": \"url\" must use qrc: or file:");
                 return false;
             }
         } else {

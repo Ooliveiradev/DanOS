@@ -136,6 +136,23 @@ void TstCatalog::rejectsInvalidCatalog_data()
                                     << QStringLiteral("\"id\"");
     QTest::newRow("qml without url") << withPage(R"({"id": "p", "title": "P", "icon": "i", "source": {"type": "qml"}})")
                                      << QStringLiteral("\"url\"");
+    QTest::newRow("qml from the network")
+        << withPage(R"({"id": "p", "title": "P", "icon": "i", "source": {"type": "qml", "url": "https://example.org/P.qml"}})")
+        << QStringLiteral("qrc: or file:");
+    QTest::newRow("keywords not a list") << withPage(R"({"id": "p", "title": "P", "icon": "i", "keywords": "a"})")
+                                         << QStringLiteral("keywords");
+    QTest::newRow("keywords with a number") << withPage(R"({"id": "p", "title": "P", "icon": "i", "keywords": [1]})")
+                                            << QStringLiteral("keywords");
+    QTest::newRow("source not an object") << withPage(R"({"id": "p", "title": "P", "icon": "i", "source": "kcm"})")
+                                          << QStringLiteral("source");
+    QTest::newRow("page without title") << withPage(R"({"id": "p", "icon": "i"})") << QStringLiteral("title");
+    QTest::newRow("empty page id") << withPage(R"({"id": "", "title": "P", "icon": "i"})") << QStringLiteral("\"id\"");
+    QTest::newRow("duplicate page in one group")
+        << withPage(R"({"id": "p", "title": "P", "icon": "i"}, {"id": "p", "title": "Q", "icon": "i"})")
+        << QStringLiteral("duplicate");
+    QTest::newRow("pages not a list")
+        << QByteArray(R"({"version": 1, "groups": [{"id": "a", "title": "A", "pages": {}}]})") << QStringLiteral("pages");
+    QTest::newRow("group is not an object") << QByteArray(R"({"version": 1, "groups": [1]})") << QStringLiteral("group");
 }
 void TstCatalog::rejectsInvalidCatalog()
 {
