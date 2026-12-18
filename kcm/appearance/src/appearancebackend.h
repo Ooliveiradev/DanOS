@@ -33,7 +33,7 @@ class AppearanceBackend : public QObject
     Q_PROPERTY(int undoSecondsLeft READ undoSecondsLeft NOTIFY undoChanged)
     // Nomes das cores de destaque (ordem de exibicao) presentes em design/tokens.json.
     Q_PROPERTY(QStringList accents READ accents NOTIFY tokensChanged)
-    // Codigo do erro (a interface traduz): "", "cli-missing", "cli-failed", "bad-status".
+    // Codigo do erro (a interface traduz): "", "cli-missing", "cli-failed", "cli-timeout", "bad-status".
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     // Texto cru do erro (stderr do CLI, ja em pt-BR) ou caminho que nao abriu.
     Q_PROPERTY(QString errorDetail READ errorDetail NOTIFY errorChanged)
@@ -51,8 +51,15 @@ public:
     // (igual a glass.blur-strength de design/tokens.json) e Intenso. Fonte unica no KCM.
     static constexpr int kBlurLevels[3] = {4, 8, 12};
     static constexpr int kUndoTimeoutMs = 10000;
+    // Tempo maximo de cada chamada do CLI; passado disso o processo e encerrado ("cli-timeout").
+    static constexpr int kCliTimeoutMs = 15000;
+    // Ao destruir o motor com a janela Manter/Reverter aberta, cada comando do Reverter espera no maximo isto.
+    static constexpr int kShutdownRevertMs = 3000;
 
     explicit AppearanceBackend(QString program = QStringLiteral("danos-appearance"), int undoTimeoutMs = kUndoTimeoutMs, QObject *parent = nullptr);
+
+    // Fecha a pagina sem escolha: reverte (decisao do dono), de forma sincrona e com limite de tempo.
+    ~AppearanceBackend() override;
 
     bool dark() const { return m_state.dark; }
     bool glass() const { return m_state.glass; }
@@ -71,6 +78,8 @@ public:
     // Arquivo so de leitura com as cores (padrao como o CLI: $DANOS_TOKENS ou
     // /usr/share/danos/tokens.json). Chame antes de refresh().
     void setTokensPath(const QString &path) { m_tokensPath = path; }
+    // Tempo maximo de cada chamada do CLI (os testes usam um valor curto).
+    void setCliTimeoutMs(int ms) { m_cliTimeoutMs = ms; }
 
     // Le a configuracao atual com `danos-appearance status --json`.
     Q_INVOKABLE void refresh();
@@ -113,6 +122,9 @@ private:
     void run(Op op, const QList<QStringList> &commands, const State &target);
     void startNext();
     void onFinished(int exitCode, QProcess::ExitStatus status);
+    void onCliTimeout();
+    // Comandos que levam o CLI ao estado `to` sem saber o estado real (todos os campos).
+    static QList<QStringList> allCommandsFor(const State &to);
     void fail(const QString &kind, const QString &detail);
     void finishOk();
     void setBusy(bool busy);
@@ -127,6 +139,7 @@ private:
 
     QString m_program;
     int m_undoTimeoutMs;
+    int m_cliTimeoutMs = kCliTimeoutMs;
     QString m_tokensPath;
     State m_state;
     State m_snapshot;
@@ -149,6 +162,7 @@ private:
     QStringList m_accents;
     QHash<QString, QColor> m_colors; // "dark/surface-base", "light/accent:blue"
     QHash<QString, int> m_radius;
+    QTimer m_cliTimer;
     QTimer m_expire;
     QTimer m_tick;
 };

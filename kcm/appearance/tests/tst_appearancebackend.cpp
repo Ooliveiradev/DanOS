@@ -526,6 +526,46 @@ private Q_SLOTS:
         QCOMPARE(calls().mid(1), (QStringList{QStringLiteral("blur-strength 12"), QStringLiteral("blur-strength 5")}));
     }
 
+    void hungCliTimesOutAndResyncs()
+    {
+        auto b = make();
+        b->setCliTimeoutMs(300);
+        qputenv("FAKE_SLOW", "3");
+        b->setDark(false);
+        QVERIFY(waitIdle(*b));
+        QCOMPARE(b->error(), QStringLiteral("cli-timeout"));
+        // Estado real relido (o CLI morto nao gravou nada) e janela fechada: nada a reverter.
+        QVERIFY(b->dark());
+        QVERIFY(!b->undoAvailable());
+    }
+
+    void closingDuringWindowReverts()
+    {
+        auto b = make();
+        b->setDark(false);
+        b->setAccent(QStringLiteral("pink"));
+        QVERIFY(waitIdle(*b));
+        QVERIFY(b->undoAvailable());
+        b.reset(); // pagina fechada sem Manter nem Reverter
+        QFile f(confPath());
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QString conf = QString::fromUtf8(f.readAll());
+        QVERIFY(conf.contains(QStringLiteral("THEME=dark")));
+        QVERIFY(conf.contains(QStringLiteral("ACCENT=blue")));
+    }
+
+    void closingAfterKeepKeepsChanges()
+    {
+        auto b = make();
+        b->setDark(false);
+        QVERIFY(waitIdle(*b));
+        b->keep();
+        b.reset();
+        QFile f(confPath());
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(f.readAll()).contains(QStringLiteral("THEME=light")));
+    }
+
     void missingCliReportsError()
     {
         AppearanceBackend b(QStringLiteral("/nao/existe/danos-appearance"));

@@ -32,6 +32,8 @@ ColumnLayout {
             return backend.errorDetail.length > 0
                 ? i18nd(domain, "danos-appearance failed: %1", backend.errorDetail)
                 : i18nd(domain, "danos-appearance failed.");
+        case "cli-timeout":
+            return i18nd(domain, "danos-appearance did not respond in time.");
         case "bad-status":
             return i18nd(domain, "Could not read the current settings from danos-appearance.");
         default:
@@ -197,7 +199,8 @@ ColumnLayout {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: i18nd(page.domain, "Blur needs 3D acceleration. It stays off on this computer.")
-            color: Kirigami.Theme.disabledTextColor
+            // Texto que explica o bloqueio: cor normal do tema (a de desativado nao tem contraste suficiente).
+            color: Kirigami.Theme.textColor
         }
     }
 

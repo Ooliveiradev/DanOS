@@ -43,11 +43,44 @@ AppearanceBackend::AppearanceBackend(QString program, int undoTimeoutMs, QObject
     // Mesmo caminho do CLI (danos-appearance): so leitura aqui.
     m_tokensPath = qEnvironmentVariable("DANOS_TOKENS", QStringLiteral("/usr/share/danos/tokens.json"));
 
+    m_cliTimer.setSingleShot(true);
+    connect(&m_cliTimer, &QTimer::timeout, this, &AppearanceBackend::onCliTimeout);
     m_expire.setSingleShot(true);
     m_tick.setInterval(1000);
     // Sem escolha em 10 s, reverte (decisao do dono, ADR 0005).
     connect(&m_expire, &QTimer::timeout, this, &AppearanceBackend::revert);
     connect(&m_tick, &QTimer::timeout, this, [this] { Q_EMIT undoChanged(); });
+}
+
+AppearanceBackend::~AppearanceBackend()
+{
+    m_cliTimer.stop();
+    m_expire.stop();
+    m_tick.stop();
+    // Comando em curso: o estado real do CLI e incerto.
+    const bool uncertain = (m_process != nullptr) || m_busy;
+    if (m_process) {
+        m_process->disconnect(this);
+        m_process->kill();
+        m_process->waitForFinished(1000);
+        delete m_process;
+        m_process = nullptr;
+    }
+    if (!m_undoActive) {
+        return;
+    }
+    // Pagina fechada sem Manter nem Reverter: vale a decisao do dono (reverter sem escolha).
+    // Sem laco de eventos aqui, entao roda em sequencia, cada comando com limite de tempo.
+    const QList<QStringList> commands = uncertain ? allCommandsFor(m_snapshot) : commandsFor(m_state, m_snapshot);
+    for (const QStringList &args : commands) {
+        QProcess process;
+        process.start(m_program, args);
+        if (!process.waitForFinished(kShutdownRevertMs)) {
+            process.kill();
+            process.waitForFinished(500);
+            break;
+        }
+    }
 }
 
 int AppearanceBackend::blurLevel() const
@@ -125,6 +158,16 @@ QList<QStringList> AppearanceBackend::commandsFor(const State &from, const State
         commands.append({QStringLiteral("blur-strength"), QString::number(to.blurStrength)});
     }
     return commands;
+}
+
+QList<QStringList> AppearanceBackend::allCommandsFor(const State &to)
+{
+    return {
+        {to.dark ? QStringLiteral("dark") : QStringLiteral("light")},
+        {QStringLiteral("blur"), to.glass ? QStringLiteral("on") : QStringLiteral("off")},
+        {QStringLiteral("accent"), to.accent},
+        {QStringLiteral("blur-strength"), QString::number(to.blurStrength)},
+    };
 }
 
 void AppearanceBackend::loadTokens()
@@ -313,10 +356,24 @@ void AppearanceBackend::startNext()
     });
     connect(m_process, &QProcess::finished, this, &AppearanceBackend::onFinished);
     m_process->start(m_program, args);
+    m_cliTimer.start(m_cliTimeoutMs);
+}
+
+void AppearanceBackend::onCliTimeout()
+{
+    if (!m_process) {
+        return;
+    }
+    // CLI travado: encerra o processo (sem esperar o sinal finished) e trata como falha.
+    m_process->disconnect(this);
+    m_process->kill();
+    m_process->waitForFinished(500);
+    fail(QStringLiteral("cli-timeout"), m_program);
 }
 
 void AppearanceBackend::onFinished(int exitCode, QProcess::ExitStatus status)
 {
+    m_cliTimer.stop();
     QProcess *process = m_process;
     if (!process) {
         return;
@@ -382,6 +439,7 @@ void AppearanceBackend::finishOk()
 
 void AppearanceBackend::fail(const QString &kind, const QString &detail)
 {
+    m_cliTimer.stop();
     if (m_process) {
         m_process->disconnect(this);
         m_process->deleteLater();
@@ -399,8 +457,9 @@ void AppearanceBackend::fail(const QString &kind, const QString &detail)
         stopUndoWindow();
         refresh();
     } else if (op == Op::Change && m_undoActive) {
-        if (m_commandsDone > 0) {
-            // Parte dos comandos ja foi aplicada: o motor nao sabe o estado real. Le de novo;
+        if (m_commandsDone > 0 || kind == QLatin1String("cli-timeout")) {
+            // Parte dos comandos pode ter sido aplicada (ou o CLI travou no meio de um): o motor nao sabe o
+            // estado real. Le de novo;
             // a janela retoma (ou fecha) quando a leitura terminar.
             refresh();
         } else {

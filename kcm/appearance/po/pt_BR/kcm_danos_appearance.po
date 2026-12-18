@@ -27,6 +27,11 @@ msgstr "O danos-appearance falhou."
 
 #: ui/AppearancePage.qml
 #, kde-format
+msgid "danos-appearance did not respond in time."
+msgstr "O danos-appearance não respondeu a tempo."
+
+#: ui/AppearancePage.qml
+#, kde-format
 msgid "Could not read the current settings from danos-appearance."
 msgstr "Não foi possível ler a configuração atual do danos-appearance."
 
