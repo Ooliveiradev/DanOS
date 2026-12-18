@@ -57,4 +57,4 @@ Informações de hardware (já cobertas pelo `kinfocenter`). Registro, atualiza�
 
 ## Riscos
 - Afirmar na página algo sobre a marca que ainda não foi definido. Mitigação: só texto vindo de `TRADEMARKS.md`.
-- Duplicação com o `kcm_about-distro`. Mitigação: a página do DanOS é a do app; o módulo do KDE segue instalado e o dono decide se o esconde (épico, item 10).
+- Duplicação com o `kcm_about-distro`. Mitigação: a página do DanOS é a do app; o módulo do KDE segue instalado e o dono decide se o esconde (épico, item 9).

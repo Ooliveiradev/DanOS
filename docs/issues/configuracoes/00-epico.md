@@ -11,7 +11,7 @@ Dar ao DanOS um **aplicativo próprio de Configurações**, em Qt 6 com Kirigami
 2. **RF26 aprovado:** "Nenhuma tarefa comum exige terminal", com lista fixa de 35 tarefas e critério medido (`docs/02-requisitos.md`).
 3. **Arquitetura (decisão do DanOSeiro):** Qt 6 com Kirigami (C++/QML), uma só base de código, shell mais páginas modulares. Cada página chama os motores do sistema (`danos-appearance` e os demais) e nunca duplica lógica. O KCM de Aparência já na `main` (`kcm/appearance`, PR #128) é reaproveitado como página, por KCMUtils ou por extração do QML (spike CF21), sem perder o trabalho do #128.
 4. **Painel e Dock:** a página oferece a escolha do lado (embaixo, topo, esquerda, direita), registrada em CF16 e CF17 (RF17).
-5. **Estilo B** (barra lateral agrupada, escolhida no ADR 0004) segue como ponto de partida, mas o layout final é pendência do dono (abaixo).
+5. **Layout decidido: barra lateral agrupada (estilo B).** A estrutura do Windows 11 com página inicial de cartões não entra (decisão do dono, ADR 0005). Nome do app, ícone, cores e textos seguem pendentes.
 6. **Autorização:** Fase 1 reescrita ("app shell e páginas"). A Fase 2 antiga (reorganizar o `systemsettings`) está **cancelada** e sai do caminho crítico; a Fase 3 antiga (app unificado) foi absorvida.
 
 ## Base existente: PR #128 [R5-1]
@@ -28,7 +28,7 @@ O **PR #128** (mesclado) criou `kcm/appearance/` (motor `AppearanceBackend` em Q
 ## Fora de escopo
 - Reorganizar, aplicar patch ou fazer fork do `systemsettings` do KDE (cancelado).
 - Qualquer escolha de design: layout final, nome do app, ícone, cores, tipografia, raios, espaçamentos, textos finais. As issues usam só `docs/05-design-visual.md` e `design/tokens.json`; o resto fica **provisório** e listado como pendência do dono.
-- Página inicial de cartões e barra de busca no alto (estrutura do Windows 11): só se o dono escolher essa estrutura; não tem issue ainda.
+- Página inicial de cartões e barra de busca no alto (estrutura do Windows 11): **não entra**; o dono manteve a barra lateral agrupada.
 - Cópia de nomes, textos, layouts ou arte do Windows, macOS ou Zorin (`TRADEMARKS.md`).
 - Serviços da Microsoft e recursos sem equivalente (lista em `docs/configuracoes-paginas.md`, "Fora do mapa").
 
@@ -125,8 +125,8 @@ Fonte principal: índices `Packages.gz` (`main` e `universe`) e `Contents-amd64`
 - **[NV]** Conteúdo atual do app Configurações do Windows 11 (mapa escrito de memória, só o funcional): o dono confere.
 - **[NV]** Se `kcm_*` do KDE aparecem sem ajuste no shell, e quais carregam. Entrega do CF21.
 
-## Layout e estilo (pendência)
-O estilo B (barra lateral dividida em grupos, páginas em linhas "rótulo à esquerda, controle à direita") é o ponto de partida. O shell (CF22) separa o **modelo de navegação** (grupos, páginas, ordem, ícone, palavras de busca) da **apresentação**, de modo que trocar a barra lateral por uma página inicial de cartões não muda as páginas. Grupos provisórios (nomes descritivos, não decisão de design):
+## Layout (decidido)
+O layout é a **barra lateral agrupada (estilo B)**, com páginas em linhas "rótulo à esquerda, controle à direita" (decisão do dono, ADR 0005). Não há página inicial de cartões. O shell (CF22) ainda separa o **modelo de navegação** (grupos, páginas, ordem, ícone, palavras de busca) da apresentação. Grupos provisórios (nomes descritivos, não decisão de design):
 | Grupo | Páginas |
 |---|---|
 | Conectividade | Rede e Internet, Bluetooth e dispositivos |
@@ -135,22 +135,21 @@ O estilo B (barra lateral dividida em grupos, páginas em linhas "rótulo à esq
 
 ## Decisões de design e produto pendentes do dono
 Nenhuma é decidida aqui. Cada issue lista as suas.
-1. **Layout:** estilo B (grupos na barra lateral) **ou** estrutura do Windows 11 (página inicial de cartões e barra de busca). Afeta CF22, CF23 e uma página inicial futura (sem chave).
-2. **Nome do app** (e do pacote, do diretório e do `.desktop`). Provisório: "Configurações do DanOS".
-3. **Ícone** do app e das páginas (provisório: Breeze). Inclui os ícones do CF14 e da #39.
-4. **Cores, tipografia, raios, espaçamentos, densidade.** Vale `docs/05-design-visual.md` e `design/tokens.json`.
-5. **Textos:** tom, nomes finais de grupos e páginas, pt-BR e en-US.
-6. Limites do blur oferecidos ao usuário: decididos para a Aparência (Suave 4, Padrão 8, Intenso 12; ADR 0004, adendo).
-7. Layouts predefinidos do Painel e do Dock e seus nomes (CF17).
-8. Marcos das páginas novas em `docs/04-roadmap.md`.
-9. Prioridade do RF26 (assumida **S**).
-10. Se o `systemsettings` do KDE continua visível ao lado do app (hoje: sim, sem esconder).
+1. **Nome do app** (e do pacote, do diretório e do `.desktop`). Provisório: "Configurações do DanOS".
+2. **Ícone** do app e das páginas (provisório: Breeze). Inclui os ícones do CF14 e da #39.
+3. **Cores, tipografia, raios, espaçamentos, densidade.** Vale `docs/05-design-visual.md` e `design/tokens.json`.
+4. **Textos:** tom, nomes finais de grupos e páginas, pt-BR e en-US.
+5. Limites do blur oferecidos ao usuário: decididos para a Aparência (Suave 4, Padrão 8, Intenso 12; ADR 0004, adendo).
+6. Layouts predefinidos do Painel e do Dock e seus nomes (CF17).
+7. Marcos das páginas novas em `docs/04-roadmap.md`.
+8. Prioridade do RF26 (assumida **S**).
+9. Se o `systemsettings` do KDE continua visível ao lado do app (hoje: sim, sem esconder).
 
 ## Perguntas em aberto (revisão do ADR 0005)
 | # | Pergunta | Situação |
 |---|---|---|
 | 2 | Nomes de categoria: aceitar os provisórios ou o dono define? | Em aberto (item 5 acima) |
-| 3 | Quantidade de categorias | Em aberto; revista com o layout |
+| 3 | Quantidade de categorias | Em aberto |
 | 4 | Painel e Dock agora ou depois? Quais layouts? | Painel e Dock entra na Fase 1 (marco v0.3 provisório). **Lado: embaixo, topo, esquerda, direita, decidido.** Layouts predefinidos em aberto |
 | 5 | Renomear a #37 para "KCM DanOS Aparência" | Em aberto para confirmação |
 | 6 | Fork ou não do `systemsettings` | **Decidida:** sem fork, e a Fase 2 está cancelada |

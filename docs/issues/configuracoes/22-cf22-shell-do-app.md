@@ -16,17 +16,17 @@ O app precisa de uma estrutura única que as páginas encaixem: janela, navegaç
 ## Dados verificados
 - **[V]** Pacotes: `libkirigami-dev`, `qt6-declarative-dev`, `libkf6i18n-dev`, `libkf6coreaddons-dev`, `extra-cmake-modules` (6.24.0 e 6.10.2); em execução `qml6-module-org-kde-kirigami`, `qml6-module-org-kde-kitemmodels`. Kirigami Addons 1.11.0 (`formcard`, `settings`, `delegates`) existe, com uso **[NV]** (o spike confere).
 - **[V, na `main`]** Convenções do PR #128: CMake próprio, tradução KI18n (en-US como texto de origem, `po/pt_BR/`), `.deb` por CPack, `scripts/build-kcm.sh`, workflow `kcm`, cabeçalho SPDX MIT.
-- `design/tokens.json` e `docs/05-design-visual.md`: única fonte de valores de design. Layout final, nome, ícone e cores são **pendência do dono**; o que faltar fica provisório.
+- `design/tokens.json` e `docs/05-design-visual.md`: única fonte de valores de design. O layout está decidido (barra lateral agrupada, estilo B); nome, ícone e cores são **pendência do dono**; o que faltar fica provisório.
 - **A confirmar:** como as páginas são carregadas (resultado do {{CF21}}).
 
 ## Escopo
-O aplicativo `settings/` com janela Kirigami, **modelo de navegação** em grupos (estilo B, provisório), registro de páginas, carregamento sob demanda, estados padrão de página, entrada de linha de comando para abrir uma página, lançador (`.desktop`), tradução, `.deb` e CI.
+O aplicativo `settings/` com janela Kirigami, **modelo de navegação** em grupos (barra lateral agrupada, estilo B, decidido; nomes dos grupos provisórios), registro de páginas, carregamento sob demanda, estados padrão de página, entrada de linha de comando para abrir uma página, lançador (`.desktop`), tradução, `.deb` e CI.
 
 ## Fora de escopo
-A busca ({{CF23}}), as páginas reais ({{CF24}} a {{CF35}}), a página inicial de cartões (depende do dono), ícone e nome finais.
+A busca ({{CF23}}), as páginas reais ({{CF24}} a {{CF35}}), a página inicial de cartões (não entra, decisão do dono), ícone e nome finais.
 
 ## Especificação
-- **Modelo de navegação** em dados (arquivo QML ou JSON versionado): `grupos[]` com `id`, título, e `paginas[]` com `id`, título, ícone (nome do tema Breeze), descrição, palavras-chave (para {{CF23}}) e a fonte da página (módulo QML, KCM ou nenhuma). **Separado da apresentação**: a barra lateral agrupada é uma view do modelo; trocar para cartões não muda as páginas.
+- **Modelo de navegação** em dados (arquivo QML ou JSON versionado): `grupos[]` com `id`, título, e `paginas[]` com `id`, título, ícone (nome do tema Breeze), descrição, palavras-chave (para {{CF23}}) e a fonte da página (módulo QML, KCM ou nenhuma). **Separado da apresentação**: a barra lateral agrupada é uma view do modelo; uma apresentação nova não mudaria as páginas.
 - **Contrato da página:** cada página fornece um componente QML, entradas de busca (lista de `id`, texto e âncora) e declara seu estado: `pronta`, `indisponível` (com a razão em pt-BR, por exemplo "Sem Btrfs") ou `sem permissão`. Falha ao carregar mostra uma mensagem na área da página e **nunca derruba o app**.
 - **Motores:** o contrato proíbe gravar arquivos de configuração do sistema direto da página; a página chama o motor (CLI, D-Bus ou serviço). Chamada privilegiada pede `polkit` e o app nunca roda como administrador.
 - **Sem terminal (RF26):** nenhum componente do shell abre terminal nem mostra comando para o usuário copiar.
@@ -57,7 +57,7 @@ A busca ({{CF23}}), as páginas reais ({{CF24}} a {{CF35}}), a página inicial d
 - [ ] `.deb` não tem `Depends` com pacote `-dev`; `reuse lint` e `shellcheck` passam; job de CI verde
 
 ## Decisões de design pendentes do dono
-- Layout (estilo B ou estrutura do Windows 11), nome do app, ícone, cores, tipografia e densidade. Provisório: componentes padrão do Kirigami e do Breeze, grupos descritivos do épico.
+- Nome do app, ícone, cores, tipografia e densidade. Provisório: componentes padrão do Kirigami e do Breeze, grupos descritivos do épico.
 
 ## Riscos
 - Tamanho L ultrapassar 2000 linhas. Mitigação: os 2 PRs acima.

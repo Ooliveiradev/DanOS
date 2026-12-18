@@ -9,14 +9,14 @@ Mapa do app de Configurações do DanOS (ADR 0005). Para cada página: o que o a
 - **[V]** verificado no arquivo do Ubuntu `resolute` (índices `Packages` e `Contents-amd64`, 2026-12-17). **[NV]** não verificado. A lista do que o Windows 11 mostra foi escrita de memória do autor e **[NV]** contra a versão atual do Windows; o dono confere.
 - Ação que pede administrador passa por `polkit` (janela de senha do sistema), nunca por terminal.
 
-## Estrutura de grupos (estilo B, provisório)
+## Estrutura de grupos (barra lateral agrupada, estilo B, decidido; nomes provisórios)
 | Grupo | Páginas |
 |---|---|
 | Conectividade | Rede e Internet, Bluetooth e dispositivos |
 | Pessoal | Aparência, Painel e Dock, Aplicativos, Contas, Hora e idioma, Acessibilidade, Privacidade e segurança |
 | Sistema | Sistema (Tela, Som, Notificações, Armazenamento, Multitarefa, Recuperação), Energia e bateria, Atualização, Snapshots, Sobre |
 
-A estrutura do Windows 11 (página inicial de cartões e barra de busca) é a alternativa em avaliação pelo dono. Nada neste mapa depende de qual layout vença.
+O dono decidiu manter a barra lateral agrupada; a página inicial de cartões do Windows 11 não entra.
 
 ## Conectividade
 

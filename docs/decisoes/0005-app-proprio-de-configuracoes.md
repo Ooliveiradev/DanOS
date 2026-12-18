@@ -14,6 +14,7 @@ O ADR 0004 (mesmo dia) escolheu o formato híbrido: KCMs próprios dentro do `sy
 1. **Meta principal:** app próprio de Configurações do DanOS, inspirado de forma principal e única no app Configurações do Windows e em tudo o que ele contém. Os KCMs dentro das Configurações do KDE deixam de ser o alvo final.
 2. **RF26 aprovado:** "Nenhuma tarefa comum exige terminal".
 3. **Painel e Dock:** a página oferece a escolha do lado (embaixo, topo, esquerda, direita). Registrado em CF16 e CF17.
+4. **Layout (decidido depois, no mesmo dia):** o app **mantém a barra lateral agrupada (estilo B)**. A estrutura do Windows 11 com página inicial de cartões **não entra**; não há mais pendência entre as duas. O CF22 ainda separa o modelo de navegação da apresentação, por boa prática, sem issue de página inicial.
 
 ## Decisão de arquitetura (DanOSeiro)
 | Item | Decisão |
@@ -84,7 +85,7 @@ Decisão adiada para o spike CF21, que mede e decide. Os critérios estão no CF
 ## O que muda no ADR 0004
 | Trecho do 0004 | Situação |
 |---|---|
-| Estilo B (barra lateral agrupada com busca) | **Mantido**, mas o layout final é pendência do dono (ver abaixo). |
+| Estilo B (barra lateral agrupada com busca) | **Mantido e decidido** como layout do app (decisão do dono, item 4 acima). |
 | Formato híbrido H em fases | **Substituído** pelo app próprio (alternativa P acima). |
 | "A Aparência é um KCM" | **Mantido como tecnologia**: o KCM do #128 continua e é reaproveitado como página. |
 | Fase 2 (reorganizar `systemsettings`) | **Cancelada.** |
@@ -96,13 +97,12 @@ Decisão adiada para o spike CF21, que mede e decide. Os critérios estão no CF
 O ADR 0004 recebe a nota "substituído em parte pelo 0005" e permanece como histórico.
 
 ## Pendências do dono (não decididas aqui)
-1. **Layout.** Estilo B (barra lateral agrupada, já escolhido no 0004) **ou** estrutura inspirada na do Windows 11 (página inicial de cartões e barra de busca no alto). O CF22 constrói o shell com um modelo de navegação independente da apresentação, para que a escolha não obrigue a reescrever páginas. A página inicial de cartões **não tem issue** até a decisão.
-2. **Nome do app** (e do diretório, do pacote e do `.desktop`). Provisório: "Configurações do DanOS" / "DanOS Settings".
-3. **Ícone** do app e das páginas. Provisório: ícones do Breeze.
-4. **Cores, tipografia, raios, espaçamentos, densidade.** Valem `docs/05-design-visual.md` e `design/tokens.json`; o resto é provisório.
-5. **Textos**: tom, nomes finais de grupos e páginas, em pt-BR e en-US.
-6. **Marcos** das páginas no roadmap.
-7. **Prioridade do RF26**: assumida **S** (como RF17 a RF19); o dono pode mudar.
+1. **Nome do app** (e do diretório, do pacote e do `.desktop`). Provisório: "Configurações do DanOS" / "DanOS Settings".
+2. **Ícone** do app e das páginas. Provisório: ícones do Breeze.
+3. **Cores, tipografia, raios, espaçamentos, densidade.** Valem `docs/05-design-visual.md` e `design/tokens.json`; o resto é provisório.
+4. **Textos**: tom, nomes finais de grupos e páginas, em pt-BR e en-US.
+5. **Marcos** das páginas no roadmap.
+6. **Prioridade do RF26**: assumida **S** (como RF17 a RF19); o dono pode mudar.
 
 ## Riscos
 | Risco | Mitigação |

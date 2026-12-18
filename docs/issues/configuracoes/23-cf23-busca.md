@@ -52,7 +52,7 @@ Busca em arquivos e aplicativos (KRunner), busca na web, aprendizado de máquina
 - [ ] Textos em pt-BR e en-US; `Accessible.name` na caixa e nos resultados (teste sobre o QML)
 
 ## Decisões de design pendentes do dono
-- Posição e aparência da caixa de busca (barra lateral, topo, ou ambas na estrutura do Windows 11): depende do layout. Provisório: no alto da barra lateral.
+- Aparência da caixa de busca. A posição está decidida pelo layout: no alto da barra lateral.
 - Lista de sinônimos e tom dos textos.
 
 ## Riscos
