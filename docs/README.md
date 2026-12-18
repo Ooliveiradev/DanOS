@@ -30,6 +30,7 @@
 
 ## Decisões e issues
 - [ADR 0001: boot e Secure Boot para dual boot](decisoes/0001-dual-boot-boot-e-secure-boot.md)
+- [ADR 0004: Configurações do DanOS (estilo B, KCMs em fases)](decisoes/0004-configuracoes-estilo-b-e-kcms.md)
 - [0001: Dual boot com Windows](issues/0001-dual-boot-windows.md)
 - [Issues como código](issues/README.md)
 
