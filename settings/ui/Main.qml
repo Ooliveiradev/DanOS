@@ -156,34 +156,45 @@ Kirigami.ApplicationWindow {
         }
     }
 
+
     // Os mesmos tres botoes do systemsettings: so aparecem se o modulo pede (buttons()).
-    footer: QQC2.ToolBar {
+    // O Kirigami coloca o rodape a partir da borda da janela, sob a lateral; a barra
+    // acompanha a area da pagina (x da pilha de paginas) para Aplicar ficar na borda direita.
+    footer: Item {
+        id: footerRoot
         visible: win.shownKind === "kcm" && (win.shell.host.showApply || win.shell.host.showDefaults)
-        // Largura da janela toda: sem isso a captura do CI mostrou o botao Padroes escondido.
-        width: win.width
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: win.globalDrawer.width
-            QQC2.Button {
-                text: i18n("Defaults")
-                visible: win.shell.host.showDefaults
-                enabled: !win.shell.host.representsDefaults
-                onClicked: win.shell.host.restoreDefaults()
+        implicitHeight: footerBar.implicitHeight
+        QQC2.ToolBar {
+            id: footerBar
+            x: {
+                footerRoot.width // refaz a conta quando o rodape muda de tamanho
+                win.pageStack.x
+                return win.pageStack.mapToItem(footerRoot, 0, 0).x
             }
-            Item {
-                Layout.fillWidth: true
-            }
-            QQC2.Button {
-                text: i18n("Reset")
-                visible: win.shell.host.showApply
-                enabled: win.shell.host.needsSave
-                onClicked: win.shell.host.reset()
-            }
-            QQC2.Button {
-                text: i18n("Apply")
-                visible: win.shell.host.showApply
-                enabled: win.shell.host.needsSave
-                onClicked: win.shell.host.apply()
+            width: win.pageStack.width
+            RowLayout {
+                anchors.fill: parent
+                QQC2.Button {
+                    text: i18n("Defaults")
+                    visible: win.shell.host.showDefaults
+                    enabled: !win.shell.host.representsDefaults
+                    onClicked: win.shell.host.restoreDefaults()
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                QQC2.Button {
+                    text: i18n("Reset")
+                    visible: win.shell.host.showApply
+                    enabled: win.shell.host.needsSave
+                    onClicked: win.shell.host.reset()
+                }
+                QQC2.Button {
+                    text: i18n("Apply")
+                    visible: win.shell.host.showApply
+                    enabled: win.shell.host.needsSave
+                    onClicked: win.shell.host.apply()
+                }
             }
         }
     }
