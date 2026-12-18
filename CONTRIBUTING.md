@@ -80,7 +80,7 @@ Jobs com responsabilidades separadas. Nenhum job de PR usa segredos, e todos tê
 | Job | Workflow | Reproduzir localmente |
 |---|---|---|
 | `kcm` | PR e push em `main` que tocam `kcm/`, `scripts/build-kcm.sh` ou o workflow | jobs `motor` (Qt Core, testes) e `modulo` (KCM, QML, `.deb` em contêiner Ubuntu 26.04) |
-| `reuse` | `lint` | `pipx run reuse lint` |
+| `reuse` | `lint` | `fsfe/reuse-action` v6 (imagem `fsfe/reuse:6`, equivale a `pipx run reuse lint` com reuse 6.x) |
 | `shellcheck` | `lint` | `shellcheck scripts/*.sh spikes/iso-build/*.sh iso/config/includes.chroot/usr/bin/danos-appearance tests/appearance/stubs/* tests/appearance/helpers.bash iso/config/includes.chroot/usr/bin/danos-detect-3d tests/sem3d/stubs/* iso/config/includes.chroot/usr/bin/danos-git-setup tests/gitsetup/stubs/* tests/gitsetup/helpers.bash iso/config/hooks/normal/*.hook.chroot` |
 | `workflows` | `lint` | `scripts/audit-workflows.sh` (regras e roteiro em `docs/seguranca-ci.md`) |
 | `signoff` | `lint` | `git log --no-merges --format=%B origin/main..HEAD \| grep -c '^Signed-off-by:'` deve igualar o número de commits |
@@ -112,7 +112,9 @@ O código é MIT e a arte é CC BY-SA 4.0 (ver `REUSE.toml`). Ao enviar uma cont
 Arquivos derivados de terceiros mantêm a licença original e devem ser listados em `THIRD-PARTY.md`.
 
 ## Conformidade REUSE (RNF08)
-O repositório segue a especificação [REUSE](https://reuse.software/). O job `reuse` do workflow `lint` reprova o PR se algum arquivo ficar sem licença ou se um identificador SPDX não tiver texto em `LICENSES/`.
+O repositório segue a especificação [REUSE](https://reuse.software/). O job `reuse` do workflow `lint` reprova o PR se algum arquivo ficar sem licença ou se um identificador SPDX não tiver texto em `LICENSES/`. Ele roda reuse **6.x** de propósito: o reuse 5.x (action v5) não checa expressões SPDX inválidas e deixou passar o caso da #82, que o serviço api.reuse.software reprova. Ao atualizar a action, confira que a imagem `fsfe/reuse:N` continua na mesma série do serviço.
+
+**Texto `SPDX-License-Identifier` dentro de string ou exemplo.** O reuse lê o arquivo inteiro e trata toda linha com essa etiqueta como cabeçalho do próprio arquivo, mesmo dentro de uma string de código. Quando um script gerar cabeçalhos ou citar a etiqueta, envolva o trecho em `REUSE-IgnoreStart` e `REUSE-IgnoreEnd` (em comentários), como em `tools/gen-colorscheme.py`.
 
 **Pasta nova.** O padrão `**` do `REUSE.toml` já cobre qualquer pasta nova com MIT (código e documentação: `design/`, `tools/`, `tests/`, `packages/`, `docs/`). Só `artwork/**` usa CC BY-SA 4.0. Não é preciso editar o `REUSE.toml` para pastas MIT.
 
@@ -132,7 +134,7 @@ O repositório segue a especificação [REUSE](https://reuse.software/). O job `
 
 **Verificação local.** Opcional, pois o CI já roda a verificação:
 ```sh
-pipx run reuse lint        # recomendado: o REUSE.toml exige reuse 4.0 ou mais novo
+pipx run reuse lint        # recomendado: o REUSE.toml exige reuse 4.0 ou mais novo; use 6.0 ou mais novo, como o CI
 ```
 O pacote `reuse` do Ubuntu 24.04 é o 2.1, que não lê `REUSE.toml` e reportaria todos os arquivos sem licença; no 26.04 (`sudo apt install reuse`, versão 5.0) funciona. Alternativa: `docker run --rm -v "$PWD:/data" fsfe/reuse lint`. Rode antes de abrir qualquer PR que adicione pasta ou arquivo de terceiros.
 
