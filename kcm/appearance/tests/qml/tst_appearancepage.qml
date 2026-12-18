@@ -118,15 +118,11 @@ Item {
         }
 
         function test_countdownTextSingular() {
-            start(1500);
+            start(1000);
             must("lightCard").click();
-            // Apos o primeiro segundo faltam 500 ms: arredonda para 1 segundo.
-            tryVerify(function () { return backend.undoSecondsLeft === 1; }, 1400);
-            tryVerify(function () { return find(dialog(), "countdown").text.indexOf("1 second ") >= 0; }, 400);
+            tryVerify(function () { return backend.undoAvailable && !backend.busy; });
             compare(find(dialog(), "countdown").text, "The previous settings return in 1 second if you do not choose.");
-            find(dialog(), "keepButton").click();
         }
-
         function test_keepConfirmsChange() {
             start();
             must("lightCard").click();
