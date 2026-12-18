@@ -10,7 +10,7 @@ size: S
 **Requisitos:** RF13, RNF02
 **Dependências:** {{C9}}, {{CF22}}, {{A9}}, {{C11}}
 
-> **Ajuste R8-1 (ADR 0005):** o pacote da ISO inclui o **app de Configurações** (`.deb` do {{CF22}}) além do `danos-appearance-kcm`, com entrada no menu (ícone provisório do Breeze; nome é pendência do dono). A retirada do lançador antigo de Aparência continua. Se o {{CF24}} usar o caminho de extração, o pacote do KCM e o do app podem compartilhar uma biblioteca (a decidir no {{CF21}}).
+> **Ajuste R8-1 (ADR 0005):** o pacote da ISO inclui o **app de Configurações** (`.deb` do {{CF22}}) além do `danos-appearance-kcm`, com entrada no menu (ícone provisório do Breeze; nome é pendência do dono). A retirada do lançador antigo de Aparência continua. O ADR 0006 (aceito em 2026-12-18) escolheu carregar o KCM por KCMUtils, sem extração; então o pacote do KCM e o do app não precisam compartilhar uma biblioteca (a extração fica como plano B).
 
 ## Problema
 O KCM só ajuda o usuário se vier instalado na ISO, com ícone e sem entradas de menu que apontem para um app de Aparência separado, decisão revertida pelo ADR 0004. Os pacotes de desenvolvimento não podem ir para a imagem (RNF02).

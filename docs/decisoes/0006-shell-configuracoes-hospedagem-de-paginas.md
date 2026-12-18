@@ -1,11 +1,11 @@
 # ADR 0006: Como o app de Configurações hospeda as páginas (KCMUtils ou QML extraído)
 
-- **Status:** proposto (recomendação do spike; aceite pelo DanOSeiro e teste em Plasma real pelo dono)
+- **Status:** Aceito (2026-12-18, decisão do DanOSeiro, com teste em Plasma real pendente do dono)
 - **Data:** 2026-12-18
 - **Issue:** #148 (CF21, spike). Bloqueia #149 (CF22, shell) e #151 (CF24, Aparência no app).
 - **Complementa:** o [ADR 0005](0005-app-proprio-de-configuracoes.md), seção "Como a Aparência entra no app" e linha "Páginas dos KCMs do KDE".
 - **Requisitos:** RF26 (base), RF13, RNF01, RNF05.
-- **Recomendação:** **alternativa L**. O shell carrega o `kcm_danos_appearance` e os KCMs QML do KDE por `KQuickConfigModuleLoader::loadModule` (API pública do KCMUtils). A alternativa X (extrair o QML para um módulo comum) não é necessária agora.
+- **Decisão:** **alternativa L** (recomendada pelo spike, aceita pelo DanOSeiro em 2026-12-18). O shell carrega o `kcm_danos_appearance` e os KCMs QML do KDE por `KQuickConfigModuleLoader::loadModule` (API pública do KCMUtils). A alternativa X (extrair o QML para um módulo comum) não é necessária agora.
 
 ## Contexto
 O ADR 0005 manda reaproveitar o KCM de Aparência (`kcm/appearance`, PR #128) como página do app próprio, sem duplicar o QML, e permite hospedar KCMs QML do KDE. Faltava saber se um KCM carrega dentro de um app Kirigami que não é o `systemsettings`, quanto custa em memória e tempo, e como ficam os botões Aplicar, Restaurar e Padrões. O spike responde com um protótipo em `settings/` medido no CI.
@@ -16,12 +16,12 @@ O ADR 0005 manda reaproveitar o KCM de Aparência (`kcm/appearance`, PR #128) co
 - **Medição:** `scripts/build-settings-spike.sh` roda `settings/spike/run-spike.sh` no contêiner `ubuntu:26.04` fixado pelo mesmo digest de `scripts/build-kcm.sh`, com `QT_QPA_PLATFORM=offscreen`, `QT_QUICK_BACKEND=software`, sessão D-Bus própria (`dbus-run-session`) e o dublê `kcm/appearance/tests/fake-danos-appearance` no lugar do CLI. Cada módulo roda em um processo próprio. Workflow `settings-spike`; resultado no resumo do job e no artefato `settings-spike-resultados`.
 - **Fonte da API:** `kquickconfigmoduleloader.h` e `kquickconfigmodule.h` em `invent.kde.org/frameworks/kcmutils` (ramo `master`, consultado em 2026-12-18): `KQuickConfigModuleLoader::loadModule(metaData, parent, args, engine)` é exportada (`KCMUTILSQUICK_EXPORT`), documentada e existe desde o KF 6.0. O protótipo compila contra os cabeçalhos instalados de `libkf6kcmutils-dev` 6.24.0, então a API está no pacote do `resolute`.
 
-Convenção: **[V]** verificado no CI deste PR (execução 50300719570 do workflow `settings-spike`, commit `9b53cf8`, runner `ubuntu-24.04` do GitHub), **[A confirmar]** não verificado, fica para a VM ou o Plasma real do dono.
+Convenção: **[V]** verificado no CI deste PR (execução 50302622504 do workflow `settings-spike`, na cabeça `646b309` da branch do PR, runner `ubuntu-24.04` do GitHub; o artefato `settings-spike-resultados` dessa execução guarda os números brutos), **[A confirmar]** não verificado, fica para a VM ou o Plasma real do dono.
 
 ## Versões testadas
 | Pacote | Versão | Origem |
 |---|---|---|
-| `libkf6kcmutils6`, `libkf6kcmutilsquick6`, `qml6-module-org-kde-kcmutils`, `libkirigami-dev` | 6.24.0-0ubuntu1 | `resolute`. **[V]** A mesma versão é a única publicada para o 26.04 (Launchpad, `kf6-kcmutils`, sem entrada em `resolute-updates`). |
+| `libkf6kcmutils6`, `libkf6kcmutilsquick6`, `qml6-module-org-kde-kcmutils`, `libkirigami-dev` | 6.24.0-0ubuntu1 | `resolute`. A mesma versão aparece como única publicada para o 26.04 (consulta ao Launchpad, `kf6-kcmutils`, sem entrada em `resolute-updates`; **[A confirmar]**, fora do CI). |
 | `qt6-declarative-dev` | 6.10.2+dfsg-3 | `resolute` |
 | `plasma-pa` | 4:6.6.5-0ubuntu0.1 | `resolute-updates` (em `resolute`: 4:6.6.4-0ubuntu1) |
 | `kscreen` | 4:6.6.5-0ubuntu0.1 | `resolute-updates` (em `resolute`: 4:6.6.4-0ubuntu1) |
@@ -34,31 +34,31 @@ Medido no contêiner, sem Plasma, sem barramento do sistema (só a sessão D-Bus
 
 | Módulo | Pacote | Resultado | Botões pedidos | Abrir até a imagem | RSS | Observação |
 |---|---|---|---|---|---|---|
-| `kcm_danos_appearance` | (este repositório) | **carrega e funciona** [V] | nenhum | 43 ms | 81 | Muda o tema pelo motor e o Desfazer volta (abaixo). |
-| `kcm_pulseaudio` | `plasma-pa` | **carrega** [V]; funcionamento [A confirmar] | Ajuda | 74 ms | 92 | Sem PipeWire no contêiner, a página abre sem dispositivos. Um aviso de laço de binding no `OverlaySheet` do Kirigami. |
-| `kcm_bluetooth` | `bluedevil` | **carrega** [V]; funcionamento [A confirmar] | Ajuda | 63 ms | 88 | Sem `/dev/rfkill` nem BlueZ. |
-| `kcm_kscreen` | `kscreen` | **carrega** [V]; funcionamento [A confirmar] | Aplicar | 123 ms | 91 | Sem compositor, não há telas para listar. |
-| `kcm_users` | `plasma-workspace` | **carrega com defeito** [V] no CI; [A confirmar] no Plasma real | Aplicar | 100 ms | 93 | 14 erros `TypeError` em `UserDetailsPage.qml`: o AccountsService fica no barramento do sistema, que o contêiner não tem. Provável defeito do ambiente, não do host. |
-| `kcm_access` | `plasma-desktop` | **carrega** [V]; funcionamento [A confirmar] | Ajuda, Padrões, Aplicar | 630 ms | 105 | O tempo foi 147 ms na execução anterior: variação do runner. |
-| `kcm_powerdevilprofilesconfig` | `powerdevil` | **carrega** [V]; funcionamento [A confirmar] | Ajuda, Padrões, Aplicar | 183 ms | 105 | Sem UPower nem o serviço do PowerDevil. |
-| `kcm_notifications` | `plasma-workspace` | **carrega** [V]; funcionamento [A confirmar] | Ajuda, Padrões, Aplicar | 113 ms | 98 | |
+| `kcm_danos_appearance` | (este repositório) | **carrega e funciona** [V, com o dublê do CLI] | nenhum | 35 ms | 81 | Muda o tema pelo motor (dublê do CLI) e o Desfazer volta (abaixo). |
+| `kcm_pulseaudio` | `plasma-pa` | **carrega** [V]; funcionamento [A confirmar] | Ajuda | 61 ms | 93 | O contêiner não tem PipeWire; o que a página mostra nesse caso não foi verificado. Um aviso de laço de binding no `OverlaySheet` do Kirigami. |
+| `kcm_bluetooth` | `bluedevil` | **carrega** [V]; funcionamento [A confirmar] | Ajuda | 53 ms | 89 | O contêiner não tem BlueZ; o que a página mostra nesse caso não foi verificado. |
+| `kcm_kscreen` | `kscreen` | **carrega** [V]; funcionamento [A confirmar] | Aplicar | 95 ms | 91 | O contêiner não tem compositor; o que a página mostra nesse caso não foi verificado. |
+| `kcm_users` | `plasma-workspace` | **carrega com defeito** [V] no CI; [A confirmar] no Plasma real | Aplicar | 87 ms | 93 | 14 erros `TypeError` em `UserDetailsPage.qml` (propriedades de um objeto nulo) e a mensagem "Not connected to D-Bus server". **[A confirmar]** a causa: a hipótese é a falta do barramento do sistema (AccountsService), ou seja, defeito do ambiente e não do host. |
+| `kcm_access` | `plasma-desktop` | **carrega** [V]; funcionamento [A confirmar] | Ajuda, Padrões, Aplicar | 169 ms | 105 | |
+| `kcm_powerdevilprofilesconfig` | `powerdevil` | **carrega** [V]; funcionamento [A confirmar] | Ajuda, Padrões, Aplicar | 198 ms | 105 | O contêiner não tem UPower nem o serviço do PowerDevil. |
+| `kcm_notifications` | `plasma-workspace` | **carrega** [V]; funcionamento [A confirmar] | Ajuda, Padrões, Aplicar | 95 ms | 98 | |
 | `kcm_networkmanagement` | `plasma-nm` | **não carrega** [V] (esperado) | - | - | - | `load-failed (not-a-qml-kcm)`: plugin QtWidgets em `systemsettings_qwidgets/`, a fábrica não cria `KQuickConfigModule`. |
 | `kcm_clock` | `plasma-desktop` | **não carrega** [V] (esperado) | - | - | - | Igual ao anterior. |
 
 Todos os módulos QML mostram o aviso "Trying to use rootObject before initialization is completed, whilst using setInitializationDelayed" ao criar o `mainUi()`. É um aviso interno do KCMUtils e não impede a página de abrir. **[A confirmar]** se aparece também no `systemsettings`.
 
 ## Medições da Aparência
-Cinco execuções seguidas, depois de uma de aquecimento (execução 50300719570):
+Cinco execuções seguidas, depois de uma de aquecimento (execução 50302622504). Os tempos variam de uma execução do runner para outra (a execução anterior, 50300719570, deu mediana de 162 ms na primeira imagem); trate-os como ordem de grandeza.
 
 | Medida | Valor |
 |---|---|
-| Janela vazia pronta (do início do processo) | mediana 119 ms |
-| Abrir o módulo até a primeira imagem | mediana 43 ms |
-| Primeira imagem com a página, do início do processo (estimada: janela pronta mais abertura, sem a espera de 500 ms que a sonda faz entre as duas) | 161 a 164 ms, mediana 162 ms |
+| Janela vazia pronta (do início do processo) | mediana 98 ms |
+| Abrir o módulo até a primeira imagem | mediana 35 ms |
+| Primeira imagem com a página, do início do processo (estimada: janela pronta mais abertura, sem a espera de 500 ms que a sonda faz entre as duas) | 128 a 138 ms, mediana 133 ms |
 | RSS com a janela vazia | 75 MiB |
 | RSS com a página Aparência aberta | 81 MiB (pico 81 MiB) |
 
-Metas provisórias da issue: primeira imagem em até 1 s e RSS de até 150 MiB com a Aparência aberta. **Cumpridas no contêiner** [V]. **[A confirmar]** na VM e no Plasma real: o renderizador por software e a plataforma `offscreen` não carregam drivers de GPU, o tema Breeze completo nem o Wayland, então os números reais devem ser maiores. Com os KCMs do KDE testados, o RSS fica entre 88 e 105 MiB, ou seja, de 13 a 30 MiB acima da janela vazia.
+Metas provisórias da issue: primeira imagem em até 1 s e RSS de até 150 MiB com a Aparência aberta. **Cumpridas no contêiner** [V]. **[A confirmar]** na VM e no Plasma real: o renderizador por software e a plataforma `offscreen` não carregam drivers de GPU, o tema Breeze completo nem o Wayland, então os números reais devem ser maiores. Com os KCMs do KDE testados, o RSS fica entre 89 e 105 MiB, ou seja, de 14 a 30 MiB acima da janela vazia.
 
 ## Botões, Desfazer, tema e tradução
 - **Aplicar, Restaurar, Padrões [V]** (KCM de teste): editar liga `needsSave`; Aplicar chama `save()`, grava e desliga `needsSave`; Restaurar chama `load()` e volta ao valor gravado; Padrões chama `defaults()`, liga `representsDefaults` e deixa `needsSave` ligado até Aplicar. O host só precisa ler `buttons()`, `needsSave` e `representsDefaults` e chamar `save()`, `load()` e `defaults()`, que são API pública de `KAbstractConfigModule`. Nenhum contexto do `systemsettings` foi necessário.
@@ -76,14 +76,14 @@ Critério da issue: **L vence** se o `kcm_danos_appearance` carregar com os bot�
 | Aplicar, Restaurar e Padrões funcionam pelo host | Sim [V], no KCM de teste (a Aparência não usa nenhum dos três) |
 | O Desfazer funciona hospedado | Sim [V], com o dublê do CLI |
 | A API é pública | Sim [V]: `KQuickConfigModuleLoader::loadModule`, exportada e documentada, sem `friend` nem cabeçalho privado no lado do host |
-| A API é a mesma em `resolute` e `resolute-updates` | Sim [V]: a API está no KCMUtils (Frameworks 6.24.0, versão única no 26.04), e não no Plasma; os KCMs do Plasma 6.6.5 e 6.6.7 de `resolute-updates` carregaram por ela. Versões 6.6.4 dos módulos do KDE: [A confirmar] |
+| A API é a mesma em `resolute` e `resolute-updates` | Parcial: a API está no KCMUtils, que o CI mostra em 6.24.0 [V]; a versão única no 26.04 vem do Launchpad [A confirmar]. Os KCMs do Plasma 6.6.5 e 6.6.7 de `resolute-updates` carregaram por ela [V]. Versões 6.6.4 dos módulos do KDE: [A confirmar] |
 
-**Recomendação: L.** Consequências para o #149 e o #151:
+**Decisão: L** (aceita pelo DanOSeiro em 2026-12-18; o teste em Plasma real, do dono, continua pendente e pode reabrir a decisão se um módulo falhar). Consequências para o #149 e o #151:
 - O shell tem um `ModuleHost` (ou equivalente) que carrega o plugin pelo id (`plasma/kcms/systemsettings/<id>`) com o motor QML do próprio app e desenha os botões a partir de `buttons()`.
 - O `kcm/appearance` continua sendo o **único** lugar do QML da Aparência (`git grep` acha um só `ui/main.qml` dessa página) e segue funcionando no `systemsettings` do KDE.
 - Páginas novas do DanOS podem nascer como KCM QML (mesmo esqueleto do #128) e funcionam nos dois lugares.
 - Módulos QtWidgets do KDE (rede, data e hora, e os outros em `systemsettings_qwidgets/`) não carregam: viram página própria ou ficam fora, como o ADR 0005 já prevê.
-- Faixa de versão no `Depends` do app: `libkf6kcmutilsquick6 (>= 6.0)` basta para a API; o limite superior fica para o empacotamento (#149).
+- Faixa de versão no `Depends` do app: a API existe desde o KF 6.0 (fonte acima), então `libkf6kcmutilsquick6 (>= 6.0)` seria o piso; a faixa final fica para o empacotamento (#149). **[A confirmar]** que nenhuma versão 6.x posterior a 6.24.0 mude a assinatura.
 
 **Alternativa X** (extrair o QML e o motor para um módulo comum): não foi prototipada, porque L passou em todos os critérios e a issue só pede X se L falhar. Custo estimado: mover `ui/main.qml` e `src/appearancebackend.*` para uma biblioteca e um módulo QML comuns e reescrever o `CMakeLists.txt` do KCM, sem ganho de função. Fica como plano B se uma versão futura do KCMUtils quebrar a API.
 
@@ -122,6 +122,6 @@ Critério da issue: **L vence** se o `kcm_danos_appearance` carregar com os bot�
 ## Riscos
 | Risco | Mitigação |
 |---|---|
-| Uma versão futura do KCMUtils muda `loadModule` | API pública de Frameworks, que mantém compatibilidade dentro da versão 6; o plano B é a alternativa X. |
+| Uma versão futura do KCMUtils muda `loadModule` | A API é pública e exportada. A política de compatibilidade do KDE Frameworks dentro da série 6 **[A confirmar]** (não verificada neste spike); o plano B é a alternativa X. |
 | KCMs do KDE dependem de serviços ausentes e mostram erro | Cada página declara o estado `indisponível` (CF22); o teste em Plasma real decide página por página. |
 | O app hospeda um KCM que trava | Cada página carrega sob demanda; o #149 trata a falha de carga sem derrubar o app (o protótipo já mostra o erro na área da página). |
