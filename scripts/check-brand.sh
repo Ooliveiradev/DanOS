@@ -73,6 +73,14 @@ checar_rootfs() {
     [ -n "$f" ] && varrer "$base" "$f"
   done < <({ lista_arquivos "$base" etc/calamares -name branding.desc -o -name '*.qml'
              lista_arquivos "$base" usr/share/calamares -name branding.desc -o -name '*.qml'; })
+  # Atalhos e sessoes: so as chaves de texto visivel (Exec, Icon e caminhos podem citar a base).
+  while IFS= read -r l; do falha "$l"; done < <(
+    { lista_arquivos "$base" usr/share/applications -name '*.desktop'
+      lista_arquivos "$base" usr/share/wayland-sessions -name '*.desktop'
+      lista_arquivos "$base" usr/share/xsessions -name '*.desktop'; } | while IFS= read -r f; do
+      grep -n -- '' "$base/$f" | grep -iE '^[0-9]+:(Name|GenericName|Comment|Keywords)(\[[^]]*\])?=.*ubuntu' \
+        | sed "s|^|PROIBIDO: $f:|" || true
+    done)
   exige "$base" etc/os-release "^NAME=\"?$DANOS_NAME\"?\$" "os-release NAME"
   exige "$base" etc/os-release "^PRETTY_NAME=\"?$DANOS_NAME" "os-release PRETTY_NAME"
   exige "$base" etc/os-release '^ID_LIKE=.*ubuntu' "os-release ID_LIKE mantem ubuntu"

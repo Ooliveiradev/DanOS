@@ -1,7 +1,8 @@
 #!/bin/sh
 # Marca em texto do DanOS no sistema (#11, ADR 0002 condicao 1): os-release, lsb-release,
-# issue, nome de maquina, usuario e nome do sistema da sessao live (casper), "Sobre" do
-# Plasma e textos do Calamares. So o nome em texto simples: sem logo e sem arte (#40).
+# issue, nome de maquina, usuario e nome do sistema da sessao live (casper), motd, "Sobre"
+# do Plasma, textos do Calamares e dos atalhos (.desktop). So o nome em texto simples:
+# sem logo e sem arte (#40).
 # Mantem ID_LIKE com ubuntu, o codinome da base e as licencas.
 #
 # Arquivos de outros pacotes (base-files etc.) NAO sao editados no lugar: o original e
@@ -120,6 +121,23 @@ for d in "$R/etc/calamares" "$R/usr/share/calamares"; do
   done
 done
 
+# Atalhos do menu e sessoes (.desktop): so o texto visivel (Name, GenericName, Comment e
+# Keywords, com as traducoes). A versao da base sai junto ("Install Kubuntu 26.04" vira
+# "Install DanOS"). O atalho do site do Kubuntu fica oculto: trocar o nome apontaria
+# para outro projeto.
+CHAVES_RE='^(Name|GenericName|Comment|Keywords)(\[[^]]*\])?='
+for f in "$R"/usr/share/applications/*.desktop "$R"/usr/share/wayland-sessions/*.desktop "$R"/usr/share/xsessions/*.desktop; do
+  [ -f "$f" ] || continue
+  grep -qiE "$CHAVES_RE.*ubuntu" "$f" || continue
+  rel="${f#"$R"}"
+  tmp="$(mktemp)"
+  sed -E -e "/$CHAVES_RE/ s/(Kubuntu|Ubuntu)( [0-9]{2}\.[0-9]{2}(\.[0-9]+)?( LTS)?)?/$DANOS_NAME/g" "$f" > "$tmp"
+  case "$rel" in
+    */org.kubuntu.web.home.desktop) sed -i '/^\[Desktop Entry\]/a NoDisplay=true' "$tmp" ;;
+  esac
+  gravar "$rel" < "$tmp"
+  rm -f "$tmp"
+done
 # Aviso de marcas do projeto junto da documentacao do sistema (baseado em Ubuntu, sem afiliacao).
 if [ -f "$R/usr/share/danos/TRADEMARKS.md" ]; then
   mkdir -p "$R/usr/share/doc/danos"
