@@ -27,7 +27,7 @@ Um job de CI que sobe uma sessão Plasma 6 em Wayland (VM ou `kwin_wayland --vir
 Testar a ISO inteira (isso é do `build-iso`). Reorganização de categorias (Fase 2).
 
 ## Especificação
-1. **Spike (primeira tarefa):** comparar (a) VM QEMU com a ISO remasterizada e um script de teste pelo `qemu-guest-agent` ou SSH, (b) uma sessão de KWin sem monitor físico (a opção `--virtual` do `kwin_wayland` **a confirmar**) num contêiner `ubuntu:26.04` com `plasma-workspace`. Critérios: tempo de execução, estabilidade, captura de tela, custo de manutenção. A decisão (e a alternativa descartada) vão para um registro curto em `settings/README.md`. Se a escolha envolver custo recorrente ou mudança de arquitetura, **perguntar ao DanOSeiro antes de implementar**.
+1. **Spike (primeira tarefa):** comparar (a) VM QEMU com a ISO remasterizada e um script de teste pelo `qemu-guest-agent` ou SSH, (b) uma sessão de KWin sem monitor físico (a opção `--virtual` do `kwin_wayland` **a confirmar**) num contêiner `ubuntu:26.04` com `plasma-workspace`. Critérios: tempo de execução, estabilidade, captura de tela, custo de manutenção. A decisão (e a alternativa descartada) vão para um registro curto em `kcm/README.md` ({{CF02}}). Se a escolha envolver custo recorrente ou mudança de arquitetura, **perguntar ao DanOSeiro antes de implementar**.
 2. Script `tests/kcm/run-kcm-smoke.sh` (shellcheck limpo): recebe o id do módulo, abre com `kcmshell6`, espera a janela, captura a tela, encerra e devolve código de saída. Mensagens em pt-BR.
 3. Artefato: capturas de tela de cada módulo, retidas por 14 dias.
 4. Teste de fumaça inicial: um módulo do Plasma que já existe (por exemplo `kcm_lookandfeel`) e o KCM de Aparência (e o de exemplo da {{CF02}}).
@@ -37,7 +37,7 @@ Testar a ISO inteira (isso é do `build-iso`). Reorganização de categorias (Fa
 - [ ] Spike (a) contra (b), com números de tempo e estabilidade, e decisão registrada
 - [ ] Ambiente de teste reproduzível (contêiner ou imagem) com versões fixadas
 - [ ] `tests/kcm/run-kcm-smoke.sh` com `shellcheck` limpo
-- [ ] Job no workflow `settings` (ou novo workflow) com artefato de capturas
+- [ ] Job no workflow `kcm` (ou novo workflow) com artefato de capturas
 - [ ] Documentar como rodar localmente no disco D sem build de ISO
 - [ ] Linhas novas na matriz de `docs/07-testes.md` para o teste de KCM
 
