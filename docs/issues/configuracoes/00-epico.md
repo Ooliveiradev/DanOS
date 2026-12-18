@@ -67,13 +67,13 @@ As chaves `CFnn` de CF01 a CF20 mantêm o número do identificador da proposta d
 | {{CF12}} | Aparência: cartões de tema, intensidade do blur, estado sem 3D e Manter/Reverter | M | v0.2 | {{C9}}, {{CF10}} |
 | {{CF13}} | Aparência: pt-BR e en-US, teclado e leitor de tela | S | v0.2 | {{C9}} |
 | {{CF14}} | Pacote na ISO: app e KCM de Aparência, ícone, retirada do lançador antigo | S | v0.2 | {{C9}}, {{CF22}}, {{A9}}, {{C11}} |
-| {{CF15}} | Testes da página Aparência em Plasma real | M | v0.2 | {{CF04}}, {{CF12}} |
+| {{CF15}} | Testes da página Aparência em Plasma real | M | v0.2 | {{CF04}}, {{CF12}}, {{CF24}} |
 | {{CF24}} | Página Aparência dentro do app (reaproveita o KCM do #128) | M | v0.2 | {{CF21}}, {{CF22}}, {{C9}} |
 | {{CF16}} | Painel e Dock, parte 1: lado, posição, tamanho e flutuação | L | v0.3 | {{CF22}}, {{CF02}} |
 | {{CF17}} | Painel e Dock, parte 2: layouts predefinidos, prévia e reverter | L | v0.3 | {{CF16}} |
-| {{CF18}} | Privacidade: estado dos coletores e desligar tudo | M | v0.2 | {{CF22}}, {{F1}} |
-| {{CF19}} | Snapshots (Btrfs com Timeshift ou Snapper) | L | v0.3 | {{CF22}}, {{D8}} |
-| {{CF20}} | Sobre o DanOS | S | v0.2 | {{CF22}} |
+| {{CF18}} | Privacidade: estado dos coletores e desligar tudo | M | v0.2 | {{CF22}}, {{CF02}}, {{F1}} |
+| {{CF19}} | Snapshots (Btrfs com Timeshift ou Snapper) | L | v0.3 | {{CF22}}, {{CF02}}, {{D8}} |
+| {{CF20}} | Sobre o DanOS | S | v0.2 | {{CF22}}, {{CF02}} |
 | {{CF25}} | Sistema: Tela, Som e Notificações | L | v0.3 | {{CF22}} |
 | {{CF26}} | Sistema: Armazenamento, Multitarefa, Recuperação e Desenvolvedores | M | v0.3 | {{CF22}} |
 | {{CF27}} | Energia e bateria | M | v0.3 | {{CF22}} |
@@ -83,7 +83,7 @@ As chaves `CFnn` de CF01 a CF20 mantêm o número do identificador da proposta d
 | {{CF31}} | Contas | M | v0.3 | {{CF22}} |
 | {{CF32}} | Hora e idioma | M | v0.3 | {{CF22}} |
 | {{CF33}} | Acessibilidade | M | v0.3 | {{CF22}} |
-| {{CF34}} | Privacidade e segurança, parte 2: firewall, bloqueio, permissões e criptografia | M | v0.3 | {{CF22}}, {{CF18}} |
+| {{CF34}} | Privacidade e segurança, parte 2: firewall, bloqueio, permissões e criptografia | M | v0.3 | {{CF22}}, {{CF18}}, {{F2}} |
 | {{CF35}} | Atualização | M | v0.3 | {{CF22}}, {{D8}} (snapshot antes de atualizar) |
 | {{CF36}} | Teste de aceite do RF26: 35 tarefas sem terminal | M | v0.3 | {{CF22}} e as páginas CF24 a CF35, CF16, CF18, CF19, CF20 |
 
@@ -139,16 +139,15 @@ Nenhuma é decidida aqui. Cada issue lista as suas.
 2. **Ícone** do app e das páginas (provisório: Breeze). Inclui os ícones do CF14 e da #39.
 3. **Cores, tipografia, raios, espaçamentos, densidade.** Vale `docs/05-design-visual.md` e `design/tokens.json`.
 4. **Textos:** tom, nomes finais de grupos e páginas, pt-BR e en-US.
-5. Limites do blur oferecidos ao usuário: decididos para a Aparência (Suave 4, Padrão 8, Intenso 12; ADR 0004, adendo).
-6. Layouts predefinidos do Painel e do Dock e seus nomes (CF17).
-7. Marcos das páginas novas em `docs/04-roadmap.md`.
-8. Prioridade do RF26 (assumida **S**).
-9. Se o `systemsettings` do KDE continua visível ao lado do app (hoje: sim, sem esconder).
+5. Layouts predefinidos do Painel e do Dock e seus nomes (CF17).
+6. Marcos das páginas novas em `docs/04-roadmap.md`.
+7. Prioridade do RF26 (assumida **S**).
+8. Se o `systemsettings` do KDE continua visível ao lado do app (hoje: sim, sem esconder).
 
 ## Perguntas em aberto (revisão do ADR 0005)
 | # | Pergunta | Situação |
 |---|---|---|
-| 2 | Nomes de categoria: aceitar os provisórios ou o dono define? | Em aberto (item 5 acima) |
+| 2 | Nomes de categoria: aceitar os provisórios ou o dono define? | Em aberto (item 4 acima) |
 | 3 | Quantidade de categorias | Em aberto |
 | 4 | Painel e Dock agora ou depois? Quais layouts? | Painel e Dock entra na Fase 1 (marco v0.3 provisório). **Lado: embaixo, topo, esquerda, direita, decidido.** Layouts predefinidos em aberto |
 | 5 | Renomear a #37 para "KCM DanOS Aparência" | Em aberto para confirmação |

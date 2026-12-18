@@ -54,4 +54,4 @@ Herdadas da Aparência: nome, ícone, formato dos controles. Provisórias no {{C
 
 ## Riscos
 - Refatorar `kcm/appearance` quebrar o #128. Mitigação: os testes Qt Test existentes e a comparação do `.deb` (`dpkg-deb --contents`) antes e depois.
-- Dois pontos de entrada confundirem o usuário (app e `systemsettings`). Mitigação: decisão do dono sobre esconder ou não (épico, item 9).
+- Dois pontos de entrada confundirem o usuário (app e `systemsettings`). Mitigação: decisão do dono sobre esconder ou não (épico, item 8).

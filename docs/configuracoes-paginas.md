@@ -97,7 +97,7 @@ O dono decidiu manter a barra lateral agrupada; a página inicial de cartões do
 ### Privacidade e segurança (CF18, CF34)
 | O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
 |---|---|---|---|
-| Diagnóstico e comentários (telemetria) | Estado real de cada coletor e "Desligar tudo" (RF18) | `kcm_feedback`, `kcm_whoopsie` **[V]** e arquivo declarativo (CF18) | própria |
+| Diagnóstico e comentários (telemetria) | Estado real de cada coletor e "Desligar tudo" (RF18) | `kcm_feedback` **[V]**, `kcm_whoopsie` **[V]** (módulo Qt 5, não hospedável) e arquivo declarativo (CF18) | própria |
 | Permissões: localização, câmera, microfone, arquivos, etc. | Permissões dos aplicativos Flatpak e acesso à câmera e ao microfone | `kcm_app-permissions` **[V]**, portais **[NV]** | KCM ou própria |
 | Histórico de atividades e arquivos recentes | Ligar e apagar o histórico | `kcm_recentFiles` (QtWidgets **[V]**), `kcm_activities` **[V]** | própria |
 | Segurança: firewall, criptografia de dispositivo, tela de bloqueio | Firewall liga e desliga; estado do LUKS somente leitura; bloqueio de tela | `plasma-firewall` (`kcm_firewall`) **[V]**; `cryptsetup` só leitura **[NV]** | KCM ou própria |

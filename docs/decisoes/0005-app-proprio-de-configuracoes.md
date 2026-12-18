@@ -39,7 +39,7 @@ Fonte: índices `Packages.gz` (`main` e `universe`) e `Contents-amd64` do arquiv
 | Kirigami Addons (`kirigami-addons-dev`, módulos `formcard`, `settings`, `delegates`) | **[V]** 1.11.0-2ubuntu2. Útil para o formato "rótulo à esquerda, controle à direita". Uso **[NV]**: o spike confere. |
 | Bibliotecas dos motores: `libkf6networkmanagerqt-dev`, `libkf6bluezqt-dev`, `libkf6solid-dev`, `libkf6runner-dev` | **[V]** 6.24.0-0ubuntu1. |
 | `systemsettings` | **[V]** 4:6.6.4-0ubuntu1 em `resolute` e 4:6.6.7-0ubuntu0.1 em `resolute-updates`. O ADR 0003 cita 6.6.6 para o Plasma da ISO: a versão exata do `systemsettings` na ISO é **a confirmar**. |
-| Módulos `kcm_*` no `Contents-amd64` | **[V]** Existem, entre outros: `kcm_networkmanagement`, `kcm_bluetooth`, `kcm_pulseaudio`, `kcm_kscreen`, `kcm_powerdevilprofilesconfig`, `kcm_users`, `kcm_regionandlang`, `kcm_keyboard`, `kcm_mouse`, `kcm_touchpad`, `kcm_access`, `kcm_notifications`, `kcm_nighttime`, `kcm_autostart`, `kcm_componentchooser`, `kcm_app-permissions`, `kcm_updates`, `kcm_firewall`, `kcm_screenlocker`, `kcm_kaccounts`, `kcm_feedback`, `kcm_whoopsie`, `kcm_about-distro`. **Não há** módulo de painel nem de dock. |
+| Módulos `kcm_*` no `Contents-amd64` | **[V]** Existem, entre outros: `kcm_networkmanagement`, `kcm_bluetooth`, `kcm_pulseaudio`, `kcm_kscreen`, `kcm_powerdevilprofilesconfig`, `kcm_users`, `kcm_regionandlang`, `kcm_keyboard`, `kcm_mouse`, `kcm_touchpad`, `kcm_access`, `kcm_notifications`, `kcm_nighttime`, `kcm_autostart`, `kcm_componentchooser`, `kcm_app-permissions`, `kcm_updates`, `kcm_firewall`, `kcm_screenlocker`, `kcm_kaccounts`, `kcm_feedback`, `kcm_whoopsie` (plugin Qt 5), `kcm_about-distro`. **Não há** módulo de painel nem de dock. |
 | Onde o plugin está instalado | **[V]** `kcm_clock`, `kcm_networkmanagement`, `kcm_filetypes`, `kcm_kup`, `kcm_proxy` e `kcm_recentFiles` ficam em `plugins/plasma/kcms/systemsettings_qwidgets/`; a maioria dos demais (inclusive `kcm_bluetooth`, `kcm_pulseaudio`, `kcm_kscreen`, `kcm_users`, `kcm_access`) em `.../systemsettings/`. O diretório é um **indício** de QtWidgets ou QML, não prova: **[NV]**, o spike confere carregando cada um. |
 | Hospedar um KCM QML fora do `systemsettings` | **[NV]**. Existe a biblioteca `libkf6kcmutilsquick6`, mas a API usada para carregar um módulo em outro aplicativo não foi conferida. Primeira tarefa do CF21. |
 | Conteúdo do app do Windows 11 usado como referência | **[NV]** contra a versão atual. O mapa em `docs/configuracoes-paginas.md` foi escrito de memória do autor, só com conteúdo funcional, e o dono confere. |
@@ -79,7 +79,7 @@ Decisão adiada para o spike CF21, que mede e decide. Os critérios estão no CF
 - **RF26 vira critério transversal.** Cada página declara como cumpre o requisito sem terminal; a issue CF36 testa a lista de tarefas comuns de ponta a ponta.
 - **O `danos-appearance` e os demais motores** permanecem a única fonte de lógica. As páginas são só interface.
 - **Marco:** o `docs/04-roadmap.md` (v0.2: app de Aparência; v0.3: snapshots) não muda agora. O marco das páginas novas é **provisório** nas issues, e o dono encaixa no roadmap.
-- **Custo:** o app cobre muito mais do que os 60 módulos que o KDE já tem **[V]**, só que escritos por nós. Mitigação: hospedar KCMs QML do KDE quando carregarem; páginas próprias só para o que não existir ou não carregar.
+- **Custo:** o app cobre muito mais do que os mais de 60 módulos que o KDE já tem **[V]**, só que escritos por nós. Mitigação: hospedar KCMs QML do KDE quando carregarem; páginas próprias só para o que não existir ou não carregar.
 - **Marca:** inspiração só de estrutura funcional. Nenhum texto, ícone, nome de página, cor ou arte do Windows. Conferir `TRADEMARKS.md`. Os nomes de página em `docs/configuracoes-paginas.md` são **descritivos e provisórios**.
 
 ## O que muda no ADR 0004
@@ -103,6 +103,7 @@ O ADR 0004 recebe a nota "substituído em parte pelo 0005" e permanece como hist
 4. **Textos**: tom, nomes finais de grupos e páginas, em pt-BR e en-US.
 5. **Marcos** das páginas no roadmap.
 6. **Prioridade do RF26**: assumida **S** (como RF17 a RF19); o dono pode mudar.
+7. **Layouts predefinidos do Painel e do Dock** e seus nomes (CF17). O lado (embaixo, topo, esquerda, direita) já está decidido.
 
 ## Riscos
 | Risco | Mitigação |
