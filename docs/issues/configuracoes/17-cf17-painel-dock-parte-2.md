@@ -11,7 +11,7 @@ size: L
 **Dependências:** {{CF16}}. **Bloqueada por decisão de design** (layouts e nomes).
 
 ## Problema
-A ideia mais forte do Zorin é o **layout em um clique**: um preset muda painel, menu e posição de uma vez. O Plasma tem o tema global (`kcm_lookandfeel`), mas sem layout de painel e dock. Sem isso, quem quer um desktop "no estilo de outro sistema" precisa montar tudo à mão.
+A ideia mais forte do Zorin é o **layout em um clique**: um preset muda painel, menu e posição de uma vez. O Plasma tem o tema global (`kcm_lookandfeel`), mas, segundo a proposta, sem layout de painel e dock (**a confirmar** em Plasma real: um tema global pode trazer layout próprio). Sem isso, quem quer um desktop "no estilo de outro sistema" precisa montar tudo à mão.
 
 ## Dados verificados
 - O Zorin Appearance oferece layouts parecidos com Windows 11, macOS e ChromeOS, alguns só no plano pago, e há relatos de aba em branco e de promoção dentro da tela (fórum oficial do Zorin, citado na proposta; **não verifiquei** o comportamento atual do Zorin 18).
@@ -29,7 +29,7 @@ Criar a arte, o ícone ou o desenho de cada layout (decisão do dono). Layouts d
 - **Definição de layout:** arquivo declarativo (JSON, versionado em `kcm/painel/layouts/`) com posição, altura, flutuante e, se o spike permitir, a lista de widgets do painel. Cada layout tem `id`, nome e descrição em pt-BR e en-US.
 - **Layouts iniciais:** a lista **não** é decidida aqui. Entregar o mecanismo com **um layout de exemplo ("Padrão DanOS", idêntico ao painel atual)** para provar o fluxo. Os demais (nome, comportamento) vêm da decisão do dono (pergunta 4).
 - **Pré-visualização:** miniatura estática gerada do próprio arquivo de layout (sem aplicar). A arte da miniatura é provisória.
-- **Aplicar e reverter:** antes de aplicar, guardar o estado atual em `${XDG_STATE_HOME:-~/.local/state}/danos/panel-layout.undo`. "Reverter" restaura. Prazo de Desfazer rápido de 10 s como na {{CF12}}; o reverter completo não tem prazo, mas só guarda o último estado.
+- **Aplicar e reverter:** antes de aplicar, guardar o estado atual em um arquivo de estado do usuário (caminho provisório: `${XDG_STATE_HOME:-~/.local/state}/danos/panel-layout.undo`). "Reverter" restaura. Prazo de Desfazer rápido de 10 s como na {{CF12}}; o reverter completo não tem prazo, mas só guarda o último estado.
 - Validação do arquivo de layout contra um esquema, rejeitando campos desconhecidos (entrada não confiável).
 - Aplicação por scripting do plasmashell, nunca por edição de arquivo (ver {{CF16}}).
 
