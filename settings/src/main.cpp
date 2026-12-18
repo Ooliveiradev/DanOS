@@ -23,6 +23,7 @@
 #include <QQmlContext>
 #include <QQuickWindow>
 #include <QTimer>
+#include <QVariant>
 #include <functional>
 
 #include "modulehost.h"
@@ -189,7 +190,6 @@ int main(int argc, char **argv)
     const QString appName = QString::fromUtf8(DANOS_SETTINGS_APP_NAME);
     engine.rootContext()->setContextProperty(QStringLiteral("host"), &host);
     engine.rootContext()->setContextProperty(QStringLiteral("appName"), appName);
-    engine.rootContext()->setContextProperty(QStringLiteral("startupModule"), probe);
     QVariantList sidebar;
     auto item = [](const QString &title, const QString &id) {
         return QVariantMap{{QStringLiteral("title"), title}, {QStringLiteral("module"), id}};
@@ -199,21 +199,30 @@ int main(int argc, char **argv)
             << item(QStringLiteral("Módulo extra"), extra);
     engine.setInitialProperties({{QStringLiteral("sidebar"), sidebar}});
 
-    qint64 tPageShown = -1;
-    qint64 tFrame = -1;
+    qint64 tWindow = -1;   // janela pronta, sem pagina
+    qint64 tOpen = -1;     // inicio da abertura do modulo
+    qint64 tPageShown = -1; // pagina empilhada
+    qint64 tFrame = -1;    // primeira imagem com a pagina
     qint64 rssBase = -1;
+    bool done = false;
     QObject::connect(&host, &ModuleHost::pageShown, &app, [&] {
         tPageShown = g_clock.elapsed();
     });
 
     auto emitResult = [&](bool loaded) {
+        if (done) {
+            return;
+        }
+        done = true;
         QJsonObject r;
         r["module"] = probe;
         r["loaded"] = loaded;
         r["error"] = host.error();
         r["buttons"] = host.module() ? int(host.module()->buttons()) : -1;
+        r["time_window_ms"] = tWindow;
         r["time_page_ready_ms"] = tPageShown;
         r["time_first_frame_ms"] = tFrame;
+        r["open_to_frame_ms"] = (tFrame >= 0 && tOpen >= 0) ? tFrame - tOpen : -1;
         r["rss_before_page_kib"] = rssBase;
         r["rss_kib"] = kbFromProc("VmRSS:");
         r["rss_peak_kib"] = kbFromProc("VmHWM:");
@@ -234,33 +243,36 @@ int main(int argc, char **argv)
 
     if (!probe.isEmpty()) {
         QObject::connect(&engine, &QQmlApplicationEngine::objectCreated, &app, [&](QObject *obj, const QUrl &) {
-            if (!obj) {
-                emitResult(false);
-                return;
-            }
-            rssBase = kbFromProc("VmRSS:");
             auto *win = qobject_cast<QQuickWindow *>(obj);
-            if (!host.mainUi() || !win) {
-                // Falhou ao abrir (o QML ja chamou open no Component.onCompleted).
+            if (!win) {
+                // Fila: objectCreated pode vir antes de app.exec(), quando exit() nao vale.
                 QTimer::singleShot(0, &app, [&] { emitResult(false); });
                 return;
             }
+            tWindow = g_clock.elapsed();
             // Primeira imagem depois de empilhar a pagina.
-            auto conn = std::make_shared<QMetaObject::Connection>();
-            *conn = QObject::connect(win, &QQuickWindow::frameSwapped, &app, [&, conn] {
+            QObject::connect(win, &QQuickWindow::frameSwapped, &app, [&] {
                 if (tPageShown < 0 || tFrame >= 0) {
                     return;
                 }
                 tFrame = g_clock.elapsed();
-                QObject::disconnect(*conn);
                 // Deixa a animacao de entrada da pagina acabar antes de medir a memoria.
                 QTimer::singleShot(1500, &app, [&] { emitResult(true); });
             });
+            // Abre o modulo ja dentro do laco de eventos, com a janela vazia desenhada.
+            QTimer::singleShot(500, &app, [&, win] {
+                rssBase = kbFromProc("VmRSS:");
+                tOpen = g_clock.elapsed();
+                QMetaObject::invokeMethod(win, "openModule", Q_ARG(QVariant, probe));
+                if (!host.mainUi()) {
+                    emitResult(false);
+                    return;
+                }
+                win->update();
+            });
             // Plano B: sem imagem em 20 s, registra o que houver.
             QTimer::singleShot(20000, &app, [&] {
-                if (tFrame < 0) {
-                    emitResult(host.mainUi() != nullptr);
-                }
+                emitResult(host.mainUi() != nullptr);
             });
         });
     }

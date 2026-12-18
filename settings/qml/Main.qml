@@ -86,10 +86,5 @@ Kirigami.ApplicationWindow {
     }
 
     property var sidebar: []
-    Component.onCompleted: {
-        // Entra pela barra lateral: o primeiro item e o que o teste abre.
-        if (startupModule.length > 0) {
-            openModule(startupModule);
-        }
-    }
+
 }

@@ -10,6 +10,9 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 OUT=/out
 mkdir -p "$OUT"
+# O conteiner roda como root e o mktemp cria arquivos 0600: o upload-artifact do runner
+# (outro usuario) precisa ler tudo, mesmo se o script falhar no meio.
+trap 'chmod -R a+rX "$OUT"' EXIT
 RUNS=${RUNS:-5}
 
 # Modulos da lista da issue #148 (ids dos plugins em plasma/kcms/systemsettings[_qwidgets]).
@@ -127,13 +130,13 @@ echo "::group::resumo"
   echo
   echo "## Modulos"
   echo
-  echo '| modulo | carregou | botoes | erros QML | primeira imagem (ms) | RSS (MiB) | erro |'
+  echo '| modulo | carregou | botoes | erros QML | abrir ate a imagem (ms) | RSS (MiB) | erro |'
   echo '|---|---|---|---|---|---|---|'
-  jq -r '"| \(.module) | \(.loaded) | \(.buttons // "-") | \(.qml_errors // "-") | \(.time_first_frame_ms // "-") | \(if .rss_kib then (.rss_kib/1024|floor) else "-" end) | \((.error // "")[0:120]) |"' "$OUT/modulos.jsonl"
+  jq -r '"| \(.module) | \(.loaded) | \(.buttons // "-") | \(.qml_errors // "-") | \(.open_to_frame_ms // "-") | \(if .rss_kib then (.rss_kib/1024|floor) else "-" end) | \((.error // "")[0:120]) |"' "$OUT/modulos.jsonl"
   echo
   echo "## Medicoes da Aparencia"
   echo
-  jq -s -r 'map(select(.loaded)) | "execucoes: \(length); primeira imagem (ms): min \(map(.time_first_frame_ms)|min), mediana \(map(.time_first_frame_ms)|sort|.[(length/2|floor)]), max \(map(.time_first_frame_ms)|max); RSS (MiB): antes da pagina \(map(.rss_before_page_kib)|max/1024|floor), com a pagina max \(map(.rss_kib)|max/1024|floor), pico \(map(.rss_peak_kib)|max/1024|floor)"' "$OUT/medicoes.jsonl"
+  jq -s -r 'map(select(.loaded and .time_first_frame_ms >= 0)) | if length == 0 then "nenhuma execucao abriu a pagina" else "execucoes: \(length); primeira imagem (ms): min \(map(.time_first_frame_ms)|min), mediana \(map(.time_first_frame_ms)|sort|.[(length/2|floor)]), max \(map(.time_first_frame_ms)|max); RSS (MiB): antes da pagina \(map(.rss_before_page_kib)|max/1024|floor), com a pagina max \(map(.rss_kib)|max/1024|floor), pico \(map(.rss_peak_kib)|max/1024|floor); abrir o modulo ate a primeira imagem (ms): mediana \(map(.open_to_frame_ms)|sort|.[(length/2|floor)])" end' "$OUT/medicoes.jsonl"
   echo
   echo "## Botoes (KCM de teste)"
   echo

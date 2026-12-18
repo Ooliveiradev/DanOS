@@ -45,4 +45,5 @@ jobs:
         with:
           name: settings-spike-resultados
           path: .build/settings-spike/
+          if-no-files-found: warn
           retention-days: 14
