@@ -5,6 +5,7 @@
 #include <KQuickConfigModule>
 #include <KQuickConfigModuleLoader>
 
+#include <QDir>
 #include <QFileInfo>
 #include <QQmlEngine>
 
@@ -25,7 +26,8 @@ bool ModuleHost::open(const QString &idOrPath)
     close();
 
     KPluginMetaData meta;
-    if (QFileInfo::exists(idOrPath)) {
+    // Caminho so se for absoluto: um id como "kcm_x" nunca vira um arquivo da pasta atual.
+    if (QDir::isAbsolutePath(idOrPath) && QFileInfo::exists(idOrPath)) {
         meta = KPluginMetaData(idOrPath);
     } else {
         meta = KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings"), idOrPath);

@@ -12,6 +12,7 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QMetaObject>
+#include <QPointer>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
@@ -179,6 +180,8 @@ void TstShell::loadsEachGoodPage()
     QCOMPARE(state(), QStringLiteral("ready"));
     QCOMPARE(shown(), QStringLiteral("kcm"));
     QVERIFY(m_shell->host()->mainUi());
+    const QPointer<QObject> moduleGuard(m_shell->host()->module());
+    QVERIFY(moduleGuard);
     QCOMPARE(m_win->property("pageDepth").toInt(), 1);
     shot(QStringLiteral("kcm-com-botoes"));
 
@@ -186,6 +189,8 @@ void TstShell::loadsEachGoodPage()
     QCOMPARE(state(), QStringLiteral("ready"));
     QCOMPARE(shown(), QStringLiteral("qml"));
     QVERIFY(!m_shell->host()->mainUi()); // o modulo da pagina anterior foi descarregado
+    QVERIFY(!m_shell->host()->module());
+    QVERIFY(moduleGuard.isNull()); // e destruido, nao so solto (sem vazamento ao trocar de pagina)
     QCOMPARE(m_win->property("pageDepth").toInt(), 1);
 }
 
