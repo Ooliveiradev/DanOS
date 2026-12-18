@@ -112,7 +112,7 @@ O código é MIT e a arte é CC BY-SA 4.0 (ver `REUSE.toml`). Ao enviar uma cont
 Arquivos derivados de terceiros mantêm a licença original e devem ser listados em `THIRD-PARTY.md`.
 
 ## Conformidade REUSE (RNF08)
-O repositório segue a especificação [REUSE](https://reuse.software/). O job `reuse` do workflow `lint` reprova o PR se algum arquivo ficar sem licença ou se um identificador SPDX não tiver texto em `LICENSES/`. Ele roda reuse **6.x** de propósito: o reuse 5.x (action v5) não checa expressões SPDX inválidas e deixou passar o caso da #82, que o serviço api.reuse.software reprova. Ao atualizar a action, confira que a imagem `fsfe/reuse:N` continua na mesma série do serviço.
+O repositório segue a especificação [REUSE](https://reuse.software/). O job `reuse` do workflow `lint` reprova o PR se algum arquivo ficar sem licença ou se um identificador SPDX não tiver texto em `LICENSES/`. Ele roda reuse **6.x** de propósito: o reuse 5.x (action v5) não checa expressões SPDX inválidas e deixou passar o caso da #82, que o serviço api.reuse.software reprova. Ao atualizar a action, confira que a imagem `fsfe/reuse:N` continua na mesma série do serviço. O selo "REUSE status" no topo do `README.md` vem desse serviço; se ficar "non-compliant", abra a página de detalhes (link do selo) para ver os arquivos apontados.
 
 **Texto `SPDX-License-Identifier` dentro de string ou exemplo.** O reuse lê o arquivo inteiro e trata toda linha com essa etiqueta como cabeçalho do próprio arquivo, mesmo dentro de uma string de código. Quando um script gerar cabeçalhos ou citar a etiqueta, envolva o trecho em `REUSE-IgnoreStart` e `REUSE-IgnoreEnd` (em comentários), como em `tools/gen-colorscheme.py`.
 

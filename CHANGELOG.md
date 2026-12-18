@@ -5,6 +5,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 ## [Não lançado]
 
 ### Corrigido
+- Selo REUSE no `README.md` (fecha #82, RNF08): o serviço api.reuse.software passou a reportar o repositório como conforme (commit 43dd932, REUSE 3.3), e o selo aponta para a página de detalhes dele.
 - Conformidade REUSE (#82, RNF08): `tools/gen-colorscheme.py` emitia o cabeçalho dos `.colors` em strings de código, e o reuse as lia como cabeçalho do próprio `.py` (expressão inválida; o serviço api.reuse.software reprovava). As linhas ficam entre `REUSE-IgnoreStart` e `REUSE-IgnoreEnd`; a saída gerada não muda. O job `reuse` passou porque a action v5 roda reuse 5.x, que não valida expressões; a action sobe para `fsfe/reuse-action` v6.0.0 (reuse 6.x, fixada por SHA) e o CONTRIBUTING.md documenta o caso.
 
 ### Adicionado
