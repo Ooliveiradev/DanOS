@@ -14,7 +14,7 @@ size: S
 Os KCMs do DanOS precisam estar em pt-BR e en-US (RNF07) e ser usáveis só com o teclado e com leitor de tela. A pergunta 12 do épico (critério "100% navegável") está em aberto, então este critério entra como **provisório**.
 
 ## Dados verificados
-- A convenção de tradução vem do PR #128 (**ainda não mesclado**): KI18n (gettext), texto de origem em inglês (en-US) e `po/pt_BR/`, domínio `kcm_danos_<nome>`. O en-US é o texto de origem, e não um `.po`.
+- A convenção de tradução vem do PR #128 (na `main`): KI18n (gettext), texto de origem em inglês (en-US) e `po/pt_BR/`, domínio `kcm_danos_<nome>`. O en-US é o texto de origem, e não um `.po`.
 - O Kirigami e o Qt Quick Controls expõem propriedades de acessibilidade (`Accessible.name`, `Accessible.role`, `focus`, `KeyNavigation`) **[a confirmar nos nomes exatos para a versão 6.24 e Qt 6.10.2, na implementação]**.
 - O leitor de tela do Plasma é o Orca; a disponibilidade e o comportamento dele em sessão Wayland do Kubuntu 26.04 **não foram verificados**. O teste com leitor de tela é manual e fica **a confirmar** (hardware ou VM).
 

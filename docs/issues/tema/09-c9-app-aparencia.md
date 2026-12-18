@@ -48,7 +48,7 @@ size: L
 - [ ] Textos em pt-BR e en-US
 
 ## Dados verificados
-Fonte: PR #128 (primeira fatia, aberto na data desta edição), índice `Packages.gz` de `universe` do `resolute` (2026-12-17) e `develop.kde.org/docs/features/configuration/kcm/`.
+Fonte: PR #128 (primeira fatia, na `main`), índice `Packages.gz` de `universe` do `resolute` (2026-12-17) e `develop.kde.org/docs/features/configuration/kcm/`.
 - Existem no 26.04: `libkf6kcmutils-dev` 6.24.0, `libkirigami-dev` 6.24.0, `qml6-module-org-kde-kcmutils` 6.24.0 e `qt6-declarative-dev` 6.10.2.
 - Um KCM do Plasma 6 é um KPackage QML mais uma biblioteca C++; novos módulos devem usar QML e Kirigami, e QtWidgets não é recomendado.
 - O Plasma já traz módulos de Cores, Estilo, Ícones, Tema do Plasma, Papel de parede e Efeitos do KWin (`kcm_colors`, `kcm_style`, `kcm_icons`, `kcm_desktoptheme`, `kcm_wallpaper`, `kcm_kwin_effects`). O de Efeitos liga o blur do KWin, mas não conhece os limites do design.

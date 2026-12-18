@@ -7,7 +7,7 @@ milestone: 1
 size: S
 ---
 **Épico:** {{ECF}}
-**Requisitos:** RNF08, RNF07. **Requisito novo a aprovar** (RF19 sugerido pela proposta).
+**Requisitos:** RNF08, RNF07. **Requisito novo a aprovar** ("Novo C" no épico, sem número definitivo).
 **Dependências:** {{CF02}}
 
 ## Problema

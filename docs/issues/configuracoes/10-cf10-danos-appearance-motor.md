@@ -17,7 +17,7 @@ A {{C9}} (agora um KCM) exige que **toda ação passe pelo `danos-appearance`**,
 Fonte: `iso/config/includes.chroot/usr/bin/danos-appearance` (115 linhas) na `main`.
 - Comandos atuais: `dark`, `light`, `blur on|off`, `status` (texto livre), `apply`, `-h|--help`.
 - **Não existem:** cor de destaque, intensidade do blur e saída `--json`.
-- **[V no PR #128, ainda não mesclado]** O KCM lê `danos-appearance status` (linhas `Tema:` e `Vidro fosco:`) e guarda o estado anterior para o Desfazer de 10 s, chamando o CLI de novo para restaurar. O README do KCM propõe uma saída para máquina (`status --porcelain`) como decisão do dono; esta issue entrega `status --json` no lugar, mantendo `status` em texto **[formato a confirmar com o dono]**.
+- **[V na `main`, #128]** O KCM lê `danos-appearance status` (linhas `Tema:` e `Vidro fosco:`) e guarda o estado anterior para o Desfazer de 10 s, chamando o CLI de novo para restaurar. O README do KCM propõe uma saída para máquina (`status --porcelain`) como decisão do dono; esta issue entrega `status --json` no lugar, mantendo `status` em texto **[formato a confirmar com o dono]**.
 - O estado fica em `~/.config/danos/appearance.conf`, lido sem `source` ({{C7}}). Os testes `bats` ficam em `tests/appearance/` (T-APP-10 a T-APP-19; números a partir de T-APP-20 estão livres).
 - `design/tokens.json` tem 5 variantes de destaque (`blue`, `violet`, `pink`, `green`, `orange`, cada uma com `dark` e `light`) e `glass.blur-strength` = 8. `docs/05-design-visual.md` indica a escala do KWin de 1 a 15 para `BlurStrength`.
 - As cores de destaque claras alternativas são **provisórias** até a auditoria de contraste ({{C15}}) (`docs/05-design-visual.md`, linha 15).

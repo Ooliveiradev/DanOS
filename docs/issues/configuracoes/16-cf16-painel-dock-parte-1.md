@@ -7,7 +7,7 @@ milestone: 2
 size: L
 ---
 **Épico:** {{ECF}}
-**Requisitos:** RF10 (parcial: painel translúcido). **Requisito novo a aprovar** (a proposta sugeriu RF17, número que ainda depende do dono).
+**Requisitos:** RF10 (parcial: painel translúcido). **Requisito novo a aprovar** ("Novo A" no épico, sem número definitivo).
 **Dependências:** {{CF02}}
 
 ## Problema

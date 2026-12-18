@@ -7,7 +7,7 @@ milestone: 1
 size: M
 ---
 **Épico:** {{ECF}}
-**Requisitos:** RNF06. **Requisito novo a aprovar** (RF18 sugerido pela proposta).
+**Requisitos:** RNF06. **Requisito novo a aprovar** ("Novo B" no épico, sem número definitivo).
 **Dependências:** {{CF02}}, {{F1}}
 
 ## Problema

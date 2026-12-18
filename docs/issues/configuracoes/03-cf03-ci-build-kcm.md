@@ -8,13 +8,13 @@ size: S
 ---
 **Épico:** {{ECF}}
 **Requisitos:** RNF05, RNF08
-**Dependências:** {{CF02}}. **Depende do PR #128 [R5-1]**, que cria o workflow `kcm`.
+**Dependências:** {{CF02}}. Parte do workflow `kcm` criado pelo PR #128 [R5-1] (mesclado).
 
 ## Problema
 O PR #128 criou o workflow `kcm` com dois jobs (`motor` no runner e `modulo` em contêiner `ubuntu:26.04` fixado por digest) para um único KCM. Com vários KCMs, o CI precisa compilar cada um sem copiar jobs, e precisa avisar quando uma atualização do Plasma (`resolute-updates`, 6.6.7) quebra algum módulo.
 
 ## Dados verificados
-- **[V no PR #128, ainda não mesclado]** `.github/workflows/kcm.yml`: disparo por `kcm/**`, `scripts/build-kcm.sh` e o próprio workflow; `permissions: contents: read`; actions fixadas por SHA; contêiner `ubuntu:26.04@sha256:...` em `scripts/build-kcm.sh`; artefato `.deb` por 14 dias. O runner é `ubuntu-24.04`, que não tem KDE Frameworks 6 (por isso o contêiner).
+- **[V na `main`, #128]** `.github/workflows/kcm.yml`: disparo por `kcm/**`, `scripts/build-kcm.sh` e o próprio workflow; `permissions: contents: read`; actions fixadas por SHA; contêiner `ubuntu:26.04@sha256:...` em `scripts/build-kcm.sh`; artefato `.deb` por 14 dias. O runner é `ubuntu-24.04`, que não tem KDE Frameworks 6 (por isso o contêiner).
 - **[V]** `scripts/audit-workflows.sh` reprova action sem SHA, workflow sem `permissions:`, checkout sem `persist-credentials: false` e `${{ }}` em `run:` (job `workflows` do `lint`).
 - **A confirmar:** se o `resolute-updates` altera a ABI usada pelos KCMs (Plasma 6.6.7 contra 6.6.4 do `release`). O job em `-updates` serve para descobrir.
 
@@ -32,7 +32,7 @@ Testes em sessão gráfica ({{CF04}}). Repositório apt ({{A8}}). Reescrever o q
 - Disparo e retenção do artefato como hoje.
 
 ## Tarefas
-- [ ] Rebase sobre o #128 depois do merge e conferir o workflow real
+- [ ] Conferir o workflow `kcm` na `main` antes de começar
 - [ ] Matriz gerada a partir de `kcm/*/`
 - [ ] Job em `-updates` com resumo
 - [ ] `scripts/audit-workflows.sh` verde com as mudanças
@@ -50,4 +50,4 @@ Nenhuma.
 ## Riscos
 - Tempo de CI cresce com o número de KCMs. Mitigação: disparo por caminho e, se medido necessário, só os KCMs alterados.
 - Imagem do contêiner mudar sem aviso. Mitigação: digest fixo.
-- Conflito de edição com o #128 enquanto ele está aberto. Mitigação: esta issue só começa depois do merge.
+- Outra mudança no workflow `kcm` em paralelo. Mitigação: conferir a `main` antes de começar.

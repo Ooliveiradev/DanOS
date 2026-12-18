@@ -8,13 +8,13 @@ size: M
 ---
 **Épico:** {{ECF}}
 **Requisitos:** RF10, RF12, RF14
-**Dependências:** {{C9}} (fatia 1, PR #128), {{CF10}}
+**Dependências:** {{C9}} (fatia 1, PR #128, mesclado), {{CF10}}
 
 ## Problema
 A primeira fatia do KCM (PR #128) já tem alternador claro/escuro, interruptor de vidro fosco e Desfazer de 10 s para essas duas ações. Faltam a **intensidade do blur** (RF10), o comportamento em hardware **sem aceleração 3D** (RF14) e a extensão do Desfazer para as ações novas, inclusive a cor de destaque da fatia 2 da {{C9}}. Sem isso, uma combinação ilegível (por exemplo, blur alto sobre um papel de parede claro) deixa o usuário sem caminho fácil de volta.
 
 ## Dados verificados
-- **[V no PR #128, ainda não mesclado]** O Desfazer vive no motor C++ do KCM (`AppearanceBackend`, só Qt Core): guarda o estado de antes da primeira mudança, expira em 10 s e restaura chamando o CLI de novo. O interruptor de vidro chama `danos-appearance blur on|off`.
+- **[V na `main`, #128]** O Desfazer vive no motor C++ do KCM (`AppearanceBackend`, só Qt Core): guarda o estado de antes da primeira mudança, expira em 10 s e restaura chamando o CLI de novo. O interruptor de vidro chama `danos-appearance blur on|off`.
 - `danos-appearance` não tem `blur-strength` hoje; a {{CF10}} o entrega (**a implementar**), junto com `status --json` e `accent`.
 - `design/tokens.json`: `glass.blur-strength` = 8; escala do KWin de 1 a 15 (`docs/05-design-visual.md`, linha 34).
 - RF14: o sistema inicia com o blur desligado em hardware sem aceleração 3D, decidido pelo `danos-detect-3d` (`docs/sem-3d.md`). A interface deve respeitar esse estado.
@@ -36,7 +36,7 @@ Mudar o mecanismo de Desfazer do #128 (só se estende). Definir os limites de in
 - **Acessibilidade mínima:** o aviso de Desfazer é anunciado ao leitor de tela e acionável por teclado (o restante é da {{CF13}}).
 
 ## Tarefas
-- [ ] Rebase sobre o #128 depois do merge e conferir o motor real
+- [ ] Conferir o motor `AppearanceBackend` na `main` antes de começar
 - [ ] Controle de intensidade ligado ao `danos-appearance blur-strength`
 - [ ] Estado desabilitado quando RF14 bloqueia o blur
 - [ ] Desfazer cobrindo intensidade e destaque, com testes Qt Test contra o dublê do CLI

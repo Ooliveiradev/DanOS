@@ -15,7 +15,7 @@ O KCM só ajuda o usuário se vier instalado na ISO, com ícone e sem entradas d
 
 ## Dados verificados
 - A ISO é remasterizada do Kubuntu 26.04.1; as listas de pacotes ficam em `iso/config/package-lists/` (`desktop.list.chroot`, `dev.list.chroot`, `graphics.list.chroot`) e o conteúdo próprio em `iso/config/includes.chroot/`.
-- `scripts/check-packages.sh` confere as listas contra o índice `resolute`; `danos-appearance-kcm` (nome do pacote no PR #128, **ainda não mesclado**) não existirá no índice do Ubuntu e precisa ser instalado por outro caminho (pacote local ou repositório próprio, {{A8}}) **[decisão a confirmar com o DanOSeiro, pois depende da {{A9}}]**.
+- `scripts/check-packages.sh` confere as listas contra o índice `resolute`; `danos-appearance-kcm` (nome do pacote definido em `kcm/appearance/CMakeLists.txt`, PR #128) não existirá no índice do Ubuntu e precisa ser instalado por outro caminho (pacote local ou repositório próprio, {{A8}}) **[decisão a confirmar com o DanOSeiro, pois depende da {{A9}}]**.
 - **A confirmar:** se existe alguma entrada de menu ou lançador do `danos-appearance` em `iso/config/includes.chroot/` que deva ser mantida. Conferir com `grep` na implementação.
 - O ícone do módulo vem da {{C11}} (issue #39, prioridade baixa). Sem ela, usa-se um ícone genérico do tema do Plasma, **provisório**.
 - ISO menor que 3,5 GiB (RNF02): tamanho do `.deb` e das dependências novas precisa ser medido.
