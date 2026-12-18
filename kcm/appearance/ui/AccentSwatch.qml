@@ -31,9 +31,21 @@ QQC2.AbstractButton {
     background: Rectangle {
         radius: width / 2
         color: swatch.swatchColor
-        // Anel de selecao e de foco, na cor do tema do Plasma (nao e cor nova).
-        border.width: swatch.checked || swatch.visualFocus ? 3 : (swatch.hovered ? 2 : 0)
-        border.color: swatch.checked ? Kirigami.Theme.textColor : Kirigami.Theme.highlightColor
+        // Anel de selecao na cor do texto do Plasma (nao e cor nova); o foco do teclado tem anel proprio abaixo.
+        border.width: swatch.checked ? 3 : (swatch.hovered ? 2 : 0)
+        border.color: Kirigami.Theme.textColor
+
+        // Anel de foco por fora do circulo: a cor do destaque nao se confunde com a do anel.
+        Rectangle {
+            objectName: "focusRing"
+            anchors.fill: parent
+            anchors.margins: -Kirigami.Units.smallSpacing
+            radius: width / 2
+            color: "transparent"
+            border.width: 2
+            border.color: Kirigami.Theme.textColor
+            visible: swatch.visualFocus
+        }
     }
 
     QQC2.ToolTip.visible: hovered || visualFocus
