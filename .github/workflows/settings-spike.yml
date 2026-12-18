@@ -1,0 +1,48 @@
+name: settings-spike
+
+# Spike CF21 (#148, ADR 0006): hospeda KCMs do KDE e o de Aparencia em um app Kirigami proprio,
+# sem Plasma real, e mede tempo e memoria. Resultado no resumo do job e no artefato.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "settings/**"
+      - "kcm/**"
+      - "scripts/build-settings-spike.sh"
+      - ".github/workflows/settings-spike.yml"
+  pull_request:
+    paths:
+      - "settings/**"
+      - "kcm/**"
+      - "scripts/build-settings-spike.sh"
+      - ".github/workflows/settings-spike.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: settings-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  spike:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compilar e medir no conteiner Ubuntu 26.04
+        run: scripts/build-settings-spike.sh
+      - name: Resumo do job
+        if: always()
+        run: |
+          if [ -f .build/settings-spike/resultados.md ]; then
+            cat .build/settings-spike/resultados.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: settings-spike-resultados
+          path: .build/settings-spike/
+          retention-days: 14

@@ -1,0 +1,8 @@
+{
+    "KPlugin": {
+        "Description": "Spike CF21 test module (Apply, Reset and Defaults)",
+        "Icon": "preferences-system",
+        "Name": "DanOS spike probe"
+    },
+    "X-KDE-System-Settings-Parent-Category": "appearance"
+}
