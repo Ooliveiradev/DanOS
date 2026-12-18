@@ -56,7 +56,10 @@ bool ModuleHost::open(const QString &idOrPath)
 
     // mainUi() cria a pagina QML; se falhar, errorString() diz por que.
     if (!m_module->mainUi()) {
-        setError(QStringLiteral("no-main-ui: %1").arg(m_module->errorString()));
+        // Nao deixa um modulo sem pagina carregado: botoes e estado do host seguiriam nele.
+        const QString why = m_module->errorString();
+        close();
+        setError(QStringLiteral("no-main-ui: %1").arg(why));
         return false;
     }
     setError(QString());
