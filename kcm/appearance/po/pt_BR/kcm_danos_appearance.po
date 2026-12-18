@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: MIT
+# Portugues do Brasil (pt-BR) para o modulo de Aparencia do DanOS.
+# Idioma de origem dos textos: ingles (en-US).
+msgid ""
+msgstr ""
+"Project-Id-Version: kcm_danos_appearance\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: ui/main.qml
+#, kde-format
+msgid "The danos-appearance command was not found (%1)."
+msgstr "O comando danos-appearance não foi encontrado (%1)."
+
+#: ui/main.qml
+#, kde-format
+msgid "danos-appearance failed: %1"
+msgstr "O danos-appearance falhou: %1"
+
+#: ui/main.qml
+#, kde-format
+msgid "danos-appearance failed."
+msgstr "O danos-appearance falhou."
+
+#: ui/main.qml
+#, kde-format
+msgid "Could not read the current settings from danos-appearance."
+msgstr "Não foi possível ler a configuração atual do danos-appearance."
+
+#: ui/main.qml
+#, kde-format
+msgid "Try again"
+msgstr "Tentar de novo"
+
+#: ui/main.qml
+#, kde-format
+msgid "Change applied. You can undo it for %1 second."
+msgid_plural "Change applied. You can undo it for %1 seconds."
+msgstr[0] "Mudança aplicada. Você pode desfazer por %1 segundo."
+msgstr[1] "Mudança aplicada. Você pode desfazer por %1 segundos."
+
+#: ui/main.qml
+#, kde-format
+msgid "Undo"
+msgstr "Desfazer"
+
+#: ui/main.qml
+#, kde-format
+msgid "Theme:"
+msgstr "Tema:"
+
+#: ui/main.qml
+#, kde-format
+msgid "Light"
+msgstr "Claro"
+
+#: ui/main.qml
+#, kde-format
+msgid "Dark"
+msgstr "Escuro"
+
+#: ui/main.qml
+#, kde-format
+msgid "Frosted glass:"
+msgstr "Vidro fosco:"
+
+#: ui/main.qml
+#, kde-format
+msgid "Blur and translucency"
+msgstr "Blur e translucidez"

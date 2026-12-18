@@ -44,6 +44,8 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 | T-APP-04 | Persistência após reiniciar | RF11, RF12 | Estado preservado (`~/.config/danos/appearance.conf`). |
 | T-APP-05 | VM sem 3D | RF14 | Inicia com blur desligado. |
 | T-APP-06 | Contraste | Design | Pares de texto com razão maior ou igual a 4,5:1. |
+| T-KCM-01 | Motor do KCM contra um dublê do CLI (`ctest`, sem Plasma) | RF13 | Lê `status`, chama `dark`/`light`/`blur`, Desfazer restaura, janela expira, erros do CLI aparecem. |
+| T-KCM-02 | Módulo em Configurações do Sistema (manual, Plasma real) | RF13 | Roteiro em `kcm/appearance/README.md`. |
 
 ### Ambiente de desenvolvimento
 | ID | Caso | Requisito | Esperado |

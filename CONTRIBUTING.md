@@ -79,6 +79,7 @@ Jobs com responsabilidades separadas. Nenhum job de PR usa segredos, e todos tê
 
 | Job | Workflow | Reproduzir localmente |
 |---|---|---|
+| `kcm` | PR e push em `main` que tocam `kcm/`, `scripts/build-kcm.sh` ou o workflow | jobs `motor` (Qt Core, testes) e `modulo` (KCM, QML, `.deb` em contêiner Ubuntu 26.04) |
 | `reuse` | `lint` | `pipx run reuse lint` |
 | `shellcheck` | `lint` | `shellcheck scripts/*.sh spikes/iso-build/*.sh iso/config/includes.chroot/usr/bin/danos-appearance tests/appearance/stubs/* tests/appearance/helpers.bash iso/config/includes.chroot/usr/bin/danos-detect-3d tests/sem3d/stubs/* iso/config/includes.chroot/usr/bin/danos-git-setup tests/gitsetup/stubs/* tests/gitsetup/helpers.bash iso/config/hooks/normal/*.hook.chroot` |
 | `workflows` | `lint` | `scripts/audit-workflows.sh` (regras e roteiro em `docs/seguranca-ci.md`) |

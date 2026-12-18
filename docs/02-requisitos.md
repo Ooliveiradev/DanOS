@@ -70,6 +70,7 @@ Prioridade: **M** = obrigatório na v0.1, **S** = v0.2 a v0.3, **C** = depois.
 | RF03 | `iso/config/package-lists/danos.list.chroot` (calamares) |
 | RF10, RF22 | `iso/config/includes.chroot/etc/skel/.config/` |
 | RF11, RF12 | `iso/config/includes.chroot/usr/bin/danos-appearance` |
+| RF13 | `kcm/appearance/` (módulo das Configurações do Sistema; chama `danos-appearance`) |
 | RF20 | iso/config/includes.chroot/usr/bin/danos-git-setup, iso/config/includes.chroot/usr/lib/systemd/user/danos-ssh-agent.service |
 | RF20, RF21, RF24, RF30–RF34 | `iso/config/package-lists/` |
 | RF32 | `iso/config/includes.chroot/etc/apt/preferences.d/nosnap.pref` |

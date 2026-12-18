@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Switch between light and dark and turn the frosted glass effect on or off",
+        "Description[pt_BR]": "Alterne entre claro e escuro e ligue ou desligue o efeito de vidro fosco",
+        "Icon": "preferences-desktop-theme-global",
+        "Name": "DanOS Appearance",
+        "Name[pt_BR]": "Aparência do DanOS"
+    },
+    "X-KDE-System-Settings-Parent-Category": "appearance"
+}

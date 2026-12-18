@@ -63,3 +63,6 @@ DanOS/
 - `dark` / `light`: `plasma-apply-colorscheme` (cores) e `plasma-apply-desktoptheme` (shell). Usa variantes `DanOSDark` e `DanOSLight` do tema.
 - `blur on` / `blur off`: grava `blurEnabled` em `kwinrc`, `kwriteconfig6`, e chama `org.kde.KWin /KWin reconfigure` por D-Bus. Também alterna o tema do Plasma entre a variante translúcida e a opaca.
 - O estado fica em `~/.config/danos/appearance.conf`.
+
+### Módulo de Aparência (KCM)
+`kcm/appearance/` é um módulo das Configurações do Sistema (Plasma 6, C++/QML com Kirigami, decisão do dono em #37). Ele é só a interface: o motor C++ (`AppearanceBackend`, só Qt Core) chama `danos-appearance dark|light`, `blur on|off` e `status` por `QProcess` e nunca repete a lógica do CLI. Desfazer guarda o estado de antes da primeira mudança e, em até 10 s, chama o CLI de novo para restaurá-lo. Veja `kcm/appearance/README.md`.

@@ -34,7 +34,7 @@ danos-appearance blur off     # desliga o vidro fosco
 danos-appearance blur on      # liga o vidro fosco
 danos-appearance status
 ```
-O app de Aparência com interface gráfica chega na v0.2.
+A interface gráfica é o módulo **DanOS Appearance** em Configurações do Sistema, categoria Aparência: alterna claro e escuro, liga e desliga o vidro fosco e oferece **Desfazer** por 10 segundos. Ele chama o `danos-appearance`, então o resultado é o mesmo do terminal. Intensidade do blur e cor de destaque chegam nas próximas versões (v0.2). O módulo ainda não vem na ISO (#19).
 
 **Quando desligar o vidro fosco:** em hardware antigo, em notebook com bateria fraca, ou se notar lentidão ao arrastar janelas.
 
