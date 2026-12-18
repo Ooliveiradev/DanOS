@@ -20,7 +20,7 @@ mkdir -p "$ROOT/.build/kcm"
     export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
     apt-get update
     apt-get install -y --no-install-recommends \
-      build-essential cmake ninja-build extra-cmake-modules gettext dpkg-dev \
+      build-essential cmake ninja-build extra-cmake-modules gettext dpkg-dev file \
       qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
       libkf6coreaddons-dev libkf6i18n-dev libkf6kcmutils-dev libkirigami-dev \
       qml6-module-org-kde-kirigami qml6-module-org-kde-kcmutils \
