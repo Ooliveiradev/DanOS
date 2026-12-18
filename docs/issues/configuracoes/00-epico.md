@@ -85,7 +85,7 @@ As chaves `CFnn` de CF01 a CF20 mantêm o número do identificador da proposta d
 | {{CF33}} | Acessibilidade | M | v0.3 | {{CF22}} |
 | {{CF34}} | Privacidade e segurança, parte 2: firewall, bloqueio, permissões e criptografia | M | v0.3 | {{CF22}}, {{CF18}}, {{F2}} |
 | {{CF35}} | Atualização | M | v0.3 | {{CF22}}, {{D8}} (snapshot antes de atualizar) |
-| {{CF36}} | Teste de aceite do RF26: 35 tarefas sem terminal | M | v0.3 | {{CF22}} e as páginas CF24 a CF35, CF16, CF18, CF19, CF20 |
+| {{CF36}} | Teste de aceite do RF26: 35 tarefas sem terminal | M | v1.0 | {{CF22}} e as páginas CF24 a CF35, CF16, CF18, CF19, CF20 |
 
 Marcos decididos pelo dono (2026-12-17, ADR 0005, adendo, registrados em `docs/04-roadmap.md`): RF17 (CF16, CF17) na v0.3; RF18 (CF18) e RF19 (CF20) na v0.2; RF26 com cobertura total na v1.0 (CF36 fecha o critério). Os marcos das páginas CF25 a CF35 seguem **provisórios** até o dono encaixá-los.
 
@@ -136,7 +136,7 @@ O layout é a **barra lateral agrupada (estilo B)**, com páginas em linhas "ró
 ## Decisões de design e produto pendentes do dono
 Nenhuma é decidida aqui. Cada issue lista as suas.
 1. **Nome do app** (e do pacote, do diretório e do `.desktop`): **ainda não decidido**. Provisório: "Configurações do DanOS", definido em um só lugar (CF22).
-2. **Ícone** do app e das páginas. O do app é provisório: controles deslizantes (sliders), até a #40; os das páginas, Breeze. Inclui os ícones do CF14 e da #39. Marca na ISO por ora: texto simples "DanOS" na fonte do tema; logo própria depois (#40).
+2. **Ícone** do app e das páginas. O do app é provisório: controles deslizantes (sliders), até a #40; os das páginas, Breeze. Inclui os ícones do CF14 e da #39.
 3. **Cores, tipografia, raios, espaçamentos, densidade.** Vale `docs/05-design-visual.md` e `design/tokens.json`.
 4. **Textos:** tom, nomes finais de grupos e páginas, pt-BR e en-US.
 5. Nomes, miniaturas e comportamento dos 2 layouts do Painel e do Dock além do padrão (CF17). Decidido: são 3 layouts e o padrão é a barra flutuante translúcida, ícones centralizados e bandeja à direita.
