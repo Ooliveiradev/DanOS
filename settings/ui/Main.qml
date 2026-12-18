@@ -144,8 +144,7 @@ Kirigami.ApplicationWindow {
     // Os mesmos tres botoes do systemsettings: so aparecem se o modulo pede (buttons()).
     footer: QQC2.ToolBar {
         visible: win.shownKind === "kcm" && (win.shell.host.showApply || win.shell.host.showDefaults)
-        // A barra do Kirigami nao desconta a lateral fixa: ocupa a largura toda e deixa o
-        // espaco da lateral livre, para os botoes ficarem sob a area da pagina.
+        // Largura da janela toda: sem isso a captura do CI mostrou o botao Padroes escondido.
         width: win.width
         RowLayout {
             anchors.fill: parent
