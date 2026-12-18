@@ -10,7 +10,8 @@ Módulo das Configurações do Sistema do Plasma 6 (C++/QML com Kirigami) para a
 - **Cor de destaque:** 5 círculos (azul, violeta, rosa, verde, laranja), com o nome ao passar o mouse e em `Accessible.name`. Chama `danos-appearance accent <nome>`.
 - **Sem 3D (RF14):** se o `danos-detect-3d` desligou o vidro (`AUTO_BLUR_DISABLED=true` em `appearance.conf` com `BLUR=off`), o interruptor e a barra ficam desativados e uma mensagem explica "sem aceleração 3D". Não há botão para ligar mesmo assim.
 - **Manter/Reverter:** depois de cada mudança abre um diálogo com contagem de 10 s. **Reverter** (ou Esc, ou o fim dos 10 s sem escolha) volta ao estado de antes da primeira mudança da sequência (tema, vidro, intensidade e destaque). **Manter** confirma. Nova mudança reinicia a contagem. O diálogo é um componente reutilizável (`ui/KeepRevertDialog.qml`, só recebe segundos e emite `kept` e `reverted`).
-- **Serialização:** mudanças em sequência com o CLI ocupado são juntadas: vale o último valor de cada campo e as intermediárias são descartadas.
+- **Serialização:** mudanças em sequência com o CLI ocupado são juntadas: vale o último valor de cada campo e as intermediárias são descartadas. Se parte dos comandos falhar, o motor relê o estado real e a contagem continua.
+- **Valores fora das marcas:** só a barra limita o que o KCM oferece (4, 8 ou 12). Se a intensidade foi escrita à mão (por exemplo 5 em ppearance.conf), a barra mostra a marca mais próxima, não muda nada sozinha e o Reverter devolve exatamente o valor anterior.
 
 ## Estrutura
 | Caminho | O que é |

@@ -3,7 +3,8 @@
 # Duble do `danos-appearance` para os testes do motor e da pagina do KCM. Guarda o
 # estado em $FAKE_DIR/appearance.conf (mesmo formato do real) e cada chamada em
 # $FAKE_DIR/calls. FAKE_FAIL=1 simula falha; FAKE_BAD_STATUS=1, uma saida ilegivel;
-# FAKE_SLOW=<segundos> atrasa os comandos que mudam algo.
+# FAKE_SLOW=<segundos> atrasa os comandos que mudam algo; FAKE_FAIL_AFTER=<n> falha a partir
+# da chamada n+1 (as anteriores funcionam; o status nunca falha por isso).
 set -euo pipefail
 
 dir="${FAKE_DIR:?FAKE_DIR nao definido}"
@@ -11,7 +12,8 @@ state="$dir/appearance.conf"
 [ -f "$state" ] || printf 'THEME=dark\nBLUR=on\nACCENT=blue\nBLUR_STRENGTH=8\n' > "$state"
 echo "$*" >> "$dir/calls"
 
-if [ "${FAKE_FAIL:-}" = 1 ]; then
+if [ "${FAKE_FAIL:-}" = 1 ] \\
+  || { [ -n "${FAKE_FAIL_AFTER:-}" ] && [ "${1:-}" != status ] && [ "$(wc -l < "$dir/calls")" -gt "$FAKE_FAIL_AFTER" ]; }; then
   echo "danos-appearance: falha simulada" >&2
   exit 1
 fi

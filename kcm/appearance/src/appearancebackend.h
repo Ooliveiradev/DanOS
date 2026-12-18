@@ -120,6 +120,8 @@ private:
     void setBusy(bool busy);
     void setError(const QString &kind, const QString &detail);
     void startUndoWindow();
+    // Depois de uma falha ou leitura: retoma a contagem, ou fecha a janela se nada difere do ponto de partida.
+    void resumeOrCloseUndoWindow();
     void pauseUndoWindow();
     void stopUndoWindow();
     void setState(const State &state);
@@ -144,6 +146,7 @@ private:
     bool m_undoActive = false;
     Op m_op = Op::Refresh;
     QList<QStringList> m_queue;
+    int m_commandsDone = 0; // comandos do CLI ja concluidos na operacao atual
     QProcess *m_process = nullptr;
     QString m_error;
     QString m_errorDetail;

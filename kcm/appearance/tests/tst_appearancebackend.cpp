@@ -74,6 +74,7 @@ private Q_SLOTS:
         qunsetenv("FAKE_FAIL");
         qunsetenv("FAKE_BAD_STATUS");
         qunsetenv("FAKE_SLOW");
+        qunsetenv("FAKE_FAIL_AFTER");
     }
 
     void parseStatus_data()
@@ -483,6 +484,42 @@ private Q_SLOTS:
         b->revert();
         QVERIFY(waitIdle(*b));
         QVERIFY(b->dark());
+    }
+
+    void partialFailureResyncsAndKeepsWindow()
+    {
+        auto b = make();
+        qputenv("FAKE_SLOW", "0.2");
+        b->setAccent(QStringLiteral("violet")); // chamada 2: aplica
+        b->setDark(false);                      // juntadas na fila: "light" (3) aplica, "accent green" (4) falha
+        b->setAccent(QStringLiteral("green"));
+        qputenv("FAKE_FAIL_AFTER", "3");
+        QVERIFY(waitIdle(*b));
+        QCOMPARE(b->error(), QStringLiteral("cli-failed"));
+        // O motor releu o estado real: o tema claro e o violeta foram aplicados.
+        QVERIFY(!b->dark());
+        QCOMPARE(b->accent(), QStringLiteral("violet"));
+        QVERIFY(b->undoAvailable());
+        qunsetenv("FAKE_FAIL_AFTER");
+        qunsetenv("FAKE_SLOW");
+        b->revert();
+        QVERIFY(waitIdle(*b));
+        QVERIFY(b->dark());
+        QCOMPARE(b->accent(), QStringLiteral("blue"));
+        QVERIFY(!b->undoAvailable());
+    }
+
+    void revertRestoresExactPreviousStrengthEvenOffTheMarks()
+    {
+        // Valor escrito a mao (5): o Reverter devolve exatamente ele, e so a barra limita o que o KCM oferece.
+        writeState(QStringLiteral("dark"), QStringLiteral("on"), QStringLiteral("blue"), 5);
+        auto b = make();
+        b->setBlurLevel(2);
+        QVERIFY(waitIdle(*b));
+        b->revert();
+        QVERIFY(waitIdle(*b));
+        QCOMPARE(b->blurStrength(), 5);
+        QCOMPARE(calls().mid(1), (QStringList{QStringLiteral("blur-strength 12"), QStringLiteral("blur-strength 5")}));
     }
 
     void missingCliReportsError()

@@ -308,6 +308,7 @@ void AppearanceBackend::run(Op op, const QList<QStringList> &commands, const Sta
     }
     m_op = op;
     m_queue = commands;
+    m_commandsDone = 0;
     m_target = target;
     m_hasPending = false;
     setBusy(true);
@@ -345,6 +346,7 @@ void AppearanceBackend::onFinished(int exitCode, QProcess::ExitStatus status)
     }
     process->deleteLater();
     m_process = nullptr;
+    ++m_commandsDone;
 
     if (m_op == Op::Refresh) {
         State parsed;
@@ -364,6 +366,10 @@ void AppearanceBackend::finishOk()
         loadConfig(m_target.glass);
         m_loaded = true;
         setState(m_target);
+        // Uma leitura depois de falha parcial deixa a janela pausada: retoma ou fecha.
+        if (m_undoActive && !m_expire.isActive()) {
+            resumeOrCloseUndoWindow();
+        }
         break;
     case Op::Change:
         setState(m_target);
@@ -373,6 +379,7 @@ void AppearanceBackend::finishOk()
             m_hasPending = false;
             m_op = Op::Change;
             m_queue = commandsFor(m_state, next);
+            m_commandsDone = 0;
             m_target = next;
             startNext();
             return;
@@ -407,13 +414,16 @@ void AppearanceBackend::fail(const QString &kind, const QString &detail)
         stopUndoWindow();
         refresh();
     } else if (op == Op::Change && m_undoActive) {
-        // A mudanca (ou a continuacao dela) falhou. Se nada mudou de fato, nao ha o que
-        // reverter; senao o estado atual segue em teste e a contagem recomeca.
-        if (m_state == m_snapshot) {
-            stopUndoWindow();
+        if (m_commandsDone > 0) {
+            // Parte dos comandos ja foi aplicada: o motor nao sabe o estado real. Le de novo;
+            // a janela retoma (ou fecha) quando a leitura terminar.
+            refresh();
         } else {
-            startUndoWindow();
+            resumeOrCloseUndoWindow();
         }
+    } else if (op == Op::Refresh && m_undoActive && !m_expire.isActive()) {
+        // A releitura depois de uma falha parcial tambem falhou: sem o CLI nao ha como reverter.
+        stopUndoWindow();
     }
 }
 
@@ -447,6 +457,17 @@ void AppearanceBackend::startUndoWindow()
     m_expire.start(m_undoTimeoutMs);
     m_tick.start();
     Q_EMIT undoChanged();
+}
+
+void AppearanceBackend::resumeOrCloseUndoWindow()
+{
+    // Se nada difere do ponto de partida, nao ha o que reverter; senao o estado atual segue em teste
+    // e a contagem recomeca.
+    if (m_state == m_snapshot) {
+        stopUndoWindow();
+    } else {
+        startUndoWindow();
+    }
 }
 
 void AppearanceBackend::pauseUndoWindow()
