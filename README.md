@@ -4,6 +4,7 @@
 [![build-iso](https://github.com/Ooliveiradev/DanOS/actions/workflows/build.yml/badge.svg)](https://github.com/Ooliveiradev/DanOS/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
 [![Art: CC BY-SA 4.0](https://img.shields.io/badge/art-CC%20BY--SA%204.0-lightgrey.svg)](LICENSES/CC-BY-SA-4.0.txt)
+[![REUSE status](https://api.reuse.software/badge/github.com/Ooliveiradev/DanOS)](https://api.reuse.software/info/github.com/Ooliveiradev/DanOS)
 
 Distribuição Linux de desktop baseada em **Ubuntu LTS**, com **KDE Plasma**, visual de **vidro fosco** e foco em quem desenvolve software. Leve, bonita e compatível com o hardware que você já tem.
 
