@@ -8,7 +8,7 @@ Módulo das Configurações do Sistema do Plasma 6 (C++/QML com Kirigami) para a
 - **Vidro fosco:** interruptor, `danos-appearance blur on|off`.
 - **Intensidade do blur:** barra deslizante com 3 marcas, **Suave 4**, **Padrão 8** e **Intenso 12** (escala `BlurStrength` do KWin). Só assume as 3 posições e só fica ativa com o vidro ligado. Chama `danos-appearance blur-strength 4|8|12`.
 - **Cor de destaque:** 5 círculos (azul, violeta, rosa, verde, laranja), com o nome ao passar o mouse e em `Accessible.name`. Chama `danos-appearance accent <nome>`.
-- **Sem 3D (RF14):** se o `danos-detect-3d` desligou o vidro (`AUTO_BLUR_DISABLED=true` em `appearance.conf` com `BLUR=off`), o interruptor e a barra ficam desativados e uma mensagem explica "sem aceleração 3D". Não há botão para ligar mesmo assim.
+- **Sem 3D (RF14):** se o `danos-detect-3d` desligou o vidro (o campo `auto_blur_disabled` do `status --json` vem `true` e `blur` vem `off`), o interruptor e a barra ficam desativados e uma mensagem explica "sem aceleração 3D". Não há botão para ligar mesmo assim.
 - **Manter/Reverter:** depois de cada mudança abre um diálogo com contagem de 10 s. **Reverter** (ou Esc, ou o fim dos 10 s sem escolha) volta ao estado de antes da primeira mudança da sequência (tema, vidro, intensidade e destaque). **Manter** confirma. Nova mudança reinicia a contagem. O diálogo é um componente reutilizável (`ui/KeepRevertDialog.qml`, só recebe segundos e emite `kept` e `reverted`).
 - **Serialização:** mudanças em sequência com o CLI ocupado são juntadas: vale o último valor de cada campo e as intermediárias são descartadas. Se parte dos comandos falhar, o motor relê o estado real e a contagem continua.
 - **Valores fora das marcas:** só a barra limita o que o KCM oferece (4, 8 ou 12). Se a intensidade foi escrita à mão (por exemplo 5 em ppearance.conf), a barra mostra a marca mais próxima, não muda nada sozinha e o Reverter devolve exatamente o valor anterior.
@@ -26,8 +26,8 @@ Módulo das Configurações do Sistema do Plasma 6 (C++/QML com Kirigami) para a
 | `tests/` | Testes Qt Test do motor e `tests/qml/` (Qt Quick Test da página), ambos contra um dublê do CLI (`tests/fake-danos-appearance`). |
 
 ## Contrato com o CLI e com os arquivos
-- O estado vem de `danos-appearance status --json` (`version` 1, `theme`, `blur`, `accent`, `blur_strength`). Outra `version` é tratada como erro de leitura. Se o formato mudar, `parseStatus` e os testes mudam juntos.
-- O KCM **não grava** configuração: só o CLI grava. O motor **lê** dois arquivos, sem executá-los: `design/tokens.json` (instalado pela ISO em `/usr/share/danos/tokens.json`, ou `$DANOS_TOKENS`) para as cores e os nomes de destaque, e `appearance.conf` (`$XDG_CONFIG_HOME/danos/`) só para a chave `AUTO_BLUR_DISABLED` do `danos-detect-3d`, que o `status --json` ainda não informa.
+- O estado vem de `danos-appearance status --json` (`version` 1, `theme`, `blur`, `accent`, `blur_strength`, `auto_blur_disabled`). Outra `version` é tratada como erro de leitura. Se o formato mudar, `parseStatus` e os testes mudam juntos.
+- O KCM **não grava** configuração e **não lê** `appearance.conf`: só o CLI mexe nele. O motor lê um arquivo, sem executá-lo: `design/tokens.json` (instalado pela ISO em `/usr/share/danos/tokens.json`, ou `DANOS_TOKENS`) para as cores e os nomes de destaque. O estado sem 3D vem do campo aditivo `auto_blur_disabled` do `status --json` (`version` continua 1; um CLI sem o campo conta como `false`).
 - A ordem dos círculos (azul, violeta, rosa, verde, laranja) é uma constante do motor; nomes e cores vêm do `tokens.json`. Sem o arquivo, a página avisa e esconde os círculos.
 - Os níveis do blur são uma constante única (`AppearanceBackend::kBlurLevels`); um teste confere que Padrão é igual a `glass.blur-strength` do `tokens.json`.
 

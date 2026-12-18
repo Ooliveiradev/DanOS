@@ -48,7 +48,8 @@ case "${1:-}" in
       echo "Vidro fosco: $(get BLUR)"
       exit 0
     fi
-    printf '{"version":1,"theme":"%s","blur":"%s","accent":"%s","blur_strength":%s}\n' \
-      "$(get THEME)" "$(get BLUR)" "$(get ACCENT)" "$(get BLUR_STRENGTH)" ;;
+    auto=$(get AUTO_BLUR_DISABLED)
+    printf '{"version":1,"theme":"%s","blur":"%s","accent":"%s","blur_strength":%s,"auto_blur_disabled":%s}\n' \
+      "$(get THEME)" "$(get BLUR)" "$(get ACCENT)" "$(get BLUR_STRENGTH)" "${auto:-false}" ;;
   *) exit 2 ;;
 esac

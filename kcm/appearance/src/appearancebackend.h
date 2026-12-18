@@ -24,7 +24,7 @@ class AppearanceBackend : public QObject
     // Intensidade real lida do CLI (1 a 15) e o nivel mais proximo (0 Suave, 1 Padrao, 2 Intenso).
     Q_PROPERTY(int blurStrength READ blurStrength NOTIFY stateChanged)
     Q_PROPERTY(int blurLevel READ blurLevel NOTIFY stateChanged)
-    // Vidro desligado pelo danos-detect-3d por falta de aceleracao 3D (RF14), lido em refresh().
+    // Vidro desligado pelo danos-detect-3d por falta de aceleracao 3D (RF14), campo do status --json.
     Q_PROPERTY(bool glassBlocked READ glassBlocked NOTIFY stateChanged)
     Q_PROPERTY(bool loaded READ loaded NOTIFY stateChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
@@ -68,9 +68,8 @@ public:
     QString error() const { return m_error; }
     QString errorDetail() const { return m_errorDetail; }
 
-    // Arquivos so de leitura. O padrao segue o CLI: $XDG_CONFIG_HOME/danos/appearance.conf
-    // e $DANOS_TOKENS (ou /usr/share/danos/tokens.json). Chame antes de refresh().
-    void setConfigPath(const QString &path) { m_configPath = path; }
+    // Arquivo so de leitura com as cores (padrao como o CLI: $DANOS_TOKENS ou
+    // /usr/share/danos/tokens.json). Chame antes de refresh().
     void setTokensPath(const QString &path) { m_tokensPath = path; }
 
     // Le a configuracao atual com `danos-appearance status --json`.
@@ -95,9 +94,8 @@ public:
     Q_INVOKABLE int tokenRadius(const QString &name) const;
 
     // Interpreta a saida de `danos-appearance status --json`. Falso se o formato nao bater.
-    static bool parseStatus(const QString &output, State &state);
-    // Interpreta appearance.conf: verdadeiro se tiver AUTO_BLUR_DISABLED=true.
-    static bool parseAutoBlurDisabled(const QString &conf);
+    // `autoBlurDisabled` recebe o campo aditivo auto_blur_disabled (false se o CLI nao o trouxer).
+    static bool parseStatus(const QString &output, State &state, bool *autoBlurDisabled = nullptr);
     // Comandos do CLI que levam `from` a `to`.
     static QList<QStringList> commandsFor(const State &from, const State &to);
 
@@ -126,11 +124,9 @@ private:
     void stopUndoWindow();
     void setState(const State &state);
     void loadTokens();
-    void loadConfig(bool glassOn);
 
     QString m_program;
     int m_undoTimeoutMs;
-    QString m_configPath;
     QString m_tokensPath;
     State m_state;
     State m_snapshot;
@@ -138,7 +134,7 @@ private:
     // Alvo das mudancas pedidas enquanto o CLI estava ocupado (so o ultimo valor de cada campo).
     bool m_hasPending = false;
     State m_pending;
-    // Vale desde a ultima leitura: AUTO_BLUR_DISABLED=true com o vidro desligado. Ligar o vidro
+    // Vale desde a ultima leitura: auto_blur_disabled=true no status --json com o vidro desligado. Ligar o vidro
     // por outro caminho (ou desligar depois) nao o prende de novo ate a proxima leitura.
     bool m_glassBlocked = false;
     bool m_loaded = false;

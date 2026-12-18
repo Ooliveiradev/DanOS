@@ -55,7 +55,6 @@ private:
     std::unique_ptr<AppearanceBackend> make(int undoMs = 5000)
     {
         auto b = std::make_unique<AppearanceBackend>(fake(), undoMs);
-        b->setConfigPath(confPath());
         b->setTokensPath(QStringLiteral(TOKENS_JSON));
         b->refresh();
         if (!waitIdle(*b)) {
@@ -116,12 +115,19 @@ private Q_SLOTS:
         }
     }
 
-    void parseAutoBlurDisabled()
+    void parseStatusReadsAutoBlurDisabled()
     {
-        QVERIFY(AppearanceBackend::parseAutoBlurDisabled(QStringLiteral("THEME=dark\nAUTO_BLUR_DISABLED=true\n")));
-        QVERIFY(!AppearanceBackend::parseAutoBlurDisabled(QStringLiteral("AUTO_BLUR_DISABLED=false\n")));
-        QVERIFY(!AppearanceBackend::parseAutoBlurDisabled(QStringLiteral("THEME=dark\n")));
-        QVERIFY(!AppearanceBackend::parseAutoBlurDisabled(QString()));
+        AppearanceBackend::State state;
+        bool autoDisabled = false;
+        const QString base = QStringLiteral("{\"version\":1,\"theme\":\"dark\",\"blur\":\"off\",\"accent\":\"blue\",\"blur_strength\":8%1}");
+        QVERIFY(AppearanceBackend::parseStatus(base.arg(QStringLiteral(",\"auto_blur_disabled\":true")), state, &autoDisabled));
+        QVERIFY(autoDisabled);
+        QVERIFY(AppearanceBackend::parseStatus(base.arg(QStringLiteral(",\"auto_blur_disabled\":false")), state, &autoDisabled));
+        QVERIFY(!autoDisabled);
+        // CLI sem o campo: false, e o resto continua valido.
+        autoDisabled = true;
+        QVERIFY(AppearanceBackend::parseStatus(base.arg(QString()), state, &autoDisabled));
+        QVERIFY(!autoDisabled);
     }
 
     void commandsForListsOnlyDifferences()
@@ -167,7 +173,6 @@ private Q_SLOTS:
     void missingTokensGiveNoAccents()
     {
         AppearanceBackend b(fake());
-        b.setConfigPath(confPath());
         b.setTokensPath(QStringLiteral("/nao/existe/tokens.json"));
         b.refresh();
         QVERIFY(waitIdle(b));
@@ -180,7 +185,6 @@ private Q_SLOTS:
     {
         writeState(QStringLiteral("light"), QStringLiteral("off"), QStringLiteral("pink"), 12);
         AppearanceBackend b(fake());
-        b.setConfigPath(confPath());
         b.setTokensPath(QStringLiteral(TOKENS_JSON));
         QVERIFY(!b.loaded());
         b.refresh();
@@ -525,7 +529,6 @@ private Q_SLOTS:
     void missingCliReportsError()
     {
         AppearanceBackend b(QStringLiteral("/nao/existe/danos-appearance"));
-        b.setConfigPath(confPath());
         b.setTokensPath(QStringLiteral(TOKENS_JSON));
         b.refresh();
         QVERIFY(waitIdle(b));
@@ -538,7 +541,6 @@ private Q_SLOTS:
     {
         qputenv("FAKE_BAD_STATUS", "1");
         AppearanceBackend b(fake());
-        b.setConfigPath(confPath());
         b.setTokensPath(QStringLiteral(TOKENS_JSON));
         b.refresh();
         QVERIFY(waitIdle(b));

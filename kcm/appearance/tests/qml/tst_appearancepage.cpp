@@ -64,7 +64,6 @@ public:
     Q_INVOKABLE QObject *makeBackend(int undoMs)
     {
         auto *backend = new AppearanceBackend(QStringLiteral(FAKE_CLI), undoMs, this);
-        backend->setConfigPath(confPath());
         backend->setTokensPath(QStringLiteral(TOKENS_JSON));
         m_backends.append(backend);
         backend->refresh();

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "appearancebackend.h"
 
-#include <QDir>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -41,9 +40,7 @@ AppearanceBackend::AppearanceBackend(QString program, int undoTimeoutMs, QObject
     , m_program(std::move(program))
     , m_undoTimeoutMs(undoTimeoutMs)
 {
-    // Mesmos caminhos do CLI (danos-appearance): so leitura aqui.
-    const QString configHome = qEnvironmentVariable("XDG_CONFIG_HOME", QDir::homePath() + QStringLiteral("/.config"));
-    m_configPath = configHome + QStringLiteral("/danos/appearance.conf");
+    // Mesmo caminho do CLI (danos-appearance): so leitura aqui.
     m_tokensPath = qEnvironmentVariable("DANOS_TOKENS", QStringLiteral("/usr/share/danos/tokens.json"));
 
     m_expire.setSingleShot(true);
@@ -75,7 +72,7 @@ int AppearanceBackend::undoSecondsLeft() const
     return qCeil(ms / 1000.0);
 }
 
-bool AppearanceBackend::parseStatus(const QString &output, State &state)
+bool AppearanceBackend::parseStatus(const QString &output, State &state, bool *autoBlurDisabled)
 {
     QJsonParseError parseError;
     const QJsonDocument doc = QJsonDocument::fromJson(output.trimmed().toUtf8(), &parseError);
@@ -105,18 +102,11 @@ bool AppearanceBackend::parseStatus(const QString &output, State &state)
     state.glass = (blurValue == QLatin1String("on"));
     state.accent = accentValue;
     state.blurStrength = strengthValue;
-    return true;
-}
-
-bool AppearanceBackend::parseAutoBlurDisabled(const QString &conf)
-{
-    const QStringList lines = conf.split(QLatin1Char('\n'));
-    for (const QString &raw : lines) {
-        if (raw.trimmed() == QLatin1String("AUTO_BLUR_DISABLED=true")) {
-            return true;
-        }
+    if (autoBlurDisabled) {
+        // Campo aditivo: um CLI sem ele conta como false.
+        *autoBlurDisabled = obj.value(QLatin1String("auto_blur_disabled")).toBool(false);
     }
-    return false;
+    return true;
 }
 
 QList<QStringList> AppearanceBackend::commandsFor(const State &from, const State &to)
@@ -175,13 +165,6 @@ void AppearanceBackend::loadTokens()
     }
     m_accents = accents;
     Q_EMIT tokensChanged();
-}
-
-void AppearanceBackend::loadConfig(bool glassOn)
-{
-    QFile file(m_configPath);
-    const bool autoDisabled = file.open(QIODevice::ReadOnly) && parseAutoBlurDisabled(QString::fromUtf8(file.readAll()));
-    m_glassBlocked = autoDisabled && !glassOn;
 }
 
 QColor AppearanceBackend::tokenColor(const QString &name, bool dark) const
@@ -350,11 +333,14 @@ void AppearanceBackend::onFinished(int exitCode, QProcess::ExitStatus status)
 
     if (m_op == Op::Refresh) {
         State parsed;
-        if (!parseStatus(out, parsed)) {
+        bool autoDisabled = false;
+        if (!parseStatus(out, parsed, &autoDisabled)) {
             fail(QStringLiteral("bad-status"), out.trimmed());
             return;
         }
         m_target = parsed;
+        // RF14: o CLI diz que o vidro esta desligado por falta de 3D; nao ha como ligar daqui.
+        m_glassBlocked = autoDisabled && !parsed.glass;
     }
     startNext();
 }
@@ -363,7 +349,6 @@ void AppearanceBackend::finishOk()
 {
     switch (m_op) {
     case Op::Refresh:
-        loadConfig(m_target.glass);
         m_loaded = true;
         setState(m_target);
         // Uma leitura depois de falha parcial deixa a janela pausada: retoma ou fecha.

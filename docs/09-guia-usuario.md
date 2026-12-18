@@ -39,7 +39,7 @@ danos-appearance blur-strength soft   # intensidade do blur: soft (4), default (
 ```
 A interface gráfica é o módulo **DanOS Appearance** em Configurações do Sistema, categoria Aparência: alterna claro e escuro, liga e desliga o vidro fosco e oferece **Desfazer** por 10 segundos. Ele chama o `danos-appearance`, então o resultado é o mesmo do terminal. Os controles de intensidade do blur e de cor de destaque chegam ao módulo nas próximas versões (v0.2); pelo terminal já funcionam (a cor de destaque e a intensidade do blur ainda NÃO foram verificadas no Plasma real). O módulo ainda não vem na ISO (#19).
 
-`status --json` imprime, por exemplo, `{"version":1,"theme":"dark","blur":"on","accent":"blue","blur_strength":8}`. As chaves e a ordem são fixas; `version` sobe só se o formato mudar de forma incompatível. Valor inválido em `accent` ou `blur-strength` mostra o erro, sai com código 2 e não altera nada. As cores de destaque vêm de `design/tokens.json` (na ISO, `/usr/share/danos/tokens.json`).
+`status --json` imprime, por exemplo, `{"version":1,"theme":"dark","blur":"on","accent":"blue","blur_strength":8,"auto_blur_disabled":false}`. As chaves e a ordem são fixas; `version` sobe só se o formato mudar de forma incompatível. Valor inválido em `accent` ou `blur-strength` mostra o erro, sai com código 2 e não altera nada. As cores de destaque vêm de `design/tokens.json` (na ISO, `/usr/share/danos/tokens.json`).
 
 **Quando desligar o vidro fosco:** em hardware antigo, em notebook com bateria fraca, ou se notar lentidão ao arrastar janelas.
 
