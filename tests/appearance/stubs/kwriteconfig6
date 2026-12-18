@@ -4,3 +4,5 @@
 printf '%s' "${0##*/}" >> "${STUB_LOG:?}"
 printf ' %s' "$@" >> "$STUB_LOG"
 printf '\n' >> "$STUB_LOG"
+# STUB_KWRITE_FALHA=1 simula falha ao gravar o kdeglobals (ex.: arquivo somente leitura).
+[ -z "${STUB_KWRITE_FALHA:-}" ] || [[ " $* " != *" kdeglobals "* ]] || exit 1

@@ -1,0 +1,48 @@
+name: appearance-plasma
+
+# R10-3: roda o plasma-apply-colorscheme REAL (Plasma do Ubuntu 26.04, sem KWin) e confere
+# o kdeglobals que o danos-appearance produz. Nao prova nada que dependa de sessao grafica.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "iso/config/includes.chroot/usr/bin/danos-appearance"
+      - "tools/gen-colorscheme.py"
+      - "design/tokens.json"
+      - "tests/appearance/plasma-real.sh"
+      - ".github/workflows/appearance-plasma.yml"
+  pull_request:
+    paths:
+      - "iso/config/includes.chroot/usr/bin/danos-appearance"
+      - "tools/gen-colorscheme.py"
+      - "design/tokens.json"
+      - "tests/appearance/plasma-real.sh"
+      - ".github/workflows/appearance-plasma.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appearance-plasma-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kdeglobals:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    container:
+      image: ubuntu:26.04
+    steps:
+      - name: Instalar git para o checkout
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instalar Plasma (sem recomendados), D-Bus e Python
+        run: |
+          apt-get install -y --no-install-recommends plasma-workspace dbus dbus-x11 python3 libkf6config-bin
+      - name: Esquemas e kdeglobals com o plasma-apply-colorscheme real
+        run: dbus-run-session -- bash tests/appearance/plasma-real.sh

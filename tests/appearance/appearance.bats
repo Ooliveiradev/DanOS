@@ -184,10 +184,10 @@ setup() { preparar_ambiente; }
   [ "$status" -eq 0 ]
   # Nada novo no HOME fora de XDG_CONFIG_HOME.
   [ "$(find "$HOME" -mindepth 1 -not -path "$XDG_CONFIG_HOME" -not -path "$XDG_CONFIG_HOME/*" | wc -l)" -eq 0 ]
-  # Toda gravacao de configuracao do KDE mira o kwinrc.
+  # Toda gravacao de configuracao do KDE mira o kwinrc, exceto o AccentColor do kdeglobals (R10-3).
   grep -qE '^kwriteconfig' "$STUB_LOG"
   run grep -E '^kwriteconfig[56] ' "$STUB_LOG"
-  [ "$(grep -cv -- '--file kwinrc ' <<< "$output")" -eq 0 ]
+  [ "$(grep -v -e '--file kwinrc ' -e '--file kdeglobals --group General --key AccentColor ' <<< "$output" | wc -l)" -eq 0 ]
 }
 
 @test "respeita XDG_CONFIG_HOME customizado" {
