@@ -27,7 +27,7 @@ Uma página que lista cada coletor conhecido com seu **estado real** (ligado, de
 A auditoria de tráfego (é da {{F1}}). Remover pacotes. Permissões de aplicativos Flatpak (já existem em `kcm_app-permissions`, a confirmar na pergunta 11).
 
 ## Especificação
-- **Lista de coletores:** arquivo declarativo em `settings/privacidade/coletores.json` (`id`, nome pt-BR e en-US, como ler o estado, como desligar). Cada entrada traz o comando exato, **sem shell** (lista de argumentos).
+- **Lista de coletores:** arquivo declarativo em `kcm/privacidade/coletores.json` (`id`, nome pt-BR e en-US, como ler o estado, como desligar). Cada entrada traz o comando exato, **sem shell** (lista de argumentos).
 - **Estados:** `ligado`, `desligado`, `ausente` (pacote não instalado) e `desconhecido` (falha na leitura). Qualquer falha de leitura aparece como `desconhecido`, nunca como `desligado`.
 - **Desligar tudo:** desliga os coletores `ligado` e relê o estado. Só ações que não pedem administrador na primeira versão; as que pedem aparecem com aviso e ação separada **[decisão do DanOSeiro antes de implementar]**.
 - **Sem rede:** a página não faz nenhuma requisição de rede nem abre link externo automaticamente (RNF06).

@@ -14,7 +14,7 @@ size: S
 Os KCMs do DanOS precisam estar em pt-BR e en-US (RNF07) e ser usáveis só com o teclado e com leitor de tela. A pergunta 12 do épico (critério "100% navegável") está em aberto, então este critério entra como **provisório**.
 
 ## Dados verificados
-- A convenção de tradução vem da {{CF02}}: KI18n (gettext), `po/pt_BR.po` e `po/en_US.po`. **A implementar.**
+- A convenção de tradução vem do PR #128 (**ainda não mesclado**): KI18n (gettext), texto de origem em inglês (en-US) e `po/pt_BR/`, domínio `kcm_danos_<nome>`. O en-US é o texto de origem, e não um `.po`.
 - O Kirigami e o Qt Quick Controls expõem propriedades de acessibilidade (`Accessible.name`, `Accessible.role`, `focus`, `KeyNavigation`) **[a confirmar nos nomes exatos para a versão 6.24 e Qt 6.10.2, na implementação]**.
 - O leitor de tela do Plasma é o Orca; a disponibilidade e o comportamento dele em sessão Wayland do Kubuntu 26.04 **não foram verificados**. O teste com leitor de tela é manual e fica **a confirmar** (hardware ou VM).
 
@@ -26,14 +26,14 @@ Tradução de outros KCMs ({{CF16}} a {{CF20}} fazem a sua). Auditoria de contra
 
 ## Especificação
 - Todo texto visível, dica e mensagem de erro do KCM passa por `i18n()`. Sem texto fixo em QML ou C++.
-- `pt_BR.po` é a fonte; `en_US.po` completo. Chaves do `.pot` regeneradas no build; teste que falha se faltar tradução.
+- O texto de origem em inglês (en-US) fica no código; `pt_BR.po` completo. Teste que falha se faltar tradução.
 - **Teclado:** ordem de tabulação lógica; todo controle alcançável e acionável por teclado (Tab, Shift+Tab, setas, Espaço, Enter); foco visível (usa o do tema).
 - **Leitor de tela:** todo controle tem nome acessível e papel; o aviso de Desfazer ({{CF12}}) é anunciado.
 - Sem texto de promoção ou link externo na página (RNF06).
 
 ## Tarefas
 - [ ] Revisão de todos os textos do KCM e extração para `.pot`
-- [ ] `pt_BR.po` e `en_US.po` completos, com teste de cobertura
+- [ ] `pt_BR.po` completo e textos de origem em en-US revisados, com teste de cobertura
 - [ ] Ordem de foco e atalhos de teclado
 - [ ] Nomes e papéis acessíveis em todos os controles
 - [ ] Roteiro de teste manual com Orca em `docs/testes` (execução na {{CF15}})

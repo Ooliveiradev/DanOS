@@ -29,7 +29,7 @@ Informações de hardware (já cobertas pelo `kinfocenter`). Registro, atualiza�
 
 ## Especificação
 - Dados lidos localmente: `/etc/os-release` (nome, versão), `uname -r`, versão do Plasma, e licenças do repositório. Nada vindo da rede.
-- Texto de licença e marca copiado de `LICENSE`, `THIRD-PARTY.md` e `TRADEMARKS.md` empacotados (cópias instaladas em `/usr/share/doc/danos-settings/`), não duplicado à mão.
+- Texto de licença e marca copiado de `LICENSE`, `THIRD-PARTY.md` e `TRADEMARKS.md` empacotados (cópias instaladas em `/usr/share/doc/<pacote do KCM>/`), não duplicado à mão.
 - Botão "Copiar informações" para relatos de problema, **sem** número de série, MAC, UUID de disco ou identificador único da máquina (mesma regra de `docs/hardware.md`).
 - Links abrem só por ação do usuário (clique).
 - Textos por `i18n()` em pt-BR e en-US.

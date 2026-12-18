@@ -26,7 +26,7 @@ Seletor de layouts na página Painel e Dock, com pré-visualização e botão de
 Criar a arte, o ícone ou o desenho de cada layout (decisão do dono). Layouts de terceiros. Qualquer promoção ou plano pago (proibido, RNF06).
 
 ## Especificação
-- **Definição de layout:** arquivo declarativo (JSON, versionado em `settings/layouts/`) com posição, altura, flutuante e, se o spike permitir, a lista de widgets do painel. Cada layout tem `id`, nome e descrição em pt-BR e en-US.
+- **Definição de layout:** arquivo declarativo (JSON, versionado em `kcm/painel/layouts/`) com posição, altura, flutuante e, se o spike permitir, a lista de widgets do painel. Cada layout tem `id`, nome e descrição em pt-BR e en-US.
 - **Layouts iniciais:** a lista **não** é decidida aqui. Entregar o mecanismo com **um layout de exemplo ("Padrão DanOS", idêntico ao painel atual)** para provar o fluxo. Os demais (nome, comportamento) vêm da decisão do dono (pergunta 4).
 - **Pré-visualização:** miniatura estática gerada do próprio arquivo de layout (sem aplicar). A arte da miniatura é provisória.
 - **Aplicar e reverter:** antes de aplicar, guardar o estado atual em `${XDG_STATE_HOME:-~/.local/state}/danos/panel-layout.undo`. "Reverter" restaura. Prazo de Desfazer rápido de 10 s como na {{CF12}}; o reverter completo não tem prazo, mas só guarda o último estado.

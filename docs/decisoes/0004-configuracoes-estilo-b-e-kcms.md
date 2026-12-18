@@ -21,7 +21,7 @@ Fonte: proposta de 2026-12-17 (índices `Packages.gz` e `Contents-amd64` do `res
 | Busca com sugestões e recentes no `systemsettings` 6.6 | **A confirmar** (só importa na Fase 2) |
 | Pacotes `kde-config-*` e `kcm_*` já na ISO 26.04.1 | **A confirmar** no manifesto da ISO |
 | Base do DanOS | Kubuntu 26.04.1, Plasma 6.6.6, somente Wayland (ADR 0003) |
-| `danos-appearance` hoje | `dark`, `light`, `blur on\|off`, `status`, `apply`. Sem destaque, intensidade, `--json` nem `undo` |
+| `danos-appearance` hoje | `dark`, `light`, `blur on\|off`, `status`, `apply`. Sem destaque, intensidade nem `--json` |
 
 ## Alternativas
 
@@ -46,8 +46,8 @@ Fonte: proposta de 2026-12-17 (índices `Packages.gz` e `Contents-amd64` do `res
 | P1 | App independente em QML com PyQt6 | Rápido de iniciar, mas fica fora das Configurações. **Descartada** (era a recomendação da versão anterior da C9 (#37)) |
 
 ## Consequências
-- Nasce o pacote `danos-settings` (C++/QML), com CI de build em contêiner `ubuntu:26.04` e CI em Plasma 6 real (CF02 a CF04). Os pacotes `-dev` entram só como dependência de build, e não na ISO (RNF02).
-- O `danos-appearance` vira o motor: ganha `status --json`, `undo`, `accent` e `blur-strength` (CF10). Toda ação dos KCMs passa por ele; nenhuma lógica de tema fica na interface.
+- Os KCMs do DanOS vivem em `kcm/<nome>/` (C++/QML), como a primeira fatia da Aparência no PR #128, com CI de build em contêiner `ubuntu:26.04` e CI em Plasma 6 real (CF02 a CF04). O PR #128 é a base; as issues CF02 e CF03 generalizam o que ele entrega. Os pacotes `-dev` entram só como dependência de build, e não na ISO (RNF02).
+- O `danos-appearance` vira o motor: ganha `status --json`, `accent` e `blur-strength` (CF10). O Desfazer de 10 s fica no KCM (PR #128). Toda ação dos KCMs passa por ele; nenhuma lógica de tema fica na interface.
 - A C9 (#37) passa a ser o **KCM DanOS Aparência**. Fecha com as issues CF12 a CF15.
 - `docs/02-requisitos.md` **não muda**. O RF13 ("app de Aparência") é atendido pelo KCM sem alterar o texto. Os requisitos RF17 a RF22 sugeridos pela proposta **não foram criados** e esperam aprovação do dono (RF20 a RF22 já existem com outro assunto; escolher números livres).
 - O marco segue o `docs/04-roadmap.md`: a Aparência (RF13) no v0.2; Snapshots (RF33) no v0.3. Painel e Dock não tem requisito no roadmap, e o marco v0.3 dele é provisório.

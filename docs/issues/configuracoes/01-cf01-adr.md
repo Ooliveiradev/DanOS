@@ -31,7 +31,7 @@ Qualquer decisão de design (cores, ícones, fontes, nomes finais) e as Fases 2 
 
 ## Tarefas
 - [x] Escrever o ADR 0004
-- [x] Reescrever a {{C9}} como KCM e remeter ao ADR
+- [x] Alinhar a {{C9}} ao KCM (o PR #128 trouxe a decisão e as fatias; aqui entram os links ao épico) e remeter ao ADR
 - [x] Criar o épico {{ECF}} e as issues das Fases 0 e 1
 - [x] Atualizar `docs/README.md`, `docs/issues/README.md` e `CHANGELOG.md`
 

@@ -28,16 +28,16 @@ Layouts predefinidos ({{CF17}}). Edição de widgets do painel (continua no modo
 
 ## Especificação
 1. **Spike (primeira tarefa, com decisão registrada):** ler e gravar as propriedades pelo scripting do plasmashell (`org.kde.PlasmaShell`, método `evaluateScript`) contra editar o arquivo de configuração. Preferir scripting. Registrar o que for descoberto, inclusive limitações. Se só a edição de arquivo funcionar, **parar e perguntar ao DanOSeiro** (risco de quebra em atualização).
-2. **Camada de acesso:** um módulo (C++) `PanelBackend` que lê e grava e é a única parte que conhece o mecanismo. O QML só usa a interface do módulo. Testável com um backend simulado.
+2. **Camada de acesso:** um motor (C++, só Qt Core, como o `AppearanceBackend`) `PanelBackend` que lê e grava e é a única parte que conhece o mecanismo. O QML só usa a interface do módulo. Testável com um backend simulado.
 3. **Página:** linhas "rótulo à esquerda, controle à direita": posição, altura, flutuante. Valores iniciais vindos do estado real. Intervalos de altura em constantes (provisórios; padrão do design: 44).
-4. **Aplicação imediata** com Desfazer por 10 s, no mesmo comportamento da {{CF12}} (reutilizar o componente).
+4. **Aplicação imediata** com Desfazer por 10 s, no mesmo comportamento do KCM de Aparência (reutilizar o motor de Desfazer do #128, {{CF12}}).
 5. Textos por `i18n()` em pt-BR e en-US. Sem texto promocional.
 
 ## Tarefas
 - [ ] Spike do mecanismo de leitura e escrita, com decisão registrada
 - [ ] `PanelBackend` com testes (backend simulado)
 - [ ] Página com posição, altura e flutuante
-- [ ] Desfazer reaproveitando o componente da {{CF12}}
+- [ ] Desfazer reaproveitando o Desfazer do KCM de Aparência (#128, {{CF12}})
 - [ ] Textos pt-BR e en-US e teclado
 - [ ] Teste em Plasma real ({{CF04}}): ler, mudar e voltar
 

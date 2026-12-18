@@ -1,54 +1,53 @@
 ---
 key: CF03
 parent: ECF
-title: CI de build dos KCMs em contêiner ubuntu:26.04 com pacotes -dev fixados
+title: CI de build dos KCMs: matriz por módulo e teste em resolute-updates
 labels: type: feature | area: ci | priority: medium
 milestone: 1
-size: M
+size: S
 ---
 **Épico:** {{ECF}}
 **Requisitos:** RNF05, RNF08
-**Dependências:** {{CF02}}
+**Dependências:** {{CF02}}. **Depende do PR #128 [R5-1]**, que cria o workflow `kcm`.
 
 ## Problema
-O build dos KCMs precisa de pacotes de desenvolvimento do KF6 e do Qt 6 que não existem nos runners `ubuntu-24.04` do CI atual (`.github/workflows/tests.yml`). Sem um ambiente do 26.04, o CI compilaria contra Qt 5/KF5 ou contra versões diferentes das da ISO.
+O PR #128 criou o workflow `kcm` com dois jobs (`motor` no runner e `modulo` em contêiner `ubuntu:26.04` fixado por digest) para um único KCM. Com vários KCMs, o CI precisa compilar cada um sem copiar jobs, e precisa avisar quando uma atualização do Plasma (`resolute-updates`, 6.6.7) quebra algum módulo.
 
 ## Dados verificados
-- Os workflows atuais usam `runs-on: ubuntu-24.04` (`.github/workflows/tests.yml`). Os pacotes `-dev` do KF6 6.24 existem no `resolute` (índice `universe`, 2026-12-17). Pelo menos `libkirigami-dev` e `libplasma-dev` só existem no 26.04, e não no 24.04 (`docs/decisoes/0003-base-ubuntu-e-plasma.md`); os demais `-dev` do KF6 no `noble` **não foram verificados**.
-- `scripts/audit-workflows.sh` reprova action sem SHA, workflow sem `permissions:`, checkout sem `persist-credentials: false` e `${{ }}` em `run:` (job `workflows` no `lint`).
-- **A confirmar:** se a imagem `ubuntu:26.04` está disponível no registro usado pelo CI e como fixá-la por *digest* (o nome da tag e o digest serão conferidos no momento da implementação).
-- **A confirmar:** se o `resolute-updates` (Plasma/KF em 6.6.7) muda a ABI usada pelos KCMs. O teste em `-updates` da issue serve para isso.
+- **[V no PR #128, ainda não mesclado]** `.github/workflows/kcm.yml`: disparo por `kcm/**`, `scripts/build-kcm.sh` e o próprio workflow; `permissions: contents: read`; actions fixadas por SHA; contêiner `ubuntu:26.04@sha256:...` em `scripts/build-kcm.sh`; artefato `.deb` por 14 dias. O runner é `ubuntu-24.04`, que não tem KDE Frameworks 6 (por isso o contêiner).
+- **[V]** `scripts/audit-workflows.sh` reprova action sem SHA, workflow sem `permissions:`, checkout sem `persist-credentials: false` e `${{ }}` em `run:` (job `workflows` do `lint`).
+- **A confirmar:** se o `resolute-updates` altera a ABI usada pelos KCMs (Plasma 6.6.7 contra 6.6.4 do `release`). O job em `-updates` serve para descobrir.
 
 ## Escopo
-Workflow `settings` que compila o `danos-settings`, roda `lintian` e `reuse lint` e publica o `.deb` como artefato, dentro de um contêiner `ubuntu:26.04`.
+Estender o workflow `kcm` existente: matriz com um item por KCM em `kcm/*/` e uma execução extra com `resolute-updates` habilitado.
 
 ## Fora de escopo
-Testes em sessão gráfica ({{CF04}}). Publicação em repositório apt ({{A8}}).
+Testes em sessão gráfica ({{CF04}}). Repositório apt ({{A8}}). Reescrever o que o #128 já entrega.
 
 ## Especificação
-- Job no contêiner `ubuntu:26.04`, fixado por digest. O job instala só `Build-Depends` do `debian/control`, nada além.
-- **Duas execuções:** `resolute` (release) e `resolute` com `-updates` habilitado. A segunda não bloqueia o merge no começo (`continue-on-error`), mas o resultado aparece no resumo do job. Promover a obrigatória depois de estável.
-- Disparo: `pull_request` e `push` em `main`, restritos a `settings/**`, `packages/danos-settings/**` e ao próprio workflow.
-- Segurança: `permissions: contents: read`, `persist-credentials: false`, actions fixadas por SHA, sem `${{ }}` em `run:` (o job `workflows` do `lint` valida).
-- Artefato: `.deb` com retenção de 14 dias, como o workflow `build-iso`.
-- Sem telemetria e sem download além dos pacotes do arquivo Ubuntu.
+- **Matriz:** a lista de KCMs vem de `kcm/*/` (sem lista duplicada à mão); cada item roda `scripts/build-kcm.sh <nome>` ({{CF02}}).
+- **`-updates`:** segunda execução com `resolute-updates` habilitado dentro do contêiner. Começa com `continue-on-error` e mostra o resultado no resumo do job; vira obrigatória depois de estável.
+- **Segurança:** manter `permissions: contents: read`, `persist-credentials: false`, actions por SHA e sem `${{ }}` em `run:`.
+- **Digest:** documentar em `kcm/README.md` como atualizar o digest da imagem.
+- Disparo e retenção do artefato como hoje.
 
 ## Tarefas
-- [ ] Fixar a imagem `ubuntu:26.04` por digest e registrar como atualizar
-- [ ] Workflow `settings` com os dois modos (`release` e `-updates`)
-- [ ] `lintian`, `reuse lint` e publicação do artefato
-- [ ] Teste de `scripts/audit-workflows.sh` verde com o novo workflow
-- [ ] Documentar em `settings/README.md` como reproduzir o build localmente no disco D (sem rodar build de ISO)
+- [ ] Rebase sobre o #128 depois do merge e conferir o workflow real
+- [ ] Matriz gerada a partir de `kcm/*/`
+- [ ] Job em `-updates` com resumo
+- [ ] `scripts/audit-workflows.sh` verde com as mudanças
+- [ ] Documentar a atualização do digest
 
 ## Critérios de aceite
-- [ ] O workflow compila o KCM de teste da {{CF02}} em `ubuntu:26.04` e falha se a compilação falhar (verificado com um erro proposital em PR de teste)
+- [ ] Acrescentar uma pasta `kcm/<nome>/` cria um novo item de build sem editar o workflow (verificado com o KCM de exemplo da {{CF02}})
+- [ ] Erro de compilação em qualquer KCM reprova o PR (verificado com um erro proposital em PR de teste)
 - [ ] O job em `-updates` mostra o resultado no resumo, mesmo sem bloquear
 - [ ] `scripts/audit-workflows.sh` passa
-- [ ] O `.deb` é baixável como artefato
 
 ## Decisões de design pendentes do dono
 Nenhuma.
 
 ## Riscos
-- Tempo de CI. Mitigação: disparo restrito por caminho e cache de pacotes apenas se medido necessário.
+- Tempo de CI cresce com o número de KCMs. Mitigação: disparo por caminho e, se medido necessário, só os KCMs alterados.
 - Imagem do contêiner mudar sem aviso. Mitigação: digest fixo.
+- Conflito de edição com o #128 enquanto ele está aberto. Mitigação: esta issue só começa depois do merge.

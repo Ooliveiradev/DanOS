@@ -12,10 +12,13 @@ Dar ao DanOS Configurações próprias, completas e fáceis de achar, **dentro d
 3. **A Aparência é um KCM** ("DanOS Aparência"), e não um app PyQt6. O `danos-appearance` continua sendo só o motor (linha de comando). A {{C9}} foi reescrita para isso.
 4. **Autorização: só as Fases 0 e 1.** As Fases 2 e 3 **não** têm issues agora.
 
+## Base existente: PR #128 [R5-1]
+Este épico **depende do PR #128** (primeira fatia da {{C9}}, ainda aberto na data desta especificação). Ele cria `kcm/appearance/` (motor em Qt Core, plugin QML/Kirigami, tradução KI18n, `.deb` por CPack), `scripts/build-kcm.sh` e o workflow `kcm`, e guarda o Desfazer de 10 s no motor do próprio KCM. As issues {{CF02}} e {{CF03}} generalizam isso para vários KCMs, e o `danos-appearance` não ganha `undo` ({{CF10}}). Tudo que cita o #128 foi lido no branch aberto e deve ser reconferido depois do merge.
+
 ## Escopo deste épico (agora)
 | Fase | Conteúdo | Situação |
 |---|---|---|
-| 0 | Decisão e fundação: ADR, esqueleto do pacote, CI de build, CI em Plasma real | Especificada ({{CF01}} a {{CF04}}) |
+| 0 | Decisão e fundação: ADR, generalização do esqueleto de KCM, CI de build, CI em Plasma real | Especificada ({{CF01}} a {{CF04}}) |
 | 1 | KCMs próprios: Aparência primeiro, depois Painel e Dock, Privacidade, Snapshots e Sobre | Especificada ({{CF10}}, {{C9}}, {{CF12}} a {{CF20}}) |
 | 2 | Reorganizar categorias e busca do `systemsettings` | **Fora de escopo agora.** Sem issues. Depende do spike de viabilidade (E-30 da proposta) |
 | 3 | App unificado próprio | **Fora de escopo agora.** Só se as Fases 1 e 2 não bastarem |
@@ -44,14 +47,14 @@ As chaves `CFnn` mantêm o número do identificador da proposta (E-nn) para faci
 | Chave | Proposta | Título | Tam. | Marco | Depende de |
 |---|---|---|---|---|---|
 | {{CF01}} | E-01 | ADR 0004: Configurações, estilo B e KCMs | S | v0.2 | nenhuma (concluída pelo PR que cria o ADR) |
-| {{CF02}} | E-02 | Esqueleto do pacote `danos-settings` (CMake, KF6, gettext, `.deb`, REUSE) | M | v0.2 | {{CF01}}, {{A9}} |
-| {{CF03}} | E-03 | CI de build dos KCMs em contêiner `ubuntu:26.04` | M | v0.2 | {{CF02}} |
+| {{CF02}} | E-02 | Generalizar o esqueleto do KCM (`kcm/<nome>/`) para os demais módulos | S | v0.2 | {{CF01}}, PR #128 |
+| {{CF03}} | E-03 | CI de build dos KCMs: matriz por módulo e teste em `resolute-updates` | S | v0.2 | {{CF02}}, PR #128 |
 | {{CF04}} | E-04 | CI de teste em Plasma 6 real (VM Wayland, `kcmshell6`, captura de tela) | L | v0.2 | {{CF03}} |
-| {{CF10}} | E-10 | `danos-appearance`: `status --json`, `undo`, `accent` e `blur-strength` | L | v0.2 | {{C7}} |
-| {{C9}} | E-11 | **KCM DanOS Aparência** (reescrita da #37): claro/escuro e cor de destaque | L | v0.2 | {{CF02}}, {{CF10}} |
-| {{CF12}} | E-12 | KCM Aparência: vidro fosco, intensidade, prévia e Desfazer | M | v0.2 | {{C9}} |
+| {{CF10}} | E-10 | `danos-appearance`: `status --json`, `accent` e `blur-strength` | M | v0.2 | {{C7}} |
+| {{C9}} | E-11 | **KCM DanOS Aparência** (#37, em fatias): a fatia 1 (tema, vidro, Desfazer) é o PR #128 | L | v0.2 | {{CF10}} (fatia 2) |
+| {{CF12}} | E-12 | KCM Aparência: intensidade do blur, estado sem 3D e Desfazer estendido | M | v0.2 | {{C9}}, {{CF10}} |
 | {{CF13}} | E-13 | KCM Aparência: pt-BR e en-US, teclado e leitor de tela | S | v0.2 | {{C9}} |
-| {{CF14}} | E-14 | Pacote `danos-settings` na ISO, ícone e retirada do lançador antigo | S | v0.2 | {{C9}}, {{A9}}, {{C11}} |
+| {{CF14}} | E-14 | Pacote do KCM (`danos-appearance-kcm`) na ISO, ícone e retirada do lançador antigo | S | v0.2 | {{C9}}, {{A9}}, {{C11}} |
 | {{CF15}} | E-15 | Testes do KCM de Aparência em Plasma real | M | v0.2 | {{CF04}}, {{CF12}} |
 | {{CF16}} | E-16 | KCM Painel e Dock, parte 1: ler e gravar posição, tamanho e flutuação | L | v0.3 | {{CF02}} |
 | {{CF17}} | E-17 | KCM Painel e Dock, parte 2: layouts predefinidos, prévia e reverter | L | v0.3 | {{CF16}} |
@@ -61,7 +64,7 @@ As chaves `CFnn` mantêm o número do identificador da proposta (E-nn) para faci
 
 Marcos conforme `docs/04-roadmap.md`: v0.2 reúne o app de Aparência (RF13); v0.3 reúne os snapshots (RF33). Painel e Dock não tem requisito no roadmap, então o marco v0.3 é **provisório** e depende da pergunta 4 abaixo.
 
-Total: 15 issues (14 novas e a {{C9}} reescrita): 4 S, 5 M e 6 L. Nenhuma é XL.
+Total: 15 issues (14 novas e a {{C9}} reescrita): 6 S, 4 M e 5 L. Nenhuma é XL.
 
 ## Ordem sugerida e caminho crítico
 - Fundação: {{CF01}}, {{CF02}}, {{CF03}}, {{CF04}}, em paralelo com {{CF10}}.
@@ -70,7 +73,7 @@ Total: 15 issues (14 novas e a {{C9}} reescrita): 4 S, 5 M e 6 L. Nenhuma é XL.
 - Caminho crítico: {{CF01}}, {{CF02}}, {{C9}}, {{CF12}}, {{CF15}} (que também precisa da {{CF04}}).
 
 ## Definição de pronto do épico (Fases 0 e 1)
-- [ ] Pacote `danos-settings` compila no CI em contêiner `ubuntu:26.04` e instala na ISO, sem pacotes `-dev` na imagem (RNF02, RNF05).
+- [ ] Cada KCM do DanOS (`kcm/<nome>/`) compila no CI em contêiner `ubuntu:26.04` e instala na ISO, sem pacotes `-dev` na imagem (RNF02, RNF05).
 - [ ] O KCM "DanOS Aparência" aparece em Configurações do Sistema e faz tudo o que o `danos-appearance` faz, sem duplicar lógica (RF11 a RF14).
 - [ ] Teste em Plasma 6 real (VM Wayland) abre cada KCM do DanOS com `kcmshell6` e guarda captura de tela.
 - [ ] Textos em pt-BR e en-US (RNF07). Navegação por teclado completa nos KCMs do DanOS.
@@ -84,7 +87,7 @@ Fonte principal: proposta de 2026-12-17 (pesquisa feita sobre o arquivo oficial 
 - **[V]** Como um KCM é feito no Plasma 6: KPackage com a interface QML e biblioteca C++ com a lógica; QtWidgets não é recomendado; carregável por `systemsettings`, `plasma-settings` ou `kcmshell6`. Fonte: `develop.kde.org/docs/features/configuration/kcm/` (lida na pesquisa de 2026-12-17).
 - **[V]** O arquivo `resolute` traz mais de 60 módulos `kcm_*` (lista extraída do `Contents-amd64`). Versões: `systemsettings` 6.6.4 (`release`) e 6.6.7 (`-updates`); `kde-config-flatpak` 6.6.4.
 - **[V]** A KDE já reorganizou a barra lateral do `systemsettings` no Plasma 6 (MR !259, 2023).
-- **[V, neste PR]** `danos-appearance` hoje aceita `dark`, `light`, `blur on|off`, `status` e `apply` (`iso/config/includes.chroot/usr/bin/danos-appearance`, linhas 8 a 15 e 100 a 114). Não tem cor de destaque, intensidade do blur, saída `--json` nem `undo`.
+- **[V, neste PR]** `danos-appearance` hoje aceita `dark`, `light`, `blur on\|off`, `status` e `apply` (`iso/config/includes.chroot/usr/bin/danos-appearance`, linhas 8 a 15 e 100 a 114). Não tem cor de destaque, intensidade do blur, saída `--json` nem `undo`.
 - **[V, neste PR]** `design/tokens.json` define 5 cores de destaque (`accent-variants`: blue, violet, pink, green, orange) e `glass.blur-strength` = 8 na escala 1 a 15 de `docs/05-design-visual.md`.
 - **[A confirmar]** Quais pacotes `kde-config-*` e `kcm_*` já estão no manifesto da ISO Kubuntu 26.04.1 (pergunta 7).
 - **[A confirmar]** Aparência, texto e visibilidade em desktop de cada KCM no Plasma 6 real. Vários são de Plasma Mobile.
@@ -102,7 +105,7 @@ A categoria "Início" (página de entrada) é da Fase 2 e não é entregue agora
 ## Decisões de design pendentes do dono
 Nenhuma é decidida aqui. Cada issue lista as suas.
 1. Nomes finais das categorias e dos grupos da barra lateral (pt-BR e en-US).
-2. Ícones das categorias e das páginas (coloridos ou monocromáticos) e o ícone do `danos-settings` ({{C11}}).
+2. Ícones das categorias e das páginas (coloridos ou monocromáticos) e o ícone dos módulos do DanOS ({{C11}}).
 3. Densidade, espaçamentos, raio de cantos, tipografia e cores das páginas dos KCMs. Até a decisão, valem `docs/05-design-visual.md` e `design/tokens.json`.
 4. Limites da intensidade do blur oferecidos ao usuário (a escala do KWin é 1 a 15, padrão 8).
 5. Quais layouts predefinidos de Painel e Dock existem e como se chamam (risco de marca nas comparações).
