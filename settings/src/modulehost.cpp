@@ -40,7 +40,13 @@ bool ModuleHost::open(const QString &idOrPath)
 
     const auto result = KQuickConfigModuleLoader::loadModule(meta, this, {}, m_engine);
     if (!result.plugin) {
-        setError(QStringLiteral("load-failed: %1").arg(result.errorString.isEmpty() ? result.errorText : result.errorString));
+        // Um plugin QtWidgets (KCModule) nao e KQuickConfigModule: a fabrica nao cria o objeto.
+        static const char *const reasons[] = {"ok", "invalid-plugin", "invalid-factory", "not-a-qml-kcm"};
+        const int reason = int(result.errorReason);
+        const QString text = result.errorString.isEmpty() ? result.errorText : result.errorString;
+        setError(QStringLiteral("load-failed (%1)%2")
+                     .arg(QLatin1String(reason >= 0 && reason < 4 ? reasons[reason] : "unknown"),
+                          text.isEmpty() ? QString() : QStringLiteral(": ") + text));
         return false;
     }
     m_module = result.plugin;

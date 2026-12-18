@@ -32,6 +32,8 @@
 #define DANOS_SETTINGS_APP_NAME "Configuracoes do DanOS"
 #endif
 
+// Espera da sonda entre a janela vazia e a abertura do modulo (separa as duas medidas).
+static constexpr int kSettleMs = 500;
 static QElapsedTimer g_clock;
 static QStringList g_messages;
 static int g_qmlErrors = 0;
@@ -223,6 +225,8 @@ int main(int argc, char **argv)
         r["time_page_ready_ms"] = tPageShown;
         r["time_first_frame_ms"] = tFrame;
         r["open_to_frame_ms"] = (tFrame >= 0 && tOpen >= 0) ? tFrame - tOpen : -1;
+        // Inicio do processo ate a primeira imagem com a pagina, sem a espera da sonda.
+        r["estimated_first_frame_ms"] = (tFrame >= 0 && tOpen >= 0) ? tWindow + (tFrame - tOpen) : -1;
         r["rss_before_page_kib"] = rssBase;
         r["rss_kib"] = kbFromProc("VmRSS:");
         r["rss_peak_kib"] = kbFromProc("VmHWM:");
@@ -260,7 +264,7 @@ int main(int argc, char **argv)
                 QTimer::singleShot(1500, &app, [&] { emitResult(true); });
             });
             // Abre o modulo ja dentro do laco de eventos, com a janela vazia desenhada.
-            QTimer::singleShot(500, &app, [&, win] {
+            QTimer::singleShot(kSettleMs, &app, [&, win] {
                 rssBase = kbFromProc("VmRSS:");
                 tOpen = g_clock.elapsed();
                 QMetaObject::invokeMethod(win, "openModule", Q_ARG(QVariant, probe));

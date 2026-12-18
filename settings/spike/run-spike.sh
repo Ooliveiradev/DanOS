@@ -22,7 +22,7 @@ MODULES=(kcm_danos_appearance kcm_pulseaudio kcm_bluetooth kcm_kscreen kcm_users
 echo "::group::apt: ferramentas de build"
 apt-get update
 apt-get install -y --no-install-recommends \
-  build-essential cmake ninja-build extra-cmake-modules gettext file jq apt-file dbus procps \
+  build-essential cmake ninja-build extra-cmake-modules gettext file jq apt-file dbus procps locales \
   qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
   libkf6coreaddons-dev libkf6i18n-dev libkf6kcmutils-dev libkirigami-dev \
   qml6-module-org-kde-kirigami qml6-module-org-kde-kcmutils \
@@ -67,6 +67,9 @@ for m in "${MODULES[@]}"; do
 done
 echo "::endgroup::"
 
+# pt-BR de verdade para o teste de traducao (com LC_ALL=C o gettext ignora LANGUAGE).
+locale-gen pt_BR.UTF-8
+
 # Ambiente de execucao: sem Plasma, sem tela.
 mkdir -p /tmp/xdg /tmp/fakebin
 chmod 700 /tmp/xdg
@@ -76,12 +79,13 @@ export XDG_RUNTIME_DIR=/tmp/xdg QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=softw
 export PATH=/tmp/fakebin:$PATH
 
 # Um processo por modulo (um defeito nao derruba os outros). Uma linha SPIKE_RESULT por execucao.
+# PROBE_LOCALE=pt_BR.UTF-8 roda a sonda nesse idioma (padrao: o C.UTF-8 do conteiner).
 probe() { # probe <modulo> [args extra...]; imprime o JSON ou um JSON de falha
-  local m=$1 home log rc=0
+  local m=$1 home log rc=0 loc=${PROBE_LOCALE:-C.UTF-8}
   shift
   home=$(mktemp -d /tmp/home.XXXXXX)
   log=$(mktemp /tmp/probe.XXXXXX)
-  HOME=$home FAKE_DIR=$home XDG_CONFIG_HOME=$home/.config \
+  HOME=$home FAKE_DIR=$home XDG_CONFIG_HOME=$home/.config LC_ALL=$loc LANG=$loc LANGUAGE=${loc%%.*} \
     timeout 90 dbus-run-session -- danos-settings-spike --probe "$m" "$@" >"$log" 2>&1 || rc=$?
   if grep -q '^SPIKE_RESULT ' "$log"; then
     grep '^SPIKE_RESULT ' "$log" | tail -1 | cut -d' ' -f2- | jq -c --argjson rc "$rc" '. + {exit: $rc}'
@@ -111,7 +115,7 @@ probe kcm_danos_appearance --exercise | tee "$OUT/aparencia-exercicio.json"
 echo "::endgroup::"
 
 echo "::group::traducao pt-BR"
-LANGUAGE=pt_BR probe kcm_danos_appearance --exercise | tee "$OUT/traducao.json"
+PROBE_LOCALE=pt_BR.UTF-8 probe kcm_danos_appearance --exercise | tee "$OUT/traducao.json"
 echo "::endgroup::"
 
 echo "::group::resumo"
@@ -136,7 +140,7 @@ echo "::group::resumo"
   echo
   echo "## Medicoes da Aparencia"
   echo
-  jq -s -r 'map(select(.loaded and .time_first_frame_ms >= 0)) | if length == 0 then "nenhuma execucao abriu a pagina" else "execucoes: \(length); primeira imagem (ms): min \(map(.time_first_frame_ms)|min), mediana \(map(.time_first_frame_ms)|sort|.[(length/2|floor)]), max \(map(.time_first_frame_ms)|max); RSS (MiB): antes da pagina \(map(.rss_before_page_kib)|max/1024|floor), com a pagina max \(map(.rss_kib)|max/1024|floor), pico \(map(.rss_peak_kib)|max/1024|floor); abrir o modulo ate a primeira imagem (ms): mediana \(map(.open_to_frame_ms)|sort|.[(length/2|floor)])" end' "$OUT/medicoes.jsonl"
+  jq -s -r 'map(select(.loaded and .time_first_frame_ms >= 0)) | if length == 0 then "nenhuma execucao abriu a pagina" else "execucoes: \(length); primeira imagem estimada sem a espera da sonda (ms): min \(map(.estimated_first_frame_ms)|min), mediana \(map(.estimated_first_frame_ms)|sort|.[(length/2|floor)]), max \(map(.estimated_first_frame_ms)|max); janela vazia pronta (ms): mediana \(map(.time_window_ms)|sort|.[(length/2|floor)]); RSS (MiB): antes da pagina \(map(.rss_before_page_kib)|max/1024|floor), com a pagina max \(map(.rss_kib)|max/1024|floor), pico \(map(.rss_peak_kib)|max/1024|floor); abrir o modulo ate a primeira imagem (ms): mediana \(map(.open_to_frame_ms)|sort|.[(length/2|floor)])" end' "$OUT/medicoes.jsonl"
   echo
   echo "## Botoes (KCM de teste)"
   echo
@@ -150,7 +154,7 @@ echo "::group::resumo"
   jq '{exercise, inherited}' "$OUT/aparencia-exercicio.json"
   echo '```'
   echo
-  echo "## Traducao (LANGUAGE=pt_BR)"
+  echo "## Traducao (LC_ALL=pt_BR.UTF-8)"
   echo
   echo '```json'
   jq '{translated: .inherited.translated_light, qml_errors}' "$OUT/traducao.json"
