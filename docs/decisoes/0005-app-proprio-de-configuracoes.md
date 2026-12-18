@@ -116,7 +116,7 @@ O ADR 0004 recebe a nota "substituído em parte pelo 0005" e permanece como hist
 | Cópia de nomes ou arte do Windows | Só estrutura funcional; nomes descritivos; revisão de `TRADEMARKS.md`. |
 
 ## Adendo de 2026-12-17: decisões do dono (R9-2)
-Decisões tomadas depois da primeira versão deste ADR. Resolvem as pendências 2 (parcial), 5, 6 e 7 da seção "Pendências do dono" acima; as demais seguem em aberto.
+Decisões tomadas depois da primeira versão deste ADR. Na seção "Pendências do dono" acima: a 6 (prioridade do RF26) está resolvida; a 5 (marcos) está resolvida para RF17, RF18, RF19 e RF26; a 2 (ícone) tem valor provisório; a 7 (layouts) tem o número e o padrão decididos; a 1 (nome) segue aberta, com nome provisório. As pendências 3 e 4 seguem em aberto.
 
 | Tema | Decisão |
 |---|---|
