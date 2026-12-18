@@ -207,8 +207,10 @@ def build_scheme(tokens, mode):
 
 def render(tokens, mode):
     lines = [
+        # REUSE-IgnoreStart
         "# SPDX-FileCopyrightText: 2026 DanOS contributors",
         "# SPDX-License-Identifier: MIT",
+        # REUSE-IgnoreEnd
         "# Gerado por tools/gen-colorscheme.py a partir de design/tokens.json.",
         "# Nao edite a mao: altere os tokens e gere de novo.",
         "",
