@@ -12,7 +12,7 @@ state="$dir/appearance.conf"
 [ -f "$state" ] || printf 'THEME=dark\nBLUR=on\nACCENT=blue\nBLUR_STRENGTH=8\n' > "$state"
 echo "$*" >> "$dir/calls"
 
-if [ "${FAKE_FAIL:-}" = 1 ] \\
+if [ "${FAKE_FAIL:-}" = 1 ] \
   || { [ -n "${FAKE_FAIL_AFTER:-}" ] && [ "${1:-}" != status ] && [ "$(wc -l < "$dir/calls")" -gt "$FAKE_FAIL_AFTER" ]; }; then
   echo "danos-appearance: falha simulada" >&2
   exit 1
