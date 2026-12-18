@@ -122,11 +122,12 @@ for d in "$R/etc/calamares" "$R/usr/share/calamares"; do
   done
 done
 
-# Atalhos do menu e sessoes (.desktop): so o texto visivel (Name, GenericName, Comment e
-# Keywords, com as traducoes). A versao da base sai junto ("Install Kubuntu 26.04" vira
+# Atalhos do menu e sessoes (.desktop): so o texto visivel (Name, GenericName e Comment, com as
+# traducoes). Keywords fica: so serve para a busca e cita nomes de programas, como
+# kubuntu-driver-manager. A versao da base sai junto ("Install Kubuntu 26.04" vira
 # "Install DanOS"). O atalho do site do Kubuntu fica oculto: trocar o nome apontaria
 # para outro projeto.
-CHAVES_RE='^(Name|GenericName|Comment|Keywords)(\[[^]]*\])?='
+CHAVES_RE='^(Name|GenericName|Comment)(\[[^]]*\])?='
 for f in "$R"/usr/share/applications/*.desktop "$R"/usr/share/wayland-sessions/*.desktop "$R"/usr/share/xsessions/*.desktop; do
   [ -f "$f" ] || continue
   grep -qiE "$CHAVES_RE.*ubuntu" "$f" || continue

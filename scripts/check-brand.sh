@@ -78,7 +78,7 @@ checar_rootfs() {
     { lista_arquivos "$base" usr/share/applications -name '*.desktop'
       lista_arquivos "$base" usr/share/wayland-sessions -name '*.desktop'
       lista_arquivos "$base" usr/share/xsessions -name '*.desktop'; } | while IFS= read -r f; do
-      grep -n -- '' "$base/$f" | grep -iE '^[0-9]+:(Name|GenericName|Comment|Keywords)(\[[^]]*\])?=.*ubuntu' \
+      grep -n -- '' "$base/$f" | grep -iE '^[0-9]+:(Name|GenericName|Comment)(\[[^]]*\])?=.*ubuntu' \
         | sed "s|^|PROIBIDO: $f:|" || true
     done)
   exige "$base" etc/os-release "^NAME=\"?$DANOS_NAME\"?\$" "os-release NAME"
