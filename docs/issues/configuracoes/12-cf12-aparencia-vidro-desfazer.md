@@ -1,5 +1,6 @@
 ---
 key: CF12
+issue: 136
 parent: ECF
 title: KCM Aparência: cartões de tema, intensidade do blur, estado sem 3D e Manter/Reverter
 labels: type: feature | area: theme | priority: medium
@@ -31,7 +32,7 @@ Mudar o mecanismo de Desfazer do #128 (só se estende). O visual final do diálo
 
 ## Especificação
 - **Tema:** dois cartões com prévia, claro e escuro, no lugar do alternador. O cartão do tema ativo fica marcado. Cada clique chama `danos-appearance dark|light`.
-- **Intensidade:** três níveis em botões de escolha única: **Suave (4)**, **Padrão (8)** e **Intenso (12)**, ligados a `danos-appearance blur-strength <n>`, ativos só com o vidro ligado. Os valores vêm de uma constante única na escala do KWin `BlurStrength` (1 a 15); Padrão é o `glass.blur-strength` de `design/tokens.json`.
+- **Intensidade:** três níveis de escolha única: **Suave (4)**, **Padrão (8)** e **Intenso (12)** (o tipo de controle é provisório, a definir no design), ligados a `danos-appearance blur-strength <n>`, ativos só com o vidro ligado. Os valores vêm de uma constante única na escala do KWin `BlurStrength` (1 a 15); Padrão é o `glass.blur-strength` de `design/tokens.json`.
 - **Destaque (fatia 2 da {{C9}}):** 5 círculos de cor (azul, violeta, rosa, verde e laranja, de `design/tokens.json`), com o nome ao passar o mouse e em `Accessible.name`. Cada clique chama `danos-appearance accent <nome>` ({{CF10}}) e entra no Manter/Reverter.
 - **Aplicar na hora:** cada mudança aplica imediatamente, sem botão "Aplicar".
 - **Manter/Reverter:** depois de cada mudança, um diálogo com contagem de 10 s oferece **Manter** e **Reverter**. O estado guardado inclui tema, vidro, intensidade e destaque, lidos de `status --json`. Reverter restaura o estado de antes da primeira mudança da sequência. Mudanças em sequência reiniciam a janela.
