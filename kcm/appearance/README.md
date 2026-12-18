@@ -31,7 +31,7 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 Pacotes de desenvolvimento do módulo completo: `libkf6kcmutils-dev`, `libkirigami-dev`, `libkf6i18n-dev`, `libkf6coreaddons-dev`, `extra-cmake-modules`, `qt6-declarative-dev`, `gettext`.
 
 ## Roteiro de teste manual (dono, Plasma real)
-Não há teste visual no CI. Use uma VM ou o DanOS com Plasma 6 Wayland e o `danos-appearance` no `PATH`.
+Não há teste visual no CI. Use uma VM ou o DanOS com Plasma 6 Wayland e o `danos-appearance` no `PATH` (o CLI vem na ISO, em `/usr/bin`; o `.deb` do módulo não depende dele porque não há pacote do CLI ainda).
 
 1. Baixe o artefato `danos-appearance-kcm-deb` do job `kcm` e instale: `sudo apt install ./danos-appearance-kcm_*.deb`.
 2. Abra Configurações do Sistema. Procure **DanOS Appearance** (ou **Aparência do DanOS** em pt-BR), em Aparência. Ele também aparece na busca.

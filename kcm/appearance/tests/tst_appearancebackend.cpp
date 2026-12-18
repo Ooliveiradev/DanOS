@@ -216,6 +216,18 @@ private Q_SLOTS:
         QVERIFY(!b.dark());
     }
 
+    void actionsWhileBusyAreIgnored()
+    {
+        AppearanceBackend b(fake());
+        b.setDark(false);
+        b.setGlass(false); // o CLI ainda esta rodando: ignorado
+        b.undo();
+        QVERIFY(waitIdle(b));
+        QVERIFY(!b.dark());
+        QVERIFY(b.glass());
+        QCOMPARE(calls(), QStringList{QStringLiteral("light")});
+    }
+
     void failedUndoResyncsWithRealState()
     {
         AppearanceBackend b(fake());
@@ -226,7 +238,9 @@ private Q_SLOTS:
         QVERIFY(waitIdle(b));
         QCOMPARE(b.error(), QStringLiteral("cli-failed"));
         QVERIFY(!b.undoAvailable());
-        // Com o CLI de volta, o refresh que o motor agenda le o estado real.
+        // O motor releu o estado (status) depois da falha, pois o Desfazer pode ter ficado pela metade.
+        QVERIFY(calls().contains(QStringLiteral("status")));
+        // Com o CLI de volta, o refresh le o estado real.
         qunsetenv("FAKE_FAIL");
         b.refresh();
         QVERIFY(waitIdle(b));
