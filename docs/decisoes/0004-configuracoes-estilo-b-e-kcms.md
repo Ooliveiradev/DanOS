@@ -7,7 +7,7 @@
 - **Issues:** épico ECF (`docs/issues/configuracoes/`), que reescreve a #37 (chave C9). Não cria nem altera requisitos.
 
 ## Contexto
-O DanOS quer Configurações completas e fáceis de achar, no nível das referências do mercado, sem manter um fork do KDE. A C9 (#37) (#37) previa um app em PyQt6 fora das Configurações e deixava "KCM ou app" como primeira tarefa. A proposta de pesquisa de 2026-12-17 comparou Windows 11, macOS, Zorin OS e Pop!_OS (COSMIC), mapeou as páginas do Plasma 6.6 e propôs três estilos de layout (A, B e C) e três fases.
+O DanOS quer Configurações completas e fáceis de achar, no nível das referências do mercado, sem manter um fork do KDE. A C9 (#37) previa um app em PyQt6 fora das Configurações e deixava "KCM ou app" como primeira tarefa. A proposta de pesquisa de 2026-12-17 comparou Windows 11, macOS, Zorin OS e Pop!_OS (COSMIC), mapeou as páginas do Plasma 6.6 e propôs três estilos de layout (A, B e C) e três fases.
 
 ## Dados verificados
 Fonte: proposta de 2026-12-17 (índices `Packages.gz` e `Contents-amd64` do `resolute`, documentação do KDE e das referências). O que não foi confirmado está marcado.

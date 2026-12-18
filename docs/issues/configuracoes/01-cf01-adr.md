@@ -44,6 +44,6 @@ Qualquer decisão de design (cores, ícones, fontes, nomes finais) e as Fases 2 
 Nenhuma nova: o ADR apenas lista as já abertas no épico.
 
 ## Riscos
-- A decisão do dono vem da conversa com o coordenador, e não de uma issue pública. Mitigação: o ADR cita a data e o canal.
+- A decisão do dono vem da conversa com o coordenador, e não de uma issue pública. Mitigação: o ADR cita a data e quem repassou a decisão (o coordenador), sem inferir o canal.
 
 **Situação:** concluída pelo PR que introduz este arquivo. Fechar a issue ao sincronizar, depois do merge.
