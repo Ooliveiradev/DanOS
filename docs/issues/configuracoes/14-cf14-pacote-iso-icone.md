@@ -17,7 +17,7 @@ O KCM só ajuda o usuário se vier instalado na ISO, com ícone e sem entradas d
 - A ISO é remasterizada do Kubuntu 26.04.1; as listas de pacotes ficam em `iso/config/package-lists/` (`desktop.list.chroot`, `dev.list.chroot`, `graphics.list.chroot`) e o conteúdo próprio em `iso/config/includes.chroot/`.
 - `scripts/check-packages.sh` confere as listas contra o índice `resolute`; `danos-appearance-kcm` (nome do pacote definido em `kcm/appearance/CMakeLists.txt`, PR #128) não existirá no índice do Ubuntu e precisa ser instalado por outro caminho (pacote local ou repositório próprio, {{A8}}) **[decisão a confirmar com o DanOSeiro, pois depende da {{A9}}]**.
 - **A confirmar:** se existe alguma entrada de menu ou lançador do `danos-appearance` em `iso/config/includes.chroot/` que deva ser mantida. Conferir com `grep` na implementação.
-- O ícone do módulo vem da {{C11}} (issue #39, prioridade baixa). Sem ela, usa-se um ícone genérico do tema do Plasma, **provisório**.
+- O ícone do módulo vem da {{C11}} (issue #39, prioridade baixa) e da #40. Até as duas, usa-se o ícone do Breeze (decisão do dono, 2026-12-17, ADR 0004, adendo).
 - ISO menor que 3,5 GiB (RNF02): tamanho do `.deb` e das dependências novas precisa ser medido.
 - **A confirmar:** quais dependências de execução do KCM já vêm na ISO do Kubuntu (`qml6-module-org-kde-kcmutils`, `qml6-module-org-kde-kirigami`; pergunta 7 do épico).
 
@@ -30,7 +30,7 @@ Criar o ícone final (é da {{C11}}). Repositório apt (é da {{A8}}).
 ## Especificação
 - Incluir `danos-appearance-kcm` pelo caminho que a {{A9}} definir. Se a {{A9}} ainda não existir, copiar o `.deb` do CI para a ISO em etapa do `build-iso.sh`, **só depois de o DanOSeiro aprovar**.
 - `Depends` do `.deb` resolvido na ISO sem puxar `-dev`.
-- Ícone: nome de ícone do tema (`Icon=` no `.desktop` do KCM), com **ícone genérico provisório** até a {{C11}}.
+- Ícone: nome de ícone do tema (`Icon=` no `.desktop` do KCM), com o **ícone do Breeze** (decisão do dono) até a {{C11}} (#39) e a #40.
 - Remover do `iso/` qualquer lançador ou texto que cite um app de Aparência separado.
 - Registrar no `CHANGELOG.md` o tamanho do `.deb` e a diferença no tamanho da ISO.
 
@@ -49,7 +49,7 @@ Criar o ícone final (é da {{C11}}). Repositório apt (é da {{A8}}).
 - [ ] `scripts/check-packages.sh` e `build-iso` verdes
 
 ## Decisões de design pendentes do dono
-- Ícone final do módulo e do pacote (a {{C11}}); até lá, genérico.
+- Ícone final do módulo e do pacote (a {{C11}}, #39, e a #40); até lá, o do Breeze.
 - Nome exibido no menu e na barra lateral (pergunta 2).
 
 ## Riscos

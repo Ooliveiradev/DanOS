@@ -25,6 +25,13 @@ Prioridade: **M** = obrigatório na v0.1, **S** = v0.2 a v0.3, **C** = depois.
 | RF15 | O sistema deve incluir papéis de parede, ícones e fonte próprios. | S | Pacote `danos-theme`. |
 | RF16 | A sessão deve seguir o tema claro/escuro do horário (opcional, desligado por padrão). | C | |
 
+### Configurações
+| ID | Requisito | Prio. | Verificação |
+|---|---|---|---|
+| RF17 | O usuário deve poder mudar posição, tamanho e modo flutuante do painel, e aplicar layouts predefinidos do painel e do dock, pelas Configurações, com prévia e opção de reverter. | S | Página "Painel e Dock" altera o painel sem logout; Desfazer em 10 s restaura o estado. |
+| RF18 | As Configurações devem ter uma página de Privacidade que mostra o estado real de cada coletor de dados conhecido e oferece a ação "Desligar tudo", sem acessar a rede. | S | Coletor simulado ligado aparece como "ligado" e passa a "desligado" em "Desligar tudo"; nenhuma conexão de saída da página. |
+| RF19 | As Configurações devem ter uma página "Sobre o DanOS" somente leitura, com versão, base, licenças e informações de marca, lidas localmente. | S | Versão igual à de `/etc/os-release`; "Copiar informações" sem identificadores únicos. |
+
 ### Ambiente de desenvolvimento
 | ID | Requisito | Prio. | Verificação |
 |---|---|---|---|
@@ -71,6 +78,9 @@ Prioridade: **M** = obrigatório na v0.1, **S** = v0.2 a v0.3, **C** = depois.
 | RF10, RF22 | `iso/config/includes.chroot/etc/skel/.config/` |
 | RF11, RF12 | `iso/config/includes.chroot/usr/bin/danos-appearance` |
 | RF13 | `kcm/appearance/` (módulo das Configurações do Sistema; chama `danos-appearance`) |
+| RF17 | Especificações CF16 e CF17 em `docs/issues/configuracoes/` (ainda não implementado) |
+| RF18 | Especificação CF18 em `docs/issues/configuracoes/` (ainda não implementado) |
+| RF19 | Especificação CF20 em `docs/issues/configuracoes/` (ainda não implementado) |
 | RF20 | iso/config/includes.chroot/usr/bin/danos-git-setup, iso/config/includes.chroot/usr/lib/systemd/user/danos-ssh-agent.service |
 | RF20, RF21, RF24, RF30–RF34 | `iso/config/package-lists/` |
 | RF32 | `iso/config/includes.chroot/etc/apt/preferences.d/nosnap.pref` |

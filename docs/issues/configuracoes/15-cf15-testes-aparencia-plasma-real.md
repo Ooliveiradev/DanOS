@@ -27,7 +27,7 @@ Auditoria de contraste (é da {{C15}}). Testes dos outros KCMs.
 
 ## Especificação
 - **Automático (CI):** para cada combinação de tema (`dark`, `light`) e vidro (`on`, `off`): aplicar via KCM ou `danos-appearance`, ler `status --json`, abrir o KCM, capturar a tela e verificar que o estado mostrado coincide com o JSON (comparação do estado exposto pelo KCM, não de pixels).
-- **Casos novos** em `docs/07-testes.md`, prefixo `T-KCM-APP-nn`: abrir módulo; trocar tema; trocar destaque (5 opções); blur ligado e desligado; intensidade nos limites; Desfazer em até 10 s; Desfazer expirado; sem 3D; mudança pelo terminal refletida; idiomas pt-BR e en-US.
+- **Casos novos** em `docs/07-testes.md`, prefixo `T-KCM-APP-nn`: abrir módulo; trocar tema; trocar destaque (5 opções); blur ligado e desligado; intensidade nos 3 níveis (Suave, Padrão, Intenso); Desfazer em até 10 s (diálogo Manter/Reverter); diálogo expirado sem escolha (resultado pendente da decisão do dono); sem 3D; mudança pelo terminal refletida; idiomas pt-BR e en-US.
 - **Manual (roteiro para o dono):** teclado só, leitor de tela, GPU real com blur ligado, capturas para anexar.
 - **RAM:** medir uso em repouso com o KCM instalado e fechado, comparando com a linha de base, para provar que o RNF01 não regride.
 - Resultados em `docs/testes/<versão>.md` seguindo o modelo.
