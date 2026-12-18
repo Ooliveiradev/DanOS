@@ -85,12 +85,13 @@ QString Shell::pageMessage() const
         return m_catalogError.isEmpty() ? i18n("This page could not be loaded. The other pages still work.")
                                         : i18n("The list of pages could not be read.");
     }
-    QString text = (m_state == kNoPermission) ? i18n("You do not have permission to change these settings.")
-                                              : i18n("This page is not available.");
-    if (!m_reason.isEmpty()) {
-        text += QLatin1Char(' ') + m_reason;
+    const bool noPermission = (m_state == kNoPermission);
+    if (m_reason.isEmpty()) {
+        return noPermission ? i18n("You do not have permission to change these settings.") : i18n("This page is not available.");
     }
-    return text;
+    // A razao entra por placeholder: o tradutor decide onde ela fica na frase.
+    return noPermission ? i18n("You do not have permission to change these settings. %1", m_reason)
+                        : i18n("This page is not available. %1", m_reason);
 }
 
 bool Shell::openPage(const QString &id)

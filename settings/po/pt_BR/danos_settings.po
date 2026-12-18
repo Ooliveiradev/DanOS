@@ -70,3 +70,13 @@ msgstr "Você não tem permissão para alterar estas configurações."
 #, kde-format
 msgid "This page is not available."
 msgstr "Esta página não está disponível."
+
+#: src/shell.cpp
+#, kde-format
+msgid "You do not have permission to change these settings. %1"
+msgstr "Você não tem permissão para alterar estas configurações. %1"
+
+#: src/shell.cpp
+#, kde-format
+msgid "This page is not available. %1"
+msgstr "Esta página não está disponível. %1"

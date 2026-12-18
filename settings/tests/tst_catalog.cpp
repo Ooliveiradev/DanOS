@@ -184,11 +184,15 @@ void TstCatalog::ptBrCoversEveryUserVisibleString()
             needed << p.title << p.description;
         }
     }
-    static const QRegularExpression literal(QStringLiteral("\\bi18n\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\s*\\)"));
+    // Literal de i18n com ou sem argumentos: i18n("texto") e i18n("texto %1", valor).
+    static const QRegularExpression literal(QStringLiteral("\\bi18n\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\s*[,)]"));
+    // Texto montado por concatenacao com i18n (o tradutor nao ve a frase inteira) e proibido.
+    static const QRegularExpression concat(QStringLiteral("i18n\\([^;\\n]*\\)\\s*\\+|\\+\\s*i18n\\("));
     for (const QString &dir : QString(SOURCE_DIRS).split(QLatin1Char('|'))) {
         const auto files = QDir(dir).entryList({QStringLiteral("*.cpp"), QStringLiteral("*.qml")}, QDir::Files);
         for (const QString &name : files) {
             const QString text = QString::fromUtf8(readAll(dir + QLatin1Char('/') + name));
+            QVERIFY2(!concat.match(text).hasMatch(), qPrintable(QStringLiteral("concatenacao com i18n em ") + name));
             auto it = literal.globalMatch(text);
             while (it.hasNext()) {
                 needed << unescape(it.next().captured(1));
@@ -215,6 +219,22 @@ void TstCatalog::ptBrCoversEveryUserVisibleString()
     }
     for (const QString &text : needed) {
         QVERIFY2(po.contains(text) && !po.value(text).isEmpty(), qPrintable(QStringLiteral("sem traducao pt-BR: ") + text));
+    }
+    QVERIFY2(needed.contains(QStringLiteral("This page is not available. %1")), "o teste nao achou o texto com placeholder");
+    // Todo placeholder (%1, %2...) do texto de origem aparece na traducao, e nenhum a mais.
+    static const QRegularExpression placeholder(QStringLiteral("%\\d"));
+    for (auto it = po.cbegin(); it != po.cend(); ++it) {
+        QStringList from;
+        QStringList to;
+        for (auto m = placeholder.globalMatch(it.key()); m.hasNext();) {
+            from << m.next().captured();
+        }
+        for (auto m = placeholder.globalMatch(it.value()); m.hasNext();) {
+            to << m.next().captured();
+        }
+        from.sort();
+        to.sort();
+        QVERIFY2(from == to, qPrintable(QStringLiteral("placeholders diferentes em: ") + it.key()));
     }
 }
 
