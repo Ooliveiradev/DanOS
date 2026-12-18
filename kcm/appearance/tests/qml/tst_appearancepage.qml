@@ -106,6 +106,27 @@ Item {
             verify(find(dialog(), "revertButton").text === "Revert");
         }
 
+        function test_countdownTextUsesTheSingleTenSecondConstant() {
+            start(host.defaultUndoMs());
+            compare(host.defaultUndoMs(), 10000);
+            must("lightCard").click();
+            tryVerify(function () { return dialog().visible && !backend.busy; });
+            // Texto e contagem saem da mesma janela de 10 s (plural em ingles de origem).
+            compare(backend.undoSecondsLeft, 10);
+            compare(find(dialog(), "countdown").text, "The previous settings return in 10 seconds if you do not choose.");
+            find(dialog(), "keepButton").click();
+        }
+
+        function test_countdownTextSingular() {
+            start(1500);
+            must("lightCard").click();
+            // Apos o primeiro segundo faltam 500 ms: arredonda para 1 segundo.
+            tryVerify(function () { return backend.undoSecondsLeft === 1; }, 1400);
+            tryVerify(function () { return find(dialog(), "countdown").text.indexOf("1 second ") >= 0; }, 400);
+            compare(find(dialog(), "countdown").text, "The previous settings return in 1 second if you do not choose.");
+            find(dialog(), "keepButton").click();
+        }
+
         function test_keepConfirmsChange() {
             start();
             must("lightCard").click();

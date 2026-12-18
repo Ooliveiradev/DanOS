@@ -48,6 +48,9 @@ public:
 
     Q_INVOKABLE void setEnv(const QString &name, const QString &value) { qputenv(name.toUtf8().constData(), value.toUtf8()); }
 
+    // Janela padrao do KCM (a mesma constante que o plugin usa).
+    Q_INVOKABLE int defaultUndoMs() const { return AppearanceBackend::kUndoTimeoutMs; }
+
     Q_INVOKABLE QStringList calls() const
     {
         QFile f(m_dir->filePath(QStringLiteral("calls")));
