@@ -1,6 +1,7 @@
 #!/bin/sh
 # Sonda do teste de boot do CI (scripts/boot-test.sh): espera a sessao grafica e escreve no
-# console serial se o Plasma subiu e se a tela de boas-vindas do Kubuntu ficou de fora.
+# console serial se o Plasma subiu e se a tela de boas-vindas da base (installer-prompt) ficou
+# de fora.
 # So roda com danos.boot-test no kernel (veja danos-boot-session-probe.service).
 LIMITE="${DANOS_PROBE_LIMIT:-300}"
 i=0
@@ -12,7 +13,7 @@ done
 plasma=0
 prompt=0
 if pgrep -x plasmashell > /dev/null 2>&1; then plasma=1; fi
-if pgrep -f kubuntu-installer-prompt > /dev/null 2>&1; then prompt=1; fi
+if pgrep -f installer-prompt > /dev/null 2>&1; then prompt=1; fi
 # Sessao do login automatico (escrita pelo casper no boot), para diagnostico.
 sessao="$(grep -hs '^Session=' /etc/sddm.conf /etc/sddm.conf.d/*.conf | tail -n 1)"
 echo "DANOS-SESSION plasmashell=$plasma prompt=$prompt sddm=${sessao:-nenhuma} espera=${i}s"
