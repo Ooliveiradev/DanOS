@@ -29,7 +29,7 @@ Prioridade: **M** = obrigatório na v0.1, **S** = v0.2 a v0.3, **C** = depois.
 | ID | Requisito | Prio. | Verificação |
 |---|---|---|---|
 | RF17 | O usuário deve poder mudar posição, tamanho e modo flutuante do painel, e aplicar layouts predefinidos do painel e do dock, pelas Configurações, com prévia e opção de reverter. | S | Página "Painel e Dock" altera o painel sem logout; Desfazer em 10 s restaura o estado. |
-| RF18 | As Configurações devem ter uma página de Privacidade que mostra o estado real de cada coletor de dados conhecido e permite desligá-los todos, sem acessar a rede. | S | Coletor simulado ligado aparece como "ligado" e passa a "desligado" em "Desligar tudo"; nenhuma conexão de saída da página. |
+| RF18 | As Configurações devem ter uma página de Privacidade que mostra o estado real de cada coletor de dados conhecido e oferece a ação "Desligar tudo", sem acessar a rede. | S | Coletor simulado ligado aparece como "ligado" e passa a "desligado" em "Desligar tudo"; nenhuma conexão de saída da página. |
 | RF19 | As Configurações devem ter uma página "Sobre o DanOS" somente leitura, com versão, base, licenças e informações de marca, lidas localmente. | S | Versão igual à de `/etc/os-release`; "Copiar informações" sem identificadores únicos. |
 
 ### Ambiente de desenvolvimento
