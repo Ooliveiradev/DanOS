@@ -20,12 +20,24 @@ fail() {
   exit 1
 }
 
+# Vivo e nao zumbi: o processo em segundo plano continua na tabela ate o `wait`, e `kill -0`
+# tambem acerta um zumbi.
+alive() {
+  [ -r "/proc/$1/status" ] && ! grep -q "^State:[[:space:]]*Z" "/proc/$1/status"
+}
+
 registered() {
   dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
     org.freedesktop.DBus.NameHasOwner "string:${SERVICE}" | grep -q 'boolean true'
 }
 
-wait_registered() {
+wait_# Vivo e nao zumbi: o processo em segundo plano continua na tabela ate o `wait`, e `kill -0`
+# tambem acerta um zumbi.
+alive() {
+  [ -r "/proc/$1/status" ] && ! grep -q "^State:[[:space:]]*Z" "/proc/$1/status"
+}
+
+registered() {
   local want="$1"
   for _ in $(seq 1 100); do
     if [ "$want" = yes ] && registered; then return 0; fi
@@ -50,23 +62,23 @@ first_err="$(mktemp)"
 first_pid=$!
 wait_registered yes
 grep -q 'Página "nao-existe" desconhecida' "$first_err" || fail "aviso em pt-BR ausente: $(cat "$first_err")"
-kill -0 "$first_pid" || fail "a primeira instancia nao ficou aberta"
+alive "$first_pid" || fail "a primeira instancia nao ficou aberta"
 
 # Segunda execucao: termina com 0, entrega o pedido e nao deixa outro processo.
 second_err="$(mktemp)"
 timeout 60 "$APP" --page outro-id 2>"$second_err" || fail "a segunda execucao falhou (codigo $?)"
 grep -q 'Página "outro-id" desconhecida' "$second_err" || fail "aviso da segunda execucao ausente"
-kill -0 "$first_pid" || fail "a primeira instancia morreu"
+alive "$first_pid" || fail "a primeira instancia morreu"
 count="$(pgrep -c -x "${NAME:0:15}" || true)"
 [ "$count" = 1 ] || fail "esperava 1 processo, ha ${count}"
 
 # Encerra pelo D-Bus (QCoreApplication::quit, exportado pelo KDBusService) e confere que nada fica.
 dbus-send --session --dest="$SERVICE" /MainApplication org.qtproject.Qt.QCoreApplication.quit
 for _ in $(seq 1 100); do
-  kill -0 "$first_pid" 2>/dev/null || break
+  alive "$first_pid" || break
   sleep 0.3
 done
-if kill -0 "$first_pid" 2>/dev/null; then
+if alive "$first_pid"; then
   kill "$first_pid"
   fail "o app nao encerrou depois do quit"
 fi
