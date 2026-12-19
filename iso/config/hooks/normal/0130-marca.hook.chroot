@@ -122,11 +122,24 @@ for d in "$R/etc/calamares" "$R/usr/share/calamares"; do
   done
 done
 
+# Atalhos para sites de outros projetos (site do Kubuntu, guias do Kubuntu Focus): nao
+# recebem o nome do DanOS, porque apontariam para outro lugar. Saem do menu (o original de
+# pacote e desviado para .distrib) e da area de trabalho do live (/etc/skel/Desktop).
+for rel in /usr/share/applications/org.kubuntu.web.home.desktop /usr/share/applications/org.kfocus.web.howtos.desktop \
+           /etc/skel/Desktop/org.kubuntu.web.home.desktop /etc/skel/Desktop/org.kfocus.web.howtos.desktop; do
+  if [ -e "$R$rel" ] || [ -L "$R$rel" ]; then
+    if [ -z "$R" ] && [ ! -L "$rel" ] && dpkg -S "$rel" > /dev/null 2>&1; then
+      dpkg-divert --local --rename --add "$rel" > /dev/null
+    else
+      rm -f "$R$rel"
+    fi
+  fi
+done
+
 # Atalhos do menu e sessoes (.desktop): so o texto visivel (Name, GenericName e Comment, com as
 # traducoes). Keywords fica: so serve para a busca e cita nomes de programas, como
 # kubuntu-driver-manager. A versao da base sai junto ("Install Kubuntu 26.04" vira
-# "Install DanOS"). O atalho do site do Kubuntu fica oculto: trocar o nome apontaria
-# para outro projeto.
+# "Install DanOS").
 CHAVES_RE='^(Name|GenericName|Comment)(\[[^]]*\])?='
 for f in "$R"/usr/share/applications/*.desktop "$R"/usr/share/wayland-sessions/*.desktop "$R"/usr/share/xsessions/*.desktop; do
   [ -f "$f" ] || continue
@@ -134,9 +147,6 @@ for f in "$R"/usr/share/applications/*.desktop "$R"/usr/share/wayland-sessions/*
   rel="${f#"$R"}"
   tmp="$(mktemp)"
   sed -E -e "/$CHAVES_RE/ s/(Kubuntu|Ubuntu)( [0-9]{2}\.[0-9]{2}(\.[0-9]+)?( LTS)?)?/$DANOS_NAME/g" "$f" > "$tmp"
-  case "$rel" in
-    */org.kubuntu.web.home.desktop) sed -i '/^\[Desktop Entry\]/a NoDisplay=true' "$tmp" ;;
-  esac
   gravar "$rel" < "$tmp"
   rm -f "$tmp"
 done
