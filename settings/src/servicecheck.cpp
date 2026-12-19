@@ -59,7 +59,7 @@ bool systemBusNameAvailable(const QString &service)
     // Conexao propria e passageira ao barramento do sistema (nao a singleton do Qt): o endereco pode mudar
     // entre chamadas e nada fica aberto. NameHasOwner e ListActivatableNames nao iniciam ninguem. Limite de 1 s
     // para a sonda inteira (como o compositor): a segunda chamada so ganha o que sobrou. BlueZ costuma ser
-    // ativado so quando ha adaptador.
+    // ativado so quando ha adaptador, e o UPower so quando alguem o chama.
     // Soquete do barramento ausente (sem D-Bus do sistema): nem tenta conectar.
     const QString address = systemBusAddress();
     if (address.startsWith(QLatin1String("unix:path="))) {
