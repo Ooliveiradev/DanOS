@@ -25,6 +25,24 @@ add_dependencies(tst_shell kcm_danos_spike_probe)
 add_test(NAME shell COMMAND tst_shell)
 set_tests_properties(shell PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 120)
 
+add_executable(tst_launch tst_launch.cpp)
+target_compile_definitions(tst_launch PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
+target_link_libraries(tst_launch PRIVATE danos_settings_core Qt6::Test)
+add_test(NAME launch COMMAND tst_launch)
+set_tests_properties(launch PROPERTIES ENVIRONMENT "${_offscreen}")
+
+# Processo real: --help, --version, instancia unica e encerramento sem processo residente.
+# Precisa de barramento de sessao (o CI usa dbus-run-session).
+add_executable(tst_instance tst_instance.cpp)
+target_compile_definitions(tst_instance PRIVATE
+    APP_BINARY="$<TARGET_FILE:danos-settings>"
+    APP_ID="${DANOS_SETTINGS_APP_ID}"
+    APP_VERSION="${PROJECT_VERSION}")
+target_link_libraries(tst_instance PRIVATE Qt6::Test Qt6::DBus)
+add_dependencies(tst_instance danos-settings)
+add_test(NAME instance COMMAND tst_instance)
+set_tests_properties(instance PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
+
 # O nome do app vem de um unico lugar: o .desktop e o appinfo.h gerados precisam te-lo.
 add_test(NAME app-name
     COMMAND ${CMAKE_COMMAND}

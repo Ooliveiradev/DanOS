@@ -21,16 +21,19 @@ set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 include(KDEInstallDirs)
 include(KDECMakeSettings)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
-find_package(KF6 REQUIRED COMPONENTS CoreAddons I18n KCMUtils Kirigami)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core DBus Gui Qml Quick QuickControls2)
+find_package(KF6 REQUIRED COMPONENTS CoreAddons DBusAddons I18n KCMUtils Kirigami)
 
 configure_file(src/appinfo.h.in ${CMAKE_CURRENT_BINARY_DIR}/appinfo.h @ONLY)
 configure_file(data/danos-settings.desktop.in ${CMAKE_CURRENT_BINARY_DIR}/${DANOS_SETTINGS_APP_ID}.desktop @ONLY)
 
-# Nucleo sem QML da janela: catalogo, modelo da barra lateral, shell e hospedagem de KCM.
+# Nucleo sem QML da janela: catalogo, linha de comando, modelo da barra lateral, shell e
+# hospedagem de KCM.
 add_library(danos_settings_core STATIC
     src/catalog.cpp
     src/catalog.h
+    src/launch.cpp
+    src/launch.h
     src/modulehost.cpp
     src/modulehost.h
     src/shell.cpp
@@ -64,13 +67,30 @@ qt_add_resources(danos-settings catalog_data
 )
 target_compile_definitions(danos-settings PRIVATE TRANSLATION_DOMAIN="danos_settings")
 target_link_libraries(danos-settings PRIVATE
-    danos_settings_core Qt6::QuickControls2 KF6::Kirigami
+    danos_settings_core Qt6::QuickControls2 KF6::DBusAddons KF6::Kirigami
 )
 
 install(TARGETS danos-settings RUNTIME DESTINATION ${KDE_INSTALL_BINDIR})
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${DANOS_SETTINGS_APP_ID}.desktop DESTINATION ${KDE_INSTALL_APPDIR})
 # Traducoes: po/<idioma>/danos_settings.po -> .mo (en-US e o texto de origem).
 ki18n_install(po)
+
+# Pacote .deb do app (sem os testes nem o KCM de teste: use -DDANOS_SETTINGS_BUILD_TESTS=OFF).
+# O nome do pacote e o resumo saem das mesmas constantes do topo do arquivo.
+set(CPACK_GENERATOR DEB)
+set(CPACK_PACKAGE_NAME ${DANOS_SETTINGS_APP_ID})
+set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
+set(CPACK_PACKAGE_CONTACT "DanOS contributors <noreply@users.noreply.github.com>")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${DANOS_SETTINGS_APP_NAME}")
+set(CPACK_DEBIAN_PACKAGE_SECTION kde)
+# As bibliotecas (Qt, KDE Frameworks) saem do shlibdeps. A mao entram so o que ele nao ve, os
+# modulos QML importados em execucao, e o piso do KCMUtils (a hospedagem das paginas usa a API
+# publica do KF6 6.0 em diante). Nenhum pacote -dev (RNF02).
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "libkf6kcmutilsquick6 (>= 6.0), qml6-module-org-kde-kirigami, qml6-module-org-kde-kcmutils, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts")
+set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+include(CPack)
 
 if(DANOS_SETTINGS_BUILD_TESTS)
     enable_testing()

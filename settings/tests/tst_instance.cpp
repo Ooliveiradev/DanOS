@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: MIT
+// Testes do processo real (CF22, #149): --help, --version, instancia unica e encerramento sem
+// processo residente. Roda o executavel `danos-settings` em `offscreen` contra o barramento de
+// sessao do teste (o CI roda o ctest dentro de `dbus-run-session`; fora do CI, rode assim
+// tambem para nao falar com a sua sessao).
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFileInfo>
+#include <QProcess>
+#include <QProcessEnvironment>
+#include <QTest>
+#include <memory>
+
+namespace
+{
+const QString kBinary = QStringLiteral(APP_BINARY);
+// KDBusService em modo Unique: dominio da organizacao (vazio, "local") + nome do app.
+const QString kService = QStringLiteral("local.") + QStringLiteral(APP_ID);
+
+QProcessEnvironment appEnvironment()
+{
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("offscreen"));
+    env.insert(QStringLiteral("QT_QUICK_BACKEND"), QStringLiteral("software"));
+    // Textos de origem (en-US), independentes do idioma da maquina que roda o teste.
+    env.insert(QStringLiteral("LANGUAGE"), QStringLiteral("en_US"));
+    env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C.UTF-8"));
+    return env;
+}
+
+// Quantos processos em execucao tem este executavel (Linux: /proc/<pid>/exe).
+int runningInstances()
+{
+    int count = 0;
+    const QString wanted = QFileInfo(kBinary).canonicalFilePath();
+    const QStringList pids = QDir(QStringLiteral("/proc")).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QString &pid : pids) {
+        bool numeric = false;
+        pid.toInt(&numeric);
+        if (!numeric) {
+            continue;
+        }
+        const QFileInfo exe(QStringLiteral("/proc/%1/exe").arg(pid));
+        if (exe.isSymLink() && exe.symLinkTarget() == wanted) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+bool serviceRegistered()
+{
+    return QDBusConnection::sessionBus().interface()->isServiceRegistered(kService);
+}
+} // namespace
+
+class TstInstance : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void initTestCase();
+    void cleanup();
+
+    void helpPrintsAndExitsWithoutOpeningAWindow();
+    void versionPrintsAndExits();
+    void unknownOptionFails();
+    void looseArgumentFails();
+    void secondRunHandsOverToTheFirstAndExits();
+    void unknownPageIsReportedAndStillOpens();
+    void quitLeavesNoProcessBehind();
+    void canStartAgainAfterQuit();
+
+private:
+    std::unique_ptr<QProcess> start(const QStringList &arguments);
+    QByteArray runToEnd(const QStringList &arguments, int *exitCode, QByteArray *err = nullptr);
+    void waitForRegistration(bool expected);
+    void askToQuit();
+    // Espera o erro padrao da primeira instancia ter `needle` (acumula em m_firstErr).
+    bool waitForFirstError(const QString &needle);
+
+    std::unique_ptr<QProcess> m_first;
+    QByteArray m_firstErr;
+};
+
+void TstInstance::initTestCase()
+{
+    QVERIFY2(QFileInfo::exists(kBinary), qPrintable(kBinary));
+    QVERIFY2(QDBusConnection::sessionBus().isConnected(), "sem barramento de sessao: rode com `dbus-run-session -- ctest`");
+    QVERIFY2(!serviceRegistered(), "ja existe uma instancia aberta desta sessao");
+}
+
+void TstInstance::cleanup()
+{
+    if (m_first && m_first->state() != QProcess::NotRunning) {
+        m_first->kill();
+        m_first->waitForFinished(5000);
+    }
+    m_first.reset();
+    m_firstErr.clear();
+}
+
+std::unique_ptr<QProcess> TstInstance::start(const QStringList &arguments)
+{
+    auto p = std::make_unique<QProcess>();
+    p->setProcessEnvironment(appEnvironment());
+    p->start(kBinary, arguments);
+    return p;
+}
+
+QByteArray TstInstance::runToEnd(const QStringList &arguments, int *exitCode, QByteArray *err)
+{
+    auto p = start(arguments);
+    if (!p->waitForFinished(30000)) {
+        p->kill();
+        p->waitForFinished(5000);
+        *exitCode = -1000;
+        return {};
+    }
+    *exitCode = p->exitStatus() == QProcess::NormalExit ? p->exitCode() : -1;
+    if (err) {
+        *err = p->readAllStandardError();
+    }
+    return p->readAllStandardOutput();
+}
+
+void TstInstance::waitForRegistration(bool expected)
+{
+    QTRY_COMPARE_WITH_TIMEOUT(serviceRegistered(), expected, 30000);
+}
+
+bool TstInstance::waitForFirstError(const QString &needle)
+{
+    QElapsedTimer clock;
+    clock.start();
+    m_first->setReadChannel(QProcess::StandardError);
+    while (clock.elapsed() < 30000) {
+        m_first->waitForReadyRead(100);
+        m_firstErr += m_first->readAllStandardError();
+        if (QString::fromUtf8(m_firstErr).contains(needle)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void TstInstance::askToQuit()
+{
+    // O KDBusService exporta o QCoreApplication em /MainApplication, com o slot quit().
+    QDBusMessage quit = QDBusMessage::createMethodCall(kService, QStringLiteral("/MainApplication"), QStringLiteral("org.qtproject.Qt.QCoreApplication"),
+                                                       QStringLiteral("quit"));
+    QDBusConnection::sessionBus().call(quit, QDBus::NoBlock);
+}
+
+void TstInstance::helpPrintsAndExitsWithoutOpeningAWindow()
+{
+    int rc = -1;
+    const QString out = QString::fromUtf8(runToEnd({QStringLiteral("--help")}, &rc));
+    QCOMPARE(rc, 0);
+    const QString text = out.simplified();
+    QVERIFY2(text.contains(QStringLiteral("--page")), qPrintable(out));
+    QVERIFY2(text.contains(QStringLiteral("--version")), qPrintable(out));
+    QVERIFY2(text.contains(QStringLiteral("appearance")), qPrintable(out)); // ids validos
+    QVERIFY2(!serviceRegistered(), "--help nao pode registrar a instancia");
+    QCOMPARE(runningInstances(), 0);
+}
+
+void TstInstance::versionPrintsAndExits()
+{
+    int rc = -1;
+    const QString out = QString::fromUtf8(runToEnd({QStringLiteral("--version")}, &rc));
+    QCOMPARE(rc, 0);
+    QVERIFY2(out.contains(QStringLiteral(APP_ID)) && out.contains(QStringLiteral(APP_VERSION)), qPrintable(out));
+    QCOMPARE(runningInstances(), 0);
+}
+
+void TstInstance::unknownOptionFails()
+{
+    int rc = -1;
+    QByteArray err;
+    runToEnd({QStringLiteral("--bogus")}, &rc, &err);
+    QVERIFY2(rc != 0 && rc != -1000, qPrintable(QString::number(rc)));
+    QVERIFY2(!err.isEmpty(), "falta a mensagem de erro");
+    QVERIFY(!serviceRegistered());
+}
+
+void TstInstance::looseArgumentFails()
+{
+    int rc = -1;
+    QByteArray err;
+    runToEnd({QStringLiteral("appearance")}, &rc, &err);
+    QCOMPARE(rc, 2);
+    QVERIFY2(QString::fromUtf8(err).contains(QStringLiteral("appearance")), qPrintable(QString::fromUtf8(err)));
+    QVERIFY(!serviceRegistered());
+}
+
+void TstInstance::secondRunHandsOverToTheFirstAndExits()
+{
+    m_first = start({QStringLiteral("--page"), QStringLiteral("appearance")});
+    waitForRegistration(true);
+    QCOMPARE(runningInstances(), 1);
+    const QString owner = QDBusConnection::sessionBus().interface()->serviceOwner(kService).value();
+
+    // A segunda execucao entrega os argumentos e termina com 0, sem abrir outro app.
+    int rc = -1;
+    QByteArray err;
+    runToEnd({QStringLiteral("--page"), QStringLiteral("appearance")}, &rc, &err);
+    QCOMPARE(rc, 0);
+    QCOMPARE(m_first->state(), QProcess::Running);
+    QCOMPARE(runningInstances(), 1);
+    QCOMPARE(QDBusConnection::sessionBus().interface()->serviceOwner(kService).value(), owner);
+    QVERIFY2(!QString::fromUtf8(err).contains(QStringLiteral("Unknown page")), err.constData()); // id valido: nenhum aviso
+
+    // Sem argumentos tambem so ativa a janela existente.
+    runToEnd({}, &rc);
+    QCOMPARE(rc, 0);
+    QCOMPARE(runningInstances(), 1);
+    QCOMPARE(m_first->state(), QProcess::Running);
+
+    askToQuit();
+    QVERIFY(m_first->waitForFinished(30000));
+}
+
+void TstInstance::unknownPageIsReportedAndStillOpens()
+{
+    // Primeira execucao com id invalido: avisa no terminal e abre a primeira pagina.
+    m_first = start({QStringLiteral("--page"), QStringLiteral("nope")});
+    waitForRegistration(true);
+    QVERIFY2(waitForFirstError(QStringLiteral("Unknown page \"nope\"")), m_firstErr.constData());
+    QCOMPARE(m_first->state(), QProcess::Running);
+
+    // Segunda execucao com outro id invalido: o aviso sai no terminal dela e a primeira
+    // instancia recebeu o pedido (registra o aviso no proprio erro padrao).
+    int rc = -1;
+    QByteArray secondErr;
+    runToEnd({QStringLiteral("--page"), QStringLiteral("other")}, &rc, &secondErr);
+    QCOMPARE(rc, 0);
+    QVERIFY2(QString::fromUtf8(secondErr).contains(QStringLiteral("Unknown page \"other\"")), secondErr.constData());
+    QVERIFY2(waitForFirstError(QStringLiteral("Unknown page \"other\"")), m_firstErr.constData());
+    QCOMPARE(runningInstances(), 1);
+
+    askToQuit();
+    QVERIFY(m_first->waitForFinished(30000));
+}
+
+void TstInstance::quitLeavesNoProcessBehind()
+{
+    m_first = start({});
+    waitForRegistration(true);
+    QCOMPARE(runningInstances(), 1);
+
+    askToQuit();
+    QVERIFY(m_first->waitForFinished(30000));
+    QCOMPARE(m_first->exitStatus(), QProcess::NormalExit);
+    QCOMPARE(m_first->exitCode(), 0);
+    // O nome some do barramento e nenhum processo do app sobra.
+    waitForRegistration(false);
+    QCOMPARE(runningInstances(), 0);
+}
+
+void TstInstance::canStartAgainAfterQuit()
+{
+    // Nada ficou registrado: uma nova execucao vira a primeira instancia, nao uma "segunda".
+    m_first = start({});
+    waitForRegistration(true);
+    QCOMPARE(runningInstances(), 1);
+    askToQuit();
+    QVERIFY(m_first->waitForFinished(30000));
+    waitForRegistration(false);
+    QCOMPARE(runningInstances(), 0);
+}
+
+QTEST_MAIN(TstInstance)
+#include "tst_instance.moc"

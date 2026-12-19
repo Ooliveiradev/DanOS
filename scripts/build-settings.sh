@@ -21,6 +21,7 @@ mkdir -p "$ROOT/.build/settings"
 # shellcheck disable=SC2016
 "$ENGINE" run --rm \
   -v "$ROOT/settings:/src:ro" -v "$ROOT/.build/settings:/out" \
+  -v "$ROOT/scripts/check-settings-installed.sh:/check-installed.sh:ro" \
   "$BASE_IMAGE" bash -euxc '
     set -o pipefail
     export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
@@ -28,9 +29,9 @@ mkdir -p "$ROOT/.build/settings"
     trap "chmod -R a+rX /out" EXIT
     apt-get update
     apt-get install -y --no-install-recommends \
-      build-essential cmake ninja-build extra-cmake-modules gettext dpkg-dev file dbus \
+      build-essential cmake ninja-build extra-cmake-modules gettext dpkg-dev file dbus procps locales \
       desktop-file-utils qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
-      libkf6coreaddons-dev libkf6i18n-dev libkf6kcmutils-dev libkirigami-dev \
+      libkf6coreaddons-dev libkf6dbusaddons-dev libkf6i18n-dev libkf6kcmutils-dev libkirigami-dev \
       qml6-module-org-kde-kirigami qml6-module-org-kde-kcmutils \
       qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
       qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript
@@ -50,7 +51,8 @@ mkdir -p "$ROOT/.build/settings"
     : > /out/metricas.txt
     dbus-run-session -- ctest --test-dir build --output-on-failure -V 2>&1 | tee /out/ctest.log
 
-    # Lint do QML e do lancador.
+    # Lint do QML e do lancador (o resultado do ctest acima ja cobre --page, a instancia unica
+    # e o encerramento sem processo residente: testes launch, shell e instance).
     /usr/lib/qt6/bin/qmllint ui/*.qml
     desktop-file-validate build/danos-settings.desktop
 
@@ -60,11 +62,50 @@ mkdir -p "$ROOT/.build/settings"
     test -f /tmp/stage/usr/share/applications/danos-settings.desktop
     test -f /tmp/stage/usr/share/locale/pt_BR/LC_MESSAGES/danos_settings.mo
 
-    # O nome do app vem de um so lugar: trocar a constante muda janela, .desktop e cabecalho.
+    # O nome do app vem de um so lugar: trocar a constante muda janela, .desktop, cabecalho e
+    # pacote (nome e resumo do .deb saem do mesmo CMakeLists.txt).
     cmake -S . -B build-nome -G Ninja -DDANOS_SETTINGS_BUILD_TESTS=OFF \
-      -DDANOS_SETTINGS_APP_NAME="Nome de Teste XYZ"
-    grep -q "^Name=Nome de Teste XYZ$" build-nome/danos-settings.desktop
+      -DDANOS_SETTINGS_APP_NAME="Nome de Teste XYZ" -DDANOS_SETTINGS_APP_ID=nome-de-teste
+    grep -q "^Name=Nome de Teste XYZ$" build-nome/nome-de-teste.desktop
+    grep -q "^Exec=nome-de-teste$" build-nome/nome-de-teste.desktop
     grep -q "DANOS_SETTINGS_APP_NAME \"Nome de Teste XYZ\"" build-nome/appinfo.h
+    grep -q "CPACK_PACKAGE_NAME \"nome-de-teste\"" build-nome/CPackConfig.cmake
+    grep -q "CPACK_PACKAGE_DESCRIPTION_SUMMARY \"Nome de Teste XYZ\"" build-nome/CPackConfig.cmake
+
+    # Pacote .deb: sem os testes nem o KCM de teste.
+    cmake -S . -B build-pkg -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DDANOS_SETTINGS_BUILD_TESTS=OFF
+    cmake --build build-pkg
+    (cd build-pkg && cpack -G DEB)
+    deb=$(ls build-pkg/*.deb)
+    dpkg-deb --info "$deb"
+    listing=$(dpkg-deb --contents "$deb")
+    echo "$listing"
+    grep -q "usr/bin/danos-settings$" <<<"$listing"
+    grep -q "usr/share/applications/danos-settings.desktop$" <<<"$listing"
+    grep -q "pt_BR/LC_MESSAGES/danos_settings.mo$" <<<"$listing"
+    if grep -q "spike_probe" <<<"$listing"; then
+      echo "o KCM de teste entrou no pacote" >&2
+      exit 1
+    fi
+    test "$(dpkg-deb -f "$deb" Package)" = danos-settings
+    depends=$(dpkg-deb -f "$deb" Depends)
+    echo "Depends: $depends"
+    grep -q "libkf6kcmutilsquick6 (>= 6.0)" <<<"$depends"
+    grep -q "qml6-module-org-kde-kirigami" <<<"$depends"
+    # RNF02: nenhum pacote -dev entre as dependencias.
+    if grep -Eq "(^|, )[^,]*-dev( |,|$)" <<<"$depends"; then
+      echo "Depends com pacote -dev: $depends" >&2
+      exit 1
+    fi
+    cp "$deb" /out/
+
+    # Instala o .deb de verdade (as dependencias precisam existir) e confere o app instalado:
+    # --version, --help e --page em pt-BR, instancia unica e fechamento sem processo residente.
+    apt-get install -y --no-install-recommends "/work/$deb"
+    dpkg -s danos-settings | grep -q "^Status: install ok installed"
+    locale-gen pt_BR.UTF-8
+    dbus-run-session -- bash /check-installed.sh /usr/bin/danos-settings
 
     {
       echo "### Configuracoes do DanOS (CF22): medicoes do CI"

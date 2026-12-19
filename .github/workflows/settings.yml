@@ -1,18 +1,21 @@
 name: settings
 
-# App de Configuracoes do DanOS (CF22, #149): compila, testa (Qt Test em offscreen) e mede
-# primeiro quadro e memoria no conteiner Ubuntu 26.04, sem Plasma real.
+# App de Configuracoes do DanOS (CF22, #149): compila, testa (Qt Test em offscreen), mede
+# primeiro quadro e memoria, empacota o .deb e confere o app instalado (--page, instancia unica,
+# fechamento sem processo residente) no conteiner Ubuntu 26.04, sem Plasma real.
 on:
   push:
     branches: [main]
     paths:
       - "settings/**"
       - "scripts/build-settings.sh"
+      - "scripts/check-settings-installed.sh"
       - ".github/workflows/settings.yml"
   pull_request:
     paths:
       - "settings/**"
       - "scripts/build-settings.sh"
+      - "scripts/check-settings-installed.sh"
       - ".github/workflows/settings.yml"
 
 permissions:
