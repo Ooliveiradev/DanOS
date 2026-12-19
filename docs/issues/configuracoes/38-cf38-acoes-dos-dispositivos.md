@@ -8,7 +8,7 @@ size: M
 ---
 **Épico:** {{ECF}}
 **Requisitos:** RF26 (tarefa proposta RF26-37), RNF06, RNF07
-**Dependências:** {{CF22}} (#149), {{CF29}} (#156, que deixou a página `device-actions` indisponível, PR #179). **Marco:** v0.3 (`docs/04-roadmap.md`).
+**Dependências:** {{CF22}}, {{CF29}} (que deixou a página `device-actions` indisponível, PR #179). **Marco:** v0.3 (`docs/04-roadmap.md`).
 
 ## Problema
 No Windows, "Reprodução automática" deixa escolher o que acontece ao conectar um pendrive, um cartão de memória ou um celular. No Plasma isso é o módulo `kcm_solid_actions`, que é QtWidgets: o `ModuleHost` não o carrega e a página `device-actions` do app aparece como indisponível (PR #179). Sem a página própria, mudar a ação ao conectar exige o `systemsettings` do KDE.
@@ -38,7 +38,7 @@ Página própria `device-actions` (`source: {"type": "qml"}`) com, por tipo de d
 - **Motor:** classe C++ (`SolidActionsBackend`, nome provisório) em `settings/src` que lê as ações do sistema, grava e remove só as do usuário e nunca toca em `/usr`. Escrita atômica (arquivo temporário e `rename`). A página QML só chama o motor.
 - **Sem terminal e sem privilégio:** só arquivos do usuário; nenhuma ação privilegiada, logo sem `polkit`.
 - **Estados:** sem ações de sistema encontradas, lista só as do usuário e mostra o fato; arquivo do usuário inválido aparece marcado como "inválido" e não derruba a página; nunca erro silencioso.
-- **Pacotes:** `plasma-desktop` e `plasma-workspace` já estão na ISO (`kde-plasma-desktop`); nenhum pacote novo.
+- **Pacotes:** `plasma-desktop` e `plasma-workspace` já estão na ISO: `kde-plasma-desktop` (em `desktop.list.chroot`) depende deles (`Depends` de `kde-plasma-desktop` 5:166ubuntu2, `Packages.gz` do `resolute`, 2026-12-19); nenhum pacote novo.
 - **Busca:** opção `device-actions/action-on-connect` (id reservado no mapa) com `anchor` e palavras-chave em pt-BR e en-US ("pendrive", "cartão de memória", "reprodução automática", "autoplay"; os dois últimos já cobrem a página no catálogo).
 - **Catálogo:** `source` passa de `kcm` para `qml`; ícone Breeze do catálogo, provisório.
 - **Plano de PRs:** um PR.
@@ -48,7 +48,7 @@ Página própria `device-actions` (`source: {"type": "qml"}`) com, por tipo de d
 - [ ] Motor `SolidActionsBackend` com leitura, gravação atômica e remoção das ações do usuário
 - [ ] Página QML `device-actions` e troca da entrada no catálogo
 - [ ] Opções de busca, textos pt-BR e en-US, teclado e leitor de tela
-- [ ] Acrescentar RF26-37 e atualizar o mapa `docs/configuracoes-paginas.md`
+- [ ] Atualizar o mapa `docs/configuracoes-paginas.md` com a página entregue (RF26-37 é **proposta**: só vira tarefa do RF26 se o dono alterar o requisito)
 - [ ] Roteiro com pendrive, cartão e celular reais (dono)
 
 ## Critérios de aceite
@@ -59,6 +59,7 @@ Página própria `device-actions` (`source: {"type": "qml"}`) com, por tipo de d
 - [ ] A página não executa nenhum comando de ação nem abre terminal (teste: nenhuma chamada a `QProcess` no motor)
 - [ ] A busca acha a página por "pendrive" e "autoplay" (testes `search` já existentes continuam verdes) e a nova opção por pt-BR e en-US
 - [ ] Textos em pt-BR e en-US; teclado completo
+- [ ] Nenhum dado coletado nem enviado e nenhuma conexão de rede pela página (RNF06)
 - [ ] Com dispositivo real, "ao conectar, a ação escolhida roda" consta "não executado" com o roteiro, nunca como aprovado
 
 ## Decisões de design pendentes do dono

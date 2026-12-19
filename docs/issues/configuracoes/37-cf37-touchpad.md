@@ -8,7 +8,7 @@ size: M
 ---
 **Épico:** {{ECF}}
 **Requisitos:** RF26 (RF26-13, metade do touchpad, e a tarefa proposta RF26-36), RNF01, RNF06, RNF07
-**Dependências:** {{CF22}} (#149, shell e catálogo), {{CF29}} (#156, que deixou a página `touchpad` indisponível, PR #179). **Marco:** v0.3 (Configurações, `docs/04-roadmap.md`).
+**Dependências:** {{CF22}} (shell e catálogo), {{CF29}} (que deixou a página `touchpad` indisponível, PR #179). **Marco:** v0.3 (Configurações, `docs/04-roadmap.md`).
 
 ## Problema
 O `kcm_touchpad` do Plasma 6.6 é um `KCModule` que embrulha o QML e não é um `KQuickConfigModule`: o `ModuleHost` o recusa com o motivo `not-a-qml-kcm` e a página Touchpad do app aparece como indisponível (PR #179, `notQml()`). Por isso a metade "rolagem do touchpad" do RF26-13 não é cumprida pelo app: a pessoa teria de abrir o `systemsettings` do KDE. Num notebook, tocar para clicar e escolher a rolagem são das primeiras configurações que se procura.
@@ -18,9 +18,11 @@ O `kcm_touchpad` do Plasma 6.6 é um `KCModule` que embrulha o QML e não é um 
 - **[V]** O app não o hospeda: a sonda do job `settings` (teste `devicehost`) do PR #179 mostra `not-a-qml-kcm` para `kcm_touchpad` (`docs/configuracoes-paginas.md`, "Estado após o CF29").
 - **[V]** O backend do próprio `kcm_touchpad` em Wayland fala com o KWin por D-Bus de sessão: serviço `org.kde.KWin`, objeto `/org/kde/KWin/InputDevice`, interface `org.kde.KWin.InputDeviceManager` (propriedade `devicesSysNames`, sinais `deviceAdded` e `deviceRemoved`); cada dispositivo em `/org/kde/KWin/InputDevice/<sysName>`, interface `org.kde.KWin.InputDevice`, propriedade `touchpad` (booleana) para filtrar touchpads. Fonte: `kcms/touchpad/backends/kwin_wayland/kwinwaylandbackend.cpp`, ramo `Plasma/6.6` do `plasma-desktop` (invent.kde.org), lido em 2026-12-19.
 - **[V]** Propriedades da interface `org.kde.KWin.InputDevice` (ramo `Plasma/6.6` do KWin, `src/backends/libinput/device.h`): `name`, `sysName`, `enabled`, `supportsDisableEvents`, `tapToClick`, `naturalScroll` (com `supportsNaturalScroll`), `scrollTwoFinger` (com `supportsScrollTwoFinger`), `scrollEdge`, `scrollOnButtonDown`, `scrollFactor`, `pointerAcceleration` (com `supportsPointerAcceleration`), `pointerAccelerationProfileFlat` e `...Adaptive`, `disableWhileTyping` (com `supportsDisableWhileTyping`), `disableEventsOnExternalMouse` (com `supportsDisableEventsOnExternalMouse`), `leftHanded`, `middleEmulation`, `tapAndDrag`, `tapDragLock`, `clickMethodAreas`, `clickMethodClickfinger`. Cada uma tem `...EnabledByDefault` ou `default...` para o botão "padrões".
-- **[V]** O KWin persiste sozinho: cada setter chama `Device::writeEntry`, que faz `m_config.writeEntry(...)` e `m_config.sync()` (`device.cpp`, mesmo ramo). Quem grava, portanto, é o KWin e não a página.
+- **[V]** O KWin persiste sozinho: cada setter chama `Device::writeEntry`, que faz `m_config.writeEntry(...)` e `m_config.sync()` (`src/backends/libinput/device.cpp`, ramo `Plasma/6.6` do KWin, lido em 2026-12-19). Quem grava, portanto, é o KWin e não a página. O mesmo `writeEntry` retorna sem gravar se `m_config` não for válido (ou durante o carregamento): por isso a página relê a propriedade depois de escrever.
+- **[V]** O grupo de gravação de cada dispositivo é `Libinput` / `<vendor>` / `<product>` / `<name>` (`device.cpp` e `connection.cpp`, mesmo ramo; chaves como `TapToClick` e `NaturalScroll`).
 - **[V]** O DanOS é só Wayland (`docs/decisoes/0003-base-ubuntu-e-plasma.md`); o backend X11 do `kcm_touchpad` não se aplica.
-- **[NV]** Nome do arquivo e do grupo em que o KWin grava (a suposição é `kcminputrc`, grupo por dispositivo): conferir no spike da Tarefa 1, porque o critério de aceite lê o valor de forma independente.
+- **[NV]** Nome do **arquivo** em que o KWin grava (a suposição é `kcminputrc`; o `KSharedConfig` é entregue ao `Connection` por quem o cria e não foi lido): conferir no spike da Tarefa 1, porque o critério de aceite lê o valor de forma independente.
+- **[NV]** Versão do Plasma na ISO: o ADR 0003 cita 6.6.6, o arquivo `resolute` tem 6.6.4 e o `resolute-updates` 6.6.7 (`plasma-desktop` e `kwin-wayland`, `Packages.gz`, 2026-12-19). A API foi lida no ramo `Plasma/6.6`, não numa versão empacotada: o spike confere na versão da ISO.
 - **[NV]** Faixa e passo de `pointerAcceleration` (libinput usa -1 a 1; conferir o que o KWin aceita e o padrão por dispositivo).
 - **[NV]** Que o contrato D-Bus `org.kde.KWin.InputDevice` se mantém entre 6.6.4 e 6.6.7 e no 6.7: não é API publicada como estável.
 - **[NV]** Comportamento com touchpad real (gestos, rolagem de dois dedos). Sem touchpad em VM de CI.
@@ -58,7 +60,7 @@ Página própria `touchpad` (`source: {"type": "qml"}`, QML nosso) que substitui
 - [ ] Serviço D-Bus de teste que imita `org.kde.KWin.InputDevice` no barramento de sessão privado
 - [ ] Página QML `touchpad` e troca da entrada no catálogo
 - [ ] Opções de busca, textos pt-BR e en-US, teclado e leitor de tela
-- [ ] Acrescentar RF26-36 e atualizar o mapa `docs/configuracoes-paginas.md`
+- [ ] Atualizar o mapa `docs/configuracoes-paginas.md` com a página entregue (RF26-36 é **proposta**: só vira tarefa do RF26 se o dono alterar o requisito; a RF26-13 já está na lista fixa)
 - [ ] Roteiro com touchpad real (dono)
 
 ## Critérios de aceite
@@ -71,10 +73,11 @@ Página própria `touchpad` (`source: {"type": "qml"}`, QML nosso) que substitui
 - [ ] A busca acha `touchpad/touchpad-scroll` e `touchpad/tap-to-click` por consultas em pt-BR e en-US
 - [ ] A página não grava arquivo de configuração (revisão do diff e teste que monta `$HOME` temporário somente leitura)
 - [ ] Textos em pt-BR e en-US; teclado completo; RNF01: nenhum processo residente novo
+- [ ] Nenhum dado coletado nem enviado e nenhuma conexão de rede pela página (RNF06): só D-Bus de sessão local
 - [ ] Itens que exigem touchpad real constam "não executado" com o roteiro, nunca como aprovados
 
 ## Decisões de design pendentes do dono
-Ícone (hoje o Breeze `preferences-desktop-touchpad` do catálogo, provisório); disposição e ordem dos controles; textos finais; slider contínuo ou passos para a velocidade; se opções avançadas (gestos, método de clique, mão esquerda) entram nesta página.
+Ícone (hoje o Breeze `preferences-desktop-touchpad` do catálogo, provisório); disposição e ordem dos controles; textos finais; slider contínuo ou passos para a velocidade; aplicar cada controle na hora (como na especificação, provisório) ou com botão Aplicar; se opções avançadas (gestos, método de clique, mão esquerda) entram nesta página.
 
 ## Riscos
 - A interface D-Bus do KWin não é API estável. Mitigação: faixa de versão no `Depends`, teste de contrato em `resolute` e `resolute-updates` (CF03) e página indisponível com motivo se faltar uma propriedade.

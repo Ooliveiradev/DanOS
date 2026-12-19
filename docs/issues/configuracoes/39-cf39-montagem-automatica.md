@@ -8,7 +8,7 @@ size: M
 ---
 **Épico:** {{ECF}}
 **Requisitos:** RF26 (tarefa proposta RF26-38), RNF06, RNF07
-**Dependências:** {{CF22}} (#149), {{CF29}} (#156, PR #179 deixou `kcm_device_automounter` fora da entrega). {{CF38}} (mesma área, ordem sugerida). **Marco:** v0.3 (`docs/04-roadmap.md`).
+**Dependências:** {{CF22}}, {{CF29}} (PR #179 deixou `kcm_device_automounter` fora da entrega). {{CF38}} (mesma área, ordem sugerida). **Marco:** v0.3 (`docs/04-roadmap.md`).
 
 ## Problema
 No Plasma, a montagem automática de pendrives, cartões e discos externos tem um módulo próprio, `kcm_device_automounter`. O PR #179 o deixou de fora: o mapa o chama de QtWidgets. Sem a página, quem quer que o disco externo só monte quando a pessoa pedir (ou que monte ao entrar na sessão) precisa abrir o `systemsettings` do KDE.
@@ -51,7 +51,7 @@ Se a página for própria:
 - [ ] Motor `AutomounterBackend` com leitura e escrita da configuração do kded
 - [ ] Página QML, entrada no catálogo e opções de busca
 - [ ] Textos pt-BR e en-US, teclado e leitor de tela
-- [ ] Acrescentar RF26-38 e atualizar o mapa `docs/configuracoes-paginas.md`
+- [ ] Atualizar o mapa `docs/configuracoes-paginas.md` com a página entregue (RF26-38 é **proposta**: só vira tarefa do RF26 se o dono alterar o requisito)
 - [ ] Roteiro com pendrive e disco externo reais (dono)
 
 ## Critérios de aceite
