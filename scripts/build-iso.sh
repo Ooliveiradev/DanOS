@@ -197,9 +197,9 @@ extrair_e_personalizar() {
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/includes.chroot/." rootfs/
   # Fonte única das cores de destaque para o danos-appearance (CF10): copia, não duplica.
   "${SUDO[@]}" install -D -m 0644 "$ROOT/design/tokens.json" rootfs/usr/share/danos/tokens.json
-  # Temas do Plasma danos-glass e danos-solid (C2, C3): gerados por tools/gen-plasma-theme.py.
+  # Temas do Plasma danos-glass-{dark,light} e danos-solid-{dark,light} (C2, C3): gerados por tools/gen-plasma-theme.py.
   "${SUDO[@]}" mkdir -p rootfs/usr/share/plasma/desktoptheme
-  "${SUDO[@]}" cp -a --no-preserve=ownership "$ROOT"/packages/danos-theme/danos-glass "$ROOT"/packages/danos-theme/danos-solid rootfs/usr/share/plasma/desktoptheme/
+  "${SUDO[@]}" cp -a --no-preserve=ownership "$ROOT"/packages/danos-theme/danos-glass-* "$ROOT"/packages/danos-theme/danos-solid-* rootfs/usr/share/plasma/desktoptheme/
   "${SUDO[@]}" chmod 0755 rootfs/usr/bin/danos-appearance rootfs/usr/bin/danos-detect-3d rootfs/usr/bin/danos-git-setup
   "${SUDO[@]}" mkdir -p rootfs/tmp/danos
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/package-lists" "$CONFIG/hooks/normal" "$CONFIG/purge.list" rootfs/tmp/danos/

@@ -187,9 +187,18 @@ apply() {
       || erro "não foi possível aplicar a cor de destaque (exige o Plasma 6.1 ou mais novo); o tema foi aplicado sem ela."
   fi
 
-  # Tema do shell: variante translúcida (vidro) ou opaca.
-  if [ "$BLUR" = on ]; then shell=danos-glass; else shell=danos-solid; fi
-  if has_desktoptheme "$shell"; then plasma-apply-desktoptheme "$shell" >/dev/null; fi
+  # Tema do shell: vidro com blur ligado, opaco com blur desligado (inclusive o desligado
+  # automaticamente em hardware sem 3D). Um tema por modo (danos-glass-dark, danos-glass-light,
+  # danos-solid-dark, danos-solid-light): a opacidade e a borda dos tokens mudam com o modo.
+  # Falha em qualquer passo vira aviso: claro/escuro e blur seguem sendo aplicados.
+  if [ "$BLUR" = on ]; then shell=danos-glass-$THEME; else shell=danos-solid-$THEME; fi
+  if ! command -v plasma-apply-desktoptheme >/dev/null 2>&1; then
+    erro "plasma-apply-desktoptheme não encontrado. Instale o pacote plasma-workspace; o tema do shell não mudou."
+  elif ! has_desktoptheme "$shell"; then
+    erro "o tema $shell não está instalado; o tema do shell não mudou."
+  elif ! plasma-apply-desktoptheme "$shell" >/dev/null; then
+    erro "não foi possível aplicar o tema $shell; o tema do shell não mudou."
+  fi
 
   # Efeito de blur do KWin. NÃO VERIFICADO no Plasma real: a chave [Effect-blur]
   # BlurStrength (Plasma 6.6) ainda não foi confirmada em hardware ou VM.

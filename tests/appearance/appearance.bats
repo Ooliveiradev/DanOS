@@ -48,12 +48,57 @@ setup() { preparar_ambiente; }
   chamou 'dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure'
 }
 
-@test "T-APP-12: blur off aplica o tema de shell opaco quando instalado" {
-  export STUB_AVAILABLE='danos-solid danos-glass'
+@test "T-APP-12: blur off aplica o tema de shell opaco do modo quando instalado" {
+  export STUB_AVAILABLE='danos-solid-dark danos-solid-light danos-glass-dark danos-glass-light'
   run danos blur off
   [ "$status" -eq 0 ]
-  chamou 'plasma-apply-desktoptheme danos-solid'
+  chamou 'plasma-apply-desktoptheme danos-solid-dark'
   nao_chamou 'plasma-apply-desktoptheme danos-glass'
+}
+
+@test "T-APP-12: blur off no modo claro aplica danos-solid-light" {
+  export STUB_AVAILABLE='danos-solid-dark danos-solid-light danos-glass-dark danos-glass-light'
+  run danos light
+  [ "$status" -eq 0 ]
+  run danos blur off
+  [ "$status" -eq 0 ]
+  chamou 'plasma-apply-desktoptheme danos-solid-light'
+}
+
+@test "T-APP-12: sem 3D (blur desligado automaticamente) aplica o tema opaco" {
+  export STUB_AVAILABLE='danos-solid-dark danos-solid-light danos-glass-dark danos-glass-light'
+  mkdir -p "$(dirname "$CONF")"
+  printf 'THEME=dark\nBLUR=off\nAUTO_BLUR_DISABLED=true\n' > "$CONF"
+  run danos apply
+  [ "$status" -eq 0 ]
+  chamou 'plasma-apply-desktoptheme danos-solid-dark'
+  nao_chamou 'plasma-apply-desktoptheme danos-glass'
+}
+
+@test "T-APP-12: tema de shell ausente avisa em pt-BR e o resto e aplicado" {
+  export STUB_AVAILABLE='BreezeDark'
+  run danos blur off
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"o tema danos-solid-dark não está instalado"* ]]
+  nao_chamou 'plasma-apply-desktoptheme danos-solid-dark'
+  chamou 'kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled false'
+}
+
+@test "T-APP-12: falha ao aplicar o tema de shell avisa em pt-BR e o resto e aplicado" {
+  export STUB_AVAILABLE='danos-solid-dark'
+  export STUB_FAIL_APPLY_THEME=1
+  run danos blur off
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"não foi possível aplicar o tema danos-solid-dark"* ]]
+  chamou 'kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled false'
+}
+
+@test "T-APP-12: sem plasma-apply-desktoptheme avisa em pt-BR e o resto e aplicado" {
+  remover_stub plasma-apply-desktoptheme
+  run danos blur off
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"plasma-apply-desktoptheme não encontrado"* ]]
+  chamou 'kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled false'
 }
 
 # T-APP-13
@@ -64,11 +109,28 @@ setup() { preparar_ambiente; }
   chamou 'kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true'
 }
 
-@test "T-APP-13: blur on aplica o tema de shell translucido quando instalado" {
-  export STUB_AVAILABLE='danos-solid danos-glass'
+@test "T-APP-13: blur on aplica o tema de shell translucido do modo quando instalado" {
+  export STUB_AVAILABLE='danos-solid-dark danos-solid-light danos-glass-dark danos-glass-light'
   run danos blur on
   [ "$status" -eq 0 ]
-  chamou 'plasma-apply-desktoptheme danos-glass'
+  chamou 'plasma-apply-desktoptheme danos-glass-dark'
+  nao_chamou 'plasma-apply-desktoptheme danos-solid'
+}
+
+@test "T-APP-13: blur on no modo claro aplica danos-glass-light" {
+  export STUB_AVAILABLE='danos-solid-dark danos-solid-light danos-glass-dark danos-glass-light'
+  run danos light
+  [ "$status" -eq 0 ]
+  run danos blur on
+  [ "$status" -eq 0 ]
+  chamou 'plasma-apply-desktoptheme danos-glass-light'
+}
+
+@test "T-APP-13: trocar claro/escuro troca tambem o tema de shell" {
+  export STUB_AVAILABLE='danos-glass-dark danos-glass-light'
+  run danos light
+  [ "$status" -eq 0 ]
+  chamou 'plasma-apply-desktoptheme danos-glass-light'
 }
 
 # T-APP-14
