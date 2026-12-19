@@ -182,3 +182,8 @@ msgstr "Limpar"
 #, kde-format
 msgid "Clear recent items"
 msgstr "Limpar os itens recentes"
+
+#: src/shell.cpp
+#, kde-format
+msgid "The module of this page is not installed."
+msgstr "O módulo desta página não está instalado."

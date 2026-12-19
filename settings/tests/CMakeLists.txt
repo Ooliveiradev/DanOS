@@ -38,6 +38,32 @@ add_dependencies(tst_shell kcm_danos_spike_probe)
 add_test(NAME shell COMMAND tst_shell)
 set_tests_properties(shell PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 120)
 
+# Aparencia hospedada (CF24, #151): o plugin REAL kcm_danos_appearance, construido a parte a partir de
+# kcm/appearance (o CI faz isso em build-settings.sh). Sem o caminho do .so, estes testes ficam de fora e
+# o tst_instance pula o caso da Aparencia. O QML da pagina so existe em kcm/appearance/ui.
+set(DANOS_SETTINGS_APPEARANCE_KCM "" CACHE FILEPATH "kcm_danos_appearance.so compilado de kcm/appearance (vazio: pula os testes da Aparencia hospedada)")
+get_filename_component(_appearance_dir "${DANOS_SETTINGS_APPEARANCE_PAGE}/../.." ABSOLUTE)
+set(DANOS_SETTINGS_APPEARANCE_FAKE_CLI "${_appearance_dir}/tests/fake-danos-appearance" CACHE FILEPATH "Duble do danos-appearance (testes do KCM)")
+set(DANOS_SETTINGS_APPEARANCE_TOKENS "${CMAKE_CURRENT_SOURCE_DIR}/../../design/tokens.json" CACHE FILEPATH "design/tokens.json (cores de destaque)")
+set(_appearance_defs
+    FAKE_CLI="${DANOS_SETTINGS_APPEARANCE_FAKE_CLI}"
+    KCM_PLUGIN="${DANOS_SETTINGS_APPEARANCE_KCM}"
+    TOKENS_JSON="${DANOS_SETTINGS_APPEARANCE_TOKENS}")
+
+if(DANOS_SETTINGS_APPEARANCE_KCM)
+    add_executable(tst_appearancehost tst_appearancehost.cpp)
+    target_compile_definitions(tst_appearancehost PRIVATE
+        UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui"
+        FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+        CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json"
+        ${_appearance_defs})
+    target_link_libraries(tst_appearancehost PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami)
+    add_test(NAME appearancehost COMMAND tst_appearancehost)
+    set_tests_properties(appearancehost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
+else()
+    message(STATUS "DANOS_SETTINGS_APPEARANCE_KCM vazio: testes da Aparencia hospedada pulados")
+endif()
+
 add_executable(tst_launch tst_launch.cpp)
 target_compile_definitions(tst_launch PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
 target_link_libraries(tst_launch PRIVATE danos_settings_core Qt6::Test)
@@ -53,6 +79,9 @@ target_compile_definitions(tst_instance PRIVATE
     EXE_NAME="${DANOS_SETTINGS_EXE_NAME}"
     APP_VERSION="${PROJECT_VERSION}")
 target_link_libraries(tst_instance PRIVATE Qt6::Test Qt6::DBus)
+if(DANOS_SETTINGS_APPEARANCE_KCM)
+    target_compile_definitions(tst_instance PRIVATE APPEARANCE_E2E=1 ${_appearance_defs})
+endif()
 add_dependencies(tst_instance danos-settings)
 add_test(NAME instance COMMAND tst_instance)
 set_tests_properties(instance PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)

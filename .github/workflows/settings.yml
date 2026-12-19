@@ -9,7 +9,8 @@ on:
     branches: [main]
     paths:
       - "settings/**"
-      - "kcm/appearance/ui/AppearancePage.qml"
+      - "kcm/appearance/**"
+      - "design/tokens.json"
       - "scripts/build-settings.sh"
       - "scripts/check-settings-installed.sh"
       - "scripts/check-package-docs.sh"
@@ -19,7 +20,8 @@ on:
   pull_request:
     paths:
       - "settings/**"
-      - "kcm/appearance/ui/AppearancePage.qml"
+      - "kcm/appearance/**"
+      - "design/tokens.json"
       - "scripts/build-settings.sh"
       - "scripts/check-settings-installed.sh"
       - "scripts/check-package-docs.sh"
