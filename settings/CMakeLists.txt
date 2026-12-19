@@ -65,6 +65,8 @@ add_library(danos_settings_core STATIC
     src/launch.h
     src/modulehost.cpp
     src/modulehost.h
+    src/servicecheck.cpp
+    src/servicecheck.h
     src/shell.cpp
     src/shell.h
     src/sidebarmodel.cpp
@@ -74,7 +76,7 @@ target_include_directories(danos_settings_core PUBLIC src ${CMAKE_CURRENT_BINARY
 target_compile_definitions(danos_settings_core PRIVATE TRANSLATION_DOMAIN="danos_settings")
 target_link_libraries(danos_settings_core PUBLIC
     danos_settings_search
-    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick
+    Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
     KF6::CoreAddons KF6::I18n KF6::KCMUtils KF6::KCMUtilsQuick
 )
 
@@ -137,8 +139,10 @@ set(CPACK_PACKAGE_DESCRIPTION "App de Configuracoes do sistema DanOS, em Qt 6 e 
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-org-kde-kirigami, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts")
 # A pagina Aparencia (CF24, #151) e o KCM kcm_danos_appearance, que vem no pacote proprio dele. Sem o
 # pacote o app abre normalmente e a pagina mostra "nao disponivel". Recomenda, nao exige: o pacote do
-# KCM puxa o systemsettings, e a ISO ja instala os dois (#138).
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm")
+# KCM puxa o systemsettings, e a ISO ja instala os dois (#138). As paginas Tela, Som e Notificacoes (CF25, #152)
+# sao modulos do KDE dos pacotes kscreen (kcm_kscreen), plasma-pa (kcm_pulseaudio) e plasma-workspace
+# (kcm_notifications): tambem so recomendados, pela mesma razao (sem o modulo a pagina fica indisponivel).
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)
 

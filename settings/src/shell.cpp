@@ -2,6 +2,7 @@
 #include "shell.h"
 
 #include "appinfo.h"
+#include "servicecheck.h"
 
 #include <KLocalizedString>
 #include <KPluginMetaData>
@@ -72,6 +73,18 @@ QString translated(const QString &text)
     const QByteArray utf8 = text.toUtf8();
     return ki18n(utf8.constData()).toString();
 }
+
+// Motivo mostrado quando o servico de que a pagina depende nao esta rodando.
+QString serviceReason(const QString &service)
+{
+    if (service == QLatin1String("pipewire")) {
+        return i18n("The sound service (PipeWire) is not running.");
+    }
+    if (service == QLatin1String("compositor")) {
+        return i18n("The desktop compositor (KWin) is not running.");
+    }
+    return i18n("A service this page needs is not running.");
+}
 } // namespace
 
 Shell::Shell(const Catalog &catalog, const QString &catalogError, QQmlEngine *engine, const QString &recentsPath, QObject *parent)
@@ -82,6 +95,7 @@ Shell::Shell(const Catalog &catalog, const QString &catalogError, QQmlEngine *en
     , m_host(new ModuleHost(engine, this))
     , m_recents(recentsPath.isEmpty() ? RecentStore::defaultPath(QStringLiteral(DANOS_SETTINGS_APP_ID)) : recentsPath)
     , m_state(catalogError.isEmpty() ? kUnavailable : kError)
+    , m_probe(ServiceCheck::isRunning)
 {
     if (!catalogError.isEmpty()) {
         qWarning().noquote() << "danos-settings: catalog error:" << catalogError;
@@ -202,6 +216,21 @@ QString Shell::pageMessage() const
                         : i18n("This page is not available. %1", m_reason);
 }
 
+void Shell::setServiceProbe(ServiceProbe probe)
+{
+    m_probe = probe ? std::move(probe) : ServiceProbe(ServiceCheck::isRunning);
+}
+
+QString Shell::firstMissingService(const CatalogPage &page) const
+{
+    for (const QString &name : page.needs) {
+        if (!m_probe(name)) {
+            return name;
+        }
+    }
+    return {};
+}
+
 bool Shell::openPage(const QString &id)
 {
     const CatalogPage *page = m_catalog.page(id);
@@ -215,7 +244,14 @@ bool Shell::openPage(const QString &id)
     m_reason.clear();
 
     switch (m_page.source.type) {
-    case PageSource::Kcm:
+    case PageSource::Kcm: {
+        // Servico de que a pagina depende (PipeWire, compositor): sem ele o modulo nem e carregado.
+        const QString missing = firstMissingService(m_page);
+        if (!missing.isEmpty()) {
+            m_state = kUnavailable;
+            m_reason = serviceReason(missing);
+            break;
+        }
         if (!m_host->open(m_page.source.value)) {
             qWarning().noquote() << "danos-settings: page" << id << "failed to load:" << m_host->error();
             if (m_host->error().startsWith(QLatin1String("not-found"))) {
@@ -227,6 +263,7 @@ bool Shell::openPage(const QString &id)
             }
         }
         break;
+    }
     case PageSource::Qml:
         break; // a interface cria o componente e chama reportPageState ou reportLoadError
     case PageSource::None:

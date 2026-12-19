@@ -109,6 +109,21 @@ bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *s
         page->keywords << k.toString();
     }
 
+    const QJsonValue needs = o.value(QStringLiteral("needs"));
+    if (!needs.isUndefined() && !needs.isArray()) {
+        *error = pageWhere + QStringLiteral(": \"needs\" must be a list");
+        return false;
+    }
+    for (const QJsonValue &n : needs.toArray()) {
+        if (!n.isString() || !Catalog::knownServices().contains(n.toString())) {
+            *error = pageWhere + QStringLiteral(": unknown service in \"needs\" (use %1)").arg(Catalog::knownServices().join(QStringLiteral(", ")));
+            return false;
+        }
+        if (!page->needs.contains(n.toString())) {
+            page->needs << n.toString();
+        }
+    }
+
     if (!parseOptions(o, pageWhere, page, error)) {
         return false;
     }
@@ -150,6 +165,11 @@ bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *s
     return true;
 }
 } // namespace
+
+QStringList Catalog::knownServices()
+{
+    return {QStringLiteral("pipewire"), QStringLiteral("compositor")};
+}
 
 Catalog Catalog::fromJson(const QByteArray &json, QString *error)
 {

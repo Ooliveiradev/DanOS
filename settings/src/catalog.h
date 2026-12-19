@@ -36,6 +36,9 @@ struct CatalogPage {
     QString description;
     QStringList keywords; // palavras-chave para a busca (#150)
     PageSource source;
+    // Servicos do sistema de que a pagina precisa (`pipewire`, `compositor`). Se faltar um, o shell nem
+    // carrega o modulo e mostra a pagina como indisponivel, com o motivo (CF25, #152).
+    QStringList needs;
     QList<CatalogOption> options;
     QString groupId;
     QString groupTitle;
@@ -51,6 +54,8 @@ class Catalog
 {
 public:
     static constexpr int kSupportedVersion = 1;
+    // Nomes validos em `needs` de uma pagina.
+    static QStringList knownServices();
 
     // Em caso de erro devolve um catalogo vazio e preenche `error` (texto tecnico, em ingles).
     static Catalog fromJson(const QByteArray &json, QString *error);
