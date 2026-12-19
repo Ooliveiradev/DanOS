@@ -567,6 +567,8 @@ void TstShell::searchBoxIsReachableAndNamed()
     QVERIFY(field);
     QVERIFY(!field->property("text").toString().size());
     QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
+    QTest::qWait(300);
+    qInfo() << "DBG" << m_win->activeFocusItem() << m_win->isActive();
     QTRY_VERIFY(field->hasActiveFocus());
     // Aberta e sem texto: mostra os recentes (vazios) e a barra lateral some para dar lugar.
     QVERIFY(m_win->property("searchBox").value<QQuickItem *>()->property("active").toBool());
