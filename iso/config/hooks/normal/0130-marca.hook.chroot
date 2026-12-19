@@ -124,11 +124,12 @@ done
 
 # Atalhos para sites de outros projetos (site do Kubuntu, guias do Kubuntu Focus): nao
 # recebem o nome do DanOS, porque apontariam para outro lugar. Saem do menu (o original de
-# pacote e desviado para .distrib) e da area de trabalho do live (/etc/skel/Desktop).
+# pacote e desviado para .distrib) e da area de trabalho do live (/etc/skel/Desktop, sempre
+# removidos: o skel e copiado inteiro para o usuario, entao um .distrib ali viraria um icone).
 for rel in /usr/share/applications/org.kubuntu.web.home.desktop /usr/share/applications/org.kfocus.web.howtos.desktop \
            /etc/skel/Desktop/org.kubuntu.web.home.desktop /etc/skel/Desktop/org.kfocus.web.howtos.desktop; do
   if [ -e "$R$rel" ] || [ -L "$R$rel" ]; then
-    if [ -z "$R" ] && [ ! -L "$rel" ] && dpkg -S "$rel" > /dev/null 2>&1; then
+    if [ -z "$R" ] && [ "${rel#/etc/skel/}" = "$rel" ] && [ ! -L "$rel" ] && dpkg -S "$rel" > /dev/null 2>&1; then
       dpkg-divert --local --rename --add "$rel" > /dev/null
     else
       rm -f "$R$rel"

@@ -43,7 +43,8 @@ EOF
   printf '[Desktop Entry]\nName=Install Kubuntu 26.04\nName[pt_BR]=Instalar o Kubuntu 26.04 LTS\nKeywords=kubuntu;installer;\nExec=sudo /usr/bin/calamares-launch-normal\nIcon=kubuntu-installer\n' > "$RF/usr/share/applications/kubuntu-calamares.desktop"
   printf '[Desktop Entry]\nName=Kubuntu Home\nType=Link\nURL=https://kubuntu.org\n' > "$RF/usr/share/applications/org.kubuntu.web.home.desktop"
   mkdir -p "$RF/etc/skel/Desktop"
-  cp "$RF/usr/share/applications/org.kubuntu.web.home.desktop" "$RF/etc/skel/Desktop/"
+  # Link relativo, como os do skel da base (no Linux do CI e um link simbolico de verdade).
+  ln -s ../../../usr/share/applications/org.kubuntu.web.home.desktop "$RF/etc/skel/Desktop/org.kubuntu.web.home.desktop"
   printf '[Desktop Entry]\nName=HOW-TO Guides\nType=Link\nURL=https://kfocus.org/wf/\n' > "$RF/etc/skel/Desktop/org.kfocus.web.howtos.desktop"
   printf '[Desktop Entry]\nName=Kubuntu Live Environment\nExec=/usr/libexec/start-kubuntu-live-env\n' > "$RF/usr/share/wayland-sessions/kubuntu-live-environment.desktop"
   printf '[Desktop Entry]\nName=Konsole\nExec=konsole\n' > "$RF/usr/share/applications/org.kde.konsole.desktop"
@@ -250,6 +251,7 @@ aplicar_hook() { DANOS_BRANDING_ROOT="$RF" sh "$HOOK"; }
   [[ "$output" == *"PROIBIDO: usr/share/applications/kubuntu-calamares.desktop:2:Name=Install Kubuntu 26.04"* ]]
   [[ "$output" == *"PROIBIDO: usr/share/wayland-sessions/kubuntu-live-environment.desktop:2:"* ]]
   [[ "$output" == *"PROIBIDO: atalho na area de trabalho para outro projeto: etc/skel/Desktop/org.kfocus.web.howtos.desktop"* ]]
+  [[ "$output" == *"PROIBIDO: atalho na area de trabalho para outro projeto: etc/skel/Desktop/org.kubuntu.web.home.desktop"* ]]
   cp "$RF/usr/share/applications/org.kde.konsole.desktop" "$BATS_TEST_TMPDIR/konsole.antes"
   aplicar_hook
   local a="$RF/usr/share/applications"
@@ -260,6 +262,8 @@ aplicar_hook() { DANOS_BRANDING_ROOT="$RF" sh "$HOOK"; }
   grep -qx 'Keywords=kubuntu;installer;' "$a/kubuntu-calamares.desktop"
   [ ! -e "$a/org.kubuntu.web.home.desktop" ]
   [ ! -e "$RF/etc/skel/Desktop/org.kubuntu.web.home.desktop" ]
+  [ ! -L "$RF/etc/skel/Desktop/org.kubuntu.web.home.desktop" ]
+  [ -z "$(ls -A "$RF/etc/skel/Desktop")" ]
   [ ! -e "$RF/etc/skel/Desktop/org.kfocus.web.howtos.desktop" ]
   grep -qx 'Name=DanOS Live Environment' "$RF/usr/share/wayland-sessions/kubuntu-live-environment.desktop"
   cmp "$BATS_TEST_TMPDIR/konsole.antes" "$a/org.kde.konsole.desktop"
