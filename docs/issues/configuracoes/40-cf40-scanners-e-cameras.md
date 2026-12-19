@@ -7,7 +7,7 @@ milestone: 2
 size: M
 ---
 **Épico:** {{ECF}}
-**Requisitos:** RF26 (tarefas propostas RF26-39 e RF26-40; RF26-32 como vizinha), RF34, RNF02, RNF06, RNF07
+**Requisitos:** RF26 (tarefas propostas RF26-39 e RF26-40; RF26-32 como vizinha), RNF02, RNF06, RNF07
 **Dependências:** {{CF22}} (#149), {{CF29}} (#156, PR #179, que deixou "scanners" e "câmeras" fora da entrega). Relaciona-se com {{CF34}} (permissões de aplicativos Flatpak) e {{CF18}} (Privacidade). **Marco:** v0.3 (`docs/04-roadmap.md`).
 
 ## Problema
@@ -17,7 +17,7 @@ O Windows junta "Impressoras e scanners" e "Câmeras" em Bluetooth e dispositivo
 Fonte, salvo indicação: `Packages.gz` e `Contents-amd64` do arquivo Ubuntu `resolute` e `resolute-updates`, consultados em 2026-12-19.
 - **[V]** Scanners (SANE): `libsane1` e `sane-utils` 1.4.0-1ubuntu1 (`main`), `sane-airscan` 0.99.36-2ubuntu1 (`main`, instala `etc/sane.d/dll.d/airscan`; scanners de rede e USB por eSCL), `ipp-usb` 0.9.31-1 (`main`), `libsane-hpaio` do `hplip` 3.24.4 (`main`, `etc/sane.d/dll.d/hplip`).
 - **[V]** Aplicativos de digitalização: `skanpage` e `skanlite` 25.12.3-0ubuntu1 (`universe`; `usr/bin/skanpage`, `usr/bin/skanlite`, com `.desktop`), `simple-scan` 48.1-0ubuntu3 (`main`, aplicativo GNOME).
-- **[V]** Câmeras: `kamoso` 25.12.3-0ubuntu1 (`universe`, `usr/bin/kamoso`, `org.kde.kamoso.desktop`); `kamera` 4:25.12.3-0ubuntu1 (`universe`) traz `kcm_kamera.so` em `systemsettings_qwidgets/` (módulo QtWidgets para câmeras PTP; **não** hospedável, mesma classe do `kcm_solid_actions`) e `kcm_kamera.desktop`.
+- **[V]** Câmeras: `kamoso` 25.12.3-0ubuntu1 (`universe`, `usr/bin/kamoso`, `org.kde.kamoso.desktop`); `kamera` 4:25.12.3-0ubuntu1 (`universe`) traz `kcm_kamera.so` em `systemsettings_qwidgets/` (descrição do pacote: "digital camera support for KDE applications"; módulo em `systemsettings_qwidgets/`, ou seja, provável QtWidgets e **não** hospedável, como o `kcm_solid_actions`; que trate de câmeras PTP é **[NV]**) e `kcm_kamera.desktop`.
 - **[V]** Câmera por portal: a documentação do `xdg-desktop-portal` define `org.freedesktop.portal.Camera` com a propriedade `IsCameraPresent` e os métodos `AccessCamera` e `OpenPipeWireRemote` (flatpak.github.io/xdg-desktop-portal, lido em 2026-12-19). `xdg-desktop-portal-kde` 6.6.4 (`resolute`) e 6.6.7 (`resolute-updates`). `wireplumber` 0.5.13-1ubuntu1 (`main`). **[V, na `main`]** `pipewire` está em `iso/config/package-lists/desktop.list.chroot`; `wireplumber` na ISO **[NV]** (provável por dependência).
 - **[V]** `kcm_app-permissions` (pacote `kde-config-flatpak`, `universe`) existe e é um módulo `systemsettings/` (provável QML **[NV]**).
 - **[V, na `main`]** Nenhum dos pacotes `skanpage`, `skanlite`, `kamoso`, `kamera`, `sane-utils`, `sane-airscan`, `simple-scan` nem `kde-config-flatpak` aparece nas listas `iso/config/package-lists/*`; a presença na ISO pelas dependências do Kubuntu é **[NV]** (conferir no manifesto do artefato `danos-iso`).
@@ -37,7 +37,7 @@ Uma página própria `scanners-cameras` (`source: {"type": "qml"}`) no grupo Con
 - Impressoras (já em {{CF29}}).
 - Adicionar scanner de rede por IP ou configurar `sane.d` (exige `root` e arquivo do sistema; só depois de decisão do dono sobre descoberta de rede).
 - Bloquear a câmera para todos os aplicativos (interruptor de hardware, regra `udev` ou módulo do kernel): é mudança de segurança com efeito no sistema inteiro, **decisão do dono**; a página não finge fazê-lo.
-- Câmeras PTP de fotografia (`kcm_kamera`, QtWidgets) e a importação de fotos: ligadas às ações de {{CF38}}.
+- Câmeras digitais de fotografia (`kcm_kamera`) e a importação de fotos: ligadas às ações de {{CF38}}.
 - Escolha final do aplicativo de digitalização (decisão do dono, abaixo).
 
 ## Especificação

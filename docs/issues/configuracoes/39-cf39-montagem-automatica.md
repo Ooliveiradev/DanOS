@@ -7,14 +7,14 @@ milestone: 2
 size: M
 ---
 **Épico:** {{ECF}}
-**Requisitos:** RF26 (tarefa proposta RF26-38), RF34, RNF06, RNF07
+**Requisitos:** RF26 (tarefa proposta RF26-38), RNF06, RNF07
 **Dependências:** {{CF22}} (#149), {{CF29}} (#156, PR #179 deixou `kcm_device_automounter` fora da entrega). {{CF38}} (mesma área, ordem sugerida). **Marco:** v0.3 (`docs/04-roadmap.md`).
 
 ## Problema
 No Plasma, a montagem automática de pendrives, cartões e discos externos tem um módulo próprio, `kcm_device_automounter`. O PR #179 o deixou de fora: o mapa o chama de QtWidgets. Sem a página, quem quer que o disco externo só monte quando a pessoa pedir (ou que monte ao entrar na sessão) precisa abrir o `systemsettings` do KDE.
 
 ## Dados verificados
-- **[V]** `kcm_device_automounter.so` está em `.../plasma/kcms/systemsettings_qwidgets/` do pacote `plasma-desktop` (4:6.6.4-0ubuntu1 em `resolute`; 4:6.6.7-0ubuntu0.1 em `resolute-updates`). O plugin kded `device_automounter.so` está no mesmo pacote (`.../plugins/kf6/kded/`). Fonte: `Contents-amd64` do `resolute`, 2026-12-19. Os outros módulos que o `ModuleHost` recusou (`kcm_solid_actions`, `kcm_networkmanagement`) estão no mesmo diretório `systemsettings_qwidgets/`, e a sonda do PR #179 e a do ADR 0006 confirmaram que esse diretório indica QtWidgets.
+- **[V]** `kcm_device_automounter.so` está em `.../plasma/kcms/systemsettings_qwidgets/` do pacote `plasma-desktop` (4:6.6.4-0ubuntu1 em `resolute`; 4:6.6.7-0ubuntu0.1 em `resolute-updates`). O plugin kded `device_automounter.so` está no mesmo pacote (`.../plugins/kf6/kded/`). Fonte: `Contents-amd64` do `resolute`, 2026-12-19. Dois outros módulos do mesmo diretório `systemsettings_qwidgets/` foram recusados pelo `ModuleHost` como não QML: `kcm_solid_actions` (sonda do PR #179) e `kcm_networkmanagement` (ADR 0006). Isso indica, mas não prova, que o `kcm_device_automounter` também é.
 - **[NV]** Se o `kcm_device_automounter` é QML: **a conclusão provável é "não"**, por estar em `systemsettings_qwidgets/`, mas só vale depois da sonda do `ModuleHost` (a mesma do teste `devicehost` do #179) com o `plasma-desktop` de `resolute`. A Tarefa 1 decide o caminho:
   - se carregar (`ok`): só registrar a página no catálogo (`source: kcm`), e a issue fecha como S;
   - se `not-a-qml-kcm` (esperado): página própria, como especificado abaixo.
@@ -69,5 +69,5 @@ Se a página for própria:
 
 ## Riscos
 - Chaves de configuração diferentes das supostas. Mitigação: a Tarefa 1 as confirma no código antes de qualquer gravação; a página lê os padrões do kded se a chave não existir.
-- A montagem automática é conveniência com superfície de ataque (pendrive malicioso). Mitigação: a página não muda o padrão do KDE; qualquer mudança de padrão do DanOS é decisão do dono (RF34 e RNF06 não pedem nada além de não coletar dados).
+- A montagem automática é conveniência com superfície de ataque (pendrive malicioso). Mitigação: a página não muda o padrão do KDE; qualquer mudança de padrão do DanOS é decisão do dono (o RNF06 só exige não coletar dados; a decisão de padrão é do dono).
 - Hardware real: dispositivo removível não existe em VM de CI. Mitigação: motor testado com arquivo e roteiro ao dono.
