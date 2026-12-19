@@ -1,16 +1,18 @@
 # Capturas de tela do tema (C2 e C3)
 
-Este roteiro gera as capturas de tela reais do tema do DanOS: claro e escuro, com vidro (`danos-glass`) e sem vidro (`danos-solid`). **Ninguém mescla o PR do tema sem estas capturas.** O CI não substitui este roteiro: a prévia que ele gera (`previa-renderizada-NAO-E-CAPTURA-REAL`) é montada só dos SVG, sem Plasma e sem blur do KWin.
+Este roteiro gera as capturas de tela **reais** do tema do DanOS: claro e escuro, com vidro (`danos-glass-dark`, `danos-glass-light`) e sem vidro (`danos-solid-dark`, `danos-solid-light`). **Ninguém mescla o PR do tema sem estas capturas.**
+
+> **A prévia do CI não é captura real.** O CI gera a prévia `previa-renderizada-NAO-E-CAPTURA-REAL`: uma imagem montada só dos SVG do tema, sem Plasma e sem o blur do KWin. Ela serve para achar erro de desenho (cantos, sombra). Não prova nada sobre o Plasma real. A tela `screen.png` do artefato `boot-*` é do QEMU sem aceleração 3D e também não vale como captura do vidro.
 
 ## O que o script faz
 
-`scripts/capturar-tema.sh` roda **dentro da sessão Plasma Wayland**. Para cada uma das quatro combinações (`claro-vidro`, `claro-solido`, `escuro-vidro`, `escuro-solido`) ele:
+`scripts/capturar-tema.sh` roda **dentro da sessão Plasma Wayland** e não usa X11 (se a sessão não for Wayland, ele para com um aviso). Para cada uma das quatro combinações (`claro-vidro`, `claro-solido`, `escuro-vidro`, `escuro-solido`) ele:
 
-1. aplica o tema com `danos-appearance` (`light` ou `dark`, `blur on` ou `blur off`);
-2. abre Dolphin, Kate, Configurações do Sistema e Konsole, espera `DANOS_ESPERA` segundos (padrão 4) e captura cada um com `spectacle -b -n -f -o`;
+1. aplica o tema com `danos-appearance` (`light` ou `dark`, `blur on` ou `blur off`), que escolhe o tema do shell do modo (`danos-glass-light`, `danos-solid-dark` etc.);
+2. abre Dolphin, Kate, Configurações do Sistema e Konsole, espera `DANOS_ESPERA` segundos (padrão 4) e captura cada um com `spectacle -b -n -o <arquivo>`;
 3. abre o menu de aplicativos e captura;
 4. captura o painel, com a área de trabalho limpa;
-5. escreve `indice.md` em cada pasta e um `indice.md` geral;
+5. escreve um `indice.md` (tabela em Markdown, com o estado de cada captura: gravado ou FALHOU) em cada pasta e um `indice.md` geral;
 6. devolve o tema e o blur ao estado em que estavam.
 
 Os arquivos ficam em `~/capturas-danos/<combinação>/`, numerados (`01-dolphin.png` a `06-painel.png`).
@@ -18,7 +20,7 @@ Os arquivos ficam em `~/capturas-danos/<combinação>/`, numerados (`01-dolphin.
 ## Como o dono roda (VM com 3D)
 
 1. No Windows, inicie a VM com aceleração 3D: `D:\Dev\VMs\DanOS\start-com3d.cmd`. Sem 3D o KWin não liga o blur e as capturas de vidro ficam sem valor.
-2. Inicie a ISO gerada pelo CI deste PR (artefato `danos-iso`, que já traz os temas `danos-glass` e `danos-solid`). Entre na sessão Plasma (Wayland).
+2. Inicie a ISO gerada pelo CI deste PR (artefato `danos-iso`, que já traz os quatro temas). Entre na sessão **Plasma (Wayland)** na tela de login.
 3. Abra o Konsole e baixe o script. Troque `BRANCH` pelo nome do branch do PR:
 
    ```bash
@@ -28,14 +30,14 @@ Os arquivos ficam em `~/capturas-danos/<combinação>/`, numerados (`01-dolphin.
    ```
 
    Se a VM não for a ISO deste PR (por exemplo, um Kubuntu comum), clone o repositório e use `bash scripts/capturar-tema.sh --instalar`, que copia os temas e os esquemas de cores para `~/.local/share`.
-4. Não mexa no mouse e no teclado enquanto o script roda (cerca de 2 minutos por combinação). Para repetir uma só: `bash capturar-tema.sh --combinacao escuro-vidro`.
-5. Compacte a pasta e a envie ao DanOSeiro:
+4. Não mexa no mouse nem no teclado enquanto o script roda (cerca de 2 minutos por combinação). Para repetir uma só: `bash capturar-tema.sh --combinacao escuro-vidro`.
+5. No fim ele escreve `Pronto: <pasta> (falhas: N)`. Com falhas, abra o `indice.md` da combinação: as linhas FALHOU dizem o que faltou. Compacte a pasta e envie ao DanOSeiro:
 
    ```bash
    tar czf ~/capturas-danos.tar.gz -C ~ capturas-danos
    ```
 
-   Copie `capturas-danos.tar.gz` para o Windows pelo meio que você já usa com a VM e envie a pasta `capturas-danos` (ou o arquivo).
+   Copie `capturas-danos.tar.gz` para o Windows pelo meio que você já usa com a VM.
 
 `bash capturar-tema.sh --dry-run` mostra o que seria feito sem alterar nada.
 
@@ -43,18 +45,19 @@ Os arquivos ficam em `~/capturas-danos/<combinação>/`, numerados (`01-dolphin.
 
 | Item | Esperado |
 |---|---|
-| Painel e menu em `*-vidro` | Fundo translúcido com o papel de parede desfocado atrás (T-APP-03). |
+| Painel e menu em `*-vidro` | Fundo translúcido com o papel de parede desfocado atrás (T-APP-03). Opacidade 60% no escuro e 65% no claro. |
 | Painel e menu em `*-solido` | Fundo opaco, nenhuma parte transparente (T-APP-02). |
 | Cantos | Sem artefatos nos cantos de 12 px. Se aparecerem, registre na issue #30. |
 | Texto | Legível (4,5:1 ou mais) sobre papel de parede claro e escuro. |
-| Sombra | Presente no vidro, ausente no sólido. |
+| Sombra | 0 8 24 px a 25% preto nos dois tipos de tema. |
+| Margens internas | Iguais às do Breeze (o design não define as do DanOS). Anote o que parecer errado. |
 
 ## Limites conhecidos do script
 
-- Ele depende de `spectacle`, `plasma-apply-desktoptheme`, `plasma-apply-colorscheme` e de `qdbus6` (menu). Falta de qualquer um é avisada e a captura correspondente é pulada.
-- O menu é aberto por `org.kde.PlasmaShell.activateLauncherMenu`. Não foi testado em um Plasma real; se falhar, o `indice.md` mostra a lacuna e o script termina com código 1.
+- Depende de `spectacle`, `plasma-apply-desktoptheme`, `plasma-apply-colorscheme` e de `qdbus6` (menu). Falta de qualquer um é avisada em português e a captura correspondente é pulada.
+- O menu é aberto por `org.kde.PlasmaShell.activateLauncherMenu` e os apps abrem com `dolphin --new-window` e `kate --new`. **Não verificado no Plasma real**; se algo falhar, o `indice.md` mostra a lacuna e o script termina com código 1.
 - Menus de contexto e dicas (tooltips) não são capturados automaticamente.
 
 ## Teste de decisão da C2 (opcional)
 
-O PR implementa o caso de **dois temas**, que funciona qualquer que seja a resposta. Para saber se um tema só bastaria, o dono pode, na VM com 3D: aplicar `danos-glass` com `plasma-apply-desktoptheme danos-glass`, desligar o blur do KWin (`danos-appearance blur off` troca de tema, então use `kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled false` e `qdbus6 org.kde.KWin /KWin reconfigure`) e ver se painel e menus passam a usar as imagens base opacas. Se passarem, o tema único (`translucent/` mais base) é possível, e a C3 pode ser simplificada depois.
+O PR implementa o caso de **dois tipos de tema** (vidro e sólido), que funciona qualquer que seja a resposta. Para saber se um tipo só bastaria, o dono pode, na VM com 3D: aplicar `danos-glass-dark` com `plasma-apply-desktoptheme danos-glass-dark`, desligar o blur do KWin (`danos-appearance blur off` troca de tema, então use `kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled false` e `qdbus6 org.kde.KWin /KWin reconfigure`) e ver se painel e menus passam a usar as imagens base opacas. Se passarem, um tema por modo (`translucent/` mais base) é possível, e a C3 pode ser simplificada depois.
