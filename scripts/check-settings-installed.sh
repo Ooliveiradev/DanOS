@@ -67,12 +67,15 @@ count="$(pgrep -c -x "${NAME:0:15}" || true)"
 [ "$count" = 1 ] || fail "esperava 1 processo, ha ${count}"
 
 # Encerra pelo D-Bus (QCoreApplication::quit, exportado pelo KDBusService) e confere que nada fica.
-dbus-send --session --dest="$SERVICE" /MainApplication org.qtproject.Qt.QCoreApplication.quit
+# O app pode sair antes de responder: o erro de resposta nao conta.
+dbus-send --session --print-reply --reply-timeout=5000 --dest="$SERVICE" /MainApplication org.qtproject.Qt.QCoreApplication.quit || true
 for _ in $(seq 1 100); do
   alive "$first_pid" || break
   sleep 0.3
 done
 if alive "$first_pid"; then
+  echo "DIAG estado:"; head -5 "/proc/$first_pid/status" || true
+  echo "DIAG stderr:"; cat "$first_err" || true
   kill "$first_pid"
   fail "o app nao encerrou depois do quit"
 fi
