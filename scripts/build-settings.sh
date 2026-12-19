@@ -105,7 +105,7 @@ mkdir -p "$ROOT/.build/settings"
     test "$(dpkg-deb -f "$deb" Package)" = "$exe_name"
     depends=$(dpkg-deb -f "$deb" Depends)
     echo "Depends: $depends"
-    grep -q "libkf6kcmutilsquick6 (>= 6.0)" <<<"$depends"
+    grep -q "libkf6kcmutilsquick6 (>= 6.0" <<<"$depends"
     grep -q "qml6-module-org-kde-kirigami" <<<"$depends"
     # RNF02: nenhum pacote -dev entre as dependencias.
     if grep -Eq "(^|, )[^,]*-dev( |,|$)" <<<"$depends"; then

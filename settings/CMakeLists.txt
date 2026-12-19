@@ -101,12 +101,13 @@ set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
 set(CPACK_PACKAGE_CONTACT "DanOS contributors <noreply@users.noreply.github.com>")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${DANOS_SETTINGS_APP_NAME}")
 set(CPACK_DEBIAN_PACKAGE_SECTION kde)
-# As bibliotecas (Qt, KDE Frameworks) saem do shlibdeps. A mao entram so o que ele nao ve, os
-# modulos QML que a janela importa em execucao (os das paginas hospedadas vem nos pacotes das
-# proprias paginas), e o piso do KCMUtils (a hospedagem das paginas usa a API publica do KF6 6.0
-# em diante). Nenhum pacote -dev (RNF02).
+# As bibliotecas (Qt, KDE Frameworks, com o piso de versao) saem do shlibdeps. A mao entram so
+# os modulos QML que a janela importa em execucao (os das paginas hospedadas vem nos pacotes das
+# proprias paginas). Nenhum pacote -dev (RNF02).
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-set(CPACK_DEBIAN_PACKAGE_DEPENDS "libkf6kcmutilsquick6 (>= 6.0), qml6-module-org-kde-kirigami, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts")
+set(CPACK_STRIP_FILES ON)
+set(CPACK_PACKAGE_DESCRIPTION "App de Configuracoes do sistema DanOS, em Qt 6 e Kirigami: barra lateral agrupada, paginas hospedadas dos modulos KDE e abertura direta por --page.")
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-org-kde-kirigami, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)
 
