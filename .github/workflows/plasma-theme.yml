@@ -35,23 +35,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Instalar pytest
+      - name: Instalar pytest e rsvg-convert
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-pytest
+          sudo apt-get install -y --no-install-recommends python3-pytest librsvg2-bin fonts-dejavu-core
       - name: Temas do Plasma em dia
         run: python3 tools/gen-plasma-theme.py --check
-      - name: Validar SVG, metadata.json e plasmarc, e rodar testes do gerador
+      # DANOS_REQUIRE_RASTER: sem rsvg-convert o teste de raster da sombra falha em vez de ser pulado.
+      - name: Validar SVG, metadata.json, plasmarc e a sombra rasterizada, e rodar testes do gerador
+        env:
+          DANOS_REQUIRE_RASTER: "1"
         run: python3 -m pytest -q tests/plasma-theme
-      # Opcional: não reprova o PR. NÃO É CAPTURA REAL: só uma prévia montada dos SVG do tema,
-      # sem Plasma e sem o blur do KWin.
-      - name: Instalar rsvg-convert (prévia estática, opcional)
-        id: rsvg
-        continue-on-error: true
-        run: sudo apt-get install -y --no-install-recommends librsvg2-bin fonts-dejavu-core
+      # A prévia abaixo é opcional (não reprova o PR). NÃO É CAPTURA REAL: só uma imagem montada
+      # dos SVG do tema, sem Plasma e sem o blur do KWin.
       - name: Gerar PRÉVIA RENDERIZADA (NÃO É CAPTURA REAL)
         id: previa
-        if: steps.rsvg.outcome == 'success'
         continue-on-error: true
         run: |
           python3 tools/gen-plasma-theme.py --preview .build/previa-renderizada

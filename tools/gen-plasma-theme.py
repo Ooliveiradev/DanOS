@@ -22,6 +22,7 @@ borda: border-subtle (hex e opacidade).
 """
 
 import argparse
+import base64
 import importlib.util
 import json
 import math
@@ -173,69 +174,149 @@ def _mask_shapes(radius):
     return pieces
 
 
-def _shadow_alpha(distance, opacity, blur):
-    """Opacidade da sombra a `distance` px fora da borda da forma (perfil gaussiano, sigma = blur/2)."""
-    sigma = blur / 2
-    return opacity * 0.5 * math.erfc(distance / (sigma * math.sqrt(2)))
+# ---------------------------------------------------------------- sombra
+#
+# A sombra e UM desfoque gaussiano continuo (o de uma caixa de sombra CSS "x y blur cor":
+# sigma = blur / 2, retangulo da janela deslocado de (x, y)), fatiado em nove tiles PNG.
+# Cada tile e um pedaco da MESMA funcao, entao nao ha emenda entre eles:
+#   alpha(px, py) = pico * Phi((px - mh) / sigma) * Phi((py - mv) / sigma) - corte
+# onde px, py sao as distancias (em px) do pixel as bordas externas do conjunto e mh, mv as
+# distancias da borda externa ate a borda do retangulo da sombra. O desfoque de um retangulo
+# e separavel, por isso a formula e exata para janelas maiores que dois tiles de canto.
+#   * Recorte interno: onde a janela existe (retangulo de raio `radius`, cantos arredondados) o
+#     alpha e zero, com cobertura por superamostragem 4x4. Assim o triangulo entre o arco do
+#     canto e o canto reto do tile recebe sombra e o vidro nao mostra sombra atras de si.
+#   * `corte` e o valor do desfoque na borda externa; subtraido, a sombra chega a zero DENTRO
+#     do tile (sem degrau na borda externa).
+#   * Os tiles de canto vao ate `3 sigma` alem da borda do retangulo da sombra, onde o desfoque
+#     ja varia menos que 1/255 do pico: depois deles os tiles laterais sao constantes.
+SHADOW_SIGMAS = 3
+SHADOW_STRIP = 8  # largura do tile lateral, que o Plasma estica
+SUPERSAMPLE = 4
 
 
-def _stops(extent, shift, shadow, radial=False):
-    """Paradas do degrade da sombra, da borda externa (opacidade ~0) a interna (do quadro)."""
-    steps = 6
-    out = []
-    for i in range(steps + 1):
-        t = i / steps
-        # Linear: offset 0 e a borda externa. Radial: offset 0 e o centro (borda interna).
-        distance = extent * (t if radial else 1 - t) + shift
-        alpha = 0.0 if (t == 1 if radial else i == 0) else _shadow_alpha(distance, shadow["opacity"], shadow["blur"])
-        out.append(f'<stop offset="{num(t)}" stop-color="{shadow["color"]}" stop-opacity="{alpha:.3f}"/>')
-    return "".join(out)
+def _phi(value):
+    return 0.5 * (1 + math.erf(value / math.sqrt(2)))
 
 
-def _shadow_pieces(shadow):
-    """Sombra 0 8 24 a 25% preto: margens esq/dir = 24, topo = 24 - 8, base = 24 + 8."""
-    blur, dx, dy = shadow["blur"], shadow["x"], shadow["y"]
-    ext = {"left": blur + dx, "right": blur - dx, "top": blur - dy, "bottom": blur + dy}
-    side_w, side_h = 8, 8
-    pieces, gradients = [], []
+class ShadowModel:
+    """Geometria e funcao de alpha da sombra, a partir do token shadow e do raio da janela."""
 
-    def grad_linear(gid, x2, y2, extent, shift, reverse):
-        stops = _stops(extent, shift, shadow)
-        # Outer edge is offset 0. Para top/left o eixo cresce para dentro; para bottom/right, inverte.
-        x1, y1 = (x2, y2) if reverse else (0, 0)
-        x_end, y_end = (0, 0) if reverse else (x2, y2)
-        gradients.append(
-            f'<linearGradient id="{gid}" gradientUnits="objectBoundingBox" x1="{x1}" y1="{y1}" '
-            f'x2="{x_end}" y2="{y_end}">{stops}</linearGradient>')
+    def __init__(self, shadow, radius):
+        blur, dx, dy = shadow["blur"], shadow["x"], shadow["y"]
+        self.peak = shadow["opacity"]
+        self.sigma = blur / 2
+        self.radius = radius
+        # Margem de sombra fora da janela (hint-*-margin) e distancia da borda externa ate a
+        # borda do retangulo da sombra, por lado.
+        self.ext = {"left": blur + dx, "right": blur - dx, "top": blur - dy, "bottom": blur + dy}
+        self.mask = {"left": self.ext["left"] + dx, "right": self.ext["right"] - dx,
+                     "top": self.ext["top"] + dy, "bottom": self.ext["bottom"] - dy}
+        reach = SHADOW_SIGMAS * self.sigma
+        # Tamanho do tile de canto em cada lado: cobre o desfoque inteiro e o arco do raio.
+        self.size = {s: int(math.ceil(max(self.mask[s] + reach, self.ext[s] + radius))) for s in self.ext}
+        self.cut = self.peak * _phi(-min(self.mask.values()) / self.sigma)
 
-    grad_linear("shadow-g-top", 0, 1, ext["top"], dy, False)
-    grad_linear("shadow-g-bottom", 0, 1, ext["bottom"], -dy, True)
-    grad_linear("shadow-g-left", 1, 0, ext["left"], 0, False)
-    grad_linear("shadow-g-right", 1, 0, ext["right"], 0, True)
-    sizes = {"top": (side_w, ext["top"]), "bottom": (side_w, ext["bottom"]),
-             "left": (ext["left"], side_h), "right": (ext["right"], side_h)}
-    for side in SIDES:
-        w, h = sizes[side]
-        pieces.append(Piece(f"shadow-{side}", w, h,
-                            f'<rect width="{num(w)}" height="{num(h)}" fill="url(#shadow-g-{side})"/>'))
-    # Cantos: degrade radial centrado no canto interno do pedaco, raio = blur.
-    corner_defs = {
-        "topleft": (ext["left"], ext["top"], "left", "top"),
-        "topright": (ext["right"], ext["top"], "right", "top"),
-        "bottomleft": (ext["left"], ext["bottom"], "left", "bottom"),
-        "bottomright": (ext["right"], ext["bottom"], "right", "bottom"),
+    def raw(self, ph, pv, side_h, side_v):
+        """Desfoque sem recorte no ponto a (ph, pv) das bordas externas side_h e side_v (None: lado sem canto)."""
+        value = self.peak
+        if side_h is not None:
+            value *= _phi((ph - self.mask[side_h]) / self.sigma)
+        if side_v is not None:
+            value *= _phi((pv - self.mask[side_v]) / self.sigma)
+        return max(0.0, value - self.cut)
+
+    def inside_window(self, ph, pv, side_h, side_v):
+        """True se o ponto esta dentro da janela (retangulo de cantos arredondados)."""
+        r = self.radius
+        if side_h is None:
+            eh, in_h = None, True
+        else:
+            eh, in_h = self.ext[side_h], ph >= self.ext[side_h]
+        if side_v is None:
+            ev, in_v = None, True
+        else:
+            ev, in_v = self.ext[side_v], pv >= self.ext[side_v]
+        if not (in_h and in_v):
+            return False
+        if eh is None or ev is None:
+            return True
+        if ph < eh + r and pv < ev + r:
+            return (ph - (eh + r)) ** 2 + (pv - (ev + r)) ** 2 <= r * r
+        return True
+
+    def alpha(self, ph, pv, side_h, side_v):
+        """Alpha (0 a 255) do pixel com centro em (ph, pv), ja recortado pela janela."""
+        n = SUPERSAMPLE
+        covered = 0
+        for i in range(n):
+            for j in range(n):
+                if self.inside_window(ph - 0.5 + (i + 0.5) / n, pv - 0.5 + (j + 0.5) / n, side_h, side_v):
+                    covered += 1
+        value = self.raw(ph, pv, side_h, side_v) * (1 - covered / (n * n))
+        return int(round(value * 255))
+
+
+def _png_chunk(kind, data):
+    body = kind + data
+    return len(data).to_bytes(4, "big") + body + (zlib.crc32(body) & 0xFFFFFFFF).to_bytes(4, "big")
+
+
+def png_alpha(width, height, rows):
+    """PNG indexado de 8 bits: preto, com o indice do pixel igual ao alpha (tRNS).
+
+    zlib nivel 0 (blocos sem compressao) para que os bytes nao dependam da versao do zlib.
+    """
+    raw = b"".join(b"\x00" + bytes(row) for row in rows)
+    header = width.to_bytes(4, "big") + height.to_bytes(4, "big") + bytes([8, 3, 0, 0, 0])
+    return (b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", header)
+            + _png_chunk(b"PLTE", b"\x00\x00\x00" * 256)
+            + _png_chunk(b"tRNS", bytes(range(256)))
+            + _png_chunk(b"IDAT", zlib.compress(raw, 0)) + _png_chunk(b"IEND", b""))
+
+
+def _image(width, height, rows):
+    data = base64.b64encode(png_alpha(width, height, rows)).decode("ascii")
+    return (f'<image width="{num(width)}" height="{num(height)}" '
+            f'xlink:href="data:image/png;base64,{data}"/>')
+
+
+def _shadow_tile(model, width, height, side_h, side_v):
+    """Linhas de alpha de um tile. side_h/side_v: lado de que o tile e o canto (ou None se a direcao e esticada)."""
+    rows = []
+    for y in range(height):
+        pv = (y + 0.5) if side_v != "bottom" else (height - y - 0.5)
+        if side_v is None:
+            pv = None
+        row = []
+        for x in range(width):
+            ph = (x + 0.5) if side_h != "right" else (width - x - 0.5)
+            if side_h is None:
+                ph = None
+            row.append(model.alpha(ph if ph is not None else 0.0, pv if pv is not None else 0.0, side_h, side_v))
+        rows.append(row)
+    return rows
+
+
+def _shadow_pieces(shadow, radius):
+    """Nove tiles da sombra, o mesmo desfoque fatiado. Devolve (pecas, [], margens)."""
+    model = ShadowModel(shadow, radius)
+    size, strip = model.size, SHADOW_STRIP
+    layout = {
+        "topleft": (size["left"], size["top"], "left", "top"),
+        "topright": (size["right"], size["top"], "right", "top"),
+        "bottomleft": (size["left"], size["bottom"], "left", "bottom"),
+        "bottomright": (size["right"], size["bottom"], "right", "bottom"),
+        "top": (strip, size["top"], None, "top"),
+        "bottom": (strip, size["bottom"], None, "bottom"),
+        "left": (size["left"], strip, "left", None),
+        "right": (size["right"], strip, "right", None),
     }
-    for name, (w, h, hx, vy) in corner_defs.items():
-        cx = w if hx == "left" else 0
-        cy = h if vy == "top" else 0
-        gradients.append(
-            f'<radialGradient id="shadow-g-{name}" gradientUnits="userSpaceOnUse" cx="{num(cx)}" cy="{num(cy)}" '
-            f'r="{num(blur)}">{_stops(blur, 0, shadow, True)}</radialGradient>')
-        pieces.append(Piece(f"shadow-{name}", w, h,
-                            f'<rect width="{num(w)}" height="{num(h)}" fill="url(#shadow-g-{name})"/>'))
-    pieces.append(Piece("shadow-center", side_w, side_h,
-                        f'<rect width="{num(side_w)}" height="{num(side_h)}" fill="none"/>'))
-    return pieces, gradients, ext
+    pieces = []
+    for name, (w, h, side_h, side_v) in layout.items():
+        pieces.append(Piece(f"shadow-{name}", w, h, _image(w, h, _shadow_tile(model, w, h, side_h, side_v))))
+    pieces.append(Piece("shadow-center", strip, strip, f'<rect width="{strip}" height="{strip}" fill="none"/>'))
+    return pieces, [], dict(model.ext)
 
 
 def surface_for(rel):
@@ -264,7 +345,7 @@ def _build(tokens, theme, rel, translucent):
     margin = BREEZE_MARGINS[rel]
     hints = [(f"hint-{s}-margin", margin) for s in SIDES]
     if translucent:
-        shadow_pieces, gradients, extents = _shadow_pieces(tokens["shadow"])
+        shadow_pieces, gradients, extents = _shadow_pieces(tokens["shadow"], radius)
         pieces += shadow_pieces + _mask_shapes(radius)
         hints += [(f"shadow-hint-{s}-margin", extents[s]) for s in SIDES]
     return pieces, gradients, hints
@@ -335,8 +416,8 @@ def _emit(pieces, gradients, hints):
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         "<!-- Gerado por tools/gen-plasma-theme.py a partir de design/tokens.json. Nao edite a mao. -->",
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{num(width)}" height="{num(height)}" '
-        f'viewBox="0 0 {num(width)} {num(height)}">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'width="{num(width)}" height="{num(height)}" viewBox="0 0 {num(width)} {num(height)}">',
     ]
     if gradients:
         lines.append("<defs>" + "".join(gradients) + "</defs>")
@@ -405,23 +486,32 @@ PREVIEW_W, PREVIEW_H = 960, 540
 PREVIEW_LABEL = "PRÉVIA RENDERIZADA, NÃO É CAPTURA REAL"
 
 
-def _use_nine(prefix, pieces, x, y, w, h):
-    """Monta um quadro de w x h px com os pedacos do elemento (cantos fixos, bordas esticadas)."""
+def _use_nine(prefix, pieces, x, y, w, h, kind=""):
+    """Monta o conjunto de w x h px a partir dos nove tiles `kind`+nome (cantos fixos, lados esticados)."""
     by = {p.name: p for p in pieces}
-    r = by["topleft"].width
+
+    def size(name):
+        piece = by[kind + name]
+        return piece.width, piece.height
+
     out = []
+
     def put(name, px, py, sx=1.0, sy=1.0):
-        t = f"translate({num(px)},{num(py)})" + (f" scale({num(sx)},{num(sy)})" if (sx, sy) != (1.0, 1.0) else "")
-        out.append(f'<use href="#{prefix}{name}" transform="{t}"/>')
-    put("center", x + r, y + r, (w - 2 * r) / by["center"].width, (h - 2 * r) / by["center"].height)
-    put("top", x + r, y, (w - 2 * r) / by["top"].width)
-    put("bottom", x + r, y + h - r, (w - 2 * r) / by["bottom"].width)
-    put("left", x, y + r, 1.0, (h - 2 * r) / by["left"].height)
-    put("right", x + w - r, y + r, 1.0, (h - 2 * r) / by["right"].height)
+        tr = f"translate({num(px)},{num(py)})" + (f" scale({num(sx)},{num(sy)})" if (sx, sy) != (1.0, 1.0) else "")
+        out.append(f'<use href="#{prefix}{kind}{name}" transform="{tr}"/>')
+
+    lw, th = size("topleft")
+    rw, bh = size("bottomright")
+    cw, ch = size("center")
+    put("center", x + lw, y + th, (w - lw - rw) / cw, (h - th - bh) / ch)
+    put("top", x + lw, y, (w - lw - rw) / size("top")[0])
+    put("bottom", x + lw, y + h - bh, (w - lw - rw) / size("bottom")[0])
+    put("left", x, y + th, 1.0, (h - th - bh) / size("left")[1])
+    put("right", x + w - rw, y + th, 1.0, (h - th - bh) / size("right")[1])
     put("topleft", x, y)
-    put("topright", x + w - r, y)
-    put("bottomleft", x, y + h - r)
-    put("bottomright", x + w - r, y + h - r)
+    put("topright", x + w - rw, y)
+    put("bottomleft", x, y + h - bh)
+    put("bottomright", x + w - rw, y + h - bh)
     return out
 
 
@@ -457,28 +547,13 @@ def render_preview(tokens, theme):
 
     def frame(rel, x, y, w, h):
         prefix, pieces = element_pieces[rel]
-        out = []
         if not glass:
             return _use_nine(prefix, pieces, x, y, w, h)
-        # A sombra fica fora do quadro: margens esq/dir = blur, topo = blur - y, base = blur + y.
-        sh = tokens["shadow"]
-        top, bottom = sh["blur"] - sh["y"], sh["blur"] + sh["y"]
-        side = sh["blur"]
-        by = {p.name: p for p in pieces}
-
-        def put(name, px, py, sx=1.0, sy=1.0):
-            out.append(f'<use href="#{prefix}shadow-{name}" transform="translate({num(px)},{num(py)}) '
-                       f'scale({num(sx)},{num(sy)})"/>')
-
-        put("top", x, y - top, w / by["shadow-top"].width)
-        put("bottom", x, y + h, w / by["shadow-bottom"].width)
-        put("left", x - side, y, 1.0, h / by["shadow-left"].height)
-        put("right", x + w, y, 1.0, h / by["shadow-right"].height)
-        put("topleft", x - side, y - top)
-        put("topright", x + w, y - top)
-        put("bottomleft", x - side, y + h)
-        put("bottomright", x + w, y + h)
-        return out + _use_nine(prefix, pieces, x, y, w, h)
+        # A sombra e o mesmo desfoque em nove tiles; o conjunto cobre a janela mais as margens.
+        ext = _shadow_extents(tokens)
+        shadow = _use_nine(prefix, pieces, x - ext["left"], y - ext["top"],
+                           w + ext["left"] + ext["right"], h + ext["top"] + ext["bottom"], kind="shadow-")
+        return shadow + _use_nine(prefix, pieces, x, y, w, h)
 
     pm = tokens["panel"]["margin"]
     ph = tokens["panel"]["height"]
@@ -513,8 +588,54 @@ def render_preview(tokens, theme):
     return "\n".join(head + defs + ["</defs>"] + scene + bars + [text, "</svg>"]) + "\n"
 
 
+def _shadow_extents(tokens):
+    return ShadowModel(tokens["shadow"], tokens["radius"]["window"]).ext
+
+
+def render_shadow_montage(tokens, theme, frame_w=300, frame_h=200, labeled=True):
+    """Janela montada dos nove tiles da sombra (e do quadro do vidro) como o Plasma monta.
+
+    labeled=True: com fundo e rotulo (previa para olhos). labeled=False: so a sombra, em fundo
+    transparente, para o teste conferir pixel a pixel contra o modelo.
+    """
+    assert theme_parts(theme)[0] == "glass"
+    rel = "widgets/background"
+    pieces, _gradients, _hints = _build(tokens, theme, rel, True)
+    ext = _shadow_extents(tokens)
+    pad = 24
+    width = max(frame_w + ext["left"] + ext["right"] + 2 * pad, 520 if labeled else 0)
+    height = frame_h + ext["top"] + ext["bottom"] + 2 * pad + (60 if labeled else 0)
+    top = pad + (60 if labeled else 0)
+    x, y = pad + ext["left"], top + ext["top"]
+    body = [f'<g id="p-{piece.name}">{piece.inner()}</g>' for piece in pieces]
+    scene = []
+    if labeled:
+        scene.append(f'<rect width="{num(width)}" height="{num(height)}" fill="#FFFFFF"/>')
+    scene += _use_nine("p-", pieces, x - ext["left"], y - ext["top"],
+                       frame_w + ext["left"] + ext["right"], frame_h + ext["top"] + ext["bottom"], kind="shadow-")
+    if labeled:
+        scene += _use_nine("p-", pieces, x, y, frame_w, frame_h)
+        scene.append(
+            f'<text x="{pad}" y="24" font-family="sans-serif" font-size="16" font-weight="bold" '
+            f'fill="#000000">{PREVIEW_LABEL}</text>'
+            f'<text x="{pad}" y="44" font-family="sans-serif" font-size="12" fill="#000000">'
+            f'{theme}: sombra montada dos nove tiles sobre fundo branco; sem Plasma e sem blur do KWin.</text>')
+    head = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        "<!-- PREVIA RENDERIZADA, NAO E CAPTURA REAL. Gerado por tools/gen-plasma-theme.py (modo de previa). -->",
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'width="{num(width)}" height="{num(height)}" viewBox="0 0 {num(width)} {num(height)}">',
+        "<defs>",
+    ]
+    return "\n".join(head + body + ["</defs>"] + scene + ["</svg>"]) + "\n"
+
+
 def preview_files(tokens):
-    return {f"previa-{theme}.svg": render_preview(tokens, theme) for theme in THEMES}
+    files = {f"previa-{theme}.svg": render_preview(tokens, theme) for theme in THEMES}
+    for theme in THEMES:
+        if theme_parts(theme)[0] == "glass":
+            files[f"previa-sombra-{theme}.svg"] = render_shadow_montage(tokens, theme)
+    return files
 
 
 def write_files(base, files):
