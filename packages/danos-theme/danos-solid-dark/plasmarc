@@ -1,0 +1,4 @@
+# Gerado por tools/gen-plasma-theme.py. Nao edite a mao.
+# A intensidade do blur e do KWin (kwinrc, Effect-blur), nao deste arquivo.
+[BlurBehindEffect]
+enabled=false

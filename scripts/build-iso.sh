@@ -202,6 +202,9 @@ extrair_e_personalizar() {
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/includes.chroot/." rootfs/
   # Fonte única das cores de destaque para o danos-appearance (CF10): copia, não duplica.
   "${SUDO[@]}" install -D -m 0644 "$ROOT/design/tokens.json" rootfs/usr/share/danos/tokens.json
+  # Temas do Plasma danos-glass-{dark,light} e danos-solid-{dark,light} (C2, C3): gerados por tools/gen-plasma-theme.py.
+  "${SUDO[@]}" mkdir -p rootfs/usr/share/plasma/desktoptheme
+  "${SUDO[@]}" cp -a --no-preserve=ownership "$ROOT"/packages/danos-theme/danos-glass-* "$ROOT"/packages/danos-theme/danos-solid-* rootfs/usr/share/plasma/desktoptheme/
   # Marca em texto: a fonte unica (iso/branding.conf) e o aviso de marcas vao para o hook 0130-marca.
   "${SUDO[@]}" install -D -m 0644 "$ROOT/iso/branding.conf" rootfs/usr/share/danos/branding.conf
   "${SUDO[@]}" install -D -m 0644 "$ROOT/TRADEMARKS.md" rootfs/usr/share/danos/TRADEMARKS.md
