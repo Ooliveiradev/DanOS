@@ -130,7 +130,16 @@ mkdir -p "$ROOT/.build/settings"
     grep -q "libkf6kcmutilsquick6 (>= 6.0" <<<"$depends"
     grep -q "qml6-module-org-kde-kirigami" <<<"$depends"
     # A pagina Aparencia vem do pacote do KCM (CF24): recomendado, nunca exigido.
-    test "$(dpkg-deb -f "$deb" Recommends)" = "danos-appearance-kcm"
+    # Os dispositivos (CF29) vem de bluedevil, print-manager e plasma-desktop, com bluez e cups como motores.
+    recommends=$(dpkg-deb -f "$deb" Recommends)
+    echo "Recommends: $recommends"
+    for pkg in danos-appearance-kcm bluedevil bluez print-manager cups plasma-desktop; do
+      grep -Eq "(^|, )${pkg}(,|$)" <<<"$recommends" || { echo "Recommends sem ${pkg}: ${recommends}" >&2; exit 1; }
+    done
+    if grep -Eq "(^|, )(bluedevil|bluez|print-manager|cups|plasma-desktop)(,|$)" <<<"$depends"; then
+      echo "pacote de dispositivos em Depends (deve ser so Recommends): $depends" >&2
+      exit 1
+    fi
     # RNF02: nenhum pacote -dev entre as dependencias.
     if grep -Eq "(^|, )[^,]*-dev( |,|$)" <<<"$depends"; then
       echo "Depends com pacote -dev: $depends" >&2

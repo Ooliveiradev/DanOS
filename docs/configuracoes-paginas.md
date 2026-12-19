@@ -45,6 +45,30 @@ O dono decidiu manter a barra lateral agrupada; a página inicial de cartões do
 | USB e armazenamento removível: ação ao conectar (reprodução automática) | Ação por tipo de dispositivo | `kcm_solid_actions`, `kcm_device_automounter` **[V]** | KCM |
 | Câmeras | Lista de câmeras | PipeWire/portal **[NV]** | a confirmar |
 
+**Estado após o CF29 (#156, R14-2).** Sonda no contêiner `ubuntu:26.04` com `bluedevil`, `print-manager` e `plasma-desktop` de `resolute` (job `settings`, teste `devicehost`):
+
+| Página (id) | Módulo | Carrega no app? | Estado no app |
+|---|---|---|---|
+| Bluetooth (`bluetooth`) | `kcm_bluetooth` | sim | pronta |
+| Impressoras (`printers`) | `kcm_printer_manager` | sim | pronta |
+| Mouse (`mouse`) | `kcm_mouse` | sim | pronta |
+| Touchpad (`touchpad`) | `kcm_touchpad` | **não** (`not-a-qml-kcm`: é um `KCModule` que embrulha o QML) | indisponível, com a razão |
+| Teclado (`keyboard`) | `kcm_keyboard` | sim | pronta |
+| Atalhos de teclado (`shortcuts`) | `kcm_keys` | sim | pronta |
+| Mesa digitalizadora (`tablet`) | `kcm_tablet` | sim | pronta |
+| Tela de toque (`touchscreen`) | `kcm_touchscreen` | sim | pronta |
+| Controles de jogo (`game-controllers`) | `kcm_gamecontroller` | sim | pronta |
+| Ações dos dispositivos (`device-actions`) | `kcm_solid_actions` | **não** (QtWidgets, `systemsettings_qwidgets`) | indisponível, com a razão |
+
+`kcm_device_automounter` (QtWidgets) e as câmeras ficam fora desta entrega. "Carrega" quer dizer que o `ModuleHost` cria a página sem erro em `offscreen`; **o funcionamento com hardware real é [a confirmar]**. Sem o pacote do módulo a página mostra "O módulo desta página não está instalado" (o `.deb` do app só recomenda `bluedevil`, `bluez`, `print-manager`, `cups` e `plasma-desktop`). Sem `bluetoothd` a página do Bluetooth abre e quem mostra "nenhum adaptador" é o próprio KCM (**[a confirmar]**, texto do KDE).
+
+**Roteiro do dono (hardware real, não executado).** Abrir `danos-settings --page <id>` e conferir, marcando "não executado" até haver o aparelho:
+1. `bluetooth`: ligar o Bluetooth, buscar, parear um fone ou celular (PIN ou confirmação aparece na página), conectar, remover e ver sair da lista (RF26-11). Sem adaptador, conferir a mensagem do módulo.
+2. `printers`: adicionar uma impressora (pedido de senha pelo `polkit`, sem terminal), defini-la como padrão, ver a fila e remover (RF26-12). Com o `cups` parado, conferir a mensagem do módulo.
+3. `mouse`: mudar a velocidade do ponteiro e a rolagem, fechar e reabrir o app, e confirmar o valor por outra leitura (arquivo `kcminputrc` do usuário; o grupo exato é **[a confirmar]**), RF26-13.
+4. `touchpad`: **página indisponível**; a rolagem e o toque para clicar ficam para a página própria (issue sugerida no PR) e, até lá, só pelo `systemsettings`.
+5. `keyboard`, `shortcuts`, `tablet`, `touchscreen`, `game-controllers`: abrir cada uma e conferir que o módulo mostra os controles; teclado completo (Tab, setas, Enter).
+
 ## Pessoal
 
 ### Aparência (CF24; CF10, CF12 a CF15)

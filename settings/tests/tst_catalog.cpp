@@ -65,7 +65,8 @@ void TstCatalog::productionCatalogIsValid()
         groups << g.id;
     }
     QCOMPARE(groups, (QStringList{"connectivity", "personal", "system"}));
-    QCOMPARE(c.firstPageId(), QStringLiteral("appearance"));
+    // Conectividade vem primeiro no mapa (docs/configuracoes-paginas.md): o app abre no Bluetooth.
+    QCOMPARE(c.firstPageId(), QStringLiteral("bluetooth"));
     const CatalogPage *appearance = c.page(QStringLiteral("appearance"));
     QVERIFY(appearance);
     QCOMPARE(appearance->source.type, PageSource::Kcm);

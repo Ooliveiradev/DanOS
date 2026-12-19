@@ -222,6 +222,11 @@ bool Shell::openPage(const QString &id)
                 // Plugin ausente (pacote do modulo nao instalado): a pagina fica indisponivel, com o motivo.
                 m_state = kUnavailable;
                 m_reason = i18n("The module of this page is not installed.");
+            } else if (m_host->notQml()) {
+                // Modulo QtWidgets: nao carrega no shell (ADR 0006). Estado claro, nao erro; a pagina propria
+                // fica para uma issue a parte.
+                m_state = kUnavailable;
+                m_reason = i18n("This module still uses an older interface and has no page in this app yet.");
             } else {
                 m_state = kError;
             }

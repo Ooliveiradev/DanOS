@@ -9,6 +9,9 @@ pipewire
 pipewire-pulse
 wireplumber
 bluez
+bluedevil
+print-manager
+cups
 network-manager
 konsole
 dolphin

@@ -187,3 +187,132 @@ msgstr "Limpar os itens recentes"
 #, kde-format
 msgid "The module of this page is not installed."
 msgstr "O módulo desta página não está instalado."
+
+#: data/catalog.json
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+#: data/catalog.json
+msgid "Turn Bluetooth on, pair and remove devices"
+msgstr "Ligue o Bluetooth, pareie e remova dispositivos"
+
+#: data/catalog.json
+msgid "Pair a device"
+msgstr "Parear um dispositivo"
+
+#: data/catalog.json
+msgid "Remove a paired device"
+msgstr "Remover um dispositivo pareado"
+
+#: data/catalog.json
+msgid "Turn Bluetooth on or off"
+msgstr "Ligar ou desligar o Bluetooth"
+
+#: data/catalog.json
+msgid "Printers"
+msgstr "Impressoras"
+
+#: data/catalog.json
+msgid "Add printers, choose the default and see the queue"
+msgstr "Adicione impressoras, escolha a padrão e veja a fila"
+
+#: data/catalog.json
+msgid "Add a printer"
+msgstr "Adicionar uma impressora"
+
+#: data/catalog.json
+msgid "Default printer"
+msgstr "Impressora padrão"
+
+#: data/catalog.json
+msgid "Print queue"
+msgstr "Fila de impressão"
+
+#: data/catalog.json
+msgid "Mouse"
+msgstr "Mouse"
+
+#: data/catalog.json
+msgid "Pointer speed, primary button and scrolling"
+msgstr "Velocidade do ponteiro, botão principal e rolagem"
+
+#: data/catalog.json
+msgid "Pointer speed"
+msgstr "Velocidade do ponteiro"
+
+#: data/catalog.json
+msgid "Primary mouse button"
+msgstr "Botão principal do mouse"
+
+#: data/catalog.json
+msgid "Mouse scrolling"
+msgstr "Rolagem do mouse"
+
+#: data/catalog.json
+msgid "Touchpad"
+msgstr "Touchpad"
+
+#: data/catalog.json
+msgid "Tap to click, scrolling and gestures"
+msgstr "Toque para clicar, rolagem e gestos"
+
+#: data/catalog.json
+msgid "Keyboard"
+msgstr "Teclado"
+
+#: data/catalog.json
+msgid "Layouts, key repeat and typing options"
+msgstr "Layouts, repetição de teclas e opções de digitação"
+
+#: data/catalog.json
+msgid "Key repeat"
+msgstr "Repetição de teclas"
+
+#: data/catalog.json
+msgid "Keyboard layout"
+msgstr "Layout do teclado"
+
+#: data/catalog.json
+msgid "Keyboard shortcuts"
+msgstr "Atalhos de teclado"
+
+#: data/catalog.json
+msgid "Shortcuts for the system and the apps"
+msgstr "Atalhos do sistema e dos aplicativos"
+
+#: data/catalog.json
+msgid "Drawing tablet"
+msgstr "Mesa digitalizadora"
+
+#: data/catalog.json
+msgid "Pen, tablet buttons and the area of the screen"
+msgstr "Caneta, botões da mesa e a área da tela"
+
+#: data/catalog.json
+msgid "Touchscreen"
+msgstr "Tela de toque"
+
+#: data/catalog.json
+msgid "Turn the touchscreen on and choose its display"
+msgstr "Ligue a tela de toque e escolha o monitor dela"
+
+#: data/catalog.json
+msgid "Game controllers"
+msgstr "Controles de jogo"
+
+#: data/catalog.json
+msgid "Test the buttons and sticks of a controller"
+msgstr "Teste os botões e as alavancas de um controle"
+
+#: data/catalog.json
+msgid "Device actions"
+msgstr "Ações dos dispositivos"
+
+#: data/catalog.json
+msgid "Choose what happens when a device is connected"
+msgstr "Escolha o que acontece quando um dispositivo é conectado"
+
+#: src/shell.cpp
+#, kde-format
+msgid "This module still uses an older interface and has no page in this app yet."
+msgstr "Este módulo ainda usa uma interface antiga e não tem página neste app."

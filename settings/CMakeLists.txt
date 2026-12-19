@@ -138,7 +138,11 @@ set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-org-kde-kirigami, qml6-module-qtqu
 # A pagina Aparencia (CF24, #151) e o KCM kcm_danos_appearance, que vem no pacote proprio dele. Sem o
 # pacote o app abre normalmente e a pagina mostra "nao disponivel". Recomenda, nao exige: o pacote do
 # KCM puxa o systemsettings, e a ISO ja instala os dois (#138).
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm")
+# As paginas de dispositivos (CF29, #156) vem dos pacotes do KDE: bluedevil (Bluetooth, com o bluez como motor),
+# print-manager (impressoras, com o cups como motor) e plasma-desktop (mouse, teclado, atalhos, tablet, toque,
+# controles de jogo e acoes de dispositivos). Tambem so recomendados: sem eles a pagina fica indisponivel
+# ("O modulo desta pagina nao esta instalado"), sem derrubar o app.
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm, bluedevil, bluez, print-manager, cups, plasma-desktop")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)
 
