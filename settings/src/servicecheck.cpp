@@ -38,21 +38,23 @@ bool pipewireRunning()
     return !path.isEmpty() && ::stat(QFile::encodeName(path).constData(), &st) == 0 && S_ISSOCK(st.st_mode);
 }
 
-bool compositorRunning()
+// `name` tem dono no barramento de SESSAO? So pergunta ao daemon do barramento (NameHasOwner nao inicia ninguem),
+// com limite de 1 s: se o barramento travar, a pagina abre como indisponivel em vez de congelar a janela pelos
+// 25 s padrao do Qt.
+bool sessionBusNameHasOwner(const QString &name)
 {
-    // Conversa so com o daemon do barramento (NameHasOwner nao inicia ninguem), com limite de 1 s: se o
-    // barramento travar, a pagina abre como indisponivel em vez de congelar a janela pelos 25 s padrao do Qt.
     const QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
         return false;
     }
     QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
                                                        QStringLiteral("org.freedesktop.DBus"), QStringLiteral("NameHasOwner"));
-    call << QStringLiteral("org.kde.KWin");
+    call << name;
     const QDBusReply<bool> reply = bus.call(call, QDBus::Block, 1000);
     return reply.isValid() && reply.value();
 }
-bool bluezRunning()
+// Nome `service` no barramento do SISTEMA: ja com dono ou ativavel por D-Bus (o BlueZ e o UPower sobem sob demanda).
+bool systemBusNameAvailable(const QString &service)
 {
     // Conexao propria e passageira ao barramento do sistema (nao a singleton do Qt): o endereco pode mudar
     // entre chamadas e nada fica aberto. NameHasOwner e ListActivatableNames nao iniciam ninguem. Limite de 1 s
@@ -75,7 +77,6 @@ bool bluezRunning()
     {
         const QDBusConnection bus = QDBusConnection::connectToBus(address, connection);
         if (bus.isConnected()) {
-            const QString service = QStringLiteral("org.bluez");
             QDBusMessage owner = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
                                                                 QStringLiteral("org.freedesktop.DBus"), QStringLiteral("NameHasOwner"));
             owner << service;
@@ -123,10 +124,17 @@ bool isRunning(const QString &name)
         return pipewireRunning();
     }
     if (name == QLatin1String("compositor")) {
-        return compositorRunning();
+        return sessionBusNameHasOwner(QStringLiteral("org.kde.KWin"));
     }
     if (name == QLatin1String("bluez")) {
-        return bluezRunning();
+        return systemBusNameAvailable(QStringLiteral("org.bluez"));
+    }
+    if (name == QLatin1String("upower")) {
+        return systemBusNameAvailable(QStringLiteral("org.freedesktop.UPower"));
+    }
+    if (name == QLatin1String("powerdevil")) {
+        // O powerdevil sobe com a sessao do Plasma (plasma-powerdevil.service); sem ele, o que a pagina grava nao tem efeito.
+        return sessionBusNameHasOwner(QStringLiteral("org.kde.Solid.PowerManagement"));
     }
     if (name == QLatin1String("cups")) {
         // CUPS_SERVER de rede: o servidor e remoto e nao se confere aqui; a pagina abre e o modulo mostra o erro.

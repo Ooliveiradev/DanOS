@@ -178,6 +178,37 @@
             { "id": "notifications-per-app", "title": "Notifications per app", "keywords": ["notificacoes por aplicativo", "por app", "silenciar aplicativo", "per app", "mute app"], "toConfirm": true },
             { "id": "do-not-disturb", "title": "Do Not Disturb", "keywords": ["nao perturbe", "nao incomodar", "concentracao", "silencio", "do not disturb", "dnd", "focus"], "toConfirm": true }
           ]
+        },
+        {
+          "id": "power",
+          "title": "Power",
+          "icon": "preferences-system-power-management",
+          "description": "Power mode, screen off and sleep times, lid and power button",
+          "keywords": ["energia", "modo de energia", "economia de energia", "desempenho", "equilibrado", "economia", "suspender", "suspensao", "hibernar", "tampa", "botao de energia", "power", "power mode", "power saving", "performance", "balanced", "suspend", "sleep", "lid", "power button"],
+          "source": { "type": "kcm", "id": "kcm_powerdevilprofilesconfig" },
+          "needs": ["powerdevil"],
+          "options": [
+            { "id": "power-mode", "title": "Power mode", "keywords": ["modo de energia", "desempenho", "equilibrado", "economia", "economia de energia", "power mode", "performance", "balanced", "power saver", "power saving"], "toConfirm": true },
+            { "id": "screen-off", "title": "Turn off the screen", "keywords": ["desligar a tela", "apagar a tela", "tempo para apagar a tela", "turn off the screen", "screen off", "display off", "screen timeout"], "toConfirm": true },
+            { "id": "sleep-timer", "title": "Sleep after", "keywords": ["suspender", "suspensao", "dormir", "tempo para suspender", "ocioso", "suspend", "sleep", "idle", "sleep timer"], "toConfirm": true },
+            { "id": "lid-action", "title": "When the lid is closed", "keywords": ["tampa", "fechar a tampa", "fechar o notebook", "lid", "close the lid", "laptop lid"], "toConfirm": true },
+            { "id": "power-button-action", "title": "When the power button is pressed", "keywords": ["botao de energia", "botao de desligar", "apertar o botao", "power button", "press the power button"], "toConfirm": true },
+            { "id": "on-battery", "title": "On battery or plugged in", "keywords": ["na bateria", "na tomada", "ligado na tomada", "carregando", "on battery", "plugged in", "on ac power", "charging"], "toConfirm": true }
+          ]
+        },
+        {
+          "id": "battery",
+          "title": "Battery",
+          "icon": "battery",
+          "description": "Charge level, battery health and energy use",
+          "keywords": ["bateria", "carga", "nivel da bateria", "saude da bateria", "consumo de energia", "notebook", "battery", "charge", "battery level", "battery health", "energy use", "laptop"],
+          "source": { "type": "kcm", "id": "kcm_energyinfo" },
+          "needs": ["upower"],
+          "options": [
+            { "id": "charge-level", "title": "Charge level", "keywords": ["nivel da bateria", "nivel de carga", "quanto falta", "porcentagem", "charge level", "battery level", "battery percentage"], "toConfirm": true },
+            { "id": "battery-health", "title": "Battery health", "keywords": ["saude da bateria", "capacidade da bateria", "desgaste", "ciclos de carga", "battery health", "battery capacity", "wear", "charge cycles"], "toConfirm": true },
+            { "id": "energy-history", "title": "Energy use history", "keywords": ["historico de energia", "historico da bateria", "consumo", "gasto de energia", "energy history", "battery history", "energy consumption"], "toConfirm": true }
+          ]
         }
       ]
     }

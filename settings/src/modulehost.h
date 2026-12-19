@@ -30,7 +30,8 @@ public:
     // Metadados do plugin (id ou caminho absoluto de .so), sem carregar o modulo. Invalido se nao achar.
     static KPluginMetaData findMetaData(const QString &idOrPath);
 
-    // `idOrPath`: caminho de um .so ou id de plugin em plasma/kcms/systemsettings[_qwidgets].
+    // `idOrPath`: caminho de um .so ou id de plugin em plasma/kcms/systemsettings[_qwidgets] ou direto em plasma/kcms
+    // (onde mora o kcm_energyinfo, do kinfocenter).
     Q_INVOKABLE bool open(const QString &idOrPath);
     Q_INVOKABLE void close();
     // O que o systemsettings chama nos botoes Aplicar, Restaurar e Padroes.

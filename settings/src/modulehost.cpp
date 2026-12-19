@@ -31,6 +31,11 @@ KPluginMetaData ModuleHost::findMetaData(const QString &idOrPath)
     if (!meta.isValid()) {
         meta = KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings_qwidgets"), idOrPath);
     }
+    if (!meta.isValid()) {
+        // Alguns modulos do KDE moram direto em plasma/kcms, fora das duas pastas do systemsettings (o kcm_energyinfo,
+        // do kinfocenter). Por ultimo, para um id nunca cair num modulo de outro lugar se existir no systemsettings.
+        meta = KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms"), idOrPath);
+    }
     return meta;
 }
 
