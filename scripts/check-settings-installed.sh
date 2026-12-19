@@ -31,13 +31,7 @@ registered() {
     org.freedesktop.DBus.NameHasOwner "string:${SERVICE}" | grep -q 'boolean true'
 }
 
-wait_# Vivo e nao zumbi: o processo em segundo plano continua na tabela ate o `wait`, e `kill -0`
-# tambem acerta um zumbi.
-alive() {
-  [ -r "/proc/$1/status" ] && ! grep -q "^State:[[:space:]]*Z" "/proc/$1/status"
-}
-
-registered() {
+wait_registered() {
   local want="$1"
   for _ in $(seq 1 100); do
     if [ "$want" = yes ] && registered; then return 0; fi
