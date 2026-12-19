@@ -20,7 +20,9 @@ SPDX-License-Identifier = "CC-BY-SA-4.0"
 # Tambem inclua o texto em LICENSES/ e o registro em THIRD-PARTY.md.
 
 # Plasma Style gerado: a estrutura dos SVG segue o Breeze (ver THIRD-PARTY.md). So os SVG levam a licenca
-# do Breeze; metadata.json e plasmarc seguem o padrao MIT. Fica depois dos blocos acima (vale o ultimo).
+# do Breeze, LGPL-2.0-or-later (fonte: debian/copyright de libplasma 6.6.4-0ubuntu1, Ubuntu resolute; o
+# metadata.json do Breeze diz so "LGPL"). metadata.json e plasmarc seguem o padrao MIT. Fica depois dos
+# blocos acima (vale o ultimo).
 [[annotations]]
 path = "packages/danos-theme/**/*.svg"
 precedence = "override"

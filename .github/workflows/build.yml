@@ -142,13 +142,3 @@ jobs:
           retention-days: 14
           include-hidden-files: true
           if-no-files-found: warn
-
-      - name: Guardar a captura da area de trabalho do live (14 dias)
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: area-de-trabalho-live-${{ matrix.mode }}
-          path: .build/boot-${{ matrix.mode }}/screen.png
-          retention-days: 14
-          include-hidden-files: true
-          if-no-files-found: warn
