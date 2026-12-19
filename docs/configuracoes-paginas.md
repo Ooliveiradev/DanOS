@@ -4,7 +4,7 @@ Mapa do app de Configurações do DanOS (ADR 0005). Para cada página: o que o a
 
 ## Como ler
 - **Motor** é o que já faz a coisa no sistema. A página só chama o motor e nunca duplica a lógica dele.
-- **Caminho** é a técnica provisória da página, decidida por página depois do spike CF21: **KCM** (hospedar o módulo do Plasma, se ele for QML e carregar no shell), **própria** (QML nosso falando com o motor) ou **a confirmar**.
+- **Caminho** é a técnica provisória da página, decidida por página depois do spike CF21 (ADR 0006, aceito em 2026-12-18: hospedar por KCMUtils é o padrão): **KCM** (hospedar o módulo do Plasma, se ele for QML e carregar no shell), **própria** (QML nosso falando com o motor) ou **a confirmar**.
 - **"QtWidgets [V]"** nas tabelas significa: o plugin está em `systemsettings_qwidgets/` (**[V]**, no `Contents-amd64`); que ele seja de fato QtWidgets e não hospede no shell é **[NV]** até o spike CF21.
 - **[V]** verificado no arquivo do Ubuntu `resolute` (índices `Packages` e `Contents-amd64`, 2026-12-17). **[NV]** não verificado. A lista do que o Windows 11 mostra foi escrita de memória do autor e **[NV]** contra a versão atual do Windows; o dono confere.
 - Ação que pede administrador passa por `polkit` (janela de senha do sistema), nunca por terminal.

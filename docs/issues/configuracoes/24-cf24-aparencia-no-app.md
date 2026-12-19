@@ -16,7 +16,7 @@ O trabalho do #128 (`kcm/appearance`) é a primeira página do app. Ele precisa 
 ## Dados verificados
 - **[V, na `main`]** `kcm/appearance/` tem o motor `AppearanceBackend` (só Qt Core: roda `danos-appearance`, guarda o estado anterior, expira o Desfazer de 10 s), o plugin `KQuickConfigModule`, `ui/main.qml`, tradução `kcm_danos_appearance` e testes Qt Test contra um dublê do CLI.
 - O que a página mostra e como cumpre sem terminal está no mapa `docs/configuracoes-paginas.md`, seção Aparência. As funções novas (cartões, blur, destaque, Manter/Reverter) são do {{CF12}}, e os idiomas e a acessibilidade do {{CF13}}.
-- **A confirmar:** o caminho (carregar o KCM por KCMUtils ou extrair o QML) é o resultado do {{CF21}}.
+- **Decidido (ADR 0006, aceito pelo DanOSeiro em 2026-12-18):** o caminho é carregar o KCM por KCMUtils (`KQuickConfigModuleLoader`), sem extrair o QML. **A confirmar** (dono, Plasma real): o `danos-appearance` real, a paleta e a fonte do tema DanOS.
 
 ## Escopo
 Registrar a página Aparência no shell, pelo caminho que o {{CF21}} decidir, com as entradas de busca do {{CF23}}, e provar que o KCM e o app compartilham o mesmo código.

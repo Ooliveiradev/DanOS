@@ -1,0 +1,242 @@
+// SPDX-License-Identifier: MIT
+// Testes do catalogo, do modelo da barra lateral e da cobertura de traducao (CF22, #149).
+#include "catalog.h"
+#include "sidebarmodel.h"
+
+#include <QDir>
+#include <QFile>
+#include <QRegularExpression>
+#include <QSet>
+#include <QTest>
+
+namespace
+{
+QString unescape(QString s)
+{
+    s.replace(QLatin1String("\\\""), QLatin1String("\""));
+    s.replace(QLatin1String("\\n"), QLatin1String("\n"));
+    s.replace(QLatin1String("\\\\"), QLatin1String("\\"));
+    return s;
+}
+
+QByteArray readAll(const QString &path)
+{
+    QFile f(path);
+    return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+}
+
+// Catalogo de teste em JSON de uma linha por trecho (o moc nao le literal bruto com varias linhas).
+const QByteArray kTwoGroups = QByteArray(R"({"version": 1, "groups": [)")
+    + R"({"id": "a", "title": "Group A", "pages": [)"
+    + R"({"id": "one", "title": "One", "icon": "configure", "description": "First", "keywords": ["x", "y"], )"
+    + R"("source": {"type": "kcm", "id": "kcm_one"}},)"
+    + R"({"id": "two", "title": "Two", "icon": "configure", "source": {"type": "qml", "url": "qrc:/Two.qml"}}]},)"
+    + R"({"id": "empty", "title": "Empty group", "pages": []},)"
+    + R"({"id": "b", "title": "Group B", "pages": [{"id": "three", "title": "Three", "icon": "configure"}]}]})";
+
+// Catalogo com uma unica pagina, para os casos invalidos.
+QByteArray withPage(const char *pageJson)
+{
+    return QByteArray(R"({"version": 1, "groups": [{"id": "a", "title": "A", "pages": [)") + pageJson + "]}]}";
+}} // namespace
+
+class TstCatalog : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void productionCatalogIsValid();
+    void parsesGroupsAndPages();
+    void sourceDefaultsToNone();
+    void sidebarModelFlattensAndSkipsEmptyGroups();
+    void rejectsInvalidCatalog_data();
+    void rejectsInvalidCatalog();
+    void missingFileIsAnError();
+    void ptBrCoversEveryUserVisibleString();
+};
+
+void TstCatalog::productionCatalogIsValid()
+{
+    QString error;
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QStringList groups;
+    for (const CatalogGroup &g : c.groups()) {
+        groups << g.id;
+    }
+    QCOMPARE(groups, (QStringList{"connectivity", "personal", "system"}));
+    QCOMPARE(c.firstPageId(), QStringLiteral("appearance"));
+    const CatalogPage *appearance = c.page(QStringLiteral("appearance"));
+    QVERIFY(appearance);
+    QCOMPARE(appearance->source.type, PageSource::Kcm);
+    QCOMPARE(appearance->source.value, QStringLiteral("kcm_danos_appearance"));
+    QVERIFY(!appearance->icon.isEmpty());
+}
+
+void TstCatalog::parsesGroupsAndPages()
+{
+    QString error;
+    const Catalog c = Catalog::fromJson(kTwoGroups, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(c.groups().size(), 3);
+    const CatalogPage *one = c.page(QStringLiteral("one"));
+    QVERIFY(one);
+    QCOMPARE(one->groupId, QStringLiteral("a"));
+    QCOMPARE(one->groupTitle, QStringLiteral("Group A"));
+    QCOMPARE(one->description, QStringLiteral("First"));
+    QCOMPARE(one->keywords, (QStringList{"x", "y"}));
+    QCOMPARE(one->source.type, PageSource::Kcm);
+    QCOMPARE(c.page(QStringLiteral("two"))->source.type, PageSource::Qml);
+    QCOMPARE(c.page(QStringLiteral("two"))->source.value, QStringLiteral("qrc:/Two.qml"));
+    QVERIFY(!c.page(QStringLiteral("nope")));
+}
+
+void TstCatalog::sourceDefaultsToNone()
+{
+    const Catalog c = Catalog::fromJson(kTwoGroups, nullptr);
+    QCOMPARE(c.page(QStringLiteral("three"))->source.type, PageSource::None);
+}
+
+void TstCatalog::sidebarModelFlattensAndSkipsEmptyGroups()
+{
+    const Catalog c = Catalog::fromJson(kTwoGroups, nullptr);
+    SidebarModel m(c);
+    QCOMPARE(m.rowCount(), 3);
+    QCOMPARE(m.index(0).data(SidebarModel::PageIdRole).toString(), QStringLiteral("one"));
+    QCOMPARE(m.index(1).data(SidebarModel::GroupTitleRole).toString(), QStringLiteral("Group A"));
+    QCOMPARE(m.index(2).data(SidebarModel::GroupTitleRole).toString(), QStringLiteral("Group B"));
+    QCOMPARE(m.index(0).data(SidebarModel::IconNameRole).toString(), QStringLiteral("configure"));
+    QCOMPARE(m.indexOfPage(QStringLiteral("three")), 2);
+    QCOMPARE(m.indexOfPage(QStringLiteral("nope")), -1);
+    QVERIFY(!m.index(9).data(SidebarModel::PageIdRole).isValid());
+    const QHash<int, QByteArray> roles = m.roleNames();
+    QCOMPARE(roles.value(SidebarModel::PageIdRole), QByteArray("pageId"));
+}
+
+void TstCatalog::rejectsInvalidCatalog_data()
+{
+    QTest::addColumn<QByteArray>("json");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("not json") << QByteArray("{") << QStringLiteral("invalid JSON");
+    QTest::newRow("version") << QByteArray(R"({"version": 2, "groups": []})") << QStringLiteral("version");
+    QTest::newRow("groups not a list") << QByteArray(R"({"version": 1, "groups": {}})") << QStringLiteral("groups");
+    QTest::newRow("group without title") << QByteArray(R"({"version": 1, "groups": [{"id": "a"}]})") << QStringLiteral("title");
+    QTest::newRow("duplicate group")
+        << QByteArray(R"({"version": 1, "groups": [{"id": "a", "title": "A"}, {"id": "a", "title": "B"}]})")
+        << QStringLiteral("duplicate");
+    QTest::newRow("duplicate page")
+        << QByteArray(R"({"version": 1, "groups": [{"id": "a", "title": "A", "pages": [{"id": "p", "title": "P", "icon": "i"}]},)"
+                      R"({"id": "b", "title": "B", "pages": [{"id": "p", "title": "P", "icon": "i"}]}]})")
+        << QStringLiteral("duplicate");
+    QTest::newRow("page without icon") << withPage(R"({"id": "p", "title": "P"})") << QStringLiteral("icon");
+    QTest::newRow("bad page id") << withPage(R"({"id": "Bad Id", "title": "P", "icon": "i"})") << QStringLiteral("invalid id");
+    QTest::newRow("unknown source") << withPage(R"({"id": "p", "title": "P", "icon": "i", "source": {"type": "shell"}})")
+                                    << QStringLiteral("unknown source type");
+    QTest::newRow("kcm without id") << withPage(R"({"id": "p", "title": "P", "icon": "i", "source": {"type": "kcm"}})")
+                                    << QStringLiteral("\"id\"");
+    QTest::newRow("qml without url") << withPage(R"({"id": "p", "title": "P", "icon": "i", "source": {"type": "qml"}})")
+                                     << QStringLiteral("\"url\"");
+    QTest::newRow("qml from the network")
+        << withPage(R"({"id": "p", "title": "P", "icon": "i", "source": {"type": "qml", "url": "https://example.org/P.qml"}})")
+        << QStringLiteral("qrc: or file:");
+    QTest::newRow("keywords not a list") << withPage(R"({"id": "p", "title": "P", "icon": "i", "keywords": "a"})")
+                                         << QStringLiteral("keywords");
+    QTest::newRow("keywords with a number") << withPage(R"({"id": "p", "title": "P", "icon": "i", "keywords": [1]})")
+                                            << QStringLiteral("keywords");
+    QTest::newRow("source not an object") << withPage(R"({"id": "p", "title": "P", "icon": "i", "source": "kcm"})")
+                                          << QStringLiteral("source");
+    QTest::newRow("page without title") << withPage(R"({"id": "p", "icon": "i"})") << QStringLiteral("title");
+    QTest::newRow("empty page id") << withPage(R"({"id": "", "title": "P", "icon": "i"})") << QStringLiteral("\"id\"");
+    QTest::newRow("duplicate page in one group")
+        << withPage(R"({"id": "p", "title": "P", "icon": "i"}, {"id": "p", "title": "Q", "icon": "i"})")
+        << QStringLiteral("duplicate");
+    QTest::newRow("pages not a list")
+        << QByteArray(R"({"version": 1, "groups": [{"id": "a", "title": "A", "pages": {}}]})") << QStringLiteral("pages");
+    QTest::newRow("group is not an object") << QByteArray(R"({"version": 1, "groups": [1]})") << QStringLiteral("group");
+}
+void TstCatalog::rejectsInvalidCatalog()
+{
+    QFETCH(QByteArray, json);
+    QFETCH(QString, expected);
+    QString error;
+    const Catalog c = Catalog::fromJson(json, &error);
+    QVERIFY(error.contains(expected));
+    QVERIFY(c.groups().isEmpty());
+    QVERIFY(c.firstPageId().isEmpty());
+}
+
+void TstCatalog::missingFileIsAnError()
+{
+    QString error;
+    const Catalog c = Catalog::fromFile(QStringLiteral("/nonexistent/catalog.json"), &error);
+    QVERIFY(!error.isEmpty());
+    QVERIFY(c.groups().isEmpty());
+}
+
+// Todo texto de origem (catalogo, C++ e QML) precisa ter msgid no pt-BR, com traducao.
+void TstCatalog::ptBrCoversEveryUserVisibleString()
+{
+    QSet<QString> needed;
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    for (const CatalogGroup &g : c.groups()) {
+        needed << g.title;
+        for (const CatalogPage &p : g.pages) {
+            needed << p.title << p.description;
+        }
+    }
+    // Literal de i18n com ou sem argumentos: i18n("texto") e i18n("texto %1", valor).
+    static const QRegularExpression literal(QStringLiteral("\\bi18n\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\s*[,)]"));
+    // Texto montado por concatenacao com i18n (o tradutor nao ve a frase inteira) e proibido.
+    static const QRegularExpression concat(QStringLiteral("i18n\\([^;\\n]*\\)\\s*\\+|\\+\\s*i18n\\("));
+    for (const QString &dir : QString(SOURCE_DIRS).split(QLatin1Char('|'))) {
+        const auto files = QDir(dir).entryList({QStringLiteral("*.cpp"), QStringLiteral("*.qml")}, QDir::Files);
+        for (const QString &name : files) {
+            const QString text = QString::fromUtf8(readAll(dir + QLatin1Char('/') + name));
+            QVERIFY2(!concat.match(text).hasMatch(), qPrintable(QStringLiteral("concatenacao com i18n em ") + name));
+            auto it = literal.globalMatch(text);
+            while (it.hasNext()) {
+                needed << unescape(it.next().captured(1));
+            }
+        }
+    }
+    needed.remove(QString());
+    QVERIFY2(needed.size() >= 10, "o teste nao achou os textos de origem");
+
+    QHash<QString, QString> po;
+    QString msgid;
+    const QString poText = QString::fromUtf8(readAll(QStringLiteral(PO_FILE)));
+    QVERIFY(!poText.isEmpty());
+    static const QRegularExpression idLine(QStringLiteral("^msgid \"(.*)\"$"));
+    static const QRegularExpression strLine(QStringLiteral("^msgstr \"(.*)\"$"));
+    for (const QString &line : poText.split(QLatin1Char('\n'))) {
+        const auto id = idLine.match(line);
+        const auto str = strLine.match(line);
+        if (id.hasMatch()) {
+            msgid = unescape(id.captured(1));
+        } else if (str.hasMatch()) {
+            po[msgid] = unescape(str.captured(1));
+        }
+    }
+    for (const QString &text : needed) {
+        QVERIFY2(po.contains(text) && !po.value(text).isEmpty(), qPrintable(QStringLiteral("sem traducao pt-BR: ") + text));
+    }
+    QVERIFY2(needed.contains(QStringLiteral("This page is not available. %1")), "o teste nao achou o texto com placeholder");
+    // Todo placeholder (%1, %2...) do texto de origem aparece na traducao, e nenhum a mais.
+    static const QRegularExpression placeholder(QStringLiteral("%\\d"));
+    for (auto it = po.cbegin(); it != po.cend(); ++it) {
+        QStringList from;
+        QStringList to;
+        for (auto m = placeholder.globalMatch(it.key()); m.hasNext();) {
+            from << m.next().captured();
+        }
+        for (auto m = placeholder.globalMatch(it.value()); m.hasNext();) {
+            to << m.next().captured();
+        }
+        from.sort();
+        to.sort();
+        QVERIFY2(from == to, qPrintable(QStringLiteral("placeholders diferentes em: ") + it.key()));
+    }
+}
+
+QTEST_APPLESS_MAIN(TstCatalog)
+#include "tst_catalog.moc"

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "id": "connectivity",
+      "title": "Connectivity",
+      "pages": []
+    },
+    {
+      "id": "personal",
+      "title": "Personal",
+      "pages": [
+        {
+          "id": "appearance",
+          "title": "Appearance",
+          "icon": "preferences-desktop-theme",
+          "description": "Theme, accent color and frosted glass",
+          "keywords": ["theme", "dark", "light", "accent", "color", "blur", "glass", "transparency"],
+          "source": { "type": "kcm", "id": "kcm_danos_appearance" }
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "title": "System",
+      "pages": []
+    }
+  ]
+}

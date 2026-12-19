@@ -17,7 +17,7 @@ O app precisa de uma estrutura única que as páginas encaixem: janela, navegaç
 - **[V]** Pacotes: `libkirigami-dev`, `qt6-declarative-dev`, `libkf6i18n-dev`, `libkf6coreaddons-dev`, `extra-cmake-modules` (6.24.0 e 6.10.2); em execução `qml6-module-org-kde-kirigami`, `qml6-module-org-kde-kitemmodels`. Kirigami Addons 1.11.0 (`formcard`, `settings`, `delegates`) existe, com uso **[NV]** (o spike confere).
 - **[V, na `main`]** Convenções do PR #128: CMake próprio, tradução KI18n (en-US como texto de origem, `po/pt_BR/`), `.deb` por CPack, `scripts/build-kcm.sh`, workflow `kcm`, cabeçalho SPDX MIT.
 - `design/tokens.json` e `docs/05-design-visual.md`: única fonte de valores de design. O layout está decidido (barra lateral agrupada, estilo B); nome, ícone e cores são **pendência do dono**; o que faltar fica provisório.
-- **A confirmar:** como as páginas são carregadas (resultado do {{CF21}}).
+- **Decidido (ADR 0006, aceito pelo DanOSeiro em 2026-12-18):** as páginas KCM QML são carregadas por `KQuickConfigModuleLoader::loadModule` no motor QML do app, e os botões Aplicar, Restaurar e Padrões vêm de `buttons()`. O protótipo `settings/` do spike é ponto de partida, não contrato. **A confirmar** (dono, Plasma real): o funcionamento dos KCMs do KDE com os serviços reais.
 
 ## Escopo
 O aplicativo `settings/` com janela Kirigami, **modelo de navegação** em grupos (barra lateral agrupada, estilo B, decidido; nomes dos grupos provisórios), registro de páginas, carregamento sob demanda, estados padrão de página, entrada de linha de comando para abrir uma página, lançador (`.desktop`), tradução, `.deb` e CI.

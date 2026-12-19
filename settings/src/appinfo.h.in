@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: MIT
+// Gerado pelo CMake a partir de DANOS_SETTINGS_APP_NAME e DANOS_SETTINGS_APP_ICON
+// (settings/CMakeLists.txt, o unico lugar onde o nome e o icone provisorios existem).
+#pragma once
+
+#define DANOS_SETTINGS_APP_NAME "@DANOS_SETTINGS_APP_NAME@"
+#define DANOS_SETTINGS_APP_ICON "@DANOS_SETTINGS_APP_ICON@"
+#define DANOS_SETTINGS_APP_ID "@DANOS_SETTINGS_APP_ID@"

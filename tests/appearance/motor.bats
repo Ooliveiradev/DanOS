@@ -70,7 +70,7 @@ json() { danos status --json 2>/dev/null; }
     : > "$STUB_LOG"
     run danos accent "$nome"
     [ "$status" -eq 0 ]
-    chamou "plasma-apply-colorscheme BreezeDark --accent-color $(hex_do_token "$nome" dark)"
+    chamou "plasma-apply-colorscheme --accent-color $(hex_do_token "$nome" dark)"
     [ "$(json | jq -r .accent)" = "$nome" ]
   done
 }
@@ -79,7 +79,7 @@ json() { danos status --json 2>/dev/null; }
   run danos light
   run danos accent violet
   [ "$status" -eq 0 ]
-  chamou "plasma-apply-colorscheme BreezeLight --accent-color $(hex_do_token violet light)"
+  chamou "plasma-apply-colorscheme --accent-color $(hex_do_token violet light)"
 }
 
 @test "T-APP-21: trocar de tema reaplica o destaque salvo" {
@@ -164,7 +164,7 @@ JSON
   export DANOS_TOKENS="$BATS_TEST_TMPDIR/tokens.json"
   run danos accent teal
   [ "$status" -eq 0 ]
-  chamou 'plasma-apply-colorscheme BreezeDark --accent-color #112233'
+  chamou 'plasma-apply-colorscheme --accent-color #112233'
   run danos accent blue
   [ "$status" -eq 2 ]
 }
@@ -348,7 +348,7 @@ JSON
   run danos accent pink
   [ "$status" -eq 0 ]
   [[ "$output" == *"não foi possível aplicar a cor de destaque"* ]]
-  chamou 'plasma-apply-colorscheme BreezeDark --accent-color'
+  chamou 'plasma-apply-colorscheme --accent-color'
   chamou 'plasma-apply-colorscheme BreezeDark'
   chamou 'BlurStrength 8'
   grep -qx 'ACCENT=pink' "$CONF"
@@ -387,4 +387,107 @@ JSON
   grep -qE 'install -D .*"\$ROOT/design/tokens\.json" rootfs/usr/share/danos/tokens\.json' \
     "$BATS_TEST_DIRNAME/../../scripts/build-iso.sh"
   grep -qF '/usr/share/danos/tokens.json' "$SCRIPT"
+}
+
+# R10-3: com --accent-color o plasma-apply-colorscheme ignora o nome do esquema (provado no
+# Plasma 6.6.7, job appearance-plasma). A ordem exata das chamadas e o que garante o destaque.
+@test "R10-3: accent troca o esquema e so depois aplica o destaque, em chamadas separadas (5 variantes, 2 modos)" {
+  export STUB_AVAILABLE="DanOSDark DanOSLight"
+  local modo nome esquema hex rgb esperado
+  for modo in dark light; do
+    if [ "$modo" = dark ]; then esquema=DanOSDark; else esquema=DanOSLight; fi
+    run danos "$modo"
+    for nome in blue violet pink green orange; do
+      hex=$(hex_do_token "$nome" "$modo")
+      rgb=$(printf '%d,%d,%d' "0x${hex:1:2}" "0x${hex:3:2}" "0x${hex:5:2}")
+      : > "$STUB_LOG"
+      run danos accent "$nome"
+      [ "$status" -eq 0 ]
+      esperado=$(printf '%s\n' \
+        "plasma-apply-colorscheme --list-schemes" \
+        "plasma-apply-colorscheme $esquema" \
+        "kwriteconfig6 --file kdeglobals --group General --key AccentColor $rgb" \
+        "plasma-apply-colorscheme --accent-color $hex")
+      [ "$(grep -e '^plasma-apply-colorscheme' -e 'kdeglobals' "$STUB_LOG")" = "$esperado" ]
+    done
+  done
+}
+
+@test "R10-3: nenhuma chamada junta o nome do esquema com --accent-color" {
+  export STUB_AVAILABLE="DanOSDark DanOSLight"
+  run danos accent orange
+  run danos light
+  run danos apply
+  run danos blur off
+  run danos blur-strength 5
+  run grep -E 'plasma-apply-colorscheme .*(Dark|Light).*--accent-color' "$STUB_LOG"
+  [ "$status" -eq 1 ]
+  run grep -E 'plasma-apply-colorscheme --accent-color.*(Dark|Light)' "$STUB_LOG"
+  [ "$status" -eq 1 ]
+}
+
+@test "R10-3: o esquema e aplicado antes do destaque (ordem das chamadas)" {
+  export STUB_AVAILABLE="DanOSDark DanOSLight"
+  run danos accent green
+  local esquema destaque
+  esquema=$(grep -n '^plasma-apply-colorscheme DanOSDark$' "$STUB_LOG" | tail -1 | cut -d: -f1)
+  destaque=$(grep -n -e '--accent-color' "$STUB_LOG" | head -1 | cut -d: -f1)
+  [ -n "$esquema" ] && [ -n "$destaque" ]
+  [ "$esquema" -lt "$destaque" ]
+}
+
+@test "R10-3: com o destaque ativo, claro e escuro nao gravam AccentColor de outro modo" {
+  export STUB_AVAILABLE="DanOSDark DanOSLight"
+  run danos accent violet
+  : > "$STUB_LOG"
+  run danos light
+  local hex rgb
+  hex=$(hex_do_token violet light)
+  rgb=$(printf '%d,%d,%d' "0x${hex:1:2}" "0x${hex:3:2}" "0x${hex:5:2}")
+  chamou "kwriteconfig6 --file kdeglobals --group General --key AccentColor $rgb"
+  chamou "plasma-apply-colorscheme DanOSLight"
+  chamou "plasma-apply-colorscheme --accent-color $hex"
+}
+
+@test "R10-3: sem tokens.json e destaque padrao, nao grava AccentColor" {
+  export DANOS_TOKENS="$BATS_TEST_TMPDIR/nao-existe.json"
+  run danos apply
+  [ "$status" -eq 0 ]
+  nao_chamou 'AccentColor'
+}
+
+@test "R10-3: falha ao gravar AccentColor avisa em pt-BR, nao aborta e ainda aplica o destaque, o shell e o blur" {
+  export STUB_AVAILABLE="DanOSDark DanOSLight"
+  export STUB_KWRITE_FALHA=1
+  run danos accent pink
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"não foi possível gravar AccentColor no kdeglobals"* ]]
+  chamou "plasma-apply-colorscheme --accent-color $(hex_do_token pink dark)"
+  chamou 'BlurStrength 8'
+  chamou 'dbus-send'
+  grep -qx 'ACCENT=pink' "$CONF"
+}
+
+@test "R10-3: sem kwriteconfig6, o kwriteconfig5 grava o AccentColor no kdeglobals" {
+  export STUB_AVAILABLE="DanOSDark DanOSLight"
+  remover_stub kwriteconfig6
+  run danos accent green
+  [ "$status" -eq 0 ]
+  local hex rgb
+  hex=$(hex_do_token green dark)
+  rgb=$(printf '%d,%d,%d' "0x${hex:1:2}" "0x${hex:3:2}" "0x${hex:5:2}")
+  chamou "kwriteconfig5 --file kdeglobals --group General --key AccentColor $rgb"
+  nao_chamou 'kwriteconfig6'
+  chamou "plasma-apply-colorscheme --accent-color $hex"
+}
+
+@test "R10-3: Plasma sem --accent-color ainda grava o AccentColor e o tema segue aplicado" {
+  export STUB_AVAILABLE="DanOSDark DanOSLight"
+  export STUB_SEM_ACCENT=1
+  run danos accent orange
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"não foi possível aplicar a cor de destaque"* ]]
+  chamou 'plasma-apply-colorscheme DanOSDark'
+  chamou 'AccentColor'
+  chamou 'BlurStrength 8'
 }
