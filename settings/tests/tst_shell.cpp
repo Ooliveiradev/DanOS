@@ -273,9 +273,11 @@ void TstShell::missingKcmShowsMessage()
 {
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("danos-settings: page missing-kcm failed to load")));
     open(QStringLiteral("missing-kcm"));
-    QCOMPARE(state(), QStringLiteral("error"));
+    // Pacote do modulo ausente: indisponivel, com o motivo na mensagem (nao e falha generica).
+    QCOMPARE(state(), QStringLiteral("unavailable"));
     QCOMPARE(shown(), QStringLiteral("message"));
-    QVERIFY(!m_win->property("shownMessage").toString().isEmpty());
+    QVERIFY2(m_win->property("shownMessage").toString().contains(QStringLiteral("not installed")),
+             qPrintable(m_win->property("shownMessage").toString()));
     QVERIFY(m_win->isVisible());
 }
 
