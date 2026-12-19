@@ -234,7 +234,11 @@ extrair_e_personalizar() {
   fi
   "${SUDO[@]}" cp rootfs/tmp/manifest.txt "$WORK/manifest.txt"
   "${SUDO[@]}" rm -rf rootfs/tmp/danos rootfs/tmp/manifest.txt
-  "$ROOT/scripts/check-brand.sh" rootfs rootfs
+  # TEMP(R9-3): de onde vem os atalhos do desktop live (Website, HOW-TO). Remover antes do merge.
+  echo "TEMP desktop:"; find rootfs/etc/skel rootfs/usr/share/kubuntu* rootfs/usr/share/applications -iname '*desktop*' -o -iname '*web*' -o -iname '*how*' 2> /dev/null | head -n 40
+  echo "TEMP kubuntu.org:"; grep -rlI 'kubuntu.org' rootfs/etc rootfs/usr/share/applications rootfs/usr/share/kubuntu* rootfs/usr/libexec rootfs/usr/bin 2> /dev/null | head -n 30
+  echo "TEMP restore-links:"; cat rootfs/usr/share/applications/org.kubuntu.restore-desktop-links.desktop 2> /dev/null | grep -E '^(Name|Exec)='
+  for f in rootfs/usr/share/applications/org.kubuntu.web.*.desktop; do echo "== $f"; cat "$f"; done 2> /dev/null  "$ROOT/scripts/check-brand.sh" rootfs rootfs
   "${SUDO[@]}" du -sh rootfs | tail -n 1
   medir_disco
   fase_fim
