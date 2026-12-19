@@ -301,6 +301,10 @@ void TstSearch::productionAppearanceOptionsAreFoundInPortugueseAndEnglish_data()
     QTest::newRow("en frosted glass") << QStringLiteral("frosted glass") << QStringLiteral("appearance/frosted-glass");
     QTest::newRow("en transparency") << QStringLiteral("transparency") << QStringLiteral("appearance/frosted-glass");
     QTest::newRow("en blur intensity") << QStringLiteral("blur intensity") << QStringLiteral("appearance/blur-intensity");
+    QTest::newRow("pt escuro") << QStringLiteral("escuro") << QStringLiteral("appearance/dark-theme");
+    QTest::newRow("pt claro") << QStringLiteral("claro") << QStringLiteral("appearance/light-theme");
+    QTest::newRow("pt transparencia com acento") << QStringLiteral("transparência") << QStringLiteral("appearance/frosted-glass");
+    QTest::newRow("pt suave") << QStringLiteral("suave") << QStringLiteral("appearance/blur-intensity");
 }
 
 void TstSearch::productionAppearanceOptionsAreFoundInPortugueseAndEnglish()
