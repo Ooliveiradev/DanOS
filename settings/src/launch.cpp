@@ -96,7 +96,7 @@ bool handleActivation(const QStringList &arguments, const Catalog &catalog, Shel
         if (!parser.parse(arguments)) {
             valid = false;
             if (warning) {
-                *warning = i18n("The arguments are not valid: %1", parser.errorText());
+                *warning = i18n("The arguments are not valid: %1", printable(parser.errorText()));
             }
         } else if (const QString extra = unexpectedArguments(parser); !extra.isEmpty()) {
             valid = false;
