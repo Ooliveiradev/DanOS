@@ -29,7 +29,7 @@ mkdir -p "$ROOT/.build/settings"
     trap "chmod -R a+rX /out" EXIT
     apt-get update
     apt-get install -y --no-install-recommends \
-      build-essential cmake ninja-build extra-cmake-modules gettext dpkg-dev file dbus procps locales strace \
+      build-essential cmake ninja-build extra-cmake-modules gettext dpkg-dev file dbus procps locales \
       desktop-file-utils qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
       libkf6coreaddons-dev libkf6dbusaddons-dev libkf6i18n-dev libkf6kcmutils-dev libkirigami-dev \
       qml6-module-org-kde-kirigami qml6-module-org-kde-kcmutils \
@@ -102,8 +102,13 @@ mkdir -p "$ROOT/.build/settings"
 
     # Instala o .deb de verdade (as dependencias precisam existir) e confere o app instalado:
     # --version, --help e --page em pt-BR, instancia unica e fechamento sem processo residente.
+    # A imagem do Ubuntu pode excluir arquivos de traducao (.mo) na instalacao: sem isso o .deb
+    # chegaria sem o catalogo pt-BR e o --help sairia em ingles.
+    grep -rh "path-" /etc/dpkg/dpkg.cfg.d/ || true
+    sed -i "/path-exclude=.*locale/d" /etc/dpkg/dpkg.cfg.d/* 2>/dev/null || true
     apt-get install -y --no-install-recommends "/work/$deb"
     dpkg -s danos-settings | grep -q "^Status: install ok installed"
+    test -f /usr/share/locale/pt_BR/LC_MESSAGES/danos_settings.mo
     locale-gen pt_BR.UTF-8
     dbus-run-session -- bash /check-installed.sh /usr/bin/danos-settings
 
