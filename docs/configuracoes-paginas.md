@@ -38,12 +38,14 @@ O dono decidiu manter a barra lateral agrupada; a página inicial de cartões do
 | Bluetooth: ligar, buscar, parear, conectar, remover | Lista de dispositivos pareados e descoberta | BlueZ (`libkf6bluezqt` **[V]**; `kcm_bluetooth` existe **[V]**, QML provável **[NV]**) | KCM ou própria |
 | Impressoras e scanners: adicionar, padrão, remover, fila | Adicionar e gerenciar impressoras | CUPS; `kcm_printer_manager` existe **[V]** | KCM ou própria |
 | Mouse: botão principal, velocidade, rolagem | Opções do ponteiro | `kcm_mouse` **[V]** | KCM |
-| Touchpad: ligar, toque para clicar, rolagem, gestos | Opções do touchpad | `kcm_touchpad` **[V]** | KCM |
+| Touchpad: ligar, toque para clicar, rolagem, gestos | Opções do touchpad | API D-Bus do KWin (`org.kde.KWin.InputDevice`) **[V]**; `kcm_touchpad` existe **[V]** mas não carrega no app | própria (CF37) |
 | Teclado e digitação: repetição, atalhos | Repetição de teclas e atalhos | `kcm_keyboard`, `kcm_keys` **[V]** | KCM |
 | Caneta e tablet, tela de toque | Opções de tablet e toque | `kcm_tablet`, `kcm_touchscreen` **[V]** | KCM |
 | Controles de jogo | Calibrar e testar | `kcm_gamecontroller` **[V]** | KCM |
-| USB e armazenamento removível: ação ao conectar (reprodução automática) | Ação por tipo de dispositivo | `kcm_solid_actions`, `kcm_device_automounter` **[V]** | KCM |
-| Câmeras | Lista de câmeras | PipeWire/portal **[NV]** | a confirmar |
+| USB e armazenamento removível: ação ao conectar (reprodução automática) | Ação por tipo de dispositivo | `kcm_solid_actions` (QtWidgets **[V]**) | própria (CF38) |
+| Armazenamento removível: montar automaticamente | Interruptores de montagem ao conectar e ao entrar na sessão | `kcm_device_automounter` (em `systemsettings_qwidgets/` **[V]**; QML **[NV]**, sonda no CF39) | catálogo se for QML, senão própria (CF39) |
+| Scanners | Lista de scanners e atalho para digitalizar | SANE (`libsane1`, `sane-airscan`) **[V]** | própria (CF40) |
+| Câmeras e privacidade da câmera | Lista de câmeras; permissão de câmera por aplicativo (portal) | PipeWire e `org.freedesktop.portal.Camera` **[V]**; armazenamento da permissão **[NV]** | própria (CF40) |
 
 **Estado após o CF29 (#156, R14-2).** Sonda no contêiner `ubuntu:26.04` com `bluedevil`, `print-manager` e `plasma-desktop` de `resolute` (job `settings`, teste `devicehost`):
 
@@ -60,7 +62,7 @@ O dono decidiu manter a barra lateral agrupada; a página inicial de cartões do
 | Controles de jogo (`game-controllers`) | `kcm_gamecontroller` | sim | pronta |
 | Ações dos dispositivos (`device-actions`) | `kcm_solid_actions` | **não** (QtWidgets, `systemsettings_qwidgets`) | indisponível, com a razão |
 
-`kcm_device_automounter` (QtWidgets) e as câmeras ficam fora desta entrega. "Carrega" quer dizer que o `ModuleHost` cria a página sem erro em `offscreen`; **o funcionamento com hardware real é [a confirmar]**. Sem o pacote do módulo a página mostra "O módulo desta página não está instalado" (o `.deb` do app só recomenda `bluedevil`, `bluez`, `print-manager`, `cups` e `plasma-desktop`). Sem o BlueZ (`org.bluez` no barramento do sistema) a página do Bluetooth fica indisponível com "O serviço Bluetooth (BlueZ) não está em execução"; sem o CUPS (soquete `/run/cups/cups.sock`) as Impressoras mostram "O serviço de impressão (CUPS) não está em execução" (`needs` do catálogo, sondas só de leitura). Com o BlueZ rodando e sem adaptador, quem mostra "nenhum adaptador" é o próprio KCM (**[a confirmar]**, texto do KDE). Se o BlueZ só sobe com um adaptador presente, a página fica indisponível até lá (**[a confirmar]**).
+Ficam fora desta entrega, com issue própria: o Touchpad (CF37), as Ações dos dispositivos (CF38), `kcm_device_automounter` (CF39) e scanners e câmeras (CF40). "Carrega" quer dizer que o `ModuleHost` cria a página sem erro em `offscreen`; **o funcionamento com hardware real é [a confirmar]**. Sem o pacote do módulo a página mostra "O módulo desta página não está instalado" (o `.deb` do app só recomenda `bluedevil`, `bluez`, `print-manager`, `cups` e `plasma-desktop`). Sem o BlueZ (`org.bluez` no barramento do sistema) a página do Bluetooth fica indisponível com "O serviço Bluetooth (BlueZ) não está em execução"; sem o CUPS (soquete `/run/cups/cups.sock`) as Impressoras mostram "O serviço de impressão (CUPS) não está em execução" (`needs` do catálogo, sondas só de leitura). Com o BlueZ rodando e sem adaptador, quem mostra "nenhum adaptador" é o próprio KCM (**[a confirmar]**, texto do KDE). Se o BlueZ só sobe com um adaptador presente, a página fica indisponível até lá (**[a confirmar]**).
 
 **Pacotes da ISO, tamanho e rede (RNF02, RF34).** `bluedevil` (módulo Bluetooth e applet), `print-manager` (módulo Impressoras e applet) e `cups` (servidor de impressão que o `print-manager` usa) já vêm na ISO base do Kubuntu; a lista `desktop.list.chroot` só os declara, e o `bluez` já estava nela. Medido no artefato `danos-iso` do `build-iso` do PR contra o da `main` (mesmo tamanho de lista: 2293 pacotes; `Tamanho da ISO` 3,27 GiB nos dois, limite 3,5 GiB): o PR não acrescenta pacote. O que a build faz de novo é atualizar esses pacotes (e dependências: `cups-*`, `bluez-*`, `libcups2t64`) para a versão do arquivo do `resolute`. O `cupsd` do Ubuntu é compilado com `--disable-browsing`: `cupsd.conf` escuta só em `localhost:631` e em `/run/cups/cups.sock`, com `Browsing No`. O que **não** era local é o `cups-browsed` (Recomendado pelo `cups-daemon`), que descobre impressoras da rede por mDNS e cria filas sozinho; ele subia no boot da ISO do PR. O hook `0140-cups-so-local` o **mascara** e reprova a build se o `cupsd.conf` da base passar a escutar fora da máquina ou a ligar o `Browsing`. Impressora de rede continua possível, adicionada por endereço na página Impressoras; quem quiser a descoberta automática faz `systemctl unmask cups-browsed`. **Decisão do dono (pendente):** manter a descoberta de impressoras na rede desligada por padrão (assumido aqui por RF34 e RNF06).
 
@@ -68,7 +70,7 @@ O dono decidiu manter a barra lateral agrupada; a página inicial de cartões do
 1. `bluetooth`: ligar o Bluetooth, buscar, parear um fone ou celular (PIN ou confirmação aparece na página), conectar, remover e ver sair da lista (RF26-11). Sem adaptador, conferir a mensagem do módulo.
 2. `printers`: adicionar uma impressora (pedido de senha pelo `polkit`, sem terminal), defini-la como padrão, ver a fila e remover (RF26-12). Com o `cups` parado, conferir a mensagem do módulo.
 3. `mouse`: mudar a velocidade do ponteiro e a rolagem, fechar e reabrir o app, e confirmar o valor por outra leitura (arquivo `kcminputrc` do usuário; o grupo exato é **[a confirmar]**), RF26-13.
-4. `touchpad`: **página indisponível**; a rolagem e o toque para clicar ficam para a página própria (issue sugerida no PR) e, até lá, só pelo `systemsettings`.
+4. `touchpad`: **página indisponível** até o CF37 (página própria sobre a API do KWin); a rolagem e o toque para clicar, até lá, só pelo `systemsettings`. Roteiro do CF37: ligar e desligar o toque para clicar, a rolagem natural, a de dois dedos e a velocidade, fechar e reabrir o app e conferir que valem (RF26-13, RF26-36).
 5. `keyboard`, `shortcuts`, `tablet`, `touchscreen`, `game-controllers`: abrir cada uma e conferir que o módulo mostra os controles; teclado completo (Tab, setas, Enter).
 
 ## Pessoal
@@ -219,6 +221,17 @@ Lista fixa usada pelo critério do RF26 (`docs/02-requisitos.md`) e pelo teste d
 | RF26-34 | Criar e restaurar um snapshot | Snapshots | CF19 |
 | RF26-35 | Ver a versão do DanOS e copiar as informações | Sobre | CF20 |
 
+### Tarefas propostas (fora da lista fixa; aguardam o dono alterar o RF26)
+O RF26 fixa 35 tarefas, e alterar a lista exige alterar o RF26. As cinco abaixo vêm das issues CF37 a CF40 (R15-3) e **não entram nos 35 nem na meta de 35 de 35** até o dono aprovar a mudança do RF26. Cada issue as mede no seu roteiro. A RF26-13 (rolagem do touchpad) continua na lista fixa e passa a ser cumprida pelo CF37.
+
+| ID | Tarefa (proposta) | Página | Issue |
+|---|---|---|---|
+| RF26-36 | Ligar o toque para clicar no touchpad | Touchpad | CF37 |
+| RF26-37 | Escolher o que fazer ao conectar um pendrive, cartão de memória ou celular | Ações dos dispositivos | CF38 |
+| RF26-38 | Ligar ou desligar a montagem automática de discos removíveis | Montagem automática | CF39 |
+| RF26-39 | Ver se o scanner foi reconhecido e abrir o aplicativo de digitalização | Scanners e câmeras | CF40 |
+| RF26-40 | Impedir um aplicativo de usar a câmera (permissão do portal) | Scanners e câmeras | CF40 |
+
 Medição: 35 tarefas; meta de 35 de 35 (100%) no roteiro do CF36. Tarefa que depende de hardware que a VM não tem (Bluetooth, impressora, Wi-Fi) é marcada "não executada, hardware" e fica com roteiro para o dono; ela não conta como aprovada.
 
 ## Busca: ids reservados (CF23, #150)
@@ -240,7 +253,7 @@ Páginas: `appearance`, `panel-dock`, `network`, `devices`, `system`, `power`, `
 | RF26-10 | `network/airplane-mode` |
 | RF26-11 | `devices/bluetooth-pair` |
 | RF26-12 | `devices/printer-add` |
-| RF26-13 | `devices/mouse-speed`, `devices/touchpad-scroll` |
+| RF26-13 | `devices/mouse-speed`, `touchpad/touchpad-scroll` (a página Touchpad é própria, CF37) |
 | RF26-14 | `display/resolution`, `display/scale`, `display/orientation` (registradas, **a confirmar**: levam à página, sem âncora) |
 | RF26-15 | `display/night-light` (registrada, **a confirmar**) |
 | RF26-16 | `sound/output-device`, `sound/volume` (registradas, **a confirmar**) |
@@ -263,5 +276,10 @@ Páginas: `appearance`, `panel-dock`, `network`, `devices`, `system`, `power`, `
 | RF26-33 | `updates/check-updates` |
 | RF26-34 | `snapshots/create`, `snapshots/restore` |
 | RF26-35 | `about/version-copy` |
+| RF26-36 (proposta) | `touchpad/tap-to-click` |
+| RF26-37 (proposta) | `device-actions/action-on-connect` |
+| RF26-38 (proposta) | `automount/automount-on-plug` |
+| RF26-39 (proposta) | `scanners-cameras/scanner-list` |
+| RF26-40 (proposta) | `scanners-cameras/camera-permissions` |
 
 Para páginas hospedadas de KCM do KDE, as palavras-chave extras vêm dos metadados `X-KDE-Keywords` do plugin (e da chave do idioma ativo, `X-KDE-Keywords[pt_BR]`), lidos ao montar o índice; plugin ausente ou sem a chave não acrescenta nada. As **opções** de uma página KCM do KDE não saem dos metadados (o plugin não as declara): ficam no catálogo, com `"toConfirm": true` até alguém conferir o controle e a âncora na página real. Nenhuma opção de KCM do KDE foi registrada ainda: **a confirmar** em cada página (#151 em diante).

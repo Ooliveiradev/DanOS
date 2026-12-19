@@ -8,7 +8,7 @@ size: M
 ---
 **Épico:** {{ECF}}
 **Requisitos:** RF26, RNF01
-**Dependências:** {{CF22}}, {{CF23}} e as páginas {{CF24}} a {{CF35}}, {{CF16}}, {{CF18}}, {{CF19}} e {{CF20}}. Pode começar com as páginas prontas e crescer.
+**Dependências:** {{CF22}}, {{CF23}} e as páginas {{CF24}} a {{CF35}}, {{CF16}}, {{CF18}}, {{CF19}} e {{CF20}}. Pode começar com as páginas prontas e crescer. As páginas {{CF37}} a {{CF40}} trazem tarefas **propostas** (RF26-36 a RF26-40) fora da lista fixa de 35; só entram no teste se o dono alterar o RF26.
 
 ## Problema
 O RF26 diz que nenhuma tarefa comum exige terminal. A promessa só vale se alguém mede. A lista fixa de 35 tarefas está em `docs/configuracoes-paginas.md` ("Tarefas comuns do RF26"). Falta um teste que a execute e que impeça uma página nova de reintroduzir o terminal.
