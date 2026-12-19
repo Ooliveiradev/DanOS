@@ -11,26 +11,25 @@ jobs:
     steps:
       - name: sonda
         run: |
-          docker run --rm ubuntu:26.04 bash -euxc '
+          docker run --rm ubuntu:26.04 bash -xc '
             export DEBIAN_FRONTEND=noninteractive
             apt-get update >/dev/null
-            apt-cache policy powerdevil kinfocenter power-profiles-daemon upower systemsettings | grep -E "^[a-z]|Candidate"
-            for p in powerdevil kinfocenter power-profiles-daemon upower; do
-              echo "== $p"; apt-get install -s --no-install-recommends $p | grep -E "^Inst|upgraded" | wc -l
-              apt-cache show $p | grep -E "^(Installed-Size|Size|Depends|Recommends):" | head -5
-            done
-            apt-get install -y --no-install-recommends powerdevil kinfocenter power-profiles-daemon upower >/dev/null
-            for p in powerdevil kinfocenter power-profiles-daemon upower; do echo "== files $p"; dpkg -L $p | grep -Ei "kcm|\.so|/systemd/|dbus-1|\.service|\.socket|\.conf$|applications" | head -60; done
-            echo "== plugins"
-            find /usr/lib -path "*kcms*" -o -path "*systemsettings*" | grep -Ei "power|energy|battery|mobile" || true
-            echo "== desktop"
-            grep -rl "X-KDE-System-Settings-Parent-Category\|kcm" /usr/share/applications | grep -Ei "power|energy|batt" || true
-            echo "== QML kcm dirs"
-            find /usr/share/kpackage /usr/share/kcm* -ipath "*power*" -o -ipath "*energy*" 2>/dev/null | head -30
-            echo "== strings"
-            for f in $(find /usr/lib -name "kcm_powerdevil*.so" -o -name "kcm_energyinfo*.so" -o -name "kcm_mobile_power*.so"); do echo $f; ldd $f | grep -ci "widgets"; done
-            apt-get install -y --no-install-recommends iproute2 >/dev/null
-            echo "== ports after install (no services start in container)"; ss -ltnup || true
-            echo "== unit files"; ls /usr/lib/systemd/system | grep -Ei "upower|power-profiles|powerdevil" ; grep -E "Listen|ExecStart|BusName" /usr/lib/systemd/system/upower.service /usr/lib/systemd/system/power-profiles-daemon.service
-            grep -rE "TCP|INET|Listen" /usr/share/dbus-1/system-services/ 2>/dev/null | head
+            apt-cache show kde-plasma-desktop | grep -E "^(Depends|Recommends):" | tr "," "\n" | grep -Ei "powerdevil|upower|power-prof|kinfocenter|systemsettings"
+            apt-cache policy python3-dbusmock umockdev | grep -E "^[a-z]|Candidate"
+            apt-get install -y --no-install-recommends powerdevil kinfocenter power-profiles-daemon upower python3-dbusmock dbus iproute2 >/dev/null 2>&1
+            P=/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms
+            for f in $P/systemsettings/kcm_powerdevilprofilesconfig.so $P/systemsettings/kcm_mobile_power.so $P/kcm_energyinfo.so; do echo "== $f"; ldd $f | grep -Ei "widgets|kcmutilsquick|kcmutils"; strings $f | grep -Ei "KQuickConfigModule|KCModule|KQuickManagedConfigModule|X-KDE-ParentApp|KPlugin" | head -5; done
+            echo "== desktop"; cat /usr/share/applications/kcm_powerdevilprofilesconfig.desktop /usr/share/applications/kcm_energyinfo.desktop | grep -E "^(Name|Icon|Exec|X-KDE|Keywords|Comment)=?" | grep -Ev "\[" 
+            echo "== json metadata"; for f in $P/systemsettings/kcm_powerdevilprofilesconfig.so $P/kcm_energyinfo.so; do strings $f | grep -E "\"Id\"|KPlugin|Icon" | head -5; done
+            echo "== kpackage"; find /usr/share/kpackage -ipath "*powerdevil*" -o -ipath "*energyinfo*" | head -30
+            for f in $(find /usr/share/kpackage -ipath "*powerdevilprofilesconfig*" -name "*.qml") $(find /usr/share/kpackage -ipath "*energyinfo*" -name "*.qml"); do echo "##### $f"; head -c 6000 $f; done
+            echo "== ppd help"; /usr/libexec/power-profiles-daemon --help 2>&1 | head -30; ls /usr/libexec | grep -i power
+            echo "== units"; grep -hE "ExecStart|BusName|Listen|^Type" /usr/lib/systemd/system/upower.service /usr/lib/systemd/system/power-profiles-daemon.service /usr/lib/systemd/user/plasma-powerdevil.service
+            echo "== dbus services"; grep -rh "" /usr/share/dbus-1/system-services/org.freedesktop.UPower.service /usr/share/dbus-1/system-services/*PowerProfiles*.service
+            echo "== powerdevil dbus names"; strings /usr/lib/x86_64-linux-gnu/libpowerdevilcore.so* 2>/dev/null | grep -E "org.kde.Solid.PowerManagement|org.freedesktop.PowerManagement|net.hadess|org.freedesktop.UPower" | sort -u | head
+            find /usr/lib -name "powerdevil*" -maxdepth 4 -type f | head; ls /usr/lib/x86_64-linux-gnu/libexec 2>/dev/null | grep -i power
+            strings /usr/lib/x86_64-linux-gnu/libexec/org_kde_powerdevil 2>/dev/null | grep -E "org.kde.Solid|net.hadess" | sort -u | head
+            echo "== ports"; ss -ltnup
+            echo "== dbusmock templates"; ls /usr/lib/python3/dist-packages/dbusmock/templates | head -40
+            exit 0
           '
