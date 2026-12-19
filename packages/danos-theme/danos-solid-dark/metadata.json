@@ -8,7 +8,8 @@
         "Description": "Plasma Style opaco, sem translucidez. Modo escuro.",
         "Id": "danos-solid-dark",
         "License": "LGPL-2.0-or-later",
-        "Name": "danos-solid-dark",
+        "Name": "DanOS Sólido Escuro",
+        "Name[en]": "DanOS Solid Dark",
         "Version": "0.1.13369"
     },
     "X-Plasma-API": "5.0"

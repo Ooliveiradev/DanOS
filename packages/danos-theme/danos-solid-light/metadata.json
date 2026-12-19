@@ -8,7 +8,8 @@
         "Description": "Plasma Style opaco, sem translucidez. Modo claro.",
         "Id": "danos-solid-light",
         "License": "LGPL-2.0-or-later",
-        "Name": "danos-solid-light",
+        "Name": "DanOS Sólido Claro",
+        "Name[en]": "DanOS Solid Light",
         "Version": "0.1.79046"
     },
     "X-Plasma-API": "5.0"

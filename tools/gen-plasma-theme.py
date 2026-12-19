@@ -361,7 +361,13 @@ def render_plasmarc(theme):
     )
 
 
-# Nome provisorio: igual ao id, sem texto de marca novo (pendencia de design do dono).
+# Nomes definidos pelo dono: Name em pt-BR (padrao) e Name[en] em ingles, como o Plasma espera.
+NAMES = {
+    "danos-glass-dark": ("DanOS Vidro Escuro", "DanOS Glass Dark"),
+    "danos-glass-light": ("DanOS Vidro Claro", "DanOS Glass Light"),
+    "danos-solid-dark": ("DanOS Sólido Escuro", "DanOS Solid Dark"),
+    "danos-solid-light": ("DanOS Sólido Claro", "DanOS Solid Light"),
+}
 MODE_NAMES = {"dark": "escuro", "light": "claro"}
 DESCRIPTIONS = {
     "glass": "Plasma Style translucido (vidro fosco), com imagens base opacas de reserva. Modo {mode}.",
@@ -384,7 +390,8 @@ def render_metadata(theme, svgs):
             "Description": DESCRIPTIONS[theme_parts(theme)[0]].format(mode=MODE_NAMES[theme_parts(theme)[1]]),
             "Id": theme,
             "License": "LGPL-2.0-or-later",
-            "Name": theme,
+            "Name": NAMES[theme][0],
+            "Name[en]": NAMES[theme][1],
             "Version": content_version(svgs),
         },
         "X-Plasma-API": "5.0",

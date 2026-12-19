@@ -35,7 +35,7 @@ Cores de destaque alternativas (RF13): azul (padrão), violeta `#9B7BF0`, rosa `
 | Ruído (`NoiseStrength`, 0 a 14) | 3 |
 | Opacidade do painel e menus | 60% (escuro), 65% (claro) |
 | Opacidade do Konsole | 85% |
-| Sem o efeito | todas as superfícies em `surface-base`, opacidade 100% |
+| Sem o efeito | opacidade 100%: painel em `surface-base`, superfícies que flutuam (menus, popups, diálogos, dicas) em `surface-raised`, sem sombra |
 
 Janela de apps em geral: opaca. Só o chrome do sistema e o terminal ficam translúcidos.
 
@@ -46,6 +46,7 @@ Janela de apps em geral: opaca. Só o chrome do sistema e o terminal ficam trans
 | Raio de botões e campos | 8 px |
 | Espaçamento base | 4 px (múltiplos: 8, 12, 16, 24) |
 | Altura do painel | 44 px, flutuante, com margem de 8 px |
+| Margens internas dos elementos do tema do Plasma (diálogos, popups, painel, dicas) | Provisório, decisão do dono: as do Breeze (4, 14, 4 e 4 px) até haver valor próprio |
 | Sombra de janela | 0 8 24 px, 25% preto |
 
 ### Tipografia

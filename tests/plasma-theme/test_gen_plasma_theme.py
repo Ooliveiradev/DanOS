@@ -110,6 +110,20 @@ def test_metadata_id_igual_a_pasta(theme):
     assert re.fullmatch(r"\d+\.\d+\.\d+", meta["KPlugin"]["Version"])
 
 
+@pytest.mark.parametrize("theme,pt,en", [
+    ("danos-glass-dark", "DanOS Vidro Escuro", "DanOS Glass Dark"),
+    ("danos-glass-light", "DanOS Vidro Claro", "DanOS Glass Light"),
+    ("danos-solid-dark", "DanOS S\u00f3lido Escuro", "DanOS Solid Dark"),
+    ("danos-solid-light", "DanOS S\u00f3lido Claro", "DanOS Solid Light"),
+])
+def test_nomes_em_pt_br_e_en(theme, pt, en):
+    """Nomes definidos pelo dono: Name em pt-BR, Name[en] em ingles; o id nao muda."""
+    meta = json.loads((THEME_DIR / theme / "metadata.json").read_text(encoding="utf-8"))["KPlugin"]
+    assert meta["Id"] == theme
+    assert meta["Name"] == pt
+    assert meta["Name[en]"] == en
+
+
 def test_versao_muda_quando_um_svg_muda(tokens):
     changed = copy.deepcopy(tokens)
     changed["radius"]["window"] = 10

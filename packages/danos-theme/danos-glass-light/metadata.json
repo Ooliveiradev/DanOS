@@ -8,7 +8,8 @@
         "Description": "Plasma Style translucido (vidro fosco), com imagens base opacas de reserva. Modo claro.",
         "Id": "danos-glass-light",
         "License": "LGPL-2.0-or-later",
-        "Name": "danos-glass-light",
+        "Name": "DanOS Vidro Claro",
+        "Name[en]": "DanOS Glass Light",
         "Version": "0.1.88852"
     },
     "X-Plasma-API": "5.0"
