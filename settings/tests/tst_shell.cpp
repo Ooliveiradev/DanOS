@@ -563,6 +563,27 @@ void TstShell::everySidebarItemHasAnAccessibleName()
 void TstShell::searchBoxIsReachableAndNamed()
 {
     QVERIFY(QTest::qWaitForWindowActive(m_win));
+    {
+        QTest::keyClick(m_win, Qt::Key_F3);
+        QTest::qWait(200);
+        qInfo() << "DBG F3 focus:" << m_win->activeFocusItem();
+        QMetaObject::invokeMethod(m_win, "focusSidebar");
+        QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
+        QTest::qWait(200);
+        qInfo() << "DBG ctrl+F focus:" << m_win->activeFocusItem();
+        QMetaObject::invokeMethod(m_win, "focusSidebar");
+        QTest::keyClick(m_win, 'f', Qt::ControlModifier);
+        QTest::qWait(200);
+        qInfo() << "DBG ctrl+f char focus:" << m_win->activeFocusItem();
+        QMetaObject::invokeMethod(m_win, "focusSidebar");
+        QTest::keyPress(m_win, Qt::Key_Control);
+        QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
+        QTest::keyRelease(m_win, Qt::Key_Control);
+        QTest::qWait(200);
+        qInfo() << "DBG ctrl pressed first focus:" << m_win->activeFocusItem();
+        QMetaObject::invokeMethod(m_win, "focusSidebar");
+    }
+    QVERIFY(QTest::qWaitForWindowActive(m_win));
     QQuickItem *field = searchField();
     QVERIFY(field);
     QVERIFY(!field->property("text").toString().size());
