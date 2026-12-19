@@ -73,7 +73,7 @@ AppearanceBackend::~AppearanceBackend()
     // Pagina fechada sem Manter nem Reverter: vale a decisao do dono (reverter sem escolha).
     // Sem laco de eventos aqui, entao roda em sequencia, cada comando com limite de tempo.
     const QList<QStringList> commands = uncertain ? allCommandsFor(m_snapshot) : commandsFor(m_state, m_snapshot);
-    // O limite vale para o conjunto: fechar a pagina nunca trava a interface por mais de kShutdownRevertMs.
+    // O limite vale para o conjunto dos comandos do Reverter (mais ate 1,5 s para encerrar um comando em curso).
     QElapsedTimer budget;
     budget.start();
     for (const QStringList &args : commands) {
