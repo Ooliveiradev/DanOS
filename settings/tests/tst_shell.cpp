@@ -12,6 +12,8 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
+#include <QKeySequence>
+#include <QLocale>
 #include <QMetaObject>
 #include <QPointer>
 #include <QQmlApplicationEngine>
@@ -20,6 +22,7 @@
 #include <QQuickWindow>
 #include <QRegularExpression>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
 #include <QUrl>
@@ -41,6 +44,17 @@ QString page(const QString &id, const QString &title, const QString &sourceJson)
 QString qml(const char *file)
 {
     return QStringLiteral("{\"type\": \"qml\", \"url\": \"%1\"}").arg(fixture(file));
+}
+
+// Pagina com opcoes para a busca (CF23): "Zebra switch" leva ao controle `target`, e "Missing control"
+// aponta para uma ancora que nao existe.
+QString anchorPage()
+{
+    return QStringLiteral("{\"id\": \"anchor\", \"title\": \"Anchor page\", \"icon\": \"configure\", \"description\": \"Has options\","
+                          " \"keywords\": [\"ancora\"], \"source\": %1,"
+                          " \"options\": [{\"id\": \"zebra\", \"title\": \"Zebra switch\", \"anchor\": \"target\", \"keywords\": [\"listrado\"]},"
+                          " {\"id\": \"ghost\", \"title\": \"Ghost option\", \"anchor\": \"missing\"}]}")
+        .arg(qml("AnchorPage.qml"));
 }
 
 // Paginas boas (QML, KCM com botoes e indisponivel) e defeituosas, em 3 grupos (um vazio).
@@ -65,9 +79,9 @@ QByteArray testCatalog()
     return QStringLiteral("{\"version\": 1, \"groups\": [{\"id\": \"basics\", \"title\": \"Basics\", \"pages\": [%1]},"
                           "{\"id\": \"empty\", \"title\": \"Empty\", \"pages\": []},"
                           "{\"id\": \"problems\", \"title\": \"Problems\", \"pages\": [%2]},"
-                          "{\"id\": \"more\", \"title\": \"More\", \"pages\": [%3]}]}")
+                          "{\"id\": \"more\", \"title\": \"More\", \"pages\": [%3,%4]}]}")
         .arg(basics.join(QLatin1Char(',')), problems.join(QLatin1Char(',')),
-             page(QStringLiteral("fields"), QStringLiteral("Fields"), qml("FieldsPage.qml")))
+             page(QStringLiteral("fields"), QStringLiteral("Fields"), qml("FieldsPage.qml")), anchorPage())
         .toUtf8();
 }
 qint64 rssKiB()
@@ -110,6 +124,13 @@ private Q_SLOTS:
     void escapeReturnsToSidebar();
     void escapeLeavesFieldsAndPopupsAlone();
     void everySidebarItemHasAnAccessibleName();
+    void searchBoxIsReachableAndNamed();
+    void searchOpensPageAndFocusesAnchor();
+    void searchByMouseClickAndRecents();
+    void searchUsesKcmPluginKeywords();
+    void searchWithoutResultShowsMessage();
+    void searchEscapeClosesAndReturnsToSidebar();
+    void searchWorksAfterSecondRunOpensAPage();
     void startupBudget();
     // Por ultimo: roda um exec() de verdade e deixa a janela fechada.
     void closingTheLastWindowEndsTheEventLoop();
@@ -118,6 +139,25 @@ private:
     QString state() const { return m_shell->pageState(); }
     QString shown() const { return m_win->property("shownKind").toString(); }
     QQuickItem *sidebar() const { return m_win->property("sidebarItem").value<QQuickItem *>(); }
+    // Ctrl+F. O QTest nao dispara atalhos com Ctrl na plataforma offscreen (provado no CI: F3 dispara,
+    // Ctrl+F nao), entao o teste confere a sequencia declarada e emite o sinal do atalho; quem casa
+    // a tecla com a sequencia e o Qt.
+    void pressFind()
+    {
+        auto *shortcut = m_win->findChild<QObject *>(QStringLiteral("findShortcut"));
+        QVERIFY(shortcut);
+        QCOMPARE(shortcut->property("sequence").value<QKeySequence>(), QKeySequence(QStringLiteral("Ctrl+F")));
+        QVERIFY(QMetaObject::invokeMethod(shortcut, "activated"));
+    }
+    // Digita no item com foco, tecla a tecla (QTest::keyClicks so existe para QWidget).
+    void typeText(const QString &text)
+    {
+        for (const QChar c : text) {
+            QTest::keyClick(m_win, c.toLatin1());
+        }
+    }
+    QQuickItem *searchField() const { return m_win->findChild<QQuickItem *>(QStringLiteral("searchField")); }
+    QQuickItem *searchResults() const { return m_win->findChild<QQuickItem *>(QStringLiteral("searchResults")); }
     void open(const QString &id)
     {
         QVERIFY(m_shell->openPage(id));
@@ -137,6 +177,7 @@ private:
     QElapsedTimer m_clock;
     Catalog m_catalog;
     // O Shell sobrevive ao motor (cleanup() descarrega a pagina e desfaz o motor primeiro).
+    std::unique_ptr<QTemporaryDir> m_state;
     std::unique_ptr<Shell> m_shell;
     std::unique_ptr<QQmlApplicationEngine> m_engine;
     std::unique_ptr<QSignalSpy> m_frames;
@@ -154,7 +195,11 @@ void TstShell::init()
     auto *i18nContext = new KLocalizedContext(m_engine.get());
     i18nContext->setTranslationDomain(QStringLiteral("danos_settings"));
     m_engine->rootContext()->setContextObject(i18nContext);
-    m_shell = std::make_unique<Shell>(m_catalog, QString(), m_engine.get());
+    // Recentes num arquivo temporario: o teste nunca toca no estado real do usuario.
+    m_state = std::make_unique<QTemporaryDir>();
+    QVERIFY(m_state->isValid());
+    m_shell = std::make_unique<Shell>(m_catalog, QString(), m_engine.get(), m_state->filePath(QStringLiteral("recentes.json")));
+    m_shell->setSynonyms(QList<QStringList>{QStringList{QStringLiteral("listras"), QStringLiteral("zebra")}});
     m_engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(m_shell.get())}});
     m_engine->load(QUrl::fromLocalFile(QStringLiteral(UI_DIR "/Main.qml")));
     QVERIFY(!m_engine->rootObjects().isEmpty());
@@ -172,13 +217,14 @@ void TstShell::cleanup()
     }
     m_engine.reset();
     m_shell.reset();
+    m_state.reset();
     m_win = nullptr;
 }
 
 void TstShell::groupsAndItems()
 {
-    // 10 paginas em 3 grupos com paginas; o grupo vazio nao aparece.
-    QCOMPARE(m_shell->sidebar()->rowCount(), 10);
+    // 11 paginas em 3 grupos com paginas; o grupo vazio nao aparece.
+    QCOMPARE(m_shell->sidebar()->rowCount(), 11);
     QCOMPARE(m_shell->sidebar()->index(0).data(SidebarModel::GroupTitleRole).toString(), QStringLiteral("Basics"));
     QCOMPARE(m_shell->sidebar()->index(3).data(SidebarModel::GroupTitleRole).toString(), QStringLiteral("Problems"));
     // A primeira pagina abre sozinha.
@@ -518,7 +564,7 @@ void TstShell::everySidebarItemHasAnAccessibleName()
     QTRY_VERIFY2(
         [&] {
             QMetaObject::invokeMethod(sidebar(), "accessibleNames", Q_RETURN_ARG(QVariant, names));
-            return names.toStringList().size() == 10 && !names.toStringList().contains(QString());
+            return names.toStringList().size() == 11 && !names.toStringList().contains(QString());
         }(),
         qPrintable(names.toStringList().join(QLatin1Char('|'))));
     QCOMPARE(names.toStringList().first(), QStringLiteral("Ok"));
@@ -527,6 +573,173 @@ void TstShell::everySidebarItemHasAnAccessibleName()
     QVERIFY(sidebar()->activeFocusOnTab());
 }
 
+// Ctrl+F foca a caixa; a caixa e os resultados tem nome acessivel (CF23).
+void TstShell::searchBoxIsReachableAndNamed()
+{
+    QVERIFY(QTest::qWaitForWindowActive(m_win));
+    QQuickItem *field = searchField();
+    QVERIFY(field);
+    QVERIFY(!field->property("text").toString().size());
+    pressFind();
+    QTRY_VERIFY(field->hasActiveFocus());
+    // Aberta e sem texto: mostra os recentes (vazios) e a barra lateral some para dar lugar.
+    QVERIFY(m_win->property("searchBox").value<QQuickItem *>()->property("active").toBool());
+
+    typeText(QStringLiteral("a"));
+    auto *results = searchResults();
+    QVERIFY(results);
+    QTRY_VERIFY(results->property("count").toInt() > 0);
+    QVariant names;
+    QTRY_VERIFY2(
+        [&] {
+            QMetaObject::invokeMethod(results, "accessibleNames", Q_RETURN_ARG(QVariant, names));
+            return names.toStringList().size() == results->property("count").toInt() && !names.toStringList().contains(QString());
+        }(),
+        qPrintable(names.toStringList().join(QLatin1Char('|'))));
+    // Nomes acessiveis da caixa e da lista (Accessible.name no QML).
+    auto *box = m_win->property("searchBox").value<QQuickItem *>();
+    QVERIFY(!box->property("fieldAccessibleName").toString().isEmpty());
+    QVERIFY(!box->property("listAccessibleName").toString().isEmpty());
+}
+
+// Teclado: Ctrl+F, digitar, seta para baixo, Enter. A pagina abre e o controle da ancora ganha o foco.
+void TstShell::searchOpensPageAndFocusesAnchor()
+{
+    QVERIFY(QTest::qWaitForWindowActive(m_win));
+    pressFind();
+    QTRY_VERIFY(searchField()->hasActiveFocus());
+    // "listrado" e palavra-chave da opcao (acentos e maiusculas: tst_search).
+    typeText(QStringLiteral("listrado"));
+    QTRY_COMPARE(m_shell->search()->rowCount(), 1);
+    QCOMPARE(m_shell->search()->entryIdAt(0), QStringLiteral("anchor/zebra"));
+
+    QTest::keyClick(m_win, Qt::Key_Down);
+    QTRY_VERIFY(searchResults()->hasActiveFocus());
+    QTest::keyClick(m_win, Qt::Key_Return);
+
+    QCOMPARE(m_shell->currentPageId(), QStringLiteral("anchor"));
+    QCOMPARE(shown(), QStringLiteral("qml"));
+    QCOMPARE(m_win->property("focusedAnchor").toString(), QStringLiteral("target"));
+    QTRY_VERIFY(m_win->activeFocusItem());
+    QTRY_COMPARE(m_win->activeFocusItem()->objectName(), QStringLiteral("target"));
+    // A busca fechou: texto limpo e a barra lateral de volta.
+    QVERIFY(searchField()->property("text").toString().isEmpty());
+    QVERIFY(!m_win->property("searchBox").value<QQuickItem *>()->property("active").toBool());
+    // A opcao entrou nos recentes.
+    QCOMPARE(m_shell->recents().ids(), QStringList{QStringLiteral("anchor/zebra")});
+
+    // Sinonimo da lista editavel: "listras" acha a mesma opcao por "zebra" no titulo.
+    open(QStringLiteral("ok"));
+    m_shell->search()->setQuery(QStringLiteral("listras"));
+    QCOMPARE(m_shell->search()->entryIdAt(0), QStringLiteral("anchor/zebra"));
+    m_shell->search()->setQuery(QString());
+}
+
+// --page de uma segunda execucao com a busca aberta: a pagina abre, a lista fecha e a busca
+// continua funcionando na mesma janela (Ctrl+F, resultado, recentes).
+void TstShell::searchWorksAfterSecondRunOpensAPage()
+{
+    QVERIFY(QTest::qWaitForWindowActive(m_win));
+    pressFind();
+    QTRY_VERIFY(searchField()->hasActiveFocus());
+    typeText(QStringLiteral("listrado"));
+    QTRY_COMPARE(m_shell->search()->rowCount(), 1);
+    auto *box = m_win->property("searchBox").value<QQuickItem *>();
+    QVERIFY(box->property("active").toBool());
+
+    QString warning;
+    QVERIFY(Launch::handleActivation({QStringLiteral("danos-settings"), QStringLiteral("--page"), QStringLiteral("ok")}, m_catalog, m_shell.get(), m_win, &warning));
+    QVERIFY2(warning.isEmpty(), qPrintable(warning));
+    QCOMPARE(m_shell->currentPageId(), QStringLiteral("ok"));
+    QTRY_VERIFY(!box->property("active").toBool());
+    QVERIFY(searchField()->property("text").toString().isEmpty());
+    QVERIFY(sidebar()->isVisible());
+    // --page nao entra nos recentes: so o que foi aberto pela busca.
+    QVERIFY(m_shell->recents().ids().isEmpty());
+
+    pressFind();
+    QTRY_VERIFY(searchField()->hasActiveFocus());
+    typeText(QStringLiteral("listrado"));
+    QTRY_COMPARE(m_shell->search()->rowCount(), 1);
+    QTest::keyClick(m_win, Qt::Key_Return);
+    QCOMPARE(m_shell->currentPageId(), QStringLiteral("anchor"));
+    // Sem item com foco a expressao nao derruba o teste: so falha o QTRY_COMPARE.
+    QTRY_COMPARE(m_win->activeFocusItem() ? m_win->activeFocusItem()->objectName() : QString(), QStringLiteral("target"));
+    QCOMPARE(m_shell->recents().ids(), QStringList{QStringLiteral("anchor/zebra")});
+}
+
+// Clique e recentes: sem texto a lista mostra os recentes; "Limpar" apaga a lista e o arquivo.
+void TstShell::searchByMouseClickAndRecents()
+{
+    QVERIFY(m_shell->openEntry(QStringLiteral("anchor")));
+    QVERIFY(m_shell->openEntry(QStringLiteral("anchor/zebra")));
+    QVERIFY(m_shell->openEntry(QStringLiteral("ok")));
+    QCOMPARE(m_shell->recents().ids(), (QStringList{"ok", "anchor/zebra", "anchor"}));
+    QVERIFY(QFile::exists(m_state->filePath(QStringLiteral("recentes.json"))));
+
+    m_shell->search()->setQuery(QString());
+    QVERIFY(m_shell->search()->showingRecents());
+    QCOMPARE(m_shell->search()->rowCount(), 3);
+    QCOMPARE(m_shell->search()->entryIdAt(0), QStringLiteral("ok"));
+
+    // Abrir pelo QML (como o clique em um item): o item vai ao topo dos recentes.
+    auto *box = m_win->property("searchBox").value<QQuickItem *>();
+    QVERIFY(box);
+    QVERIFY(QMetaObject::invokeMethod(box, "openRow", Q_ARG(QVariant, 2)));
+    QCOMPARE(m_shell->currentPageId(), QStringLiteral("anchor"));
+    QCOMPARE(m_shell->recents().ids().first(), QStringLiteral("anchor"));
+
+    m_shell->search()->clearRecents();
+    QCOMPARE(m_shell->search()->rowCount(), 0);
+    QVERIFY(m_shell->recents().ids().isEmpty());
+    QVERIFY(!QFile::exists(m_state->filePath(QStringLiteral("recentes.json"))));
+
+    // Opcao cuja ancora nao existe na pagina: a pagina abre, nada recebe foco e a lista lateral volta.
+    QVERIFY(m_shell->openEntry(QStringLiteral("anchor/ghost")));
+    QCOMPARE(m_shell->currentPageId(), QStringLiteral("anchor"));
+    QCOMPARE(m_win->property("focusedAnchor").toString(), QString());
+    QTRY_VERIFY(sidebar()->hasActiveFocus());
+    QVERIFY(!m_shell->openEntry(QStringLiteral("nope/nope")));
+}
+
+// X-KDE-Keywords do plugin do KCM (aqui o KCM de teste) entram no indice da pagina hospedada.
+void TstShell::searchUsesKcmPluginKeywords()
+{
+    m_shell->search()->setQuery(QStringLiteral("sondaxyz"));
+    QCOMPARE(m_shell->search()->rowCount(), 1);
+    QCOMPARE(m_shell->search()->entryIdAt(0), QStringLiteral("probe"));
+    m_shell->search()->setQuery(QStringLiteral("Calibrar"));
+    QCOMPARE(m_shell->search()->entryIdAt(0), QStringLiteral("probe"));
+    // A chave do idioma ativo so entra com esse idioma (o teste roda em en_US/C).
+    m_shell->search()->setQuery(QStringLiteral("sondapt"));
+    QCOMPARE(m_shell->search()->rowCount(), QLocale().name() == QLatin1String("pt_BR") ? 1 : 0);
+}
+
+void TstShell::searchWithoutResultShowsMessage()
+{
+    pressFind();
+    typeText(QStringLiteral("zzzz"));
+    QTRY_VERIFY(m_shell->search()->noResults());
+    auto *status = m_win->findChild<QQuickItem *>(QStringLiteral("searchStatus"));
+    QVERIFY(status);
+    QVERIFY(status->isVisible());
+    QVERIFY(!status->property("text").toString().isEmpty());
+    QCOMPARE(m_shell->search()->rowCount(), 0);
+    QVERIFY(!searchResults()->isVisible());
+}
+
+// Esc na caixa limpa o texto, fecha a lista e devolve o foco a barra lateral.
+void TstShell::searchEscapeClosesAndReturnsToSidebar()
+{
+    QVERIFY(QTest::qWaitForWindowActive(m_win));
+    pressFind();
+    typeText(QStringLiteral("ok"));
+    QTRY_VERIFY(m_shell->search()->rowCount() > 0);
+    QTest::keyClick(m_win, Qt::Key_Escape);
+    QTRY_VERIFY(sidebar()->hasActiveFocus());
+    QVERIFY(searchField()->property("text").toString().isEmpty());
+    QVERIFY(!m_win->property("searchBox").value<QQuickItem *>()->property("active").toBool());
+}
 void TstShell::startupBudget()
 {
     // Metas PROVISORIAS da #149: primeiro quadro em ate 1 s e RSS ate 150 MiB com a primeira

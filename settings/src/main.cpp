@@ -13,6 +13,7 @@
 
 #include <QCommandLineParser>
 #include <QDebug>
+#include <QFile>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QQmlApplicationEngine>
@@ -67,6 +68,16 @@ int main(int argc, char **argv)
 
     Shell shell(catalog, catalogError, engine.get());
     shell.setInitialPageId(initialPage);
+    // Sinonimos da busca (lista editavel); sem a lista, a busca segue sem eles.
+    QFile synonymsFile(QStringLiteral(":/danos/settings/synonyms.json"));
+    if (synonymsFile.open(QIODevice::ReadOnly)) {
+        QString synonymsError;
+        const auto groups = SearchIndex::parseSynonyms(synonymsFile.readAll(), &synonymsError);
+        if (!synonymsError.isEmpty()) {
+            qWarning().noquote() << "danos-settings: synonyms error:" << synonymsError;
+        }
+        shell.setSynonyms(groups);
+    }
     engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&shell)}});
     engine->loadFromModule(QStringLiteral("Danos.Settings"), QStringLiteral("Main"));
     if (engine->rootObjects().isEmpty()) {

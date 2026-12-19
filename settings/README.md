@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Configurações do DanOS (shell do app, CF22)
 
-App próprio de Configurações (ADR 0005): janela Kirigami, barra lateral **agrupada** e páginas registradas em um catálogo. Este diretório é o shell (#149); a busca é a #150 e as páginas reais são a #151 em diante. O nome do app e o ícone são provisórios (pendência do dono): ficam **só** em `CMakeLists.txt` (`DANOS_SETTINGS_APP_NAME`, `DANOS_SETTINGS_APP_ICON`), de onde saem o título da janela, o `.desktop` e o `appinfo.h`. O texto de `--help` e o pacote `.deb` (nome do pacote e resumo) usam a mesma constante.
+App próprio de Configurações (ADR 0005): janela Kirigami, barra lateral **agrupada** e páginas registradas em um catálogo. Este diretório é o shell (#149); a busca (#150) está em `src/search*` e `ui/SearchBox.qml`, e as páginas reais são a #151 em diante. O nome do app e o ícone são provisórios (pendência do dono): ficam **só** em `CMakeLists.txt` (`DANOS_SETTINGS_APP_NAME`, `DANOS_SETTINGS_APP_ICON`), de onde saem o título da janela, o `.desktop` e o `appinfo.h`. O texto de `--help` e o pacote `.deb` (nome do pacote e resumo) usam a mesma constante.
 
 ## Estrutura
 | Caminho | O que é |
@@ -14,6 +14,9 @@ App próprio de Configurações (ADR 0005): janela Kirigami, barra lateral **agr
 | `src/launch.*` | Linha de comando (`--page`, `--help`, `--version`), validação do id e tratamento de uma segunda execução. |
 | `ui/Main.qml`, `ui/Sidebar.qml`, `ui/PageMessage.qml` | Janela, barra lateral e a mensagem da área da página. Só componentes padrão do Kirigami. |
 | `po/pt_BR/danos_settings.po` | Tradução pt-BR (en-US é o texto de origem). |
+| `src/searchindex.*`, `src/searchmodel.*`, `src/recentstore.*` | Busca (CF23, #150): índice em memória, a lista da caixa de busca e os recentes. Só Qt Core. |
+| `ui/SearchBox.qml` | Caixa de busca no alto da barra lateral, resultados e recentes. |
+| `data/synonyms.json` | Lista editável de sinônimos da busca (provisória). |
 | `tests/` | Qt Test em `offscreen` (catálogo, linha de comando, shell e o processo real), páginas de teste (inclusive defeituosas) e o KCM de teste `probe-kcm`. |
 
 ## Como criar uma página
@@ -27,12 +30,20 @@ App próprio de Configurações (ADR 0005): janela Kirigami, barra lateral **agr
 2. **Páginas QML próprias**: crie um `Kirigami.Page` (ou `ScrollablePage`) em `ui/pages/` e liste-o em `QML_FILES` no `CMakeLists.txt`. O contrato (todas as propriedades são opcionais):
    - `pageState`: `"ready"` (padrão), `"unavailable"` ou `"noPermission"`;
    - `pageReason`: a razão, já traduzida (por exemplo, "Sem Btrfs.");
-   - `searchEntries`: lista de `{id, text, anchor}` para a busca (#150).
+   - as entradas de busca da página **não** vêm do QML: declare-as em `options` no catálogo (veja Busca).
 3. **Páginas KCM**: nada a fazer além do registro. Os botões Aplicar, Restaurar e Padrões saem de `buttons()` do módulo. KCMs QtWidgets não carregam e viram página própria (ADR 0006).
 4. **Regras do ADR 0005**: a página não grava arquivo de configuração do sistema; ela chama o motor (CLI, D-Bus ou serviço). Ação privilegiada passa por `polkit`; o app nunca roda como administrador. Nada de terminal nem de comando para o usuário copiar (RF26).
 
 Uma página que falha ao carregar (arquivo QML com erro, módulo ausente, estado inválido) mostra uma mensagem na área da página e o app continua aberto.
 
+## Busca (CF23, #150)
+A caixa no alto da barra lateral acha **páginas** (título, grupo, descrição e `keywords` do catálogo) e **opções** dentro das páginas. Sem texto, mostra as últimas 10 entradas abertas.
+
+- **Opções** ficam no catálogo, no campo `options` da página: `{ "id": "dark-theme", "title": "Dark theme", "anchor": "darkCard", "keywords": ["escuro", "dark"] }`. `anchor` é o `objectName` do controle na página: abrir o resultado muda de página e leva o foco a esse controle (se não existir, só a página abre). `"toConfirm": true` marca opção ainda não conferida na página real. Título e descrição são texto de origem (en-US) e entram no `po`; as palavras-chave **não** são traduzidas: liste pt-BR e en-US.
+- **KCM do KDE**: as palavras-chave extras vêm de `X-KDE-Keywords` (e `X-KDE-Keywords[<idioma>]`) do plugin, quando existirem. As opções internas de um KCM do KDE não vêm do plugin e ficam **a confirmar** no catálogo.
+- **Casamento**: sem diferença de maiúsculas e acentos (`aparencia` acha `Aparência`), `wifi` e `wi-fi` são iguais, prefixo e fragmento de palavra, todos os termos precisam casar. Ordem: título exato, prefixo no título, palavra-chave, descrição; empate: páginas antes das opções, depois a ordem do catálogo. **Sinônimos** em `data/synonyms.json` (grupos de termos equivalentes; provisório até o dono revisar).
+- **Recentes**: só local, em `${XDG_STATE_HOME:-~/.local/state}/org.danos.settings/recentes.json` (pasta segue o id do app), no máximo 10; o botão "Limpar" apaga a lista e o arquivo. Sem rede, sem telemetria, sem processo residente; o índice vive só com o app aberto e é refeito ao mudar o idioma.
+- **Teclado**: `Ctrl+F` foca a caixa; `↓` vai aos resultados, `↑` volta, Enter abre, Esc fecha e devolve o foco à barra lateral. A caixa, a lista e cada resultado têm `Accessible.name`, e a contagem de resultados é um texto na tela (lido pelo leitor de tela).
 ## Teclado e acessibilidade
 Tab leva o foco à lista da barra lateral; ↑ e ↓ movem a seleção, Enter abre a página, Esc devolve o foco à lista. O foco tem contorno na cor de foco do tema. Cada item tem `Accessible.name` (o título traduzido) e `Accessible.description`.
 

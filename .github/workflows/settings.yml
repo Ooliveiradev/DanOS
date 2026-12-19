@@ -8,12 +8,14 @@ on:
     branches: [main]
     paths:
       - "settings/**"
+      - "kcm/appearance/ui/AppearancePage.qml"
       - "scripts/build-settings.sh"
       - "scripts/check-settings-installed.sh"
       - ".github/workflows/settings.yml"
   pull_request:
     paths:
       - "settings/**"
+      - "kcm/appearance/ui/AppearancePage.qml"
       - "scripts/build-settings.sh"
       - "scripts/check-settings-installed.sh"
       - ".github/workflows/settings.yml"
