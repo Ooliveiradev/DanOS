@@ -21,20 +21,24 @@ ModuleHost::~ModuleHost()
     close();
 }
 
+KPluginMetaData ModuleHost::findMetaData(const QString &idOrPath)
+{
+    // Caminho so se for absoluto: um id como "kcm_x" nunca vira um arquivo da pasta atual.
+    if (QDir::isAbsolutePath(idOrPath) && QFileInfo::exists(idOrPath)) {
+        return KPluginMetaData(idOrPath);
+    }
+    KPluginMetaData meta = KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings"), idOrPath);
+    if (!meta.isValid()) {
+        meta = KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings_qwidgets"), idOrPath);
+    }
+    return meta;
+}
+
 bool ModuleHost::open(const QString &idOrPath)
 {
     close();
 
-    KPluginMetaData meta;
-    // Caminho so se for absoluto: um id como "kcm_x" nunca vira um arquivo da pasta atual.
-    if (QDir::isAbsolutePath(idOrPath) && QFileInfo::exists(idOrPath)) {
-        meta = KPluginMetaData(idOrPath);
-    } else {
-        meta = KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings"), idOrPath);
-        if (!meta.isValid()) {
-            meta = KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings_qwidgets"), idOrPath);
-        }
-    }
+    const KPluginMetaData meta = findMetaData(idOrPath);
     if (!meta.isValid()) {
         setError(QStringLiteral("not-found: %1").arg(idOrPath));
         return false;

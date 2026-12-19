@@ -18,6 +18,17 @@ struct PageSource {
     QString value;
 };
 
+// Opcao dentro de uma pagina, achavel pela busca (#150). `anchor` e o objectName do controle na
+// pagina; vazio leva so a pagina. `toConfirm`: a opcao ainda nao foi conferida na pagina real.
+struct CatalogOption {
+    QString id;
+    QString title; // texto de origem (en-US); a interface traduz
+    QString description;
+    QString anchor;
+    QStringList keywords;
+    bool toConfirm = false;
+};
+
 struct CatalogPage {
     QString id;
     QString title; // texto de origem (en-US); a interface traduz
@@ -25,6 +36,7 @@ struct CatalogPage {
     QString description;
     QStringList keywords; // palavras-chave para a busca (#150)
     PageSource source;
+    QList<CatalogOption> options;
     QString groupId;
     QString groupTitle;
 };

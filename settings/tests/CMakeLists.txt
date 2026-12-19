@@ -15,6 +15,19 @@ target_link_libraries(tst_catalog PRIVATE danos_settings_core Qt6::Test)
 add_test(NAME catalog COMMAND tst_catalog)
 set_tests_properties(catalog PROPERTIES ENVIRONMENT "${_offscreen}")
 
+# Pagina da Aparencia, so para conferir as ancoras da busca; o conteiner do CI a monta (build-settings.sh).
+set(DANOS_SETTINGS_APPEARANCE_PAGE "${CMAKE_CURRENT_SOURCE_DIR}/../../kcm/appearance/ui/AppearancePage.qml" CACHE FILEPATH "AppearancePage.qml do KCM")
+
+# Busca (CF23, #150): so a biblioteca de busca, sem Qt Gui nem rede.
+add_executable(tst_search tst_search.cpp)
+target_compile_definitions(tst_search PRIVATE
+    CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json"
+    SYNONYMS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/synonyms.json"
+    APPEARANCE_PAGE="${DANOS_SETTINGS_APPEARANCE_PAGE}")
+target_link_libraries(tst_search PRIVATE danos_settings_search Qt6::Test)
+add_test(NAME search COMMAND tst_search)
+set_tests_properties(search PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 120)
+
 add_executable(tst_shell tst_shell.cpp)
 target_compile_definitions(tst_shell PRIVATE
     UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui"
@@ -25,11 +38,32 @@ add_dependencies(tst_shell kcm_danos_spike_probe)
 add_test(NAME shell COMMAND tst_shell)
 set_tests_properties(shell PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 120)
 
+add_executable(tst_launch tst_launch.cpp)
+target_compile_definitions(tst_launch PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
+target_link_libraries(tst_launch PRIVATE danos_settings_core Qt6::Test)
+add_test(NAME launch COMMAND tst_launch)
+set_tests_properties(launch PROPERTIES ENVIRONMENT "${_offscreen}")
+
+# Processo real: --help, --version, instancia unica e encerramento sem processo residente.
+# Precisa de barramento de sessao (o CI usa dbus-run-session).
+add_executable(tst_instance tst_instance.cpp)
+target_compile_definitions(tst_instance PRIVATE
+    APP_BINARY="$<TARGET_FILE:danos-settings>"
+    APP_ID="${DANOS_SETTINGS_APP_ID}"
+    EXE_NAME="${DANOS_SETTINGS_EXE_NAME}"
+    APP_VERSION="${PROJECT_VERSION}")
+target_link_libraries(tst_instance PRIVATE Qt6::Test Qt6::DBus)
+add_dependencies(tst_instance danos-settings)
+add_test(NAME instance COMMAND tst_instance)
+set_tests_properties(instance PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
+
 # O nome do app vem de um unico lugar: o .desktop e o appinfo.h gerados precisam te-lo.
 add_test(NAME app-name
     COMMAND ${CMAKE_COMMAND}
         -DNAME=${DANOS_SETTINGS_APP_NAME}
         -DICON=${DANOS_SETTINGS_APP_ICON}
+        -DAPP_ID=${DANOS_SETTINGS_APP_ID}
+        -DEXE_NAME=${DANOS_SETTINGS_EXE_NAME}
         -DDESKTOP=${CMAKE_BINARY_DIR}/${DANOS_SETTINGS_APP_ID}.desktop
         -DHEADER=${CMAKE_BINARY_DIR}/appinfo.h
         -P ${CMAKE_CURRENT_SOURCE_DIR}/check-app-name.cmake)

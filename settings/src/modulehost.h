@@ -10,6 +10,7 @@
 #include <memory>
 
 class KQuickConfigModule;
+class KPluginMetaData;
 class QQmlEngine;
 
 class ModuleHost : public QObject
@@ -25,6 +26,9 @@ class ModuleHost : public QObject
 public:
     explicit ModuleHost(QQmlEngine *engine, QObject *parent = nullptr);
     ~ModuleHost() override;
+
+    // Metadados do plugin (id ou caminho absoluto de .so), sem carregar o modulo. Invalido se nao achar.
+    static KPluginMetaData findMetaData(const QString &idOrPath);
 
     // `idOrPath`: caminho de um .so ou id de plugin em plasma/kcms/systemsettings[_qwidgets].
     Q_INVOKABLE bool open(const QString &idOrPath);

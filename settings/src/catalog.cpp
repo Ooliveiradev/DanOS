@@ -29,6 +29,51 @@ bool requiredString(const QJsonObject &o, const QString &key, const QString &whe
     return true;
 }
 
+bool parseOptions(const QJsonObject &o, const QString &pageWhere, CatalogPage *page, QString *error)
+{
+    const QJsonValue ov = o.value(QStringLiteral("options"));
+    if (ov.isUndefined()) {
+        return true;
+    }
+    if (!ov.isArray()) {
+        *error = pageWhere + QStringLiteral(": \"options\" must be a list");
+        return false;
+    }
+    QSet<QString> seen;
+    for (const QJsonValue &v : ov.toArray()) {
+        const QJsonObject oo = v.toObject();
+        CatalogOption opt;
+        if (!requiredString(oo, QStringLiteral("id"), pageWhere + QStringLiteral(" option"), &opt.id, error)) {
+            return false;
+        }
+        const QString where = pageWhere + QStringLiteral(" option \"%1\"").arg(opt.id);
+        if (!validId(opt.id) || seen.contains(opt.id)) {
+            *error = where + QStringLiteral(": invalid or duplicate id");
+            return false;
+        }
+        seen.insert(opt.id);
+        if (!requiredString(oo, QStringLiteral("title"), where, &opt.title, error)) {
+            return false;
+        }
+        opt.description = oo.value(QStringLiteral("description")).toString();
+        opt.anchor = oo.value(QStringLiteral("anchor")).toString();
+        opt.toConfirm = oo.value(QStringLiteral("toConfirm")).toBool(false);
+        const QJsonValue kw = oo.value(QStringLiteral("keywords"));
+        if (!kw.isUndefined() && !kw.isArray()) {
+            *error = where + QStringLiteral(": \"keywords\" must be a list");
+            return false;
+        }
+        for (const QJsonValue &k : kw.toArray()) {
+            if (!k.isString()) {
+                *error = where + QStringLiteral(": \"keywords\" must hold only text");
+                return false;
+            }
+            opt.keywords << k.toString();
+        }
+        page->options << opt;
+    }
+    return true;
+}
 bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *seen, CatalogPage *page, QString *error)
 {
     QString id;
@@ -62,6 +107,10 @@ bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *s
             return false;
         }
         page->keywords << k.toString();
+    }
+
+    if (!parseOptions(o, pageWhere, page, error)) {
+        return false;
     }
 
     const QJsonValue src = o.value(QStringLiteral("source"));

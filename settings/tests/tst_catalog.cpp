@@ -71,6 +71,9 @@ void TstCatalog::productionCatalogIsValid()
     QCOMPARE(appearance->source.type, PageSource::Kcm);
     QCOMPARE(appearance->source.value, QStringLiteral("kcm_danos_appearance"));
     QVERIFY(!appearance->icon.isEmpty());
+    // As opcoes da Apariencia apontam para controles que existem na pagina (objectName).
+    QCOMPARE(appearance->options.size(), 5);
+    QCOMPARE(appearance->options.at(0).anchor, QStringLiteral("lightCard"));
 }
 
 void TstCatalog::parsesGroupsAndPages()
@@ -182,6 +185,9 @@ void TstCatalog::ptBrCoversEveryUserVisibleString()
         needed << g.title;
         for (const CatalogPage &p : g.pages) {
             needed << p.title << p.description;
+            for (const CatalogOption &o : p.options) {
+                needed << o.title << o.description;
+            }
         }
     }
     // Literal de i18n com ou sem argumentos: i18n("texto") e i18n("texto %1", valor).
