@@ -26,8 +26,8 @@ registered() {
 }
 
 wait_registered() {
-  local want="$1" i
-  for i in $(seq 1 100); do
+  local want="$1"
+  for _ in $(seq 1 100); do
     if [ "$want" = yes ] && registered; then return 0; fi
     if [ "$want" = no ] && ! registered; then return 0; fi
     sleep 0.3
