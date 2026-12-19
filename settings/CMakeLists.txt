@@ -106,11 +106,24 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${DANOS_SETTINGS_APP_ID}.desktop DESTI
 # Traducoes: po/<idioma>/danos_settings.po -> .mo (en-US e o texto de origem).
 ki18n_install(po)
 
+# Documentacao do pacote (R13-2): copyright DEP-5 e changelog.Debian.gz (cmake/DanosDebDocs.cmake,
+# compartilhado com o KCM) e a pagina de manual em pt-BR, gzipada em man1.
+set(DANOS_DEB_REVISION 1)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/DanosDebDocs.cmake)
+danos_deb_docs(PACKAGE ${DANOS_SETTINGS_EXE_NAME} VERSION ${PROJECT_VERSION} REVISION ${DANOS_DEB_REVISION}
+    CONTACT "DanOS contributors <noreply@users.noreply.github.com>")
+string(TOUPPER "${DANOS_SETTINGS_EXE_NAME}" DANOS_SETTINGS_MAN_TITLE)
+configure_file(data/danos-settings.1.in ${CMAKE_CURRENT_BINARY_DIR}/${DANOS_SETTINGS_EXE_NAME}.1 @ONLY)
+danos_install_gzipped(${CMAKE_CURRENT_BINARY_DIR}/${DANOS_SETTINGS_EXE_NAME}.1 ${KDE_INSTALL_MANDIR}/man1)
+
 # Pacote .deb do app (sem os testes nem o KCM de teste: use -DDANOS_SETTINGS_BUILD_TESTS=OFF).
 # O nome do pacote e o resumo saem das mesmas constantes do topo do arquivo.
 set(CPACK_GENERATOR DEB)
 set(CPACK_PACKAGE_NAME ${DANOS_SETTINGS_EXE_NAME})
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+# Com revisao (0.1.0-1) o pacote deixa de ser nativo do Debian e o changelog certo e o
+# changelog.Debian.gz (o lintian aponta wrong-name-for-changelog-of-native-package sem ela).
+set(CPACK_DEBIAN_PACKAGE_RELEASE ${DANOS_DEB_REVISION})
 set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
 set(CPACK_PACKAGE_CONTACT "DanOS contributors <noreply@users.noreply.github.com>")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${DANOS_SETTINGS_APP_NAME}")

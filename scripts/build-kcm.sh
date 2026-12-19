@@ -15,7 +15,7 @@ mkdir -p "$ROOT/.build/kcm"
 # As variaveis abaixo expandem dentro do conteiner, de proposito.
 # shellcheck disable=SC2016
 "$ENGINE" run --rm \
-  -v "$ROOT/kcm:/repo/kcm:ro" -v "$ROOT/design:/repo/design:ro" -v "$ROOT/.build/kcm:/out" \
+  -v "$ROOT/kcm:/repo/kcm:ro" -v "$ROOT/design:/repo/design:ro" -v "$ROOT/cmake:/repo/cmake:ro" -v "$ROOT/.build/kcm:/out" \
   "$BASE_IMAGE" bash -euxc '
     export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
     apt-get update
@@ -43,5 +43,28 @@ mkdir -p "$ROOT/.build/kcm"
     grep -q "plasma/kcms/systemsettings/kcm_danos_appearance.so" <<<"$listing"
     grep -q "kcm_danos_appearance.desktop" <<<"$listing"
     grep -q "pt_BR/LC_MESSAGES/kcm_danos_appearance.mo" <<<"$listing"
+    grep -q "usr/share/doc/danos-appearance-kcm/copyright$" <<<"$listing"
+    grep -q "usr/share/doc/danos-appearance-kcm/changelog.Debian.gz$" <<<"$listing"
     cp "$deb" /out/
+  '
+
+# Conteiner novo, so com o lintian: confere a documentacao do pacote extraido (instalar o .deb
+# puxaria o systemsettings inteiro) e reprova o job por no-copyright-file, no-changelog e
+# no-manual-page (os outros avisos do lintian ficam em lintian.txt, informativos). O modulo nao
+# tem executavel, entao nao leva pagina de manual.
+DEB_FILE="$(find "$ROOT/.build/kcm" -maxdepth 1 -name "*.deb" -printf "%f\n" | head -n 1)"
+test -n "$DEB_FILE"
+# shellcheck disable=SC2016
+"$ENGINE" run --rm -e "DEB_FILE=$DEB_FILE" -v "$ROOT/.build/kcm:/out" \
+  -v "$ROOT/scripts/check-package-docs.sh:/check-package-docs.sh:ro" \
+  -v "$ROOT/scripts/lintian-gate.sh:/lintian-gate.sh:ro" \
+  "$BASE_IMAGE" bash -euxc '
+    export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+    trap "chmod -R a+rX /out" EXIT
+    apt-get update
+    apt-get install -y --no-install-recommends dpkg lintian
+    rm -rf /tmp/pkg && mkdir /tmp/pkg
+    dpkg-deb -x "/out/${DEB_FILE}" /tmp/pkg
+    bash /check-package-docs.sh /tmp/pkg danos-appearance-kcm
+    bash /lintian-gate.sh "/out/${DEB_FILE}" /out/lintian.txt
   '

@@ -51,10 +51,18 @@ if(DANOS_BUILD_KCM)
     # Traducoes: po/<idioma>/kcm_danos_appearance.po -> .mo (en-US e o texto de origem).
     ki18n_install(po)
 
-    # Pacote .deb do modulo (sem o CLI, que vem na ISO; veja README.md).
+    # Pacote .deb do modulo (sem o CLI, que vem na ISO; veja README.md). Copyright DEP-5 e
+    # changelog.Debian.gz vem do cmake/DanosDebDocs.cmake (R13-2). O modulo nao tem executavel,
+    # entao nao leva pagina de manual (o lintian so cobra man de binario em /usr/bin).
+    set(DANOS_DEB_REVISION 1)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/DanosDebDocs.cmake)
+    danos_deb_docs(PACKAGE danos-appearance-kcm VERSION ${PROJECT_VERSION} REVISION ${DANOS_DEB_REVISION}
+        CONTACT "DanOS contributors <noreply@users.noreply.github.com>")
     set(CPACK_GENERATOR DEB)
     set(CPACK_PACKAGE_NAME danos-appearance-kcm)
     set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+    # Com revisao (0.1.0-1) o pacote deixa de ser nativo e o changelog.Debian.gz e o nome certo.
+    set(CPACK_DEBIAN_PACKAGE_RELEASE ${DANOS_DEB_REVISION})
     set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
     set(CPACK_PACKAGE_CONTACT "DanOS contributors <noreply@users.noreply.github.com>")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Modulo de Aparencia do DanOS para as Configuracoes do Sistema")

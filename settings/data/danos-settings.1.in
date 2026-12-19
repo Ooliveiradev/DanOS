@@ -1,0 +1,90 @@
+.\" SPDX-FileCopyrightText: 2026 DanOS contributors
+.\" SPDX-License-Identifier: MIT
+.\" Gerado pelo CMake (settings/CMakeLists.txt): nome, versao, id e app saem das constantes de la.
+.TH @DANOS_SETTINGS_MAN_TITLE@ 1 "dezembro de 2026" "@DANOS_SETTINGS_EXE_NAME@ @PROJECT_VERSION@" "DanOS"
+.SH NOME
+@DANOS_SETTINGS_EXE_NAME@ \- app de configurações do sistema DanOS
+.SH SINOPSE
+.B @DANOS_SETTINGS_EXE_NAME@
+.RB [ \-\-page
+.IR id ]
+.br
+.B @DANOS_SETTINGS_EXE_NAME@
+.RB { \-h | \-\-help | \-v | \-\-version }
+.SH DESCRIÇÃO
+.B @DANOS_SETTINGS_EXE_NAME@
+abre o app "@DANOS_SETTINGS_APP_NAME@", escrito em Qt 6 e Kirigami. A barra lateral agrupa as
+páginas de configuração, e uma caixa de busca no alto acha páginas e opções dentro delas.
+.PP
+O app tem instância única, registrada no barramento de sessão (D\-Bus) com o nome
+.BR @DANOS_SETTINGS_APP_ID@ .
+Se ele já estiver aberto, uma nova execução entrega o pedido (por exemplo,
+.BR \-\-page )
+à janela aberta, que troca de página e vem para a frente, e termina com código 0 sem abrir
+outra janela. Fechar a janela encerra o processo: não há processo residente.
+.SH OPÇÕES
+.TP
+.BI \-\-page " id"
+Abre direto na página com este id, em vez da primeira. Um id desconhecido abre a primeira
+página e imprime um aviso, com a lista dos ids válidos, na saída de erro. Ids do catálogo:
+.BR appearance .
+.TP
+.BR \-h ", " \-\-help
+Mostra a ajuda (em pt\-BR, conforme a localidade) e sai.
+.TP
+.BR \-v ", " \-\-version
+Mostra o nome e a versão do programa e sai.
+.PP
+Argumentos soltos e opções desconhecidas geram uma mensagem de erro e o código de saída 2.
+.SH EXEMPLOS
+Abrir as configurações na página de Aparência:
+.PP
+.RS
+.nf
+$ @DANOS_SETTINGS_EXE_NAME@ \-\-page appearance
+.fi
+.RE
+.PP
+Mostrar a versão instalada:
+.PP
+.RS
+.nf
+$ @DANOS_SETTINGS_EXE_NAME@ \-\-version
+.fi
+.RE
+.SH "CÓDIGO DE SAÍDA"
+.TP
+.B 0
+Saída normal, inclusive quando o pedido foi entregue a uma janela já aberta.
+.TP
+.B 2
+Argumento ou opção inválida.
+.SH ARQUIVOS
+.TP
+.I ${XDG_STATE_HOME:\-~/.local/state}/@DANOS_SETTINGS_APP_ID@/recentes.json
+Últimas 10 páginas e opções abertas pela busca, guardadas só no computador do usuário (pasta e
+arquivo legíveis só por ele). O botão "Limpar" da caixa de busca apaga a lista e o arquivo.
+Nada é enviado pela rede.
+.TP
+.I /usr/share/applications/@DANOS_SETTINGS_APP_ID@.desktop
+Lançador do app no menu.
+.SH AMBIENTE
+.TP
+.B XDG_STATE_HOME
+Pasta base dos arquivos de recentes; sem ela, vale
+.IR ~/.local/state .
+.SH "ENGLISH SUMMARY (en-US)"
+.B @DANOS_SETTINGS_EXE_NAME@
+opens the DanOS system settings app (Qt 6 and Kirigami): a grouped sidebar of settings pages
+and a search box for pages and options. Use
+.B \-\-page
+.I id
+to open a given page (for example,
+.BR "\-\-page appearance" ),
+.B \-\-help
+for the options and
+.B \-\-version
+for the version. The app is single\-instance: a second run hands its request to the open window
+and exits with 0. The recent searches stay only on the user's computer, in
+.IR ${XDG_STATE_HOME:\-~/.local/state}/@DANOS_SETTINGS_APP_ID@/recentes.json .
+Nothing is sent over the network. Exit status: 0 on success, 2 for an invalid argument.

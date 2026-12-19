@@ -32,7 +32,7 @@ Módulo das Configurações do Sistema do Plasma 6 (C++/QML com Kirigami) para a
 - Os níveis do blur são uma constante única (`AppearanceBackend::kBlurLevels`); um teste confere que Padrão é igual a `glass.blur-strength` do `tokens.json`.
 
 ## Compilar e testar
-No CI (job `modulo`, em `kcm.yml`), por `scripts/build-kcm.sh`, dentro de um contêiner Ubuntu 26.04 (a 24.04 não tem KDE Frameworks 6). Roda `ctest` offscreen (motor e página QML), `qmllint` e gera o `.deb` em `.build/kcm/`.
+No CI (job `modulo`, em `kcm.yml`), por `scripts/build-kcm.sh`, dentro de um contêiner Ubuntu 26.04 (a 24.04 não tem KDE Frameworks 6). Roda `ctest` offscreen (motor e página QML), `qmllint` e gera o `.deb` em `.build/kcm/`. O pacote leva `copyright` (DEP-5, MIT) e `changelog.Debian.gz` (de `cmake/DanosDebDocs.cmake`, versão `0.1.0-1`); não leva página de manual, porque o módulo é só um plugin, sem executável (o `lintian` só cobra `no-manual-page` de binário em `/usr/bin`). Um contêiner novo extrai o `.deb`, roda `scripts/check-package-docs.sh` e o `lintian`, que reprova o job por `no-copyright-file`, `no-changelog` e `no-manual-page`; os outros avisos ficam em `lintian.txt` no artefato.
 
 Só o motor e os testes dele, em qualquer Linux com Qt 6 e CMake (sem KDE Frameworks; job `motor`):
 ```sh
