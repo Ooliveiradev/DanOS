@@ -22,7 +22,6 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSet>
-#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QUrl>
@@ -141,6 +140,7 @@ private:
     bool dialogReady() const { return dialogVisible() && !backendBool("busy"); }
 
     AppearanceEnv m_env;
+    QByteArray m_path;
     Catalog m_catalog;
     std::unique_ptr<QTemporaryDir> m_state;
     std::unique_ptr<Shell> m_shell;
@@ -158,11 +158,13 @@ void TstAppearanceHost::initTestCase()
 
 void TstAppearanceHost::init()
 {
+    m_path = qgetenv("PATH"); // o teste do CLI ausente troca o PATH; cleanup() o devolve
     m_env.reset();
 }
 
 void TstAppearanceHost::cleanup()
 {
+    qputenv("PATH", m_path);
     if (m_shell) {
         m_shell->shutdown(); // como no main(): a pagina sai antes do motor
     }
@@ -368,10 +370,9 @@ void TstAppearanceHost::theAppNeverWritesAppearanceConf()
 
 void TstAppearanceHost::missingCliShowsErrorAndAppStaysOpen()
 {
-    const QByteArray path = qgetenv("PATH");
     qputenv("PATH", QByteArrayLiteral("/nonexistent"));
     startApp();
-    qputenv("PATH", path);
+    qputenv("PATH", m_path);
     // A pagina abre e mostra o erro com "Tentar de novo"; o app segue de pe.
     QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
     QCOMPARE(m_win->property("shownKind").toString(), QStringLiteral("kcm"));
