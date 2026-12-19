@@ -80,3 +80,33 @@ msgstr "Você não tem permissão para alterar estas configurações. %1"
 #, kde-format
 msgid "This page is not available. %1"
 msgstr "Esta página não está disponível. %1"
+
+#: src/launch.cpp
+#, kde-format
+msgid "%1: change the settings of the system."
+msgstr "%1: altera as configurações do sistema."
+
+#: src/launch.cpp
+#, kde-format
+msgid "Open the page with this id instead of the first one. Available pages: %1."
+msgstr "Abre a página com este id em vez da primeira. Páginas disponíveis: %1."
+
+#: src/launch.cpp
+#, kde-format
+msgid "id"
+msgstr "id"
+
+#: src/launch.cpp
+#, kde-format
+msgid "Unexpected argument: %1. Use --help to see the options."
+msgstr "Argumento inesperado: %1. Use --help para ver as opções."
+
+#: src/launch.cpp
+#, kde-format
+msgid "Unknown page \"%1\". Opening the first page. Available pages: %2."
+msgstr "Página \"%1\" desconhecida. Abrindo a primeira página. Páginas disponíveis: %2."
+
+#: src/launch.cpp
+#, kde-format
+msgid "The arguments are not valid: %1"
+msgstr "Os argumentos não são válidos: %1"

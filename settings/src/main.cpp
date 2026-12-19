@@ -1,23 +1,31 @@
 // SPDX-License-Identifier: MIT
 // Configuracoes do DanOS (CF22, #149): janela Kirigami, barra lateral agrupada e paginas do
-// catalogo. Linha de comando (--page), instancia unica e empacotamento chegam no PR seguinte.
+// catalogo. Linha de comando (--page, --help, --version) e instancia unica: uma segunda
+// execucao entrega os argumentos a primeira (KDBusService) e termina.
 #include "appinfo.h"
 #include "catalog.h"
+#include "launch.h"
 #include "shell.h"
 
+#include <KDBusService>
 #include <KLocalizedContext>
 #include <KLocalizedString>
 
+#include <QCommandLineParser>
+#include <QDebug>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQuickWindow>
+#include <cstdio>
 #include <memory>
 
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral(DANOS_SETTINGS_APP_ID));
+    app.setApplicationVersion(QStringLiteral(DANOS_SETTINGS_VERSION));
     app.setDesktopFileName(QStringLiteral(DANOS_SETTINGS_APP_ID));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral(DANOS_SETTINGS_APP_ICON)));
     KLocalizedString::setApplicationDomain("danos_settings");
@@ -25,17 +33,54 @@ int main(int argc, char **argv)
     QString catalogError;
     const Catalog catalog = Catalog::fromFile(QStringLiteral(":/danos/settings/catalog.json"), &catalogError);
 
+    // --help e --version saem aqui, antes de registrar a instancia: so a primeira instancia
+    // abre janela, e uma segunda execucao com opcao invalida nunca chega a ela.
+    QCommandLineParser parser;
+    Launch::setupParser(parser, catalog);
+    parser.process(app);
+    const QString unexpected = Launch::unexpectedArguments(parser);
+    if (!unexpected.isEmpty()) {
+        std::fprintf(stderr, "%s\n", qPrintable(unexpected));
+        return 2;
+    }
+    QString warning;
+    const QString initialPage = Launch::resolvePage(catalog, parser.value(Launch::pageOptionName()), &warning);
+    if (!warning.isEmpty()) {
+        std::fprintf(stderr, "%s\n", qPrintable(warning));
+    }
+
+    // Instancia unica: se ja ha uma janela aberta, estes argumentos vao para ela e este
+    // processo termina aqui (status 0). Sem barramento de sessao o app nao abre, como os apps
+    // do KDE.
+    KDBusService service(KDBusService::Unique);
+
     auto engine = std::make_unique<QQmlApplicationEngine>();
     auto *i18nContext = new KLocalizedContext(engine.get());
     i18nContext->setTranslationDomain(QStringLiteral("danos_settings"));
     engine->rootContext()->setContextObject(i18nContext);
 
     Shell shell(catalog, catalogError, engine.get());
+    shell.setInitialPageId(initialPage);
     engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&shell)}});
     engine->loadFromModule(QStringLiteral("Danos.Settings"), QStringLiteral("Main"));
     if (engine->rootObjects().isEmpty()) {
         return 1;
     }
+    auto *window = qobject_cast<QQuickWindow *>(engine->rootObjects().constFirst());
+
+    // Segunda execucao: abre a pagina pedida e traz a janela para a frente. A conexao e direta
+    // (mesmo fio), como o KDBusService exige para setExitValue.
+    QObject::connect(&service, &KDBusService::activateRequested, &app, [&](const QStringList &arguments, const QString &) {
+        QString activationWarning;
+        if (!Launch::handleActivation(arguments, catalog, &shell, window, &activationWarning)) {
+            service.setExitValue(1);
+        }
+        if (!activationWarning.isEmpty()) {
+            qWarning().noquote() << activationWarning;
+        }
+    });
+
+    // Fechar a ultima janela encerra o app (quitOnLastWindowClosed): nada fica residente.
     const int rc = app.exec();
     // A pagina e o modulo hospedado saem antes do motor QML.
     shell.shutdown();

@@ -3,6 +3,7 @@
 // catalogo de teste e confere grupos, carregamento das paginas, falhas, botoes, teclado,
 // nomes acessiveis e as metas provisorias de primeiro quadro e memoria.
 #include "catalog.h"
+#include "launch.h"
 #include "shell.h"
 
 #include <KLocalizedContext>
@@ -20,6 +21,7 @@
 #include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTest>
+#include <QTimer>
 #include <QUrl>
 #include <memory>
 
@@ -97,6 +99,10 @@ private Q_SLOTS:
     void missingKcmShowsMessage();
     void unavailableAndNoPermissionStates();
     void unknownPageIsIgnored();
+    void secondRunOpensTheRequestedPageInTheSameWindow();
+    void secondRunWithUnknownPageOpensTheFirst();
+    void secondRunWithoutPageOnlyBringsTheWindowBack();
+    void secondRunWithInvalidArgumentsStillBringsTheWindowBack();
     void kcmButtonsFollowTheModule();
     void footerButtonsStayInPageArea_data();
     void footerButtonsStayInPageArea();
@@ -105,6 +111,8 @@ private Q_SLOTS:
     void escapeLeavesFieldsAndPopupsAlone();
     void everySidebarItemHasAnAccessibleName();
     void startupBudget();
+    // Por ultimo: roda um exec() de verdade e deixa a janela fechada.
+    void closingTheLastWindowEndsTheEventLoop();
 
 private:
     QString state() const { return m_shell->pageState(); }
@@ -127,6 +135,7 @@ private:
     }
 
     QElapsedTimer m_clock;
+    Catalog m_catalog;
     // O Shell sobrevive ao motor (cleanup() descarrega a pagina e desfaz o motor primeiro).
     std::unique_ptr<Shell> m_shell;
     std::unique_ptr<QQmlApplicationEngine> m_engine;
@@ -138,14 +147,14 @@ void TstShell::init()
 {
     m_clock.start();
     QString error;
-    const Catalog catalog = Catalog::fromJson(testCatalog(), &error);
+    m_catalog = Catalog::fromJson(testCatalog(), &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
 
     m_engine = std::make_unique<QQmlApplicationEngine>();
     auto *i18nContext = new KLocalizedContext(m_engine.get());
     i18nContext->setTranslationDomain(QStringLiteral("danos_settings"));
     m_engine->rootContext()->setContextObject(i18nContext);
-    m_shell = std::make_unique<Shell>(catalog, QString(), m_engine.get());
+    m_shell = std::make_unique<Shell>(m_catalog, QString(), m_engine.get());
     m_engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(m_shell.get())}});
     m_engine->load(QUrl::fromLocalFile(QStringLiteral(UI_DIR "/Main.qml")));
     QVERIFY(!m_engine->rootObjects().isEmpty());
@@ -246,6 +255,79 @@ void TstShell::unknownPageIsIgnored()
     QVERIFY(!m_shell->openPage(QStringLiteral("nope")));
     QCOMPARE(m_shell->currentPageId(), QStringLiteral("ok"));
     QCOMPARE(shown(), QStringLiteral("qml"));
+}
+
+// Segunda execucao (KDBusService entrega os argumentos): a mesma janela troca de pagina, sem
+// abrir outra. O processo real e coberto por tst_instance.
+void TstShell::secondRunOpensTheRequestedPageInTheSameWindow()
+{
+    const int windowsBefore = QGuiApplication::allWindows().size();
+    QString warning;
+    QVERIFY(Launch::handleActivation({QStringLiteral("danos-settings"), QStringLiteral("--page"), QStringLiteral("probe")}, m_catalog, m_shell.get(), m_win, &warning));
+    QVERIFY2(warning.isEmpty(), qPrintable(warning));
+    QCOMPARE(m_shell->currentPageId(), QStringLiteral("probe"));
+    QCOMPARE(shown(), QStringLiteral("kcm"));
+    QVERIFY(m_win->isVisible());
+    QCOMPARE(QGuiApplication::allWindows().size(), windowsBefore);
+}
+
+void TstShell::secondRunWithUnknownPageOpensTheFirst()
+{
+    open(QStringLiteral("probe"));
+    QString warning;
+    QVERIFY(Launch::handleActivation({QStringLiteral("danos-settings"), QStringLiteral("--page"), QStringLiteral("nope")}, m_catalog, m_shell.get(), m_win, &warning));
+    QVERIFY2(warning.contains(QStringLiteral("\"nope\"")), qPrintable(warning));
+    QCOMPARE(m_shell->currentPageId(), QStringLiteral("ok"));
+    QCOMPARE(shown(), QStringLiteral("qml"));
+}
+
+void TstShell::secondRunWithoutPageOnlyBringsTheWindowBack()
+{
+    open(QStringLiteral("probe"));
+    m_win->hide();
+    QVERIFY(!m_win->isVisible());
+    QString warning;
+    // Com o nome do programa so, ou com lista vazia (ativacao D-Bus sem argumentos).
+    for (const QStringList &args : {QStringList{QStringLiteral("danos-settings")}, QStringList{}}) {
+        QVERIFY(Launch::handleActivation(args, m_catalog, m_shell.get(), m_win, &warning));
+        QVERIFY(warning.isEmpty());
+        QVERIFY(m_win->isVisible());
+        QCOMPARE(m_shell->currentPageId(), QStringLiteral("probe")); // a pagina nao muda
+        m_win->hide();
+    }
+}
+
+void TstShell::secondRunWithInvalidArgumentsStillBringsTheWindowBack()
+{
+    open(QStringLiteral("probe"));
+    m_win->hide();
+    QString warning;
+    QVERIFY(!Launch::handleActivation({QStringLiteral("danos-settings"), QStringLiteral("--bogus")}, m_catalog, m_shell.get(), m_win, &warning));
+    QVERIFY(!warning.isEmpty());
+    QVERIFY(m_win->isVisible());
+    QCOMPARE(m_shell->currentPageId(), QStringLiteral("probe"));
+    warning.clear();
+    QVERIFY(!Launch::handleActivation({QStringLiteral("danos-settings"), QStringLiteral("loose")}, m_catalog, m_shell.get(), m_win, &warning));
+    QVERIFY2(warning.contains(QStringLiteral("loose")), qPrintable(warning));
+}
+
+// Fechar a ultima janela encerra o laco de eventos (quitOnLastWindowClosed): o app nao fica
+// residente. Roda um exec() de verdade; o temporizador de seguranca evita travar o teste.
+void TstShell::closingTheLastWindowEndsTheEventLoop()
+{
+    QVERIFY(QGuiApplication::quitOnLastWindowClosed());
+    bool timedOut = false;
+    QTimer::singleShot(0, m_win, [this] { m_win->close(); });
+    QTimer failsafe;
+    failsafe.setSingleShot(true);
+    connect(&failsafe, &QTimer::timeout, this, [&timedOut] {
+        timedOut = true;
+        QCoreApplication::quit();
+    });
+    failsafe.start(10000);
+    QCoreApplication::exec();
+    QVERIFY2(!timedOut, "fechar a janela nao encerrou o laco de eventos");
+    QVERIFY(!m_win->isVisible());
 }
 
 void TstShell::kcmButtonsFollowTheModule()
