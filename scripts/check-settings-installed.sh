@@ -45,7 +45,7 @@ wait_registered() {
 version="$("$APP" --version)"
 grep -q "^${NAME} " <<<"$version" || fail "--version inesperado: ${version}"
 help="$("$APP" --help | tr -s ' \n' '  ')"
-grep -q "Abre a página com este id em vez da primeira" <<<"$help" || fail "--help sem o texto em pt-BR: ${help}"
+grep -q "Abre a página com este id em vez da página inicial" <<<"$help" || fail "--help sem o texto em pt-BR: ${help}"
 grep -q -- "--page" <<<"$help" || fail "--help sem --page"
 grep -q "appearance" <<<"$help" || fail "--help sem a lista de paginas"
 registered && fail "--help ou --version registrou o app"
