@@ -155,6 +155,28 @@ O dono decidiu manter a barra lateral agrupada; a página inicial de cartões do
 | Bateria: nível, saúde, uso, economia de bateria | Estado e histórico da bateria | UPower **[NV]**; `kcm_energyinfo` **[V]** | própria |
 | Botões de energia e tampa | Ação ao fechar a tampa e ao apertar o botão | `kcm_powerdevilprofilesconfig` | KCM |
 
+**Estado após o CF27 (#154, R15-1; parcial, `Parte de #154`).** Sonda no contêiner `ubuntu:26.04` com `powerdevil` 4:6.6.7 e `kinfocenter` 4:6.6.7 de `resolute-updates` (e `power-profiles-daemon` 0.30, `upower` 1.91.1):
+
+| Página (id) | Módulo | Pacote | QML? | Serviço (`needs`) | Estado no app |
+|---|---|---|---|---|---|
+| Energia (`power`) | `kcm_powerdevilprofilesconfig` | `powerdevil` | sim (`plasma/kcms/systemsettings`) | `powerdevil` | pronta |
+| Bateria (`battery`) | `kcm_energyinfo` | `kinfocenter` | sim (só `KCMUtilsQuick`; mora em `plasma/kcms`, não em `systemsettings`) | `upower` | pronta |
+| (fora) | `kcm_mobile_power` | `powerdevil` | do Plasma Mobile | | não registrado |
+
+O `kcm_powerdevilprofilesconfig` cobre três das quatro linhas da tabela acima em um só módulo: por estado (na tomada, na bateria, bateria fraca) ele mostra o modo de energia (só se o `power-profiles-daemon` existir; o módulo esconde o campo sozinho), o tempo para apagar a tela e para suspender, a ação ao fechar a tampa e ao apertar o botão de energia (esses dois só se o aparelho tem tampa ou botão), e tem aviso próprio para o serviço do PowerDevil não registrado (propriedades `powerManagementServiceRegistered` e `powerManagementServiceErrorReason`). O `kcm_energyinfo` mostra a bateria (nível, estado, capacidade) e o histórico. Como o `kcm_energyinfo` fica fora das duas pastas do `systemsettings`, o `ModuleHost` passou a procurar também em `plasma/kcms` (por último). A issue pedia "uma página só"; o app tem duas porque cada página hospeda um módulo (ADR 0006), uma ao lado da outra no grupo Sistema. **Nomes "Energia" e "Bateria" e a separação em duas páginas: decisão de design pendente do dono.**
+
+**O que ficou de fora e por quê.**
+- **`power-profiles-daemon` não é `needs`.** O modo de energia não tem módulo próprio: é um campo dentro do `kcm_powerdevilprofilesconfig`, que o esconde sozinho sem o serviço, e o resto da página (suspensão, tampa, botão) continua útil. Declarar o serviço como `needs` da página inteira a esconderia por causa de um campo. O serviço vem na ISO (já na lista base) e o `powerdevil` o recomenda; se o dono preferir o aviso "indisponível" também para o modo, é um nome a mais em `knownServices` e uma sonda (o `power-profiles-daemon` é ativável por D-Bus, como o BlueZ).
+- **Modo de energia ativo e nível e saúde da bateria "coincidem com o simulado" (critérios da issue).** O app não tem código próprio nessas páginas, só hospeda o módulo do KDE: não há leitura nossa para comparar com um UPower simulado, e o `powerdevil` não roda no contêiner. Ficam **a confirmar** no notebook (roteiro, passos 1, 6 e 7). Se o dono quiser a leitura e o seletor próprios (plano B da issue), é uma página QML própria com D-Bus do UPower e do `power-profiles-daemon`, em issue separada.
+- **"Sem bateria"** (VM, desktop): o texto é o do `kcm_energyinfo` e o `kcm_powerdevilprofilesconfig` só esconde as abas de bateria. **A confirmar** o texto exato (roteiro, passo 8).
+- Sensores, ventoinhas, limite de carga por fabricante e hibernação: fora de escopo da issue; o módulo do KDE pode mostrar o limite de carga e a hibernação conforme o hardware, e a página não os esconde nem os ativa.
+
+**Serviços e sondas (`needs`).** `powerdevil` é o nome `org.kde.Solid.PowerManagement` no barramento de **sessão** (serviço da sessão do Plasma, unidade `plasma-powerdevil.service`; sem ele o que a página grava não tem efeito até o serviço subir) e `upower` é `org.freedesktop.UPower` no barramento do **sistema**, já com dono ou ativável por D-Bus (como o BlueZ). Sondas só de leitura, com limite de 1 s no total.
+
+**Pacotes da ISO, tamanho e rede (RNF02, RF34).** `powerdevil`, `upower`, `power-profiles-daemon` e `kinfocenter` **já estão na ISO**: o manifesto do artefato `danos-iso` da `main` (build-iso 50527290540, 2293 pacotes, 3,27 GiB) lista `powerdevil` 4:6.6.6, `upower` 1.91.1, `power-profiles-daemon` 0.30-2 e `kinfocenter` 4:6.6.6; a lista `desktop.list.chroot` só os declara. Nenhum pacote novo, e a medição do PR (build-iso do próprio PR) fica registrada no corpo dele. **Porta de rede:** nenhum dos quatro abre porta. As unidades `upower.service` e `power-profiles-daemon.service` são `Type=dbus` sem `Listen*`, `plasma-powerdevil.service` é unidade de usuário `Type=dbus`, e o `ss -ltnup` do contêiner depois de instalar os quatro não lista soquete algum (os daemons não sobem no contêiner, então o que vale é a ausência de `Listen*` nas unidades).
+
+**Roteiro do dono (notebook real, não executado):** `docs/roteiro-energia-bateria.md`.
+
 ### Atualização (CF35)
 | O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
 |---|---|---|---|
