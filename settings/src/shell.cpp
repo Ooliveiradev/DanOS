@@ -8,7 +8,9 @@
 
 #include <QCoreApplication>
 #include <QDebug>
+#include <QDir>
 #include <QEvent>
+#include <QHash>
 #include <QLocale>
 #include <QRegularExpression>
 
@@ -19,6 +21,27 @@ const QLatin1String kUnavailable("unavailable");
 const QLatin1String kNoPermission("noPermission");
 const QLatin1String kError("error");
 
+// Metadados do KCM por id. A pasta dos plugins e varrida uma vez por processo (findPluginById
+// varreria de novo a cada pagina, na partida e a cada troca de idioma); caminho absoluto de .so
+// segue direto. Um plugin instalado com o app aberto so entra na proxima execucao.
+KPluginMetaData kcmMetaData(const QString &idOrPath)
+{
+    if (QDir::isAbsolutePath(idOrPath)) {
+        return ModuleHost::findMetaData(idOrPath);
+    }
+    static const QHash<QString, KPluginMetaData> byId = [] {
+        QHash<QString, KPluginMetaData> h;
+        for (const QString &dir : {QStringLiteral("plasma/kcms/systemsettings"), QStringLiteral("plasma/kcms/systemsettings_qwidgets")}) {
+            for (const KPluginMetaData &m : KPluginMetaData::findPlugins(dir)) {
+                if (!h.contains(m.pluginId())) { // o QML tem prioridade sobre o QtWidgets, como em ModuleHost
+                    h.insert(m.pluginId(), m);
+                }
+            }
+        }
+        return h;
+    }();
+    return byId.value(idOrPath);
+}
 // Palavras-chave do plugin do KCM (X-KDE-Keywords, separadas por virgula ou ponto e virgula).
 // Sem plugin ou sem a chave, nada entra: o que nao der fica a confirmar no catalogo.
 QStringList kcmKeywords(const CatalogPage &page)
@@ -26,7 +49,7 @@ QStringList kcmKeywords(const CatalogPage &page)
     if (page.source.type != PageSource::Kcm) {
         return {};
     }
-    const KPluginMetaData meta = ModuleHost::findMetaData(page.source.value);
+    const KPluginMetaData meta = kcmMetaData(page.source.value);
     if (!meta.isValid()) {
         return {};
     }
