@@ -21,6 +21,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QTest>
 #include <memory>
@@ -70,6 +71,7 @@ private Q_SLOTS:
     void eachPluginLoadsThroughTheModuleHost();
     void shellOpensEachPageWhenTheServicesAreUp();
     void shellKeepsWorkingAcrossBothPagesTwice();
+    void windowShowsEachPageAndSavesAScreenshot();
     void sleepTimeoutIsSavedToPowerdevilrcAndSurvivesAReload();
 
 private:
@@ -240,6 +242,34 @@ void TstPowerHost::shellKeepsWorkingAcrossBothPagesTwice()
     QVERIFY(m_shell->openPage(QStringLiteral("power")));
     QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
     QVERIFY(!m_shell->host()->mainUi());
+}
+
+// A janela de verdade (Main.qml) com cada pagina aberta, em `offscreen`. Com DANOS_SETTINGS_SHOT_DIR definida (o CI), grava
+// uma captura por pagina (energia.png e bateria.png), como evidencia visual do PR. Sem Plasma real: so o que o Qt desenha.
+void TstPowerHost::windowShowsEachPageAndSavesAScreenshot()
+{
+    m_shell->setServiceProbe([](const QString &) { return true; });
+    m_engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(m_shell.get())}});
+    m_engine->load(QUrl::fromLocalFile(QStringLiteral(UI_DIR "/Main.qml")));
+    QVERIFY(!m_engine->rootObjects().isEmpty());
+    auto *win = qobject_cast<QQuickWindow *>(m_engine->rootObjects().first());
+    QVERIFY(win);
+    QVERIFY(QTest::qWaitForWindowExposed(win));
+    const QString dir = qEnvironmentVariable("DANOS_SETTINGS_SHOT_DIR");
+    const char *const names[] = {"energia", "bateria"};
+    int i = 0;
+    for (const PowerPage &p : kPages) {
+        QVERIFY(m_shell->openPage(QString::fromLatin1(p.pageId)));
+        QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
+        QCOMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
+        QTest::qWait(500); // so para o quadro final ser desenhado antes da captura; nenhuma afirmacao depende disto
+        const QImage image = win->grabWindow();
+        QVERIFY2(!image.isNull(), p.pageId);
+        if (!dir.isEmpty()) {
+            QVERIFY2(image.save(dir + QLatin1Char('/') + QLatin1String(names[i]) + QStringLiteral(".png")), p.pageId);
+        }
+        ++i;
+    }
 }
 
 // RF26-19, parte testavel sem notebook: mudar o tempo para suspender na pagina hospedada grava no powerdevilrc e o valor

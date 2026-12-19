@@ -106,7 +106,8 @@ option(DANOS_SETTINGS_POWER_KCMS "Compila o teste com os plugins reais dos KCMs 
 if(DANOS_SETTINGS_POWER_KCMS)
     find_package(KF6Config REQUIRED)
     add_executable(tst_powerhost tst_powerhost.cpp)
-    target_compile_definitions(tst_powerhost PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
+    target_compile_definitions(tst_powerhost PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json"
+        UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui")
     target_link_libraries(tst_powerhost PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami KF6::ConfigCore)
     add_test(NAME powerhost COMMAND tst_powerhost)
     set_tests_properties(powerhost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
