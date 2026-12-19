@@ -43,7 +43,7 @@ MODES = ("dark", "light")
 KINDS = ("glass", "solid")
 # Um tema por tipo e por modo: o Plasma nao muda a opacidade nem a cor da borda de um SVG
 # conforme o esquema de cores, e os tokens definem valores diferentes no escuro e no claro
-# (surface-glass 60% e 65%; border-subtle branco e preto). Ver docs/05-design-visual.md.
+# (surface-glass 70% e 65%; border-subtle branco e preto). Ver docs/05-design-visual.md.
 THEMES = tuple(f"danos-{kind}-{mode}" for kind in KINDS for mode in MODES)
 SIDES = ("top", "bottom", "left", "right")
 CORNERS = ("topleft", "topright", "bottomleft", "bottomright")

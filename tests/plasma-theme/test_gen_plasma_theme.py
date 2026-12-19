@@ -178,15 +178,38 @@ def test_solid_translucent_igual_ao_base(files):
             assert files[f"danos-solid-{mode}/translucent/{rel}.svg"] == files[f"danos-solid-{mode}/{rel}.svg"]
 
 
-@pytest.mark.parametrize("mode,opacity", [("dark", 0.6), ("light", 0.65)])
+@pytest.mark.parametrize("mode,opacity", [("dark", 0.7), ("light", 0.65)])
 def test_opacidade_do_vidro_e_a_do_token_de_cada_modo(tokens, files, mode, opacity):
-    """surface-glass: 60% no escuro e 65% no claro (docs/05-design-visual.md)."""
+    """surface-glass: 70% no escuro (decisao do dono) e 65% no claro (docs/05-design-visual.md)."""
     glass = tokens["color"]["surface-glass"][mode]
     assert glass["opacity"] == opacity
     for rel in gen.ELEMENTS:
         painted = fills(files[f"danos-glass-{mode}/translucent/{rel}.svg"], glass["hex"])
         assert painted, rel
         assert all(float(el.get("opacity")) == opacity for el in painted), rel
+
+
+def _lum(rgb):
+    def lin(c):
+        c /= 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (lin(c) for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _rgb(hexa):
+    return tuple(int(hexa[i:i + 2], 16) for i in (1, 3, 5))
+
+
+@pytest.mark.parametrize("mode,fundo", [("dark", (255, 255, 255)), ("light", (0, 0, 0))])
+def test_contraste_do_texto_no_pior_fundo_passa_de_4_5(tokens, mode, fundo):
+    """Texto (text-primary) sobre o vidro composto sobre o pior papel de parede (branco no escuro, preto no claro)."""
+    glass = tokens["color"]["surface-glass"][mode]
+    over = tuple(glass["opacity"] * c + (1 - glass["opacity"]) * f for c, f in zip(_rgb(glass["hex"]), fundo))
+    text = _lum(_rgb(tokens["color"]["text-primary"][mode]["hex"]))
+    bg = _lum(over)
+    ratio = (max(text, bg) + 0.05) / (min(text, bg) + 0.05)
+    assert ratio >= 4.5, ratio
 
 
 @pytest.mark.parametrize("mode,hexa", [("dark", "#FFFFFF"), ("light", "#000000")])

@@ -18,7 +18,7 @@ Tokens que só existem no JSON: `on-accent` (texto sobre o destaque: `#14161C` n
 | Token | Escuro | Claro |
 |---|---|---|
 | `surface-base` (janelas opacas) | `#14161C` | `#F4F6FA` |
-| `surface-glass` (translúcida) | `#14161C` a 60% | `#F4F6FA` a 65% |
+| `surface-glass` (translúcida) | `#14161C` a 70% | `#F4F6FA` a 65% |
 | `surface-raised` | `#1C1F27` | `#FFFFFF` |
 | `text-primary` | `#E8EAF0` | `#1A1D24` |
 | `text-secondary` | `#A3A9B8` | `#555B6B` |
@@ -33,9 +33,11 @@ Cores de destaque alternativas (RF13): azul (padrão), violeta `#9B7BF0`, rosa `
 |---|---|
 | Intensidade do blur (KWin `BlurStrength`, escala 1 a 15) | 8 |
 | Ruído (`NoiseStrength`, 0 a 14) | 3 |
-| Opacidade do painel e menus | 60% (escuro), 65% (claro) |
+| Opacidade do painel e menus | 70% (escuro), 65% (claro) |
 | Opacidade do Konsole | 85% |
 | Sem o efeito | opacidade 100%: painel em `surface-base`, superfícies que flutuam (menus, popups, diálogos, dicas) em `surface-raised`, sem sombra |
+
+O vidro escuro é 70% (e não 60%) por decisão do dono: medido no Plasma real, o texto `#E8EAF0` sobre o vidro a 60% sobre papel de parede branco dava 3,88:1, abaixo de 4,5:1; a 70% dá cerca de 5,6:1 (cálculo). O claro fica em 65% (6,4:1 medido sobre preto). O Konsole (85%) é outro token e não muda.
 
 Janela de apps em geral: opaca. Só o chrome do sistema e o terminal ficam translúcidos.
 

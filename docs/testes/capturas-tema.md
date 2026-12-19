@@ -45,7 +45,7 @@ Os arquivos ficam em `~/capturas-danos/<combinação>/`, numerados (`01-dolphin.
 
 | Item | Esperado |
 |---|---|
-| Painel e menu em `*-vidro` | Fundo translúcido com o papel de parede desfocado atrás (T-APP-03). Opacidade 60% no escuro e 65% no claro. |
+| Painel e menu em `*-vidro` | Fundo translúcido com o papel de parede desfocado atrás (T-APP-03). Opacidade 70% no escuro e 65% no claro. |
 | Painel e menu em `*-solido` | Fundo opaco, nenhuma parte transparente (T-APP-02). |
 | Cantos | Sem artefatos nos cantos de 12 px. Se aparecerem, registre na issue #30. |
 | Texto | Legível (4,5:1 ou mais) sobre papel de parede claro e escuro. |
