@@ -44,7 +44,7 @@ int main(int argc, char **argv)
         return 2;
     }
     QString warning;
-    const QString initialPage = Launch::resolvePage(catalog, parser.value(Launch::pageOptionName()), &warning);
+    const QString initialPage = Launch::resolvePage(catalog, Launch::requestedPage(parser), &warning);
     if (!warning.isEmpty()) {
         std::fprintf(stderr, "%s\n", qPrintable(warning));
     }

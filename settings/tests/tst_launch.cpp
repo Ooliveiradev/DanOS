@@ -37,6 +37,7 @@ private Q_SLOTS:
     void noRequestOpensTheFirstPageWithoutWarning();
     void knownIdIsKept();
     void unknownIdFallsBackToTheFirstPageAndWarns();
+    void emptyIdIsAnUnknownPage();
     void warningDoesNotEchoControlCharacters();
     void warningTruncatesLongIds();
     void emptyCatalogHasNoPage();
@@ -50,7 +51,7 @@ private Q_SLOTS:
 void TstLaunch::noRequestOpensTheFirstPageWithoutWarning()
 {
     QString warning = QStringLiteral("old");
-    QCOMPARE(Launch::resolvePage(threePages(), QString(), &warning), QStringLiteral("alpha"));
+    QCOMPARE(Launch::resolvePage(threePages(), std::nullopt, &warning), QStringLiteral("alpha"));
     QVERIFY(warning.isEmpty());
 }
 
@@ -76,6 +77,23 @@ void TstLaunch::unknownIdFallsBackToTheFirstPageAndWarns()
     QVERIFY(!warning.isEmpty());
 }
 
+// `--page=` (id vazio) foi pedido e nao existe: avisa, em vez de agir como se nao tivesse pedido.
+void TstLaunch::emptyIdIsAnUnknownPage()
+{
+    QCommandLineParser p;
+    Launch::setupParser(p, threePages());
+    QVERIFY(p.parse({QStringLiteral("prog"), QStringLiteral("--page=")}));
+    QVERIFY(Launch::requestedPage(p).has_value());
+    QString warning;
+    QCOMPARE(Launch::resolvePage(threePages(), Launch::requestedPage(p), &warning), QStringLiteral("alpha"));
+    QVERIFY(!warning.isEmpty());
+
+    QCommandLineParser none;
+    Launch::setupParser(none, threePages());
+    QVERIFY(none.parse({QStringLiteral("prog")}));
+    QVERIFY(!Launch::requestedPage(none).has_value());
+}
+
 void TstLaunch::warningDoesNotEchoControlCharacters()
 {
     // Sequencia de escape do terminal na linha de comando nao pode voltar para o terminal.
@@ -99,7 +117,7 @@ void TstLaunch::warningTruncatesLongIds()
 void TstLaunch::emptyCatalogHasNoPage()
 {
     QString warning;
-    QVERIFY(Launch::resolvePage(Catalog(), QString(), &warning).isEmpty());
+    QVERIFY(Launch::resolvePage(Catalog(), std::nullopt, &warning).isEmpty());
     QVERIFY(warning.isEmpty());
     QVERIFY(Launch::resolvePage(Catalog(), QStringLiteral("x"), &warning).isEmpty());
     QVERIFY(!warning.isEmpty());
@@ -189,7 +207,7 @@ void TstLaunch::productionCatalogIsTheDefault()
     QString warning;
     QCOMPARE(Launch::resolvePage(c, QStringLiteral("appearance"), &warning), QStringLiteral("appearance"));
     QVERIFY(warning.isEmpty());
-    QVERIFY(!Launch::resolvePage(c, QString(), nullptr).isEmpty());
+    QVERIFY(!Launch::resolvePage(c, std::nullopt, nullptr).isEmpty());
 }
 
 QTEST_MAIN(TstLaunch)

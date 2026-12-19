@@ -66,19 +66,27 @@ QString unexpectedArguments(const QCommandLineParser &parser)
     return i18n("Unexpected argument: %1. Use --help to see the options.", printable(extra.first()));
 }
 
-QString resolvePage(const Catalog &catalog, const QString &requested, QString *warning)
+std::optional<QString> requestedPage(const QCommandLineParser &parser)
+{
+    if (!parser.isSet(pageOptionName())) {
+        return std::nullopt;
+    }
+    return parser.value(pageOptionName());
+}
+
+QString resolvePage(const Catalog &catalog, const std::optional<QString> &requested, QString *warning)
 {
     if (warning) {
         warning->clear();
     }
-    if (requested.isEmpty()) {
+    if (!requested) {
         return catalog.firstPageId();
     }
-    if (catalog.page(requested)) {
-        return requested;
+    if (catalog.page(*requested)) {
+        return *requested;
     }
     if (warning) {
-        *warning = i18n("Unknown page \"%1\". Opening the first page. Available pages: %2.", printable(requested), pageIds(catalog).join(QStringLiteral(", ")));
+        *warning = i18n("Unknown page \"%1\". Opening the first page. Available pages: %2.", printable(*requested), pageIds(catalog).join(QStringLiteral(", ")));
     }
     return catalog.firstPageId();
 }
@@ -103,8 +111,8 @@ bool handleActivation(const QStringList &arguments, const Catalog &catalog, Shel
             if (warning) {
                 *warning = extra;
             }
-        } else if (parser.isSet(pageOptionName())) {
-            const QString id = resolvePage(catalog, parser.value(pageOptionName()), warning);
+        } else if (const std::optional<QString> requested = requestedPage(parser)) {
+            const QString id = resolvePage(catalog, requested, warning);
             if (!id.isEmpty() && shell) {
                 shell->openPage(id);
             }

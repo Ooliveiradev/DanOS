@@ -8,6 +8,7 @@
 
 #include <QString>
 #include <QStringList>
+#include <optional>
 
 class QCommandLineParser;
 class QWindow;
@@ -26,10 +27,14 @@ void setupParser(QCommandLineParser &parser, const Catalog &catalog);
 // aceita; vazio se esta tudo certo.
 QString unexpectedArguments(const QCommandLineParser &parser);
 
-// Pagina a abrir para o pedido `requested` (valor de --page, vazio se nao foi dado).
-// Pedido vazio: a primeira pagina, sem aviso. Id desconhecido: a primeira pagina, com `warning`
+// O valor de --page no `parser` ja analisado; sem valor se a opcao nao foi dada (`--page=` conta
+// como dada, com texto vazio).
+std::optional<QString> requestedPage(const QCommandLineParser &parser);
+
+// Pagina a abrir para o pedido `requested` (o valor de --page, se foi dado). Sem pedido: a
+// primeira pagina, sem aviso. Id desconhecido (inclusive vazio): a primeira pagina, com `warning`
 // preenchido (frase pronta, traduzida, uma linha). Sem nenhuma pagina: texto vazio.
-QString resolvePage(const Catalog &catalog, const QString &requested, QString *warning);
+QString resolvePage(const Catalog &catalog, const std::optional<QString> &requested, QString *warning);
 
 // Trata uma segunda execucao do app, vista pela instancia que ja esta aberta. `arguments` e a
 // lista completa da outra execucao (inclui o nome do programa). Abre a pagina pedida (se
