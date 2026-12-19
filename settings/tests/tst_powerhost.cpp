@@ -233,6 +233,8 @@ void TstPowerHost::sleepTimeoutIsSavedToPowerdevilrcAndSurvivesAReload()
     QVERIFY(before.toInt() != kSeconds);
     QVERIFY(ac->setProperty("autoSuspendIdleTimeoutSec", kSeconds));
     QCOMPARE(ac->property("autoSuspendIdleTimeoutSec").toInt(), kSeconds);
+    // O modulo marca "precisa salvar" depois de uma volta do laco de eventos (como a interface faz ao editar).
+    QTest::qWait(300);
     const bool neededSave = host.needsSave();
     host.apply();
     QTest::qWait(500); // o modulo pode gravar depois de uma volta do laco de eventos
