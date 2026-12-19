@@ -43,6 +43,9 @@ QQC2.Dialog {
     closePolicy: QQC2.Popup.NoAutoClose
     parent: QQC2.Overlay.overlay
     anchors.centerIn: parent
+    // Largura explicita (limitada pela janela): o implicitWidth do Dialog do estilo (Dialog.qml:14) lia o
+    // rotulo com quebra de linha, que por sua vez lia a largura do dialogo (Binding loop em implicitWidth).
+    width: Math.max(Kirigami.Units.gridUnit * 12, Math.min(Kirigami.Units.gridUnit * 24, parent ? parent.width - Kirigami.Units.gridUnit * 2 : Kirigami.Units.gridUnit * 24))
     title: heading
 
     // Aceitar = Manter; rejeitar = Reverter. Fechar por codigo nao emite nada.
@@ -65,9 +68,6 @@ QQC2.Dialog {
 
         QQC2.Label {
             objectName: "countdown"
-            // Largura preferida fixa: com `fillWidth` e `Text.Wrap` o implicitWidth do rotulo dependia da
-            // largura que o proprio dialogo tira dele (Binding loop em implicitWidth).
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 22
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: dialog.countdownText
