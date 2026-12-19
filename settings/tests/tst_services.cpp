@@ -213,7 +213,7 @@ void TstServices::compositorFollowsTheKWinName()
 void TstServices::catalogReadsNeeds()
 {
     QString error;
-    const Catalog c = Catalog::fromJson(catalogWith(R"(, "needs": ["pipewire", "compositor", "pipewire"])"), &error);
+    const Catalog c = Catalog::fromJson(catalogWith(R"(, "source": {"type": "kcm", "id": "kcm_x"}, "needs": ["pipewire", "compositor", "pipewire"])"), &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
     QCOMPARE(c.page(QStringLiteral("p"))->needs, (QStringList{"pipewire", "compositor"})); // sem repetidos
     const Catalog none = Catalog::fromJson(catalogWith(""), &error);
@@ -224,10 +224,13 @@ void TstServices::catalogReadsNeeds()
 void TstServices::catalogRejectsBadNeeds_data()
 {
     QTest::addColumn<QByteArray>("json");
-    QTest::newRow("not a list") << catalogWith(R"(, "needs": "pipewire")");
-    QTest::newRow("unknown name") << catalogWith(R"(, "needs": ["bluetooth"])");
-    QTest::newRow("not text") << catalogWith(R"(, "needs": [3])");
-    QTest::newRow("wrong case") << catalogWith(R"(, "needs": ["PipeWire"])");
+    QTest::newRow("not a list") << catalogWith(R"(, "source": {"type": "kcm", "id": "kcm_x"}, "needs": "pipewire")");
+    QTest::newRow("unknown name") << catalogWith(R"(, "source": {"type": "kcm", "id": "kcm_x"}, "needs": ["bluetooth"])");
+    QTest::newRow("not text") << catalogWith(R"(, "source": {"type": "kcm", "id": "kcm_x"}, "needs": [3])");
+    QTest::newRow("wrong case") << catalogWith(R"(, "source": {"type": "kcm", "id": "kcm_x"}, "needs": ["PipeWire"])");
+    // Sem modulo KDE para conferir antes, o campo seria ignorado em silencio: recusa.
+    QTest::newRow("qml page") << catalogWith(R"(, "source": {"type": "qml", "url": "qrc:/x.qml"}, "needs": ["pipewire"])");
+    QTest::newRow("no source") << catalogWith(R"(, "needs": ["pipewire"])");
 }
 
 void TstServices::catalogRejectsBadNeeds()

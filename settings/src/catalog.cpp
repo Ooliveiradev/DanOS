@@ -159,6 +159,12 @@ bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *s
             return false;
         }
     }
+    // `needs` so faz sentido onde o shell confere antes de carregar o modulo (KCM); em outra origem seria
+    // ignorado em silencio, entao o catalogo recusa.
+    if (!page->needs.isEmpty() && page->source.type != PageSource::Kcm) {
+        *error = pageWhere + QStringLiteral(": \"needs\" only applies to \"kcm\" pages");
+        return false;
+    }
     page->groupId = group.id;
     page->groupTitle = group.title;
     seen->insert(id);
