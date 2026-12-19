@@ -3,7 +3,7 @@
 
 #include <QByteArray>
 #include <QDBusConnection>
-#include <QDBusConnectionInterface>
+#include <QDBusMessage>
 #include <QDBusReply>
 #include <QDir>
 #include <QFile>
@@ -39,11 +39,16 @@ bool pipewireRunning()
 
 bool compositorRunning()
 {
+    // Conversa so com o daemon do barramento (NameHasOwner nao inicia ninguem), com limite de 1 s: se o
+    // barramento travar, a pagina abre como indisponivel em vez de congelar a janela pelos 25 s padrao do Qt.
     const QDBusConnection bus = QDBusConnection::sessionBus();
-    if (!bus.isConnected() || !bus.interface()) {
+    if (!bus.isConnected()) {
         return false;
     }
-    const QDBusReply<bool> reply = bus.interface()->isServiceRegistered(QStringLiteral("org.kde.KWin"));
+    QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
+                                                       QStringLiteral("org.freedesktop.DBus"), QStringLiteral("NameHasOwner"));
+    call << QStringLiteral("org.kde.KWin");
+    const QDBusReply<bool> reply = bus.call(call, QDBus::Block, 1000);
     return reply.isValid() && reply.value();
 }
 } // namespace
