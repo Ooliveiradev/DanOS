@@ -20,12 +20,8 @@ mkdir -p "$ROOT/.build/settings"
 # As variaveis abaixo expandem dentro do conteiner, de proposito.
 # shellcheck disable=SC2016
 "$ENGINE" run --rm \
-<<<<<<< HEAD
-  -v "$ROOT/settings:/src:ro" -v "$ROOT/kcm/appearance:/kcm-appearance:ro" -v "$ROOT/.build/settings:/out" \
   -v "$ROOT/cmake:/cmake:ro" \
-=======
   -v "$ROOT/settings:/src:ro" -v "$ROOT/kcm/appearance:/kcm-appearance:ro" -v "$ROOT/design:/design:ro" -v "$ROOT/.build/settings:/out" \
->>>>>>> 1957f13 (feat(configuracoes): testes da Aparencia hospedada no app (CF24, #151))
   -v "$ROOT/scripts/check-settings-installed.sh:/check-installed.sh:ro" \
   "$BASE_IMAGE" bash -euxc '
     set -o pipefail
