@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "groups": [
+    ["wifi", "wi-fi", "rede sem fio", "wireless", "wlan"],
+    ["rede", "network", "internet", "ethernet"],
+    ["som", "audio", "sound", "volume"],
+    ["tema", "theme", "aparencia", "appearance"],
+    ["bluetooth", "blue tooth", "pareamento", "pairing"],
+    ["senha", "password", "palavra-passe"],
+    ["energia", "power", "bateria", "battery"]
+  ]
+}

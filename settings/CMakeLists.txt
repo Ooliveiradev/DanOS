@@ -44,11 +44,23 @@ list(JOIN _domain_parts "." DANOS_SETTINGS_ORG_DOMAIN)
 configure_file(src/appinfo.h.in ${CMAKE_CURRENT_BINARY_DIR}/appinfo.h @ONLY)
 configure_file(data/danos-settings.desktop.in ${CMAKE_CURRENT_BINARY_DIR}/${DANOS_SETTINGS_APP_ID}.desktop @ONLY)
 
-# Nucleo sem QML da janela: catalogo, linha de comando, modelo da barra lateral, shell e
-# hospedagem de KCM.
-add_library(danos_settings_core STATIC
+# Catalogo e busca (CF23, #150): so Qt Core, de proposito. O teste tst_search confere que nenhuma
+# biblioteca de rede entra no processo (RNF06).
+add_library(danos_settings_search STATIC
     src/catalog.cpp
     src/catalog.h
+    src/recentstore.cpp
+    src/recentstore.h
+    src/searchindex.cpp
+    src/searchindex.h
+    src/searchmodel.cpp
+    src/searchmodel.h
+)
+target_include_directories(danos_settings_search PUBLIC src)
+target_link_libraries(danos_settings_search PUBLIC Qt6::Core)
+
+# Nucleo sem QML da janela: linha de comando, modelo da barra lateral, shell e hospedagem de KCM.
+add_library(danos_settings_core STATIC
     src/launch.cpp
     src/launch.h
     src/modulehost.cpp
@@ -61,6 +73,7 @@ add_library(danos_settings_core STATIC
 target_include_directories(danos_settings_core PUBLIC src ${CMAKE_CURRENT_BINARY_DIR})
 target_compile_definitions(danos_settings_core PRIVATE TRANSLATION_DOMAIN="danos_settings")
 target_link_libraries(danos_settings_core PUBLIC
+    danos_settings_search
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick
     KF6::CoreAddons KF6::I18n KF6::KCMUtils KF6::KCMUtilsQuick
 )
@@ -75,12 +88,13 @@ qt_add_qml_module(danos-settings
     QML_FILES
         ui/Main.qml
         ui/PageMessage.qml
+        ui/SearchBox.qml
         ui/Sidebar.qml
 )
 qt_add_resources(danos-settings catalog_data
     PREFIX /danos/settings
     BASE data
-    FILES data/catalog.json
+    FILES data/catalog.json data/synonyms.json
 )
 target_compile_definitions(danos-settings PRIVATE TRANSLATION_DOMAIN="danos_settings")
 target_link_libraries(danos-settings PRIVATE

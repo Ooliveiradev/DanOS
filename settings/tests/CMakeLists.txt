@@ -15,6 +15,16 @@ target_link_libraries(tst_catalog PRIVATE danos_settings_core Qt6::Test)
 add_test(NAME catalog COMMAND tst_catalog)
 set_tests_properties(catalog PROPERTIES ENVIRONMENT "${_offscreen}")
 
+# Busca (CF23, #150): so a biblioteca de busca, sem Qt Gui nem rede.
+add_executable(tst_search tst_search.cpp)
+target_compile_definitions(tst_search PRIVATE
+    CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json"
+    SYNONYMS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/synonyms.json"
+    APPEARANCE_PAGE="${CMAKE_CURRENT_SOURCE_DIR}/../../kcm/appearance/ui/AppearancePage.qml")
+target_link_libraries(tst_search PRIVATE danos_settings_search Qt6::Test)
+add_test(NAME search COMMAND tst_search)
+set_tests_properties(search PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 120)
+
 add_executable(tst_shell tst_shell.cpp)
 target_compile_definitions(tst_shell PRIVATE
     UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui"

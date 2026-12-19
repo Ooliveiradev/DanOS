@@ -110,3 +110,75 @@ msgstr "Página \"%1\" desconhecida. Abrindo a primeira página. Páginas dispon
 #, kde-format
 msgid "The arguments are not valid: %1"
 msgstr "Os argumentos não são válidos: %1"
+
+#: data/catalog.json
+msgid "Light theme"
+msgstr "Tema claro"
+
+#: data/catalog.json
+msgid "Dark theme"
+msgstr "Tema escuro"
+
+#: data/catalog.json
+msgid "Accent color"
+msgstr "Cor de destaque"
+
+#: data/catalog.json
+msgid "Frosted glass"
+msgstr "Vidro fosco"
+
+#: data/catalog.json
+msgid "Blur intensity"
+msgstr "Intensidade do blur"
+
+#: ui/SearchBox.qml
+#, kde-format
+msgid "Recent"
+msgstr "Recentes"
+
+#: ui/SearchBox.qml
+#, kde-format
+msgid "Type to search the settings."
+msgstr "Digite para buscar nas configurações."
+
+#: ui/SearchBox.qml
+#, kde-format
+msgid "No settings match your search."
+msgstr "Nenhuma configuração corresponde à busca."
+
+#: ui/SearchBox.qml
+#, kde-format
+msgid "%1 result"
+msgid_plural "%1 results"
+msgstr[0] "%1 resultado"
+msgstr[1] "%1 resultados"
+
+#: ui/SearchBox.qml
+#, kde-format
+msgid "Search settings"
+msgstr "Buscar nas configurações"
+
+#: ui/SearchBox.qml
+#, kde-format
+msgid "Type to find pages and options. Press Down to reach the results."
+msgstr "Digite para achar páginas e opções. Use a seta para baixo para ir aos resultados."
+
+#: ui/SearchBox.qml
+#, kde-format
+msgid "Search results"
+msgstr "Resultados da busca"
+
+#: ui/SearchBox.qml
+#, kde-format
+msgid "%1, %2"
+msgstr "%1, %2"
+
+#: ui/SearchBox.qml
+#, kde-format
+msgid "Clear"
+msgstr "Limpar"
+
+#: ui/SearchBox.qml
+#, kde-format
+msgid "Clear recent items"
+msgstr "Limpar os itens recentes"

@@ -16,7 +16,14 @@
           "icon": "preferences-desktop-theme",
           "description": "Theme, accent color and frosted glass",
           "keywords": ["theme", "dark", "light", "accent", "color", "blur", "glass", "transparency"],
-          "source": { "type": "kcm", "id": "kcm_danos_appearance" }
+          "source": { "type": "kcm", "id": "kcm_danos_appearance" },
+          "options": [
+            { "id": "light-theme", "title": "Light theme", "anchor": "lightCard", "keywords": ["claro", "light", "tema claro", "day"] },
+            { "id": "dark-theme", "title": "Dark theme", "anchor": "darkCard", "keywords": ["escuro", "dark", "tema escuro", "night"] },
+            { "id": "accent-color", "title": "Accent color", "anchor": "accent-blue", "keywords": ["cor de destaque", "destaque", "accent", "color", "cor"] },
+            { "id": "frosted-glass", "title": "Frosted glass", "anchor": "glassSwitch", "keywords": ["vidro fosco", "blur", "desfoque", "transparencia", "transparency", "translucent"] },
+            { "id": "blur-intensity", "title": "Blur intensity", "anchor": "blurSlider", "keywords": ["intensidade do blur", "blur", "desfoque", "soft", "intense", "suave", "intenso"] }
+          ]
         }
       ]
     },

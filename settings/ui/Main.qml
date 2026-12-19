@@ -18,6 +18,9 @@ Kirigami.ApplicationWindow {
     readonly property string shownMessage: shownKind === "message" ? shell.pageMessage : ""
     readonly property int pageDepth: pageStack.depth
     property alias sidebarItem: sidebar
+    property alias searchBox: searchBox
+    // Ultimo controle focado por um resultado da busca (objectName), para os testes.
+    property string focusedAnchor: ""
     // A barra de botoes Aplicar, Restaurar e Padroes (para os testes de geometria).
     readonly property Item buttonBar: footerBar
 
@@ -102,10 +105,62 @@ Kirigami.ApplicationWindow {
         sidebar.forceActiveFocus()
     }
 
+    // Procura, na pagina aberta, o controle com este objectName (ancora de um resultado da busca).
+    function findAnchor(item, name, depth) {
+        if (!item || depth > 40) {
+            return null
+        }
+        if (item.objectName === name) {
+            return item
+        }
+        const kids = item.children
+        for (let i = 0; i < kids.length; ++i) {
+            const hit = findAnchor(kids[i], name, depth + 1)
+            if (hit) {
+                return hit
+            }
+        }
+        // O conteudo de uma Flickable ou ScrollView fica no contentItem.
+        if (item.contentItem && item.contentItem !== item) {
+            return findAnchor(item.contentItem, name, depth + 1)
+        }
+        return null
+    }
+
+    // Leva o foco ao controle da ancora (o foco visivel e o destaque); sem ele, volta a lista.
+    property string pendingAnchor: ""
+    function focusAnchor(name) {
+        const target = findAnchor(pageStack.currentItem, name, 0)
+        if (target) {
+            target.forceActiveFocus(Qt.ShortcutFocusReason)
+            focusedAnchor = name
+            // O Kirigami pode mover o foco para a pagina quando a pilha assenta: repete uma vez.
+            pendingAnchor = name
+            anchorRetry.restart()
+        } else {
+            focusedAnchor = ""
+            pendingAnchor = ""
+            focusSidebar()
+        }
+    }
+
+    Timer {
+        id: anchorRetry
+        interval: 150
+        onTriggered: {
+            const name = win.pendingAnchor
+            win.pendingAnchor = ""
+            const target = name.length > 0 ? win.findAnchor(win.pageStack.currentItem, name, 0) : null
+            if (target && win.focusedAnchor === name && win.activeFocusItem !== target && !searchBox.hasFocus) {
+                target.forceActiveFocus(Qt.ShortcutFocusReason)
+            }
+        }
+    }
     Connections {
         target: win.shell
         function onAboutToChangePage() { win.dropPage() }
         function onPageChanged() { win.showCurrent() }
+        function onAnchorRequested(anchor) { win.focusAnchor(anchor) }
     }
 
     Component.onCompleted: {
@@ -121,7 +176,7 @@ Kirigami.ApplicationWindow {
     // (o popup registra o proprio Esc; dois atalhos iguais ficariam ambiguos e nenhum agiria).
     function escapeIsFree() {
         const f = win.activeFocusItem
-        if (!f || sidebar.activeFocus) {
+        if (!f || sidebar.activeFocus || searchBox.hasFocus) {
             return false
         }
         if (f instanceof TextInput || f instanceof TextEdit) {
@@ -133,6 +188,12 @@ Kirigami.ApplicationWindow {
             }
         }
         return true
+    }
+
+    // Ctrl+F leva o foco para a caixa de busca.
+    Shortcut {
+        sequence: "Ctrl+F"
+        onActivated: searchBox.focusField()
     }
 
     // Esc leva o foco de volta para a barra lateral.
@@ -157,9 +218,15 @@ Kirigami.ApplicationWindow {
 
         // topContent: a lista fica logo abaixo do titulo, nao no fim do drawer.
         topContent: [
+            SearchBox {
+                id: searchBox
+                shell: win.shell
+                onCloseRequested: win.focusSidebar()
+            },
             Sidebar {
                 id: sidebar
                 shell: win.shell
+                visible: !searchBox.active
                 // O drawer ajusta a largura ao conteudo; sem isto o titulo (icone, espaco e
                 // texto) encostava na borda e era cortado quando o nome e longo.
                 implicitWidth: Math.max(Kirigami.Units.gridUnit * 14,

@@ -6,6 +6,9 @@
 
 #include "catalog.h"
 #include "modulehost.h"
+#include "recentstore.h"
+#include "searchindex.h"
+#include "searchmodel.h"
 #include "sidebarmodel.h"
 
 #include <QObject>
@@ -18,6 +21,8 @@ class Shell : public QObject
     Q_PROPERTY(QString appIcon READ appIcon CONSTANT)
     Q_PROPERTY(SidebarModel *sidebar READ sidebar CONSTANT)
     Q_PROPERTY(ModuleHost *host READ host CONSTANT)
+    // Busca (CF23, #150): resultados da consulta ou, sem texto, os recentes.
+    Q_PROPERTY(SearchModel *search READ search CONSTANT)
     Q_PROPERTY(QString initialPageId READ initialPageId WRITE setInitialPageId NOTIFY initialPageIdChanged)
     Q_PROPERTY(QString currentPageId READ currentPageId NOTIFY pageChanged)
     Q_PROPERTY(QString currentTitle READ currentTitle NOTIFY pageChanged)
@@ -30,8 +35,9 @@ class Shell : public QObject
     Q_PROPERTY(QString pageMessage READ pageMessage NOTIFY stateChanged)
 
 public:
-    // `engine` hospeda os KCMs; o Shell nao e dono dele.
-    Shell(const Catalog &catalog, const QString &catalogError, QQmlEngine *engine, QObject *parent = nullptr);
+    // `engine` hospeda os KCMs; o Shell nao e dono dele. `recentsPath` e o arquivo dos recentes
+    // da busca (vazio: o caminho padrao do app).
+    Shell(const Catalog &catalog, const QString &catalogError, QQmlEngine *engine, const QString &recentsPath = {}, QObject *parent = nullptr);
     ~Shell() override;
     // Chamar antes de destruir o motor QML: a interface larga a pagina e o modulo hospedado
     // e descarregado, sem a janela ainda apontar para ele.
@@ -41,6 +47,9 @@ public:
     QString appIcon() const;
     SidebarModel *sidebar() const { return m_sidebar; }
     ModuleHost *host() const { return m_host; }
+    SearchModel *search() const { return m_search; }
+    const SearchIndex &searchIndex() const { return m_index; }
+    RecentStore &recents() { return m_recents; }
     QString initialPageId() const;
     void setInitialPageId(const QString &id);
     QString currentPageId() const { return m_page.id; }
@@ -52,6 +61,14 @@ public:
 
     // Abre a pagina `id`. Devolve false se o id nao existe (o estado nao muda).
     Q_INVOKABLE bool openPage(const QString &id);
+    // Abre o resultado da busca: guarda nos recentes, abre a pagina e pede o destaque do controle
+    // (anchorRequested). Devolve false se a entrada nao existe.
+    Q_INVOKABLE bool openEntry(const QString &entryId);
+    // Sinonimos da busca (lista editavel, data/synonyms.json); refaz o indice.
+    void setSynonyms(const QList<QStringList> &groups);
+    // Refaz o indice no idioma ativo (ao abrir o app e ao mudar o idioma).
+    void rebuildSearchIndex();
+
     // A pagina QML propria, ja criada, declara o estado: "ready", "unavailable" ou
     // "noPermission", com a razao (texto da propria pagina, ja traduzido).
     Q_INVOKABLE void reportPageState(const QString &state, const QString &reason);
@@ -64,6 +81,11 @@ Q_SIGNALS:
     void pageChanged();
     void stateChanged();
     void initialPageIdChanged();
+    // Depois de abrir a pagina de um resultado: a interface foca o controle com este objectName.
+    void anchorRequested(const QString &anchor);
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void setState(const QString &state, const QString &reason);
@@ -72,6 +94,9 @@ private:
     QString m_catalogError;
     SidebarModel *m_sidebar;
     ModuleHost *m_host;
+    SearchIndex m_index;
+    RecentStore m_recents;
+    SearchModel *m_search;
     QString m_initialPageId;
     CatalogPage m_page;
     QString m_state;

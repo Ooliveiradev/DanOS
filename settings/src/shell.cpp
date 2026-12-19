@@ -4,8 +4,13 @@
 #include "appinfo.h"
 
 #include <KLocalizedString>
+#include <KPluginMetaData>
 
+#include <QCoreApplication>
 #include <QDebug>
+#include <QEvent>
+#include <QLocale>
+#include <QRegularExpression>
 
 namespace
 {
@@ -13,19 +18,99 @@ const QLatin1String kReady("ready");
 const QLatin1String kUnavailable("unavailable");
 const QLatin1String kNoPermission("noPermission");
 const QLatin1String kError("error");
+
+// Palavras-chave do plugin do KCM (X-KDE-Keywords, separadas por virgula ou ponto e virgula).
+// Sem plugin ou sem a chave, nada entra: o que nao der fica a confirmar no catalogo.
+QStringList kcmKeywords(const CatalogPage &page)
+{
+    if (page.source.type != PageSource::Kcm) {
+        return {};
+    }
+    const KPluginMetaData meta = ModuleHost::findMetaData(page.source.value);
+    if (!meta.isValid()) {
+        return {};
+    }
+    // A chave sem sufixo e o texto de origem; a do idioma ativo ("X-KDE-Keywords[pt_BR]"), se houver.
+    const QString key = QStringLiteral("X-KDE-Keywords");
+    const QString localized = key + QLatin1Char('[') + QLocale().name() + QLatin1Char(']');
+    static const QRegularExpression separators(QStringLiteral("[,;]"));
+    QStringList out;
+    for (const QString &raw : {meta.value(key), meta.value(localized)}) {
+        for (const QString &k : raw.split(separators, Qt::SkipEmptyParts)) {
+            out << k.trimmed();
+        }
+    }
+    return out;
+}
+
+// Traduz um texto de origem do catalogo (o dominio vem de TRANSLATION_DOMAIN).
+QString translated(const QString &text)
+{
+    const QByteArray utf8 = text.toUtf8();
+    return ki18n(utf8.constData()).toString();
+}
 } // namespace
 
-Shell::Shell(const Catalog &catalog, const QString &catalogError, QQmlEngine *engine, QObject *parent)
+Shell::Shell(const Catalog &catalog, const QString &catalogError, QQmlEngine *engine, const QString &recentsPath, QObject *parent)
     : QObject(parent)
     , m_catalog(catalog)
     , m_catalogError(catalogError)
     , m_sidebar(new SidebarModel(catalog, this))
     , m_host(new ModuleHost(engine, this))
+    , m_recents(recentsPath.isEmpty() ? RecentStore::defaultPath(QStringLiteral(DANOS_SETTINGS_APP_ID)) : recentsPath)
     , m_state(catalogError.isEmpty() ? kUnavailable : kError)
 {
     if (!catalogError.isEmpty()) {
         qWarning().noquote() << "danos-settings: catalog error:" << catalogError;
     }
+    m_index.build(m_catalog, translated, kcmKeywords);
+    m_search = new SearchModel(&m_index, &m_recents, this);
+    // O indice so vive no idioma ativo: troca de idioma refaz.
+    if (qApp) {
+        qApp->installEventFilter(this);
+    }
+}
+
+bool Shell::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == qApp && event->type() == QEvent::LanguageChange) {
+        rebuildSearchIndex();
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+void Shell::rebuildSearchIndex()
+{
+    m_index.build(m_catalog, translated, kcmKeywords);
+    m_search->refresh();
+}
+
+void Shell::setSynonyms(const QList<QStringList> &groups)
+{
+    m_index.setSynonyms(groups);
+    m_search->refresh();
+}
+
+bool Shell::openEntry(const QString &entryId)
+{
+    const SearchEntry *entry = m_index.entry(entryId);
+    if (!entry) {
+        m_recents.remove(entryId);
+        m_search->refresh();
+        return false;
+    }
+    // Copia: o indice pode ser refeito durante a troca de pagina.
+    const QString pageId = entry->pageId;
+    const QString anchor = entry->anchor;
+    m_recents.add(entry->id);
+    m_search->refresh();
+    if (!openPage(pageId)) {
+        return false;
+    }
+    if (!anchor.isEmpty()) {
+        Q_EMIT anchorRequested(anchor);
+    }
+    return true;
 }
 
 Shell::~Shell()

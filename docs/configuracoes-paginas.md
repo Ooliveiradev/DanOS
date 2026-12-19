@@ -193,3 +193,48 @@ Lista fixa usada pelo critério do RF26 (`docs/02-requisitos.md`) e pelo teste d
 | RF26-35 | Ver a versão do DanOS e copiar as informações | Sobre | CF20 |
 
 Medição: 35 tarefas; meta de 35 de 35 (100%) no roteiro do CF36. Tarefa que depende de hardware que a VM não tem (Bluetooth, impressora, Wi-Fi) é marcada "não executada, hardware" e fica com roteiro para o dono; ela não conta como aprovada.
+
+## Busca: ids reservados (CF23, #150)
+A busca das Configurações (`settings/`) indexa as páginas e as **opções** declaradas no catálogo (`settings/data/catalog.json`, campo `options`). O id de uma entrada é `<página>` ou `<página>/<opção>`; é o que os recentes guardam, então **não renomeie** um id depois de publicado. Os ids abaixo são **reservados** para as 35 tarefas do RF26 (provisórios até a página existir): quem entregar a página registra a opção com o mesmo id, com `anchor` (o `objectName` do controle) e palavras-chave em pt-BR e en-US. O teste de aceite do CF36 confere que cada tarefa é achada pela busca.
+
+Páginas: `appearance`, `panel-dock`, `network`, `devices`, `system`, `power`, `apps`, `accounts`, `time-language`, `accessibility`, `privacy`, `updates`, `snapshots`, `about`.
+
+| Tarefa | Entradas reservadas (`página/opção`) |
+|---|---|
+| RF26-01 | `appearance/light-theme`, `appearance/dark-theme` (registradas) |
+| RF26-02 | `appearance/accent-color` (registrada) |
+| RF26-03 | `appearance/frosted-glass`, `appearance/blur-intensity` (registradas) |
+| RF26-04 | `appearance/wallpaper` |
+| RF26-05 | `panel-dock/panel-side` |
+| RF26-06 | `network/wifi-connect` |
+| RF26-07 | `network/ethernet-static-ip` |
+| RF26-08 | `network/vpn` |
+| RF26-09 | `network/proxy` |
+| RF26-10 | `network/airplane-mode` |
+| RF26-11 | `devices/bluetooth-pair` |
+| RF26-12 | `devices/printer-add` |
+| RF26-13 | `devices/mouse-speed`, `devices/touchpad-scroll` |
+| RF26-14 | `system/display-resolution`, `system/display-scale`, `system/display-orientation` |
+| RF26-15 | `system/night-light` |
+| RF26-16 | `system/sound-output`, `system/volume` |
+| RF26-17 | `system/notifications-per-app` |
+| RF26-18 | `system/storage-usage`, `system/empty-trash` |
+| RF26-19 | `power/power-profile`, `power/suspend-timeout` |
+| RF26-20 | `apps/uninstall` |
+| RF26-21 | `apps/default-browser` |
+| RF26-22 | `apps/autostart` |
+| RF26-23 | `accounts/create-user`, `accounts/change-password` |
+| RF26-24 | `accounts/auto-login` |
+| RF26-25 | `time-language/timezone`, `time-language/automatic-time` |
+| RF26-26 | `time-language/language` |
+| RF26-27 | `time-language/keyboard-layout` |
+| RF26-28 | `accessibility/text-size` |
+| RF26-29 | `accessibility/screen-reader` |
+| RF26-30 | `privacy/data-collectors` |
+| RF26-31 | `privacy/firewall` |
+| RF26-32 | `privacy/flatpak-permissions` |
+| RF26-33 | `updates/check-updates` |
+| RF26-34 | `snapshots/create`, `snapshots/restore` |
+| RF26-35 | `about/version-copy` |
+
+Para páginas hospedadas de KCM do KDE, as palavras-chave extras vêm dos metadados `X-KDE-Keywords` do plugin (e da chave do idioma ativo, `X-KDE-Keywords[pt_BR]`), lidos ao montar o índice; plugin ausente ou sem a chave não acrescenta nada. As **opções** de uma página KCM do KDE não saem dos metadados (o plugin não as declara): ficam no catálogo, com `"toConfirm": true` até alguém conferir o controle e a âncora na página real. Nenhuma opção de KCM do KDE foi registrada ainda: **a confirmar** em cada página (#151 em diante).
