@@ -13,6 +13,7 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QKeySequence>
+#include <QLocale>
 #include <QMetaObject>
 #include <QPointer>
 #include <QQmlApplicationEngine>
@@ -126,6 +127,7 @@ private Q_SLOTS:
     void searchBoxIsReachableAndNamed();
     void searchOpensPageAndFocusesAnchor();
     void searchByMouseClickAndRecents();
+    void searchUsesKcmPluginKeywords();
     void searchWithoutResultShowsMessage();
     void searchEscapeClosesAndReturnsToSidebar();
     void startupBudget();
@@ -664,6 +666,19 @@ void TstShell::searchByMouseClickAndRecents()
     QCOMPARE(m_win->property("focusedAnchor").toString(), QString());
     QTRY_VERIFY(sidebar()->hasActiveFocus());
     QVERIFY(!m_shell->openEntry(QStringLiteral("nope/nope")));
+}
+
+// X-KDE-Keywords do plugin do KCM (aqui o KCM de teste) entram no indice da pagina hospedada.
+void TstShell::searchUsesKcmPluginKeywords()
+{
+    m_shell->search()->setQuery(QStringLiteral("sondaxyz"));
+    QCOMPARE(m_shell->search()->rowCount(), 1);
+    QCOMPARE(m_shell->search()->entryIdAt(0), QStringLiteral("probe"));
+    m_shell->search()->setQuery(QStringLiteral("Calibrar"));
+    QCOMPARE(m_shell->search()->entryIdAt(0), QStringLiteral("probe"));
+    // A chave do idioma ativo so entra com esse idioma (o teste roda em en_US/C).
+    m_shell->search()->setQuery(QStringLiteral("sondapt"));
+    QCOMPARE(m_shell->search()->rowCount(), QLocale().name() == QLatin1String("pt_BR") ? 1 : 0);
 }
 
 void TstShell::searchWithoutResultShowsMessage()

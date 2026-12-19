@@ -4,5 +4,7 @@
         "Icon": "preferences-system",
         "Name": "DanOS spike probe"
     },
+    "X-KDE-Keywords": "sondaxyz,calibrar teste",
+    "X-KDE-Keywords[pt_BR]": "sondapt",
     "X-KDE-System-Settings-Parent-Category": "appearance"
 }
