@@ -17,6 +17,7 @@
 #include <KPluginMetaData>
 #include <KQuickConfigModule>
 
+#include <QDirIterator>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
@@ -231,7 +232,10 @@ void TstPowerHost::sleepTimeoutIsSavedToPowerdevilrcAndSurvivesAReload()
     constexpr int kSeconds = 1234; // fora de qualquer valor padrao
     QVERIFY(before.toInt() != kSeconds);
     QVERIFY(ac->setProperty("autoSuspendIdleTimeoutSec", kSeconds));
+    QCOMPARE(ac->property("autoSuspendIdleTimeoutSec").toInt(), kSeconds);
+    const bool neededSave = host.needsSave();
     host.apply();
+    QTest::qWait(500); // o modulo pode gravar depois de uma volta do laco de eventos
 
     QList<QPair<QString, QVariant>> found;
     {
@@ -242,7 +246,14 @@ void TstPowerHost::sleepTimeoutIsSavedToPowerdevilrcAndSurvivesAReload()
     for (const auto &entry : found) {
         seen << entry.first + QLatin1Char('=') + entry.second.toString();
     }
-    QVERIFY2(!found.isEmpty(), "a chave nao foi gravada no powerdevilrc");
+    QStringList files;
+    for (QDirIterator it(m_config.path(), QDirIterator::Subdirectories); it.hasNext();) {
+        files << it.next();
+    }
+    QVERIFY2(!found.isEmpty(),
+             qPrintable(QStringLiteral("a chave nao foi gravada no powerdevilrc (needsSave antes: %1; arquivos em XDG_CONFIG_HOME: %2; HOME=%3)")
+                            .arg(neededSave)
+                            .arg(files.join(QLatin1Char(' ')), qEnvironmentVariable("HOME"))));
     bool inAc = false;
     for (const auto &entry : found) {
         if (entry.first.startsWith(QStringLiteral("AC/"))) {
