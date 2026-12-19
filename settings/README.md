@@ -85,8 +85,8 @@ O teste `instance` abre o app de verdade e precisa de um barramento de sessão: 
 ## Linha de comando e instância única
 | Comando | O que faz |
 |---|---|
-| `danos-settings` | Abre na primeira página do catálogo. |
-| `danos-settings --page <id>` | Abre direto na página `<id>` (o id do `data/catalog.json`; `--help` lista os ids). Id desconhecido abre a primeira página e imprime um aviso em pt-BR no terminal (o app abre mesmo assim). |
+| `danos-settings` | Abre na página inicial do catálogo (`defaultPage` do `data/catalog.json`, hoje a Aparência; sem o campo, a primeira página). |
+| `danos-settings --page <id>` | Abre direto na página `<id>` (o id do `data/catalog.json`; `--help` lista os ids). Id desconhecido abre a página inicial e imprime um aviso em pt-BR no terminal (o app abre mesmo assim). |
 | `danos-settings --help`, `--version` | Imprimem e saem, sem abrir janela. |
 
 O app é de **instância única** (`KDBusService`, modo `Unique`, serviço `local.<id do app>` no barramento de sessão). Uma segunda execução entrega os argumentos à janela que já está aberta (que troca para a página pedida, se houver `--page`, e vem para a frente) e termina com código 0; não abre outra janela. Sem barramento de sessão o app não abre (como os apps do KDE). Fechar a janela encerra o processo: nada fica residente (RNF01). O D-Bus não tem método para fechar a janela; os testes encerram o app pelo `quit` do `QCoreApplication`, que o `KDBusService` exporta em `/MainApplication`.

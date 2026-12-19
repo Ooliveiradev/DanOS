@@ -231,6 +231,15 @@ Catalog Catalog::fromJson(const QByteArray &json, QString *error)
         }
         catalog.m_groups << group;
     }
+    // Pagina inicial explicita: acrescentar ou reordenar grupos nao muda em que pagina o app abre.
+    const QJsonValue defaultPage = root.value(QStringLiteral("defaultPage"));
+    if (!defaultPage.isUndefined()) {
+        if (!defaultPage.isString() || !catalog.page(defaultPage.toString())) {
+            *error = QStringLiteral("\"defaultPage\" must be the id of a page of the catalog");
+            return {};
+        }
+        catalog.m_defaultPage = defaultPage.toString();
+    }
     return catalog;
 }
 
@@ -265,6 +274,11 @@ const CatalogPage *Catalog::page(const QString &id) const
         }
     }
     return nullptr;
+}
+
+QString Catalog::defaultPageId() const
+{
+    return m_defaultPage.isEmpty() ? firstPageId() : m_defaultPage;
 }
 
 QString Catalog::firstPageId() const

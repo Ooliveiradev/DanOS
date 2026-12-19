@@ -179,7 +179,7 @@ QString Shell::appIcon() const
 
 QString Shell::initialPageId() const
 {
-    return m_catalog.page(m_initialPageId) ? m_initialPageId : m_catalog.firstPageId();
+    return m_catalog.page(m_initialPageId) ? m_initialPageId : m_catalog.defaultPageId();
 }
 
 void Shell::setInitialPageId(const QString &id)

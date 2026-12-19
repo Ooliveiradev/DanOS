@@ -5,6 +5,7 @@
 #include "catalog.h"
 #include "servicecheck.h"
 #include "shell.h"
+#include "sidebarmodel.h"
 
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -83,6 +84,7 @@ private Q_SLOTS:
     void catalogRejectsBadNeeds();
     void productionPagesDeclareWhatTheyNeed();
     void productionDevicePagesAreUnavailableWithoutBluezOrCups();
+    void productionShellStartsOnTheDefaultPage();
     void noPageAsksTheUserForATerminal();
 
     void missingServiceMakesThePageUnavailableWithTheReason();
@@ -357,6 +359,17 @@ void TstServices::productionDevicePagesAreUnavailableWithoutBluezOrCups()
     QVERIFY(!m_shell->host()->mainUi());
     QCOMPARE(asked, (QStringList{"bluez", "cups"}));
 }
+// O shell de producao, sem --page, abre na pagina inicial do catalogo (Aparencia), nao na primeira da barra lateral
+// (Bluetooth): a ordem dos grupos nao decide em que pagina o app abre.
+void TstServices::productionShellStartsOnTheDefaultPage()
+{
+    QFile file(QStringLiteral(CATALOG_FILE));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    makeShell(file.readAll());
+    QCOMPARE(m_shell->initialPageId(), QStringLiteral("appearance"));
+    QCOMPARE(m_shell->sidebar()->index(0).data(SidebarModel::PageIdRole).toString(), QStringLiteral("bluetooth"));
+}
+
 void TstServices::missingServiceMakesThePageUnavailableWithTheReason()
 {
     makeShell(needsCatalog());

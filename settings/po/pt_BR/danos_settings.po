@@ -88,8 +88,8 @@ msgstr "%1: altera as configurações do sistema."
 
 #: src/launch.cpp
 #, kde-format
-msgid "Open the page with this id instead of the first one. Available pages: %1."
-msgstr "Abre a página com este id em vez da primeira. Páginas disponíveis: %1."
+msgid "Open the page with this id instead of the default one. Available pages: %1."
+msgstr "Abre a página com este id em vez da página inicial. Páginas disponíveis: %1."
 
 #: src/launch.cpp
 #, kde-format
@@ -103,8 +103,8 @@ msgstr "Argumento inesperado: %1. Use --help para ver as opções."
 
 #: src/launch.cpp
 #, kde-format
-msgid "Unknown page \"%1\". Opening the first page. Available pages: %2."
-msgstr "Página \"%1\" desconhecida. Abrindo a primeira página. Páginas disponíveis: %2."
+msgid "Unknown page \"%1\". Opening the default page. Available pages: %2."
+msgstr "Página \"%1\" desconhecida. Abrindo a página inicial. Páginas disponíveis: %2."
 
 #: src/launch.cpp
 #, kde-format
