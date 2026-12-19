@@ -21,6 +21,7 @@ mkdir -p "$ROOT/.build/settings"
 # shellcheck disable=SC2016
 "$ENGINE" run --rm \
   -v "$ROOT/settings:/src:ro" -v "$ROOT/kcm/appearance:/kcm-appearance:ro" -v "$ROOT/.build/settings:/out" \
+  -v "$ROOT/cmake:/cmake:ro" \
   -v "$ROOT/scripts/check-settings-installed.sh:/check-installed.sh:ro" \
   "$BASE_IMAGE" bash -euxc '
     set -o pipefail
@@ -79,6 +80,11 @@ mkdir -p "$ROOT/.build/settings"
     grep -q "^StartupWMClass=org.exemplo.teste$" build-nome/org.exemplo.teste.desktop
     grep -q "DANOS_SETTINGS_ORG_DOMAIN \"exemplo.org\"" build-nome/appinfo.h
     grep -q "DANOS_SETTINGS_SHORT_NAME \"teste\"" build-nome/appinfo.h
+    # Data do changelog Debian: sem SOURCE_DATE_EPOCH e a epoch 0 (nunca a data do build); com ela,
+    # a data dela (1700000000 = terca-feira, 14 nov 2023, 22:13:20 UTC).
+    grep -q "^ -- .*  Thu, 01 Jan 1970 00:00:00 +0000$" build-nome/changelog.Debian
+    SOURCE_DATE_EPOCH=1700000000 cmake -S . -B build-sde -G Ninja -DDANOS_SETTINGS_BUILD_TESTS=OFF
+    grep -q "^ -- .*  Tue, 14 Nov 2023 22:13:20 +0000$" build-sde/changelog.Debian
     # Id fora do formato DNS reverso e recusado na configuracao.
     if cmake -S . -B build-ruim -G Ninja -DDANOS_SETTINGS_BUILD_TESTS=OFF -DDANOS_SETTINGS_APP_ID=sem-pontos; then
       echo "o CMake aceitou um id sem DNS reverso" >&2
@@ -100,6 +106,9 @@ mkdir -p "$ROOT/.build/settings"
     grep -q "usr/bin/${exe_name}$" <<<"$listing"
     grep -q "usr/share/applications/${app_id}.desktop$" <<<"$listing"
     grep -q "pt_BR/LC_MESSAGES/danos_settings.mo$" <<<"$listing"
+    grep -q "usr/share/doc/${exe_name}/copyright$" <<<"$listing"
+    grep -q "usr/share/doc/${exe_name}/changelog.Debian.gz$" <<<"$listing"
+    grep -q "usr/share/man/man1/${exe_name}.1.gz$" <<<"$listing"
     if grep -q "spike_probe" <<<"$listing"; then
       echo "o KCM de teste entrou no pacote" >&2
       exit 1
@@ -141,15 +150,18 @@ test -n "$DEB_FILE"
   -e "APP_ID=$APP_ID" -e "EXE_NAME=$EXE_NAME" -e "DEB_FILE=$DEB_FILE" \
   -v "$ROOT/.build/settings:/out" \
   -v "$ROOT/scripts/check-settings-installed.sh:/check-installed.sh:ro" \
+  -v "$ROOT/scripts/check-package-docs.sh:/check-package-docs.sh:ro" \
+  -v "$ROOT/scripts/lintian-gate.sh:/lintian-gate.sh:ro" \
   "$BASE_IMAGE" bash -euxc '
     set -o pipefail
     export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
     trap "chmod -R a+rX /out" EXIT
     apt-get update
     apt-get install -y --no-install-recommends dbus procps locales
-    # A imagem do Ubuntu exclui arquivos de traducao (.mo) na instalacao: sem isso o .deb
-    # chegaria sem o catalogo pt-BR e o --help sairia em ingles.
-    sed -i "/path-exclude=.*locale/d" /etc/dpkg/dpkg.cfg.d/* 2>/dev/null || true
+    # A imagem do Ubuntu exclui traducoes (.mo), documentacao e paginas de manual na instalacao:
+    # sem isso o .deb chegaria sem o catalogo pt-BR (o --help sairia em ingles) e sem o
+    # copyright, o changelog e o manual que o teste confere.
+    sed -i "/path-exclude=.*\(locale\|share\/doc\|share\/man\)/d" /etc/dpkg/dpkg.cfg.d/* 2>/dev/null || true
     apt-get install -y --no-install-recommends "/out/${DEB_FILE}"
     dpkg -s "$EXE_NAME" | grep -q "^Status: install ok installed"
     # O pacote traz o catalogo pt-BR e nenhuma biblioteca de desenvolvimento por dependencia.
@@ -160,9 +172,11 @@ test -n "$DEB_FILE"
     fi
     locale-gen pt_BR.UTF-8
     dbus-run-session -- bash /check-installed.sh "/usr/bin/${EXE_NAME}" "$APP_ID"
-    # Lintian (instalado depois, para nao poluir a conferencia acima): informativo (o CPack nao gera copyright nem changelog Debian). O relatorio fica no
-    # artefato; nao reprova o job.
+    # Documentacao instalada: copyright DEP-5, changelog.Debian.gz e a pagina de manual.
+    bash /check-package-docs.sh / "$EXE_NAME" "$EXE_NAME"
+    # Lintian (instalado depois, para nao poluir a conferencia acima): reprova o job so por
+    # no-copyright-file, no-changelog e no-manual-page; os demais avisos ficam no relatorio
+    # (artefato lintian.txt) e sao informativos.
     apt-get install -y --no-install-recommends lintian
-    lintian --no-tag-display-limit "/out/${DEB_FILE}" > /out/lintian.txt 2>&1 || true
-    cat /out/lintian.txt
+    bash /lintian-gate.sh "/out/${DEB_FILE}" /out/lintian.txt
   '

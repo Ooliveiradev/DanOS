@@ -132,6 +132,8 @@ O repositório segue a especificação [REUSE](https://reuse.software/). O job `
 
 **Pacote Debian** em `packages/<nome>/debian/`: o arquivo `copyright` usa o formato [DEP-5](https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/) e declara as mesmas licenças do `REUSE.toml`.
 
+**Pacotes gerados por CPack** (`settings/`, `kcm/appearance/`): o `copyright` (DEP-5) e o `changelog.Debian.gz` saem de `cmake/DanosDebDocs.cmake` e `cmake/danos-copyright`, e o app com executável leva também a página de manual em `man1`. Se um pacote passar a levar arte ou arquivo de terceiros, acrescente o parágrafo `Files:` e a licença em `cmake/danos-copyright`. O `lintian` do CI reprova o job por `no-copyright-file`, `no-changelog` e `no-manual-page`.
+
 **Verificação local.** Opcional, pois o CI já roda a verificação:
 ```sh
 pipx run reuse lint        # recomendado: o REUSE.toml exige reuse 4.0 ou mais novo; use 6.0 ou mais novo, como o CI
