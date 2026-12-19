@@ -80,6 +80,11 @@ mkdir -p "$ROOT/.build/settings"
     grep -q "^StartupWMClass=org.exemplo.teste$" build-nome/org.exemplo.teste.desktop
     grep -q "DANOS_SETTINGS_ORG_DOMAIN \"exemplo.org\"" build-nome/appinfo.h
     grep -q "DANOS_SETTINGS_SHORT_NAME \"teste\"" build-nome/appinfo.h
+    # Data do changelog Debian: sem SOURCE_DATE_EPOCH e a epoch 0 (nunca a data do build); com ela,
+    # a data dela (1700000000 = terca-feira, 14 nov 2023, 22:13:20 UTC).
+    grep -q "^ -- .*  Thu, 01 Jan 1970 00:00:00 +0000$" build-nome/changelog.Debian
+    SOURCE_DATE_EPOCH=1700000000 cmake -S . -B build-sde -G Ninja -DDANOS_SETTINGS_BUILD_TESTS=OFF
+    grep -q "^ -- .*  Tue, 14 Nov 2023 22:13:20 +0000$" build-sde/changelog.Debian
     # Id fora do formato DNS reverso e recusado na configuracao.
     if cmake -S . -B build-ruim -G Ninja -DDANOS_SETTINGS_BUILD_TESTS=OFF -DDANOS_SETTINGS_APP_ID=sem-pontos; then
       echo "o CMake aceitou um id sem DNS reverso" >&2
