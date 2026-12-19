@@ -10,20 +10,27 @@
 #   --instalar          copia os temas e esquemas do repositório para ~/.local/share
 #   --dry-run           só mostra o que faria, sem alterar nada
 #   --combinacao NOME   uma só: claro-vidro, claro-solido, escuro-vidro ou escuro-solido
-# Variáveis: DANOS_CAPTURAS_DIR (padrão ~/capturas-danos), DANOS_ESPERA (padrão 4, em s).
+# Variáveis: DANOS_CAPTURAS_DIR (padrão ~/capturas-danos), DANOS_ESPERA (padrão 4, em s),
+#            DANOS_ESPERA_PAINEL (padrão 60: tempo máximo para o painel aparecer, em s).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SAIDA="${DANOS_CAPTURAS_DIR:-$HOME/capturas-danos}"
 ESPERA="${DANOS_ESPERA:-4}"
+ESPERA_PAINEL="${DANOS_ESPERA_PAINEL:-60}"
 COMBINACOES=(claro-vidro claro-solido escuro-vidro escuro-solido)
 # Comando (com opções que abrem uma janela nova) | nome do arquivo | rótulo.
+# O konsole usa --separate: um processo próprio, que o script pode fechar sem fechar o terminal dele.
 APPS=("dolphin --new-window|dolphin|Dolphin" "kate --new|kate|Kate"
-  "systemsettings|systemsettings|Configurações do Sistema" "konsole|konsole|Konsole")
+  "systemsettings|systemsettings|Configurações do Sistema" "konsole --separate|konsole|Konsole")
 DRY=0
 INSTALAR=0
 SO=""
 PIDS=()
+# Processos de cada aplicativo que já existiam ao começar (não são do script e nunca são fechados).
+declare -A INICIAIS=()
+INICIAIS_OK=0
+PRIMEIRA=1
 
 erro() { printf 'capturar-tema: %s\n' "$*" >&2; }
 info() { printf '%s\n' "$*"; }
@@ -44,6 +51,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 [[ $ESPERA =~ ^[0-9]{1,3}$ ]] || { erro "DANOS_ESPERA deve ser um número de segundos (0 a 999): $ESPERA"; exit 2; }
+[[ $ESPERA_PAINEL =~ ^[0-9]{1,3}$ ]] || { erro "DANOS_ESPERA_PAINEL deve ser um número de segundos (0 a 999): $ESPERA_PAINEL"; exit 2; }
 
 if [ -n "$SO" ]; then
   achou=0
@@ -59,7 +67,7 @@ rodar() {
 
 if [ "$DRY" -eq 0 ]; then
   faltam=0
-  for cmd in spectacle plasma-apply-desktoptheme plasma-apply-colorscheme; do
+  for cmd in spectacle plasma-apply-desktoptheme plasma-apply-colorscheme pgrep; do
     command -v "$cmd" >/dev/null 2>&1 || { erro "$cmd não encontrado. Rode dentro da sessão Plasma."; faltam=1; }
   done
   [ "$faltam" -eq 0 ] || exit 1
@@ -108,6 +116,74 @@ aplicar() {
   fi
 }
 
+# $1 = nome do processo. Lista os PIDs do usuário atual com esse nome exato.
+pids_de() { pgrep -u "$(id -u)" -x "$1" 2>/dev/null || true; }
+
+# Guarda os processos que já existiam, para nunca fechar o que não é do script.
+# Sem este registro, fechar_novos não fecha nada.
+registrar_iniciais() {
+  local item cmd
+  INICIAIS_OK=1
+  for item in "${APPS[@]}"; do
+    cmd="${item%%|*}"; cmd="${cmd%% *}"
+    INICIAIS["$cmd"]=" $(pids_de "$cmd" | tr '\n' ' ')"
+  done
+}
+
+# $1 = nome do processo. Fecha os processos desse nome que o script abriu (os que não estavam
+# em INICIAIS), por SIGTERM e, se resistirem, SIGKILL. O PID de "$!" não basta: aplicativos
+# como o kate e o dolphin delegam a janela a outro processo. Falha se algum sobrar.
+fechar_novos() {
+  local nome="$1" pid tentativas=0 sobrou
+  [ "$INICIAIS_OK" -eq 1 ] || return 0
+  while [ "$tentativas" -lt 10 ]; do
+    sobrou=0
+    for pid in $(pids_de "$nome"); do
+      case "${INICIAIS[$nome]:-}" in *" $pid "*) continue ;; esac
+      sobrou=1
+      if [ "$tentativas" -lt 6 ]; then kill "$pid" 2>/dev/null || true; else kill -9 "$pid" 2>/dev/null || true; fi
+    done
+    [ "$sobrou" -eq 1 ] || return 0
+    sleep 0.5
+    tentativas=$((tentativas + 1))
+  done
+  erro "não foi possível fechar a janela de $nome; ela aparece nas capturas seguintes."
+  return 1
+}
+
+# Fecha qualquer janela de aplicativo que o script tenha deixado aberta. Retorna o número de falhas.
+fechar_todos() {
+  local item cmd n=0
+  for item in "${APPS[@]}"; do
+    cmd="${item%%|*}"; cmd="${cmd%% *}"
+    fechar_novos "$cmd" || n=$((n + 1))
+  done
+  return "$n"
+}
+
+# Espera o plasmashell redesenhar depois da troca de tema: até o painel existir (D-Bus) e mais
+# ESPERA s. Sem como perguntar, espera um tempo fixo, maior na primeira combinação (logo
+# depois do login o papel de parede e o painel ainda não estavam desenhados).
+esperar_painel() {
+  local qdbus saida fim
+  if [ "$DRY" -eq 1 ]; then info "[dry-run] esperar o painel do plasmashell aparecer"; return 0; fi
+  qdbus="$(command -v qdbus6 || command -v qdbus-qt6 || command -v qdbus || true)"
+  if [ -n "$qdbus" ] && saida="$("$qdbus" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(panelIds.length)' 2>/dev/null)"; then
+    fim=$((SECONDS + ESPERA_PAINEL))
+    while :; do
+      if [[ $saida =~ ^[[:space:]]*[1-9][0-9]*[[:space:]]*$ ]]; then sleep "$ESPERA"; return 0; fi
+      if [ "$SECONDS" -ge "$fim" ]; then
+        erro "o painel do plasmashell não apareceu em ${ESPERA_PAINEL}s; as capturas podem sair sem painel."
+        return 1
+      fi
+      sleep 1
+      saida="$("$qdbus" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(panelIds.length)' 2>/dev/null || true)"
+    done
+  fi
+  erro "não foi possível perguntar ao plasmashell pelo painel; esperando um tempo fixo."
+  if [ "$PRIMEIRA" -eq 1 ] && [ "$ESPERA" -lt 15 ]; then sleep 15; else sleep "$ESPERA"; fi
+}
+
 # $1 = arquivo PNG de destino. Falha se o spectacle falhar ou não gravar o arquivo.
 capturar() {
   if [ "$DRY" -eq 1 ]; then info "[dry-run] spectacle -b -n -o $1"; return 0; fi
@@ -138,6 +214,7 @@ capturar_app() {
   capturar "$arquivo" || rc=1
   kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
+  fechar_novos "$cmd" || rc=1
   return "$rc"
 }
 
@@ -153,6 +230,7 @@ capturar_menu() {
     erro "qdbus não encontrado; captura do menu pulada."
     return 1
   fi
+  fechar_todos || rc=1
   "$qdbus" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLauncherMenu >/dev/null \
     || { erro "não foi possível abrir o menu de aplicativos."; return 1; }
   sleep "$ESPERA"
@@ -164,8 +242,10 @@ capturar_menu() {
 
 # Painel: área de trabalho limpa, com o painel inteiro visível.
 capturar_painel() {
-  if [ "$DRY" -eq 0 ]; then sleep "$ESPERA"; fi
-  capturar "$1"
+  local rc=0
+  if [ "$DRY" -eq 0 ]; then fechar_todos || rc=1; sleep "$ESPERA"; fi
+  capturar "$1" || rc=1
+  return "$rc"
 }
 
 # $1 = pasta da combinação, $2 = nome. Escreve indice.md em Markdown com uma linha por
@@ -207,6 +287,7 @@ indice_geral() {
 restaurar() {
   local pid
   for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
+  if [ "$DRY" -eq 0 ] && command -v pgrep >/dev/null 2>&1; then fechar_todos || true; fi
   [ "$DRY" -eq 0 ] || return 0
   command -v danos-appearance >/dev/null 2>&1 || return 0
   if [ -n "$TEMA_ORIGINAL" ]; then danos-appearance "$TEMA_ORIGINAL" || true; fi
@@ -215,6 +296,7 @@ restaurar() {
 trap restaurar EXIT
 
 rodar mkdir -p "$SAIDA"
+if [ "$DRY" -eq 0 ]; then registrar_iniciais; fi
 falhas=0
 for combinacao in "${COMBINACOES[@]}"; do
   modo="${combinacao%%-*}"
@@ -223,7 +305,8 @@ for combinacao in "${COMBINACOES[@]}"; do
   info "== $combinacao =="
   aplicar "$modo" "$efeito"
   rodar mkdir -p "$dir"
-  if [ "$DRY" -eq 0 ]; then sleep "$ESPERA"; fi
+  esperar_painel || falhas=$((falhas + 1))
+  PRIMEIRA=0
   ESPERADAS=()
   n=0
   for item in "${APPS[@]}"; do

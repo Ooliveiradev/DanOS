@@ -8,6 +8,7 @@ setup() {
   export STUB_LOG="$BATS_TEST_TMPDIR/chamadas.log"
   export DANOS_CAPTURAS_DIR="$BATS_TEST_TMPDIR/capturas"
   export DANOS_ESPERA=0
+  export DANOS_ESPERA_PAINEL=2
   export HOME="$BATS_TEST_TMPDIR/home"
   export XDG_SESSION_TYPE=wayland
   mkdir -p "$BIN" "$HOME"
@@ -27,10 +28,40 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 EOF
-  # qdbus para o menu.
-  printf '#!/usr/bin/env bash\nprintf "qdbus6 %%s\\n" "$*" >> "$STUB_LOG"\n' > "$BIN/qdbus6"
+  # qdbus para o menu e para a sonda do painel (evaluateScript devolve STUB_PAINEL, padrao 1).
+  cat > "$BIN/qdbus6" <<'EOF'
+#!/usr/bin/env bash
+printf 'qdbus6 %s\n' "$*" >> "$STUB_LOG"
+case "$*" in
+  *evaluateScript*) echo "${STUB_PAINEL:-1}" ;;
+esac
+EOF
+  # Sem pgrep (Git Bash no Windows) o script so roda com um dublê que nao acha processos.
+  if ! command -v pgrep >/dev/null 2>&1; then
+    printf '#!/usr/bin/env bash\nexit 1\n' > "$BIN/pgrep"
+    SEM_PGREP=1
+  fi
   chmod +x "$BIN"/*
   PATH="$BIN:$PATH"
+}
+
+teardown() {
+  # Processos de janela que os testes deixaram de proposito.
+  if [ -n "${JANELA_PREEXISTENTE:-}" ]; then kill "$JANELA_PREEXISTENTE" 2>/dev/null || true; fi
+}
+
+# Dublê de aplicativo que delega a janela a outro processo e sai, como o kate e o dolphin:
+# o PID de "$!" do script nao e o da janela. O shebang e /bin/bash (nao env) para que o nome do
+# processo (comm), usado pelo pgrep -x, seja o do arquivo, como no kate e no dolphin reais.
+aplicativo_que_delega() {
+  cat > "$BIN/$1" <<'EOF'
+#!/bin/bash
+if [ "${1:-}" = --janela ]; then sleep 30; exit 0; fi
+setsid "$0" --janela >/dev/null 2>&1 &
+sleep 0.3
+exit 0
+EOF
+  chmod +x "$BIN/$1"
 }
 
 @test "captura as 4 combinações com spectacle -b -n -o e escreve os índices em Markdown" {
@@ -61,6 +92,39 @@ EOF
   [ "$status" -eq 0 ]
   grep -qx 'plasma-apply-colorscheme DanOSDark' "$STUB_LOG"
   grep -qx 'plasma-apply-desktoptheme danos-glass-dark' "$STUB_LOG"
+}
+
+@test "fecha a janela do kate mesmo quando o PID lançado não é o da janela, e nenhuma sobra" {
+  [ -z "${SEM_PGREP:-}" ] || skip "sem pgrep nesta máquina"
+  for c in dolphin kate systemsettings konsole; do aplicativo_que_delega "$c"; done
+  run bash "$SCRIPT" --combinacao escuro-vidro
+  [ "$status" -eq 0 ]
+  for c in dolphin kate systemsettings konsole; do
+    [ -z "$(pgrep -u "$(id -u)" -x "$c")" ]
+  done
+}
+
+@test "não fecha janelas que já estavam abertas antes do script" {
+  [ -z "${SEM_PGREP:-}" ] || skip "sem pgrep nesta máquina"
+  aplicativo_que_delega dolphin
+  "$BIN/dolphin" --janela &
+  JANELA_PREEXISTENTE=$!
+  sleep 0.5
+  run bash "$SCRIPT" --combinacao escuro-vidro
+  [ "$status" -eq 0 ]
+  kill -0 "$JANELA_PREEXISTENTE"
+}
+
+@test "espera o painel do plasmashell aparecer antes de capturar" {
+  run bash "$SCRIPT" --combinacao escuro-vidro
+  [ "$status" -eq 0 ]
+  grep -q 'evaluateScript print(panelIds.length)' "$STUB_LOG"
+}
+
+@test "painel que não aparece dentro do limite é erro em pt-BR" {
+  STUB_PAINEL=0 run bash "$SCRIPT" --combinacao escuro-vidro
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"o painel do plasmashell não apareceu em 2s"* ]]
 }
 
 @test "recusa sessão que não é Wayland" {

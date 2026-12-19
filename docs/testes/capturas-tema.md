@@ -8,10 +8,10 @@ Este roteiro gera as capturas de tela **reais** do tema do DanOS: claro e escuro
 
 `scripts/capturar-tema.sh` roda **dentro da sessão Plasma Wayland** e não usa X11 (se a sessão não for Wayland, ele para com um aviso). Para cada uma das quatro combinações (`claro-vidro`, `claro-solido`, `escuro-vidro`, `escuro-solido`) ele:
 
-1. aplica o tema com `danos-appearance` (`light` ou `dark`, `blur on` ou `blur off`), que escolhe o tema do shell do modo (`danos-glass-light`, `danos-solid-dark` etc.);
-2. abre Dolphin, Kate, Configurações do Sistema e Konsole, espera `DANOS_ESPERA` segundos (padrão 4) e captura cada um com `spectacle -b -n -o <arquivo>`;
-3. abre o menu de aplicativos e captura;
-4. captura o painel, com a área de trabalho limpa;
+1. aplica o tema com `danos-appearance` (`light` ou `dark`, `blur on` ou `blur off`), que escolhe o tema do shell do modo (`danos-glass-light`, `danos-solid-dark` etc.), e **espera o plasmashell desenhar o painel** (pergunta por D-Bus, até `DANOS_ESPERA_PAINEL` segundos, padrão 60; sem D-Bus espera 15 s na primeira combinação);
+2. abre Dolphin, Kate, Configurações do Sistema e Konsole (`konsole --separate`, um processo próprio), espera `DANOS_ESPERA` segundos (padrão 4), captura cada um com `spectacle -b -n -o <arquivo>` e **fecha a janela** (os processos novos do aplicativo, achados por `pgrep`; o que já estava aberto antes do script não é tocado);
+3. fecha qualquer janela de aplicativo que tenha sobrado, abre o menu de aplicativos e captura;
+4. fecha as sobras de novo e captura o painel, com a área de trabalho limpa (se uma janela não fechar, o script avisa e conta uma falha);
 5. escreve um `indice.md` (tabela em Markdown, com o estado de cada captura: gravado ou FALHOU) em cada pasta e um `indice.md` geral;
 6. devolve o tema e o blur ao estado em que estavam.
 
@@ -54,8 +54,8 @@ Os arquivos ficam em `~/capturas-danos/<combinação>/`, numerados (`01-dolphin.
 
 ## Limites conhecidos do script
 
-- Depende de `spectacle`, `plasma-apply-desktoptheme`, `plasma-apply-colorscheme` e de `qdbus6` (menu). Falta de qualquer um é avisada em português e a captura correspondente é pulada.
-- O menu é aberto por `org.kde.PlasmaShell.activateLauncherMenu` e os apps abrem com `dolphin --new-window` e `kate --new`. **Não verificado no Plasma real**; se algo falhar, o `indice.md` mostra a lacuna e o script termina com código 1.
+- Depende de `spectacle`, `plasma-apply-desktoptheme`, `plasma-apply-colorscheme`, `pgrep` e de `qdbus6` (menu e espera do painel). Falta de qualquer um é avisada em português e a captura correspondente é pulada.
+- O menu é aberto por `org.kde.PlasmaShell.activateLauncherMenu`, os apps abrem com `dolphin --new-window`, `kate --new` e `konsole --separate`, e o painel é detectado por `evaluateScript 'print(panelIds.length)'`. **Não verificado no Plasma real** (o fechamento por `pgrep` só tem teste com dublês); se algo falhar, o `indice.md` mostra a lacuna e o script termina com código 1.
 - Menus de contexto e dicas (tooltips) não são capturados automaticamente.
 
 ## Teste de decisão da C2 (opcional)
