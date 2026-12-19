@@ -45,7 +45,7 @@ void collect(const KConfigBase &base, const QStringList &path, const QString &ke
         const KConfigGroup group = base.group(name);
         const QStringList here = path + QStringList{name};
         if (group.hasKey(key)) {
-            out->append({here.join(QLatin1Char('/')), group.readEntry(key, QVariant())});
+            out->append({here.join(QLatin1Char('/')), QVariant(group.readEntry(key, QString()))});
         }
         collect(group, here, key, out);
     }
