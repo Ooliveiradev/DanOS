@@ -48,7 +48,6 @@ public:
     SidebarModel *sidebar() const { return m_sidebar; }
     ModuleHost *host() const { return m_host; }
     SearchModel *search() const { return m_search; }
-    const SearchIndex &searchIndex() const { return m_index; }
     RecentStore &recents() { return m_recents; }
     QString initialPageId() const;
     void setInitialPageId(const QString &id);

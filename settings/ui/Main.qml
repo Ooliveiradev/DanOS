@@ -41,6 +41,8 @@ Kirigami.ApplicationWindow {
             qmlPage = null
         }
         shownKind = "none"
+        focusedAnchor = ""
+        pendingAnchor = ""
     }
 
     function loadQmlPage(url) {
@@ -151,7 +153,9 @@ Kirigami.ApplicationWindow {
             const name = win.pendingAnchor
             win.pendingAnchor = ""
             const target = name.length > 0 ? win.findAnchor(win.pageStack.currentItem, name, 0) : null
-            if (target && win.focusedAnchor === name && win.activeFocusItem !== target && !searchBox.hasFocus) {
+            const f = win.activeFocusItem
+            // So repete se o foco foi para a propria pagina; quem ja escolheu outro controle fica onde esta.
+            if (target && win.focusedAnchor === name && (!f || f === win.pageStack.currentItem)) {
                 target.forceActiveFocus(Qt.ShortcutFocusReason)
             }
         }
