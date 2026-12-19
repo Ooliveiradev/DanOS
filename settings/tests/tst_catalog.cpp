@@ -66,6 +66,22 @@ void TstCatalog::productionCatalogIsValid()
     }
     QCOMPARE(groups, (QStringList{"connectivity", "personal", "system"}));
     QCOMPARE(c.firstPageId(), QStringLiteral("appearance"));
+    // Sistema (CF25, #152): Tela, Som e Notificacoes, nessa ordem, com icone do Breeze e opcoes a confirmar.
+    QStringList system;
+    for (const CatalogGroup &g : c.groups()) {
+        if (g.id == QLatin1String("system")) {
+            for (const CatalogPage &p : g.pages) {
+                system << p.id;
+                QVERIFY2(!p.icon.isEmpty() && !p.description.isEmpty() && !p.keywords.isEmpty(), qPrintable(p.id));
+                QVERIFY2(!p.options.isEmpty(), qPrintable(p.id));
+                for (const CatalogOption &o : p.options) {
+                    // Controles de KCM do KDE: sem ancora conferida, a opcao leva so a pagina e fica a confirmar.
+                    QVERIFY2(o.toConfirm && o.anchor.isEmpty(), qPrintable(p.id + QLatin1Char('/') + o.id));
+                }
+            }
+        }
+    }
+    QCOMPARE(system, (QStringList{"display", "sound", "notifications"}));
     const CatalogPage *appearance = c.page(QStringLiteral("appearance"));
     QVERIFY(appearance);
     QCOMPARE(appearance->source.type, PageSource::Kcm);

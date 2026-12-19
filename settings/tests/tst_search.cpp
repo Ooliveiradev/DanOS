@@ -84,6 +84,9 @@ private Q_SLOTS:
     void productionAnchorsExistInTheAppearancePage();
     void productionAppearanceOptionsAreFoundInPortugueseAndEnglish_data();
     void productionAppearanceOptionsAreFoundInPortugueseAndEnglish();
+    void productionSystemEntriesAreFoundInPortugueseAndEnglish_data();
+    void productionSystemEntriesAreFoundInPortugueseAndEnglish();
+    void productionSystemOptionsAreToConfirmAndOpenOnlyThePage();
     void productionSynonymsAreValid();
     void badSynonymsAreRejected();
     void performanceWith300Entries();
@@ -315,6 +318,81 @@ void TstSearch::productionAppearanceOptionsAreFoundInPortugueseAndEnglish()
     const SearchIndex index = buildIndex(c);
     QVERIFY2(index.entry(entry), qPrintable(entry));
     QVERIFY2(ids(index.search(query)).contains(entry), qPrintable(query));
+}
+
+// Tela, Som e Notificacoes (CF25, #152): paginas e opcoes achaveis em pt-BR e en-US, com e sem acento.
+void TstSearch::productionSystemEntriesAreFoundInPortugueseAndEnglish_data()
+{
+    QTest::addColumn<QString>("query");
+    QTest::addColumn<QString>("entry");
+    QTest::newRow("pt tela") << QStringLiteral("tela") << QStringLiteral("display");
+    QTest::newRow("pt monitor") << QStringLiteral("monitor") << QStringLiteral("display");
+    QTest::newRow("en display") << QStringLiteral("display") << QStringLiteral("display");
+    QTest::newRow("en screen") << QStringLiteral("screen") << QStringLiteral("display");
+    QTest::newRow("pt resolucao com acento") << QStringLiteral("resolu\u00e7\u00e3o") << QStringLiteral("display/resolution");
+    QTest::newRow("en resolution") << QStringLiteral("resolution") << QStringLiteral("display/resolution");
+    QTest::newRow("pt escala") << QStringLiteral("escala") << QStringLiteral("display/scale");
+    QTest::newRow("en scaling") << QStringLiteral("scaling") << QStringLiteral("display/scale");
+    QTest::newRow("pt girar a tela") << QStringLiteral("girar a tela") << QStringLiteral("display/orientation");
+    QTest::newRow("en rotation") << QStringLiteral("rotation") << QStringLiteral("display/orientation");
+    QTest::newRow("pt taxa de atualizacao") << QStringLiteral("taxa de atualiza\u00e7\u00e3o") << QStringLiteral("display/refresh-rate");
+    QTest::newRow("en refresh rate") << QStringLiteral("refresh rate") << QStringLiteral("display/refresh-rate");
+    QTest::newRow("pt segundo monitor") << QStringLiteral("segundo monitor") << QStringLiteral("display/multiple-monitors");
+    QTest::newRow("en mirror") << QStringLiteral("mirror") << QStringLiteral("display/multiple-monitors");
+    QTest::newRow("pt luz noturna") << QStringLiteral("luz noturna") << QStringLiteral("display/night-light");
+    QTest::newRow("en night light") << QStringLiteral("night light") << QStringLiteral("display/night-light");
+    QTest::newRow("pt som") << QStringLiteral("som") << QStringLiteral("sound");
+    QTest::newRow("en sound") << QStringLiteral("sound") << QStringLiteral("sound");
+    QTest::newRow("pt audio com acento") << QStringLiteral("\u00e1udio") << QStringLiteral("sound");
+    QTest::newRow("pt saida de som") << QStringLiteral("sa\u00edda de som") << QStringLiteral("sound/output-device");
+    QTest::newRow("en speakers") << QStringLiteral("speakers") << QStringLiteral("sound/output-device");
+    QTest::newRow("pt microfone") << QStringLiteral("microfone") << QStringLiteral("sound/input-device");
+    QTest::newRow("en microphone") << QStringLiteral("microphone") << QStringLiteral("sound/input-device");
+    QTest::newRow("pt silenciar") << QStringLiteral("silenciar") << QStringLiteral("sound/volume");
+    QTest::newRow("en mute") << QStringLiteral("mute") << QStringLiteral("sound/volume");
+    QTest::newRow("pt volume por aplicativo") << QStringLiteral("volume por aplicativo") << QStringLiteral("sound/app-volume");
+    QTest::newRow("en app volume") << QStringLiteral("app volume") << QStringLiteral("sound/app-volume");
+    QTest::newRow("pt notificacoes com acento") << QStringLiteral("notifica\u00e7\u00f5es") << QStringLiteral("notifications");
+    QTest::newRow("en notifications") << QStringLiteral("notifications") << QStringLiteral("notifications");
+    QTest::newRow("pt avisos") << QStringLiteral("avisos") << QStringLiteral("notifications");
+    QTest::newRow("pt desligar notificacoes") << QStringLiteral("desligar notifica\u00e7\u00f5es") << QStringLiteral("notifications/notifications-on-off");
+    QTest::newRow("en disable notifications") << QStringLiteral("disable notifications") << QStringLiteral("notifications/notifications-on-off");
+    QTest::newRow("pt silenciar aplicativo") << QStringLiteral("silenciar aplicativo") << QStringLiteral("notifications/notifications-per-app");
+    QTest::newRow("en per app") << QStringLiteral("mute app") << QStringLiteral("notifications/notifications-per-app");
+    QTest::newRow("pt nao perturbe") << QStringLiteral("n\u00e3o perturbe") << QStringLiteral("notifications/do-not-disturb");
+    QTest::newRow("pt nao incomodar") << QStringLiteral("nao incomodar") << QStringLiteral("notifications/do-not-disturb");
+    QTest::newRow("en do not disturb") << QStringLiteral("do not disturb") << QStringLiteral("notifications/do-not-disturb");
+}
+
+void TstSearch::productionSystemEntriesAreFoundInPortugueseAndEnglish()
+{
+    QFETCH(QString, query);
+    QFETCH(QString, entry);
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const SearchIndex index = buildIndex(c);
+    QVERIFY2(index.entry(entry), qPrintable(entry));
+    QVERIFY2(ids(index.search(query)).contains(entry), qPrintable(query));
+}
+
+// As opcoes dos KCMs do KDE nao tem ancora conferida: aparecem como "a confirmar" e levam so a pagina.
+void TstSearch::productionSystemOptionsAreToConfirmAndOpenOnlyThePage()
+{
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const SearchIndex index = buildIndex(c);
+    int checked = 0;
+    for (const char *pageId : {"display", "sound", "notifications"}) {
+        const CatalogPage *page = c.page(QString::fromLatin1(pageId));
+        QVERIFY2(page, pageId);
+        for (const CatalogOption &o : page->options) {
+            const SearchEntry *e = index.entry(page->id + QLatin1Char('/') + o.id);
+            QVERIFY2(e, qPrintable(o.id));
+            QVERIFY2(e->toConfirm, qPrintable(o.id));
+            QCOMPARE(e->pageId, page->id);
+            QVERIFY2(e->anchor.isEmpty(), qPrintable(o.id));
+            ++checked;
+        }
+    }
+    QCOMPARE(checked, 13);
 }
 
 void TstSearch::productionSynonymsAreValid()

@@ -207,6 +207,11 @@ void TstLaunch::productionCatalogIsTheDefault()
     QString warning;
     QCOMPARE(Launch::resolvePage(c, QStringLiteral("appearance"), &warning), QStringLiteral("appearance"));
     QVERIFY(warning.isEmpty());
+    // As paginas do Sistema do CF25 (#152) tambem abrem por --page.
+    for (const char *id : {"display", "sound", "notifications"}) {
+        QCOMPARE(Launch::resolvePage(c, QString::fromLatin1(id), &warning), QString::fromLatin1(id));
+        QVERIFY2(warning.isEmpty(), id);
+    }
     QVERIFY(!Launch::resolvePage(c, std::nullopt, nullptr).isEmpty());
 }
 

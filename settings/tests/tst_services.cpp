@@ -1,0 +1,349 @@
+// SPDX-License-Identifier: MIT
+// Servicos de que as paginas dependem (CF25, #152): as sondas do PipeWire e do compositor, o campo
+// `needs` do catalogo e o estado "indisponivel, com o motivo" do shell quando o servico falta. Nao carrega
+// nenhum KCM do KDE (isso e o tst_systemhost): o modulo que falta e um id que nao existe.
+#include "catalog.h"
+#include "servicecheck.h"
+#include "shell.h"
+
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QFile>
+#include <QHash>
+#include <QQmlEngine>
+#include <QRegularExpression>
+#include <QStringList>
+#include <QTemporaryDir>
+#include <QTest>
+#include <cstring>
+#include <memory>
+
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+
+namespace
+{
+// Cria um soquete Unix de verdade em `path` (o PipeWire escuta num soquete). Devolve o descritor ou -1.
+int makeSocket(const QString &path)
+{
+    const QByteArray bytes = QFile::encodeName(path);
+    sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    if (bytes.size() >= int(sizeof(addr.sun_path))) {
+        return -1;
+    }
+    memcpy(addr.sun_path, bytes.constData(), size_t(bytes.size()));
+    const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) {
+        return -1;
+    }
+    if (::bind(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) != 0) {
+        ::close(fd);
+        return -1;
+    }
+    return fd;
+}
+
+QByteArray catalogWith(const char *pageExtra)
+{
+    return QByteArray(R"({"version": 1, "groups": [{"id": "a", "title": "A", "pages": [{"id": "p", "title": "P", "icon": "i")") + pageExtra
+        + "}]}]}";
+}
+
+// Catalogo de teste: tres paginas KCM de modulo inexistente, so pelo que dependem.
+QByteArray needsCatalog()
+{
+    return QByteArray(R"({"version": 1, "groups": [{"id": "a", "title": "A", "pages": [)")
+        + R"({"id": "snd", "title": "Snd", "icon": "i", "source": {"type": "kcm", "id": "kcm_does_not_exist"}, "needs": ["pipewire"]},)"
+        + R"({"id": "scr", "title": "Scr", "icon": "i", "source": {"type": "kcm", "id": "kcm_does_not_exist"}, "needs": ["compositor"]},)"
+        + R"({"id": "both", "title": "Both", "icon": "i", "source": {"type": "kcm", "id": "kcm_does_not_exist"}, "needs": ["pipewire", "compositor"]},)"
+        + R"({"id": "free", "title": "Free", "icon": "i", "source": {"type": "kcm", "id": "kcm_does_not_exist"}}]}]})";
+}
+} // namespace
+
+class TstServices : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void init();
+    void cleanup();
+
+    void unknownServiceIsNotRunning();
+    void pipewireFollowsTheSocket();
+    void pipewireRemoteAndRuntimeDirAreHonored();
+    void pipewireSocketPathIsEmptyWithoutAnyDirectory();
+    void compositorFollowsTheKWinName();
+
+    void catalogReadsNeeds();
+    void catalogRejectsBadNeeds_data();
+    void catalogRejectsBadNeeds();
+    void productionPagesDeclareWhatTheyNeed();
+    void noPageAsksTheUserForATerminal();
+
+    void missingServiceMakesThePageUnavailableWithTheReason();
+    void withTheServiceTheModuleIsTried();
+    void pageWithoutNeedsNeverAsksForServices();
+
+private:
+    // Shell sobre um catalogo, sem janela: so o estado da pagina e a mensagem.
+    void makeShell(const QByteArray &json)
+    {
+        QString error;
+        m_catalog = Catalog::fromJson(json, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        m_engine = std::make_unique<QQmlEngine>();
+        m_shell = std::make_unique<Shell>(m_catalog, QString(), m_engine.get(), m_state.filePath(QStringLiteral("recentes.json")));
+    }
+
+    QTemporaryDir m_state;
+    QTemporaryDir m_runtime;
+    QHash<QByteArray, QByteArray> m_saved;
+    Catalog m_catalog;
+    std::unique_ptr<QQmlEngine> m_engine;
+    std::unique_ptr<Shell> m_shell;
+};
+
+void TstServices::init()
+{
+    QVERIFY(m_state.isValid());
+    QVERIFY(m_runtime.isValid());
+    // O ambiente do teste manda: nada do usuario ou do CI vaza para as sondas.
+    for (const char *name : {"PIPEWIRE_REMOTE", "PIPEWIRE_RUNTIME_DIR", "XDG_RUNTIME_DIR"}) {
+        m_saved.insert(name, qgetenv(name));
+        qunsetenv(name);
+    }
+    qputenv("XDG_RUNTIME_DIR", m_runtime.path().toLocal8Bit());
+}
+
+void TstServices::cleanup()
+{
+    m_shell.reset();
+    m_engine.reset();
+    for (auto it = m_saved.cbegin(); it != m_saved.cend(); ++it) {
+        if (it.value().isEmpty()) {
+            qunsetenv(it.key().constData());
+        } else {
+            qputenv(it.key().constData(), it.value());
+        }
+    }
+    m_saved.clear();
+}
+
+void TstServices::unknownServiceIsNotRunning()
+{
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("nope")));
+    QVERIFY(!ServiceCheck::isRunning(QString()));
+}
+
+void TstServices::pipewireFollowsTheSocket()
+{
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("pipewire")));
+    // Um arquivo comum com o nome do soquete nao e o PipeWire.
+    const QString path = m_runtime.filePath(QStringLiteral("pipewire-0"));
+    QFile plain(path);
+    QVERIFY(plain.open(QIODevice::WriteOnly));
+    plain.close();
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("pipewire")));
+    QVERIFY(plain.remove());
+    const int fd = makeSocket(path);
+    QVERIFY2(fd >= 0, "nao criou o soquete de teste");
+    QVERIFY(ServiceCheck::isRunning(QStringLiteral("pipewire")));
+    ::close(fd);
+    QFile::remove(path);
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("pipewire")));
+}
+
+void TstServices::pipewireRemoteAndRuntimeDirAreHonored()
+{
+    // PIPEWIRE_REMOTE com nome: procura o nome na pasta de execucao.
+    qputenv("PIPEWIRE_REMOTE", "pipewire-meu");
+    QCOMPARE(ServiceCheck::pipewireSocketPath(), m_runtime.filePath(QStringLiteral("pipewire-meu")));
+    const int named = makeSocket(m_runtime.filePath(QStringLiteral("pipewire-meu")));
+    QVERIFY(named >= 0);
+    QVERIFY(ServiceCheck::isRunning(QStringLiteral("pipewire")));
+    ::close(named);
+
+    // PIPEWIRE_RUNTIME_DIR vence XDG_RUNTIME_DIR.
+    QTemporaryDir other;
+    QVERIFY(other.isValid());
+    qputenv("PIPEWIRE_RUNTIME_DIR", other.path().toLocal8Bit());
+    QCOMPARE(ServiceCheck::pipewireSocketPath(), other.filePath(QStringLiteral("pipewire-meu")));
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("pipewire"))); // o soquete esta na outra pasta
+    const int inOther = makeSocket(other.filePath(QStringLiteral("pipewire-meu")));
+    QVERIFY(inOther >= 0);
+    QVERIFY(ServiceCheck::isRunning(QStringLiteral("pipewire")));
+    ::close(inOther);
+
+    // Caminho absoluto em PIPEWIRE_REMOTE: usado como esta.
+    const QString absolute = other.filePath(QStringLiteral("abs"));
+    qputenv("PIPEWIRE_REMOTE", absolute.toLocal8Bit());
+    QCOMPARE(ServiceCheck::pipewireSocketPath(), absolute);
+    const int abs = makeSocket(absolute);
+    QVERIFY(abs >= 0);
+    QVERIFY(ServiceCheck::isRunning(QStringLiteral("pipewire")));
+    ::close(abs);
+}
+
+void TstServices::pipewireSocketPathIsEmptyWithoutAnyDirectory()
+{
+    qunsetenv("XDG_RUNTIME_DIR");
+    QVERIFY(ServiceCheck::pipewireSocketPath().isEmpty());
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("pipewire")));
+}
+
+void TstServices::compositorFollowsTheKWinName()
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        QSKIP("sem barramento de sessao (use dbus-run-session)");
+    }
+    const QString name = QStringLiteral("org.kde.KWin");
+    if (bus.interface()->isServiceRegistered(name).value()) {
+        QSKIP("ha um KWin de verdade nesta sessao");
+    }
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("compositor")));
+    QVERIFY2(bus.registerService(name), "nao registrou o nome de teste");
+    QVERIFY(ServiceCheck::isRunning(QStringLiteral("compositor")));
+    QVERIFY(bus.unregisterService(name));
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("compositor")));
+}
+
+void TstServices::catalogReadsNeeds()
+{
+    QString error;
+    const Catalog c = Catalog::fromJson(catalogWith(R"(, "needs": ["pipewire", "compositor", "pipewire"])"), &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(c.page(QStringLiteral("p"))->needs, (QStringList{"pipewire", "compositor"})); // sem repetidos
+    const Catalog none = Catalog::fromJson(catalogWith(""), &error);
+    QVERIFY(none.page(QStringLiteral("p"))->needs.isEmpty());
+    QCOMPARE(Catalog::knownServices(), (QStringList{"pipewire", "compositor"}));
+}
+
+void TstServices::catalogRejectsBadNeeds_data()
+{
+    QTest::addColumn<QByteArray>("json");
+    QTest::newRow("not a list") << catalogWith(R"(, "needs": "pipewire")");
+    QTest::newRow("unknown name") << catalogWith(R"(, "needs": ["bluetooth"])");
+    QTest::newRow("not text") << catalogWith(R"(, "needs": [3])");
+    QTest::newRow("wrong case") << catalogWith(R"(, "needs": ["PipeWire"])");
+}
+
+void TstServices::catalogRejectsBadNeeds()
+{
+    QFETCH(QByteArray, json);
+    QString error;
+    const Catalog c = Catalog::fromJson(json, &error);
+    QVERIFY(error.contains(QStringLiteral("needs")));
+    QVERIFY(c.groups().isEmpty());
+}
+
+void TstServices::productionPagesDeclareWhatTheyNeed()
+{
+    QString error;
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    struct Expected {
+        const char *id;
+        const char *kcm;
+        QStringList needs;
+    };
+    // As tres paginas do CF25 no grupo Sistema; Notificacoes so le e grava configuracao (sem servico).
+    const Expected expected[] = {
+        {"display", "kcm_kscreen", {"compositor"}},
+        {"sound", "kcm_pulseaudio", {"pipewire"}},
+        {"notifications", "kcm_notifications", {}},
+    };
+    for (const Expected &e : expected) {
+        const CatalogPage *page = c.page(QString::fromLatin1(e.id));
+        QVERIFY2(page, e.id);
+        QCOMPARE(page->groupId, QStringLiteral("system"));
+        QCOMPARE(page->source.type, PageSource::Kcm);
+        QCOMPARE(page->source.value, QString::fromLatin1(e.kcm));
+        QCOMPARE(page->needs, e.needs);
+    }
+}
+
+void TstServices::missingServiceMakesThePageUnavailableWithTheReason()
+{
+    makeShell(needsCatalog());
+    QStringList asked;
+    m_shell->setServiceProbe([&asked](const QString &name) {
+        asked << name;
+        return false;
+    });
+
+    QVERIFY(m_shell->openPage(QStringLiteral("snd")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
+    QVERIFY2(m_shell->pageMessage().contains(QStringLiteral("PipeWire")), qPrintable(m_shell->pageMessage()));
+    QVERIFY(m_shell->pageMessage().contains(QStringLiteral("not available")));
+    // O modulo nem foi procurado: nenhum erro de carga e nada hospedado.
+    QVERIFY(m_shell->host()->error().isEmpty());
+    QVERIFY(!m_shell->host()->mainUi());
+    QCOMPARE(asked, QStringList{"pipewire"});
+
+    QVERIFY(m_shell->openPage(QStringLiteral("scr")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
+    QVERIFY2(m_shell->pageMessage().contains(QStringLiteral("KWin")), qPrintable(m_shell->pageMessage()));
+
+    // Com os dois faltando, o primeiro da lista e o motivo.
+    asked.clear();
+    QVERIFY(m_shell->openPage(QStringLiteral("both")));
+    QVERIFY(m_shell->pageMessage().contains(QStringLiteral("PipeWire")));
+    QCOMPARE(asked, QStringList{"pipewire"});
+}
+
+void TstServices::withTheServiceTheModuleIsTried()
+{
+    makeShell(needsCatalog());
+    m_shell->setServiceProbe([](const QString &) { return true; });
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("danos-settings: page snd failed to load")));
+    QVERIFY(m_shell->openPage(QStringLiteral("snd")));
+    // O servico existe, o modulo nao: o motivo passa a ser o modulo ausente, nao o servico.
+    QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
+    QVERIFY2(m_shell->pageMessage().contains(QStringLiteral("not installed")), qPrintable(m_shell->pageMessage()));
+    QVERIFY(!m_shell->pageMessage().contains(QStringLiteral("PipeWire")));
+}
+
+void TstServices::pageWithoutNeedsNeverAsksForServices()
+{
+    makeShell(needsCatalog());
+    int calls = 0;
+    m_shell->setServiceProbe([&calls](const QString &) {
+        ++calls;
+        return false;
+    });
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("danos-settings: page free failed to load")));
+    QVERIFY(m_shell->openPage(QStringLiteral("free")));
+    QCOMPARE(calls, 0);
+    QVERIFY(m_shell->pageMessage().contains(QStringLiteral("not installed")));
+    // Sonda vazia volta ao padrao (a real) sem derrubar o shell.
+    m_shell->setServiceProbe({});
+    QVERIFY(m_shell->openPage(QStringLiteral("snd")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable")); // sem soquete na pasta de teste
+    QVERIFY(m_shell->pageMessage().contains(QStringLiteral("PipeWire")));
+}
+
+// RF26: nenhuma tarefa exige terminal. O catalogo das tres paginas nao cita terminal nem manda copiar comando.
+void TstServices::noPageAsksTheUserForATerminal()
+{
+    static const QRegularExpression terminal(QStringLiteral("konsole|xterm|x-terminal-emulator|terminal|\\bcomando\\b|\\bcommand\\b"),
+                                             QRegularExpression::CaseInsensitiveOption);
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    for (const char *id : {"display", "sound", "notifications"}) {
+        const CatalogPage *page = c.page(QString::fromLatin1(id));
+        QVERIFY2(page, id);
+        QStringList texts{page->title, page->description};
+        texts << page->keywords;
+        for (const CatalogOption &o : page->options) {
+            texts << o.title << o.description << o.keywords;
+        }
+        for (const QString &text : texts) {
+            QVERIFY2(!terminal.match(text).hasMatch(), qPrintable(QLatin1String(id) + QStringLiteral(": ") + text));
+        }
+    }
+}
+
+QTEST_MAIN(TstServices)
+#include "tst_services.moc"
