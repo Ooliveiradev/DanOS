@@ -4,13 +4,13 @@
 # --help e --page em pt-BR, segunda execucao que entrega o pedido a primeira, e encerramento sem
 # processo residente (CF22, #149). Roda dentro do conteiner do CI (scripts/build-settings.sh),
 # sob `dbus-run-session`, com a localidade pt_BR.UTF-8 gerada.
-# Uso: scripts/check-settings-installed.sh <executavel>
+# Uso: scripts/check-settings-installed.sh <executavel> <servico-dbus>
+# O servico e o id do app (org.danos.settings, ADR 0006); o build o le do appinfo.h.
 set -euo pipefail
 
-APP="${1:?uso: check-settings-installed.sh <executavel>}"
+APP="${1:?uso: check-settings-installed.sh <executavel> <servico-dbus>}"
+SERVICE="${2:?uso: check-settings-installed.sh <executavel> <servico-dbus>}"
 NAME="$(basename "$APP")"
-# KDBusService (modo Unique, sem dominio de organizacao): "local." mais o nome do app.
-SERVICE="local.${NAME}"
 
 export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
 export LC_ALL=pt_BR.UTF-8 LANG=pt_BR.UTF-8 LANGUAGE=pt_BR

@@ -42,6 +42,11 @@ mkdir -p "$ROOT/.build/settings"
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
     cmake --build build
+    # Id do app (servico D-Bus, .desktop) e executavel: vem do CMake, um lugar so.
+    app_id=$(sed -n "s/^#define DANOS_SETTINGS_APP_ID \"\(.*\)\"$/\1/p" build/appinfo.h)
+    exe_name=$(sed -n "s/^#define DANOS_SETTINGS_EXE_NAME \"\(.*\)\"$/\1/p" build/appinfo.h)
+    test "$app_id" = org.danos.settings
+    test -n "$exe_name"
 
     # Ambiente de execucao: sem Plasma, sem tela.
     mkdir -p /tmp/xdg /tmp/home /out/capturas
@@ -54,20 +59,29 @@ mkdir -p "$ROOT/.build/settings"
     # Lint do QML e do lancador (o resultado do ctest acima ja cobre --page, a instancia unica
     # e o encerramento sem processo residente: testes launch, shell e instance).
     /usr/lib/qt6/bin/qmllint ui/*.qml
-    desktop-file-validate build/danos-settings.desktop
+    desktop-file-validate "build/${app_id}.desktop"
 
     # Instalacao em area de teste: o app, o lancador e o catalogo pt-BR precisam existir.
     rm -rf /tmp/stage && DESTDIR=/tmp/stage cmake --install build
-    test -x /tmp/stage/usr/bin/danos-settings
-    test -f /tmp/stage/usr/share/applications/danos-settings.desktop
+    test -x "/tmp/stage/usr/bin/${exe_name}"
+    test -f "/tmp/stage/usr/share/applications/${app_id}.desktop"
     test -f /tmp/stage/usr/share/locale/pt_BR/LC_MESSAGES/danos_settings.mo
 
     # O nome do app vem de um so lugar: trocar a constante muda janela, .desktop, cabecalho e
     # pacote (nome e resumo do .deb saem do mesmo CMakeLists.txt).
     cmake -S . -B build-nome -G Ninja -DDANOS_SETTINGS_BUILD_TESTS=OFF \
-      -DDANOS_SETTINGS_APP_NAME="Nome de Teste XYZ" -DDANOS_SETTINGS_APP_ID=nome-de-teste
-    grep -q "^Name=Nome de Teste XYZ$" build-nome/nome-de-teste.desktop
-    grep -q "^Exec=nome-de-teste$" build-nome/nome-de-teste.desktop
+      -DDANOS_SETTINGS_APP_NAME="Nome de Teste XYZ" -DDANOS_SETTINGS_APP_ID=org.exemplo.teste \
+      -DDANOS_SETTINGS_EXE_NAME=nome-de-teste
+    grep -q "^Name=Nome de Teste XYZ$" build-nome/org.exemplo.teste.desktop
+    grep -q "^Exec=nome-de-teste$" build-nome/org.exemplo.teste.desktop
+    grep -q "^StartupWMClass=org.exemplo.teste$" build-nome/org.exemplo.teste.desktop
+    grep -q "DANOS_SETTINGS_ORG_DOMAIN \"exemplo.org\"" build-nome/appinfo.h
+    grep -q "DANOS_SETTINGS_SHORT_NAME \"teste\"" build-nome/appinfo.h
+    # Id fora do formato DNS reverso e recusado na configuracao.
+    if cmake -S . -B build-ruim -G Ninja -DDANOS_SETTINGS_BUILD_TESTS=OFF -DDANOS_SETTINGS_APP_ID=sem-pontos; then
+      echo "o CMake aceitou um id sem DNS reverso" >&2
+      exit 1
+    fi
     grep -q "DANOS_SETTINGS_APP_NAME \"Nome de Teste XYZ\"" build-nome/appinfo.h
     grep -q "CPACK_PACKAGE_NAME \"nome-de-teste\"" build-nome/CPackConfig.cmake
     grep -q "CPACK_PACKAGE_DESCRIPTION_SUMMARY \"Nome de Teste XYZ\"" build-nome/CPackConfig.cmake
@@ -81,14 +95,14 @@ mkdir -p "$ROOT/.build/settings"
     dpkg-deb --info "$deb"
     listing=$(dpkg-deb --contents "$deb")
     echo "$listing"
-    grep -q "usr/bin/danos-settings$" <<<"$listing"
-    grep -q "usr/share/applications/danos-settings.desktop$" <<<"$listing"
+    grep -q "usr/bin/${exe_name}$" <<<"$listing"
+    grep -q "usr/share/applications/${app_id}.desktop$" <<<"$listing"
     grep -q "pt_BR/LC_MESSAGES/danos_settings.mo$" <<<"$listing"
     if grep -q "spike_probe" <<<"$listing"; then
       echo "o KCM de teste entrou no pacote" >&2
       exit 1
     fi
-    test "$(dpkg-deb -f "$deb" Package)" = danos-settings
+    test "$(dpkg-deb -f "$deb" Package)" = "$exe_name"
     depends=$(dpkg-deb -f "$deb" Depends)
     echo "Depends: $depends"
     grep -q "libkf6kcmutilsquick6 (>= 6.0)" <<<"$depends"
@@ -99,18 +113,8 @@ mkdir -p "$ROOT/.build/settings"
       exit 1
     fi
     cp "$deb" /out/
-
-    # Instala o .deb de verdade (as dependencias precisam existir) e confere o app instalado:
-    # --version, --help e --page em pt-BR, instancia unica e fechamento sem processo residente.
-    # A imagem do Ubuntu pode excluir arquivos de traducao (.mo) na instalacao: sem isso o .deb
-    # chegaria sem o catalogo pt-BR e o --help sairia em ingles.
-    grep -rh "path-" /etc/dpkg/dpkg.cfg.d/ || true
-    sed -i "/path-exclude=.*locale/d" /etc/dpkg/dpkg.cfg.d/* 2>/dev/null || true
-    apt-get install -y --no-install-recommends "/work/$deb"
-    dpkg -s danos-settings | grep -q "^Status: install ok installed"
-    test -f /usr/share/locale/pt_BR/LC_MESSAGES/danos_settings.mo
-    locale-gen pt_BR.UTF-8
-    dbus-run-session -- bash /check-installed.sh /usr/bin/danos-settings
+    # O .deb e instalado e conferido em um conteiner limpo (abaixo), sem os pacotes de build.
+    echo "${app_id} ${exe_name}" > /out/ids.txt
 
     {
       echo "### Configuracoes do DanOS (CF22): medicoes do CI"
@@ -121,4 +125,42 @@ mkdir -p "$ROOT/.build/settings"
       cat /out/metricas.txt
       echo "\`\`\`"
     } > /out/resultados.md
+  '
+
+# Instala o .deb em um conteiner NOVO, so com as ferramentas do teste (dbus, procps, locales,
+# lintian): se o Depends estiver incompleto, o app nao abre aqui. O conteiner de build tem os
+# pacotes -dev e todos os modulos QML, entao nao serviria para provar o Depends.
+read -r APP_ID EXE_NAME < "$ROOT/.build/settings/ids.txt"
+DEB_FILE="$(find "$ROOT/.build/settings" -maxdepth 1 -name "*.deb" -printf "%f\n" | head -n 1)"
+test -n "$DEB_FILE"
+# As variaveis abaixo expandem dentro do conteiner, de proposito.
+# shellcheck disable=SC2016
+"$ENGINE" run --rm \
+  -e "APP_ID=$APP_ID" -e "EXE_NAME=$EXE_NAME" -e "DEB_FILE=$DEB_FILE" \
+  -v "$ROOT/.build/settings:/out" \
+  -v "$ROOT/scripts/check-settings-installed.sh:/check-installed.sh:ro" \
+  "$BASE_IMAGE" bash -euxc '
+    set -o pipefail
+    export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+    trap "chmod -R a+rX /out" EXIT
+    apt-get update
+    apt-get install -y --no-install-recommends dbus procps locales
+    # A imagem do Ubuntu exclui arquivos de traducao (.mo) na instalacao: sem isso o .deb
+    # chegaria sem o catalogo pt-BR e o --help sairia em ingles.
+    sed -i "/path-exclude=.*locale/d" /etc/dpkg/dpkg.cfg.d/* 2>/dev/null || true
+    apt-get install -y --no-install-recommends "/out/${DEB_FILE}"
+    dpkg -s "$EXE_NAME" | grep -q "^Status: install ok installed"
+    # O pacote traz o catalogo pt-BR e nenhuma biblioteca de desenvolvimento por dependencia.
+    test -f /usr/share/locale/pt_BR/LC_MESSAGES/danos_settings.mo
+    if dpkg -l | awk "/^ii/ {print \$2}" | grep -E -- "-dev(:|$)"; then
+      echo "a instalacao do .deb puxou um pacote -dev" >&2
+      exit 1
+    fi
+    locale-gen pt_BR.UTF-8
+    dbus-run-session -- bash /check-installed.sh "/usr/bin/${EXE_NAME}" "$APP_ID"
+    # Lintian (instalado depois, para nao poluir a conferencia acima): informativo (o CPack nao gera copyright nem changelog Debian). O relatorio fica no
+    # artefato; nao reprova o job.
+    apt-get install -y --no-install-recommends lintian
+    lintian --no-tag-display-limit "/out/${DEB_FILE}" > /out/lintian.txt 2>&1 || true
+    cat /out/lintian.txt
   '

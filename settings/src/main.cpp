@@ -24,7 +24,8 @@
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral(DANOS_SETTINGS_APP_ID));
+    // --version imprime "<nome do app> <versao>": ate o parser, o nome e o do executavel.
+    app.setApplicationName(QStringLiteral(DANOS_SETTINGS_EXE_NAME));
     app.setApplicationVersion(QStringLiteral(DANOS_SETTINGS_VERSION));
     app.setDesktopFileName(QStringLiteral(DANOS_SETTINGS_APP_ID));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral(DANOS_SETTINGS_APP_ICON)));
@@ -48,6 +49,11 @@ int main(int argc, char **argv)
     if (!warning.isEmpty()) {
         std::fprintf(stderr, "%s\n", qPrintable(warning));
     }
+
+    // O KDBusService registra "<dominio invertido>.<nome do app>". Com o dominio danos.org e o nome
+    // curto, o servico e o id do app (org.danos.settings, o mesmo do .desktop e do desktopFileName).
+    app.setOrganizationDomain(QStringLiteral(DANOS_SETTINGS_ORG_DOMAIN));
+    app.setApplicationName(QStringLiteral(DANOS_SETTINGS_SHORT_NAME));
 
     // Instancia unica: se ja ha uma janela aberta, estes argumentos vao para ela e este
     // processo termina aqui (status 0). Sem barramento de sessao o app nao abre, como os apps

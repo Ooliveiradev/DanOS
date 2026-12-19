@@ -5,5 +5,11 @@
 
 #define DANOS_SETTINGS_APP_NAME "@DANOS_SETTINGS_APP_NAME@"
 #define DANOS_SETTINGS_APP_ICON "@DANOS_SETTINGS_APP_ICON@"
+// Id em DNS reverso (org.danos.settings): servico D-Bus, .desktop e desktopFileName.
 #define DANOS_SETTINGS_APP_ID "@DANOS_SETTINGS_APP_ID@"
+// Partes do id para o KDBusService (dominio da organizacao e nome curto do app).
+#define DANOS_SETTINGS_ORG_DOMAIN "@DANOS_SETTINGS_ORG_DOMAIN@"
+#define DANOS_SETTINGS_SHORT_NAME "@DANOS_SETTINGS_SHORT_NAME@"
+// Executavel e pacote (so o nome do programa, fora do servico D-Bus).
+#define DANOS_SETTINGS_EXE_NAME "@DANOS_SETTINGS_EXE_NAME@"
 #define DANOS_SETTINGS_VERSION "@PROJECT_VERSION@"

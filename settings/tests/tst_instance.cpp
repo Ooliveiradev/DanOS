@@ -17,8 +17,9 @@
 namespace
 {
 const QString kBinary = QStringLiteral(APP_BINARY);
-// KDBusService em modo Unique: dominio da organizacao (vazio, "local") + nome do app.
-const QString kService = QStringLiteral("local.") + QStringLiteral(APP_ID);
+// KDBusService em modo Unique: dominio da organizacao invertido + nome do app = o id do app
+// (org.danos.settings, ADR 0006).
+const QString kService = QStringLiteral(APP_ID);
 
 QProcessEnvironment appEnvironment()
 {
@@ -70,6 +71,7 @@ private Q_SLOTS:
     void unknownOptionFails();
     void looseArgumentFails();
     void secondRunHandsOverToTheFirstAndExits();
+    void simultaneousRunsLeaveOneInstance();
     void unknownPageIsReportedAndStillOpens();
     void quitLeavesNoProcessBehind();
     void canStartAgainAfterQuit();
@@ -83,6 +85,7 @@ private:
     bool waitForFirstError(const QString &needle);
 
     std::unique_ptr<QProcess> m_first;
+    std::unique_ptr<QProcess> m_second;
     QByteArray m_firstErr;
 };
 
@@ -99,7 +102,12 @@ void TstInstance::cleanup()
         m_first->kill();
         m_first->waitForFinished(5000);
     }
+    if (m_second && m_second->state() != QProcess::NotRunning) {
+        m_second->kill();
+        m_second->waitForFinished(5000);
+    }
     m_first.reset();
+    m_second.reset();
     m_firstErr.clear();
 }
 
@@ -173,7 +181,7 @@ void TstInstance::versionPrintsAndExits()
     int rc = -1;
     const QString out = QString::fromUtf8(runToEnd({QStringLiteral("--version")}, &rc));
     QCOMPARE(rc, 0);
-    QVERIFY2(out.contains(QStringLiteral(APP_ID)) && out.contains(QStringLiteral(APP_VERSION)), qPrintable(out));
+    QVERIFY2(out.startsWith(QStringLiteral(EXE_NAME " ")) && out.contains(QStringLiteral(APP_VERSION)), qPrintable(out));
     QCOMPARE(runningInstances(), 0);
 }
 
@@ -222,6 +230,28 @@ void TstInstance::secondRunHandsOverToTheFirstAndExits()
 
     askToQuit();
     QVERIFY(m_first->waitForFinished(30000));
+}
+
+void TstInstance::simultaneousRunsLeaveOneInstance()
+{
+    // Corrida: duas execucoes lancadas ao mesmo tempo, sem esperar o registro. Uma ganha o nome
+    // no barramento e fica aberta; a outra entrega os argumentos a ela e termina com 0.
+    m_first = start({QStringLiteral("--page"), QStringLiteral("appearance")});
+    m_second = start({QStringLiteral("--page"), QStringLiteral("appearance")});
+    waitForRegistration(true);
+    // Quem terminou e a que perdeu a corrida.
+    QTRY_VERIFY_WITH_TIMEOUT(m_first->state() == QProcess::NotRunning || m_second->state() == QProcess::NotRunning, 60000);
+    QProcess *loser = m_first->state() == QProcess::NotRunning ? m_first.get() : m_second.get();
+    QProcess *winner = loser == m_first.get() ? m_second.get() : m_first.get();
+    QCOMPARE(loser->exitStatus(), QProcess::NormalExit);
+    QCOMPARE(loser->exitCode(), 0);
+    QCOMPARE(winner->state(), QProcess::Running);
+    QCOMPARE(runningInstances(), 1);
+
+    askToQuit();
+    QVERIFY(winner->waitForFinished(30000));
+    waitForRegistration(false);
+    QCOMPARE(runningInstances(), 0);
 }
 
 void TstInstance::unknownPageIsReportedAndStillOpens()

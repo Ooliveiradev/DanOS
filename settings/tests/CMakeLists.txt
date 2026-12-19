@@ -37,6 +37,7 @@ add_executable(tst_instance tst_instance.cpp)
 target_compile_definitions(tst_instance PRIVATE
     APP_BINARY="$<TARGET_FILE:danos-settings>"
     APP_ID="${DANOS_SETTINGS_APP_ID}"
+    EXE_NAME="${DANOS_SETTINGS_EXE_NAME}"
     APP_VERSION="${PROJECT_VERSION}")
 target_link_libraries(tst_instance PRIVATE Qt6::Test Qt6::DBus)
 add_dependencies(tst_instance danos-settings)
@@ -48,6 +49,8 @@ add_test(NAME app-name
     COMMAND ${CMAKE_COMMAND}
         -DNAME=${DANOS_SETTINGS_APP_NAME}
         -DICON=${DANOS_SETTINGS_APP_ICON}
+        -DAPP_ID=${DANOS_SETTINGS_APP_ID}
+        -DEXE_NAME=${DANOS_SETTINGS_EXE_NAME}
         -DDESKTOP=${CMAKE_BINARY_DIR}/${DANOS_SETTINGS_APP_ID}.desktop
         -DHEADER=${CMAKE_BINARY_DIR}/appinfo.h
         -P ${CMAKE_CURRENT_SOURCE_DIR}/check-app-name.cmake)
