@@ -35,7 +35,9 @@ Mostra a ajuda (em pt\-BR, conforme a localidade) e sai.
 .BR \-v ", " \-\-version
 Mostra o nome e a versão do programa e sai.
 .PP
-Argumentos soltos e opções desconhecidas geram uma mensagem de erro e o código de saída 2.
+Opções desconhecidas (ou
+.B \-\-page
+sem o id) e argumentos soltos geram uma mensagem de erro na saída de erro e um código de saída diferente de 0 (veja abaixo).
 .SH EXEMPLOS
 Abrir as configurações na página de Aparência:
 .PP
@@ -57,8 +59,12 @@ $ @DANOS_SETTINGS_EXE_NAME@ \-\-version
 .B 0
 Saída normal, inclusive quando o pedido foi entregue a uma janela já aberta.
 .TP
+.B 1
+Opção desconhecida ou sem o valor que exige (recusada pelo analisador de argumentos do Qt).
+.TP
 .B 2
-Argumento ou opção inválida.
+Argumento solto, que não é opção (por exemplo,
+.BR "@DANOS_SETTINGS_EXE_NAME@ appearance" ).
 .SH ARQUIVOS
 .TP
 .I ${XDG_STATE_HOME:\-~/.local/state}/@DANOS_SETTINGS_APP_ID@/recentes.json
@@ -87,4 +93,4 @@ for the options and
 for the version. The app is single\-instance: a second run hands its request to the open window
 and exits with 0. The recent searches stay only on the user's computer, in
 .IR ${XDG_STATE_HOME:\-~/.local/state}/@DANOS_SETTINGS_APP_ID@/recentes.json .
-Nothing is sent over the network. Exit status: 0 on success, 2 for an invalid argument.
+Nothing is sent over the network. Exit status: 0 on success, 1 for an unknown option or a missing option value, 2 for a stray argument.
