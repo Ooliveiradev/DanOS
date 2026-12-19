@@ -5,11 +5,17 @@ cmake_minimum_required(VERSION 3.20)
 project(danos-settings VERSION 0.1.0 LANGUAGES CXX)
 
 # Nome, icone e id do app (pendencia do dono, ADR 0005): definidos SO AQUI. Dai saem o
-# titulo da janela, o .desktop, o texto de ajuda e o pacote (appinfo.h e danos-settings.desktop).
+# titulo da janela, o .desktop, o texto de ajuda e o pacote (appinfo.h e danos-settings.desktop.in).
 set(DANOS_SETTINGS_APP_NAME "Configurações do DanOS" CACHE STRING "Nome provisorio do app")
 # Controles deslizantes (sliders) do tema Breeze; provisorio ate a #40.
 set(DANOS_SETTINGS_APP_ICON "adjustlevels" CACHE STRING "Icone provisorio do app (nome de tema)")
-set(DANOS_SETTINGS_APP_ID "danos-settings" CACHE STRING "Id do app: executavel e arquivo .desktop")
+# Id do app em DNS reverso, no mesmo prefixo org.danos dos pacotes Look and Feel (ADR 0006,
+# adendo do R12-1). Dele saem o nome no barramento (KDBusService), o arquivo .desktop, o
+# desktopFileName (app_id no Wayland) e o StartupWMClass. O dominio e o nome curto abaixo
+# saem dele; nao os defina a mao.
+set(DANOS_SETTINGS_APP_ID "org.danos.settings" CACHE STRING "Id do app em DNS reverso: D-Bus, .desktop e desktopFileName")
+# Nome do executavel e do pacote .deb (nao entra no nome do servico).
+set(DANOS_SETTINGS_EXE_NAME "danos-settings" CACHE STRING "Executavel e pacote .deb")
 option(DANOS_SETTINGS_BUILD_TESTS "Compila os testes e o KCM de teste (nao instalar o resultado)" ON)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -21,16 +27,30 @@ set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 include(KDEInstallDirs)
 include(KDECMakeSettings)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
-find_package(KF6 REQUIRED COMPONENTS CoreAddons I18n KCMUtils Kirigami)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core DBus Gui Qml Quick QuickControls2)
+find_package(KF6 REQUIRED COMPONENTS CoreAddons DBusAddons I18n KCMUtils Kirigami)
+
+# KDBusService (modo Unique) registra "<dominio invertido>.<nome do app>". Para o servico ser
+# exatamente DANOS_SETTINGS_APP_ID, o dominio da organizacao e o id sem o ultimo componente,
+# invertido (org.danos.settings -> danos.org), e o nome do app e o ultimo componente.
+if(NOT DANOS_SETTINGS_APP_ID MATCHES "^([A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)+)\\.([A-Za-z0-9_-]+)$")
+    message(FATAL_ERROR "DANOS_SETTINGS_APP_ID deve ter ao menos tres componentes (org.danos.settings): ${DANOS_SETTINGS_APP_ID}")
+endif()
+set(DANOS_SETTINGS_SHORT_NAME "${CMAKE_MATCH_3}")
+string(REPLACE "." ";" _domain_parts "${CMAKE_MATCH_1}")
+list(REVERSE _domain_parts)
+list(JOIN _domain_parts "." DANOS_SETTINGS_ORG_DOMAIN)
 
 configure_file(src/appinfo.h.in ${CMAKE_CURRENT_BINARY_DIR}/appinfo.h @ONLY)
 configure_file(data/danos-settings.desktop.in ${CMAKE_CURRENT_BINARY_DIR}/${DANOS_SETTINGS_APP_ID}.desktop @ONLY)
 
-# Nucleo sem QML da janela: catalogo, modelo da barra lateral, shell e hospedagem de KCM.
+# Nucleo sem QML da janela: catalogo, linha de comando, modelo da barra lateral, shell e
+# hospedagem de KCM.
 add_library(danos_settings_core STATIC
     src/catalog.cpp
     src/catalog.h
+    src/launch.cpp
+    src/launch.h
     src/modulehost.cpp
     src/modulehost.h
     src/shell.cpp
@@ -46,7 +66,7 @@ target_link_libraries(danos_settings_core PUBLIC
 )
 
 qt_add_executable(danos-settings src/main.cpp)
-set_target_properties(danos-settings PROPERTIES OUTPUT_NAME ${DANOS_SETTINGS_APP_ID})
+set_target_properties(danos-settings PROPERTIES OUTPUT_NAME ${DANOS_SETTINGS_EXE_NAME})
 qt_add_qml_module(danos-settings
     URI Danos.Settings
     VERSION 1.0
@@ -64,13 +84,32 @@ qt_add_resources(danos-settings catalog_data
 )
 target_compile_definitions(danos-settings PRIVATE TRANSLATION_DOMAIN="danos_settings")
 target_link_libraries(danos-settings PRIVATE
-    danos_settings_core Qt6::QuickControls2 KF6::Kirigami
+    danos_settings_core Qt6::QuickControls2 KF6::DBusAddons KF6::Kirigami
 )
 
 install(TARGETS danos-settings RUNTIME DESTINATION ${KDE_INSTALL_BINDIR})
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${DANOS_SETTINGS_APP_ID}.desktop DESTINATION ${KDE_INSTALL_APPDIR})
 # Traducoes: po/<idioma>/danos_settings.po -> .mo (en-US e o texto de origem).
 ki18n_install(po)
+
+# Pacote .deb do app (sem os testes nem o KCM de teste: use -DDANOS_SETTINGS_BUILD_TESTS=OFF).
+# O nome do pacote e o resumo saem das mesmas constantes do topo do arquivo.
+set(CPACK_GENERATOR DEB)
+set(CPACK_PACKAGE_NAME ${DANOS_SETTINGS_EXE_NAME})
+set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
+set(CPACK_PACKAGE_CONTACT "DanOS contributors <noreply@users.noreply.github.com>")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${DANOS_SETTINGS_APP_NAME}")
+set(CPACK_DEBIAN_PACKAGE_SECTION kde)
+# As bibliotecas (Qt, KDE Frameworks, com o piso de versao) saem do shlibdeps. A mao entram so
+# os modulos QML que a janela importa em execucao (os das paginas hospedadas vem nos pacotes das
+# proprias paginas). Nenhum pacote -dev (RNF02).
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+set(CPACK_STRIP_FILES ON)
+set(CPACK_PACKAGE_DESCRIPTION "App de Configuracoes do sistema DanOS, em Qt 6 e Kirigami: barra lateral agrupada, paginas hospedadas dos modulos KDE e abertura direta por --page.")
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-org-kde-kirigami, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts")
+set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+include(CPack)
 
 if(DANOS_SETTINGS_BUILD_TESTS)
     enable_testing()

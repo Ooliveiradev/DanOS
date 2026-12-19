@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Configurações do DanOS (shell do app, CF22)
 
-App próprio de Configurações (ADR 0005): janela Kirigami, barra lateral **agrupada** e páginas registradas em um catálogo. Este diretório é o shell (#149); a busca é a #150 e as páginas reais são a #151 em diante. O nome do app e o ícone são provisórios (pendência do dono): ficam **só** em `CMakeLists.txt` (`DANOS_SETTINGS_APP_NAME`, `DANOS_SETTINGS_APP_ICON`), de onde saem o título da janela, o `.desktop` e o `appinfo.h`. O texto de `--help` e o pacote usam a mesma constante quando chegarem (PR seguinte).
+App próprio de Configurações (ADR 0005): janela Kirigami, barra lateral **agrupada** e páginas registradas em um catálogo. Este diretório é o shell (#149); a busca é a #150 e as páginas reais são a #151 em diante. O nome do app e o ícone são provisórios (pendência do dono): ficam **só** em `CMakeLists.txt` (`DANOS_SETTINGS_APP_NAME`, `DANOS_SETTINGS_APP_ICON`), de onde saem o título da janela, o `.desktop` e o `appinfo.h`. O texto de `--help` e o pacote `.deb` (nome do pacote e resumo) usam a mesma constante.
 
 ## Estrutura
 | Caminho | O que é |
@@ -11,9 +11,10 @@ App próprio de Configurações (ADR 0005): janela Kirigami, barra lateral **agr
 | `src/sidebarmodel.*` | A barra lateral é uma view do catálogo: uma linha por página, com o grupo como papel. |
 | `src/shell.*` | Estado do shell: página aberta, estado dela (`ready`, `unavailable`, `noPermission`, `error`) e a mensagem. |
 | `src/modulehost.*` | Hospeda um KCM QML por `KQuickConfigModuleLoader::loadModule` (ADR 0006) e expõe os botões do módulo. |
+| `src/launch.*` | Linha de comando (`--page`, `--help`, `--version`), validação do id e tratamento de uma segunda execução. |
 | `ui/Main.qml`, `ui/Sidebar.qml`, `ui/PageMessage.qml` | Janela, barra lateral e a mensagem da área da página. Só componentes padrão do Kirigami. |
 | `po/pt_BR/danos_settings.po` | Tradução pt-BR (en-US é o texto de origem). |
-| `tests/` | Qt Test em `offscreen`, páginas de teste (inclusive defeituosas) e o KCM de teste `probe-kcm`. |
+| `tests/` | Qt Test em `offscreen` (catálogo, linha de comando, shell e o processo real), páginas de teste (inclusive defeituosas) e o KCM de teste `probe-kcm`. |
 
 ## Como criar uma página
 1. **Registre** a página em `data/catalog.json`, dentro de um grupo:
@@ -40,9 +41,27 @@ O CI roda tudo no contêiner Ubuntu 26.04 (`scripts/build-settings.sh`, workflow
 ```sh
 cmake -S settings -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
 cmake --build build
-QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
+dbus-run-session -- env QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 ```
+O teste `instance` abre o app de verdade e precisa de um barramento de sessão: use `dbus-run-session` (o CI faz o mesmo) para não falar com a sua sessão.
 `DANOS_SETTINGS_BUILD_TESTS=OFF` deixa de fora os testes e o KCM de teste `kcm_danos_spike_probe`, que **não deve ser instalado** (use essa opção ao empacotar).
 
-## Ainda não está aqui (próximo PR do #149)
-`--page <id>`, instância única, texto de `--help`, `.deb` e a verificação de que nenhum processo permanece depois de fechar. O protótipo de medição do spike (CF21) foi removido; o resultado está no [ADR 0006](../docs/decisoes/0006-shell-configuracoes-hospedagem-de-paginas.md).
+## Linha de comando e instância única
+| Comando | O que faz |
+|---|---|
+| `danos-settings` | Abre na primeira página do catálogo. |
+| `danos-settings --page <id>` | Abre direto na página `<id>` (o id do `data/catalog.json`; `--help` lista os ids). Id desconhecido abre a primeira página e imprime um aviso em pt-BR no terminal (o app abre mesmo assim). |
+| `danos-settings --help`, `--version` | Imprimem e saem, sem abrir janela. |
+
+O app é de **instância única** (`KDBusService`, modo `Unique`, serviço `local.<id do app>` no barramento de sessão). Uma segunda execução entrega os argumentos à janela que já está aberta (que troca para a página pedida, se houver `--page`, e vem para a frente) e termina com código 0; não abre outra janela. Sem barramento de sessão o app não abre (como os apps do KDE). Fechar a janela encerra o processo: nada fica residente (RNF01). O D-Bus não tem método para fechar a janela; os testes encerram o app pelo `quit` do `QCoreApplication`, que o `KDBusService` exporta em `/MainApplication`.
+
+Id do app e nome no barramento: `org.danos.settings` (DNS reverso, no mesmo prefixo `org.danos` dos pacotes Look and Feel; ADR 0006). O id vive só em `DANOS_SETTINGS_APP_ID` no `CMakeLists.txt`; dele saem o serviço do `KDBusService`, o arquivo `org.danos.settings.desktop`, o `StartupWMClass` e o `desktopFileName` (app_id no Wayland). O executável e o pacote continuam `danos-settings` (`DANOS_SETTINGS_EXE_NAME`).
+
+## Pacote `.deb`
+```sh
+cmake -S settings -B build-pkg -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+  -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DDANOS_SETTINGS_BUILD_TESTS=OFF
+cmake --build build-pkg
+(cd build-pkg && cpack -G DEB)
+```
+O pacote leva o executável, o `.desktop` e o catálogo pt-BR (`.mo`). `Depends`: as bibliotecas vêm do `dpkg-shlibdeps`; a mão entram só os módulos QML que a janela importa (`qml6-module-org-kde-kirigami`, `qml6-module-qtquick`, `qml6-module-qtquick-controls`, `qml6-module-qtquick-layouts`). Os módulos QML das páginas hospedadas (por exemplo `qml6-module-org-kde-kcmutils`) vêm nos pacotes das próprias páginas. Nenhum pacote `-dev` (RNF02). O nome do pacote sai de `DANOS_SETTINGS_EXE_NAME` e o resumo de `DANOS_SETTINGS_APP_NAME`. Use sempre `DANOS_SETTINGS_BUILD_TESTS=OFF` ao empacotar: o KCM de teste `kcm_danos_spike_probe` não deve ser instalado. O CI faz isso, instala o `.deb` em um contêiner novo (só com dbus, procps e locales, para provar o `Depends`) e roda `scripts/check-settings-installed.sh` (versão, ajuda, `--page` em pt-BR, segunda execução e encerramento sem processo residente).
