@@ -39,7 +39,8 @@ jobs:
             iso/config/includes.chroot/usr/bin/danos-git-setup \
             tests/gitsetup/stubs/* tests/gitsetup/helpers.bash \
             kcm/appearance/tests/fake-danos-appearance \
-            iso/config/hooks/normal/*.hook.chroot
+            iso/config/hooks/normal/*.hook.chroot \
+            iso/config/includes.chroot/usr/lib/danos/danos-boot-session-probe
 
   workflows:
     runs-on: ubuntu-24.04

@@ -228,8 +228,10 @@ case "${1:-}" in
         # validados em load_state (só letras minúsculas e inteiros), então não há o que escapar.
         [ "$#" -eq 2 ] || { usage; exit 2; }
         load_state
-        printf '{"version":%s,"theme":"%s","blur":"%s","accent":"%s","blur_strength":%s}\n' \
-          "$JSON_VERSION" "$THEME" "$BLUR" "$ACCENT" "$BLUR_STRENGTH" ;;
+        # auto_blur_disabled (aditivo, no fim; a versao segue 1): true quando o danos-detect-3d
+        # desligou o vidro por falta de aceleracao 3D (AUTO_BLUR_DISABLED=true em appearance.conf).
+        printf '{"version":%s,"theme":"%s","blur":"%s","accent":"%s","blur_strength":%s,"auto_blur_disabled":%s}\n' \
+          "$JSON_VERSION" "$THEME" "$BLUR" "$ACCENT" "$BLUR_STRENGTH" "${AUTO_BLUR_DISABLED:-false}" ;;
       *) usage; exit 2 ;;
     esac ;;
   accent)

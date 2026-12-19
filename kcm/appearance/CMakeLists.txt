@@ -10,12 +10,12 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Test)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Test)
 
 # Motor: chama o CLI danos-appearance. Sem dependencia do Plasma.
 add_library(danos_appearance_backend STATIC src/appearancebackend.cpp)
 target_include_directories(danos_appearance_backend PUBLIC src)
-target_link_libraries(danos_appearance_backend PUBLIC Qt6::Core)
+target_link_libraries(danos_appearance_backend PUBLIC Qt6::Core Qt6::Gui)
 
 enable_testing()
 add_subdirectory(tests)
@@ -44,6 +44,9 @@ if(DANOS_BUILD_KCM)
         KF6::KCMUtils
         KF6::KCMUtilsQuick
     )
+
+    # Teste QML da pagina (offscreen); precisa de Kirigami e KI18n.
+    add_subdirectory(tests/qml)
 
     # Traducoes: po/<idioma>/kcm_danos_appearance.po -> .mo (en-US e o texto de origem).
     ki18n_install(po)

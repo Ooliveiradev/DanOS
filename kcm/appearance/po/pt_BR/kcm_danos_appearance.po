@@ -10,64 +10,149 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: ui/main.qml
+#: ui/AppearancePage.qml
 #, kde-format
 msgid "The danos-appearance command was not found (%1)."
 msgstr "O comando danos-appearance não foi encontrado (%1)."
 
-#: ui/main.qml
+#: ui/AppearancePage.qml
 #, kde-format
 msgid "danos-appearance failed: %1"
 msgstr "O danos-appearance falhou: %1"
 
-#: ui/main.qml
+#: ui/AppearancePage.qml
 #, kde-format
 msgid "danos-appearance failed."
 msgstr "O danos-appearance falhou."
 
-#: ui/main.qml
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "danos-appearance did not respond in time."
+msgstr "O danos-appearance não respondeu a tempo."
+
+#: ui/AppearancePage.qml
 #, kde-format
 msgid "Could not read the current settings from danos-appearance."
 msgstr "Não foi possível ler a configuração atual do danos-appearance."
 
-#: ui/main.qml
+#: ui/AppearancePage.qml
 #, kde-format
 msgid "Try again"
 msgstr "Tentar de novo"
 
-#: ui/main.qml
+#: ui/AppearancePage.qml
 #, kde-format
-msgid "Change applied. You can undo it for %1 second."
-msgid_plural "Change applied. You can undo it for %1 seconds."
-msgstr[0] "Mudança aplicada. Você pode desfazer por %1 segundo."
-msgstr[1] "Mudança aplicada. Você pode desfazer por %1 segundos."
+msgid "Soft"
+msgstr "Suave"
 
-#: ui/main.qml
+#: ui/AppearancePage.qml
 #, kde-format
-msgid "Undo"
-msgstr "Desfazer"
+msgid "Default"
+msgstr "Padrão"
 
-#: ui/main.qml
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "Intense"
+msgstr "Intenso"
+
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "Blue"
+msgstr "Azul"
+
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "Violet"
+msgstr "Violeta"
+
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "Pink"
+msgstr "Rosa"
+
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "Green"
+msgstr "Verde"
+
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "Orange"
+msgstr "Laranja"
+
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "Frosted glass is off because this computer has no 3D acceleration."
+msgstr "O vidro fosco está desligado porque este computador não tem aceleração 3D."
+
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "The color list (tokens.json) was not found, so the accent colors are unavailable."
+msgstr "A lista de cores (tokens.json) não foi encontrada, então as cores de destaque não estão disponíveis."
+
+#: ui/AppearancePage.qml
 #, kde-format
 msgid "Theme:"
 msgstr "Tema:"
 
-#: ui/main.qml
+#: ui/AppearancePage.qml
 #, kde-format
 msgid "Light"
 msgstr "Claro"
 
-#: ui/main.qml
+#: ui/AppearancePage.qml
 #, kde-format
 msgid "Dark"
 msgstr "Escuro"
 
-#: ui/main.qml
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "Accent color:"
+msgstr "Cor de destaque:"
+
+#: ui/AppearancePage.qml
 #, kde-format
 msgid "Frosted glass:"
 msgstr "Vidro fosco:"
 
-#: ui/main.qml
+#: ui/AppearancePage.qml
 #, kde-format
 msgid "Blur and translucency"
 msgstr "Blur e translucidez"
+
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "Blur intensity:"
+msgstr "Intensidade do blur:"
+
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "Blur intensity"
+msgstr "Intensidade do blur"
+
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "Blur needs 3D acceleration. It stays off on this computer."
+msgstr "O blur exige aceleração 3D. Ele continua desligado neste computador."
+
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "Keep these changes?"
+msgstr "Manter estas alterações?"
+
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "Keep"
+msgstr "Manter"
+
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "Revert"
+msgstr "Reverter"
+
+#: ui/AppearancePage.qml
+#, kde-format
+msgid "The previous settings return in %1 second if you do not choose."
+msgid_plural "The previous settings return in %1 seconds if you do not choose."
+msgstr[0] "As configurações anteriores voltam em %1 segundo se você não escolher."
+msgstr[1] "As configurações anteriores voltam em %1 segundos se você não escolher."

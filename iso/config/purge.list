@@ -5,3 +5,7 @@ snapd
 # O pacote `firefox` do Ubuntu e so um instalador do Snap. O navegador volta na #22.
 firefox
 libreoffice*
+# Tela de boas-vindas do live com a marca Kubuntu compilada no binario (Try/Install Kubuntu).
+# Decisao do dono (#11, R9-3): o live abre direto no Plasma, com o atalho Install DanOS.
+# Consequencia aceita: sem a escolha de idioma e de rede antes do desktop (o Plasma tem as duas).
+kubuntu-installer-prompt
