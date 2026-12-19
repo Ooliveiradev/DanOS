@@ -135,6 +135,10 @@ set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
 set(CPACK_STRIP_FILES ON)
 set(CPACK_PACKAGE_DESCRIPTION "App de Configuracoes do sistema DanOS, em Qt 6 e Kirigami: barra lateral agrupada, paginas hospedadas dos modulos KDE e abertura direta por --page.")
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-org-kde-kirigami, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts")
+# A pagina Aparencia (CF24, #151) e o KCM kcm_danos_appearance, que vem no pacote proprio dele. Sem o
+# pacote o app abre normalmente e a pagina mostra "nao disponivel". Recomenda, nao exige: o pacote do
+# KCM puxa o systemsettings, e a ISO ja instala os dois (#138).
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)
 

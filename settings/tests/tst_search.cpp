@@ -82,6 +82,8 @@ private Q_SLOTS:
     void extraKeywordsFromPluginAreIndexed();
     void productionCatalogEveryPageIsSearchable();
     void productionAnchorsExistInTheAppearancePage();
+    void productionAppearanceOptionsAreFoundInPortugueseAndEnglish_data();
+    void productionAppearanceOptionsAreFoundInPortugueseAndEnglish();
     void productionSynonymsAreValid();
     void badSynonymsAreRejected();
     void performanceWith300Entries();
@@ -278,6 +280,37 @@ void TstSearch::productionAnchorsExistInTheAppearancePage()
                                                                              : QStringLiteral("objectName: \"%1\"").arg(o.anchor);
         QVERIFY2(qml.contains(needle), qPrintable(o.anchor));
     }
+}
+
+// CF24 (#151): tema, vidro, destaque e intensidade da Aparencia sao achados por palavras em pt-BR e en-US
+// (o indice de teste usa os textos de origem; o titulo em pt-BR vem do .po, coberto no tst_catalog).
+void TstSearch::productionAppearanceOptionsAreFoundInPortugueseAndEnglish_data()
+{
+    QTest::addColumn<QString>("query");
+    QTest::addColumn<QString>("entry");
+    QTest::newRow("pt tema escuro") << QStringLiteral("tema escuro") << QStringLiteral("appearance/dark-theme");
+    QTest::newRow("pt tema claro") << QStringLiteral("tema claro") << QStringLiteral("appearance/light-theme");
+    QTest::newRow("pt cor de destaque") << QStringLiteral("cor de destaque") << QStringLiteral("appearance/accent-color");
+    QTest::newRow("pt destaque") << QStringLiteral("destaque") << QStringLiteral("appearance/accent-color");
+    QTest::newRow("pt vidro fosco") << QStringLiteral("vidro fosco") << QStringLiteral("appearance/frosted-glass");
+    QTest::newRow("pt desfoque") << QStringLiteral("desfoque") << QStringLiteral("appearance/blur-intensity");
+    QTest::newRow("pt intensidade do blur") << QStringLiteral("intensidade do blur") << QStringLiteral("appearance/blur-intensity");
+    QTest::newRow("en dark theme") << QStringLiteral("dark theme") << QStringLiteral("appearance/dark-theme");
+    QTest::newRow("en light theme") << QStringLiteral("light theme") << QStringLiteral("appearance/light-theme");
+    QTest::newRow("en accent color") << QStringLiteral("accent color") << QStringLiteral("appearance/accent-color");
+    QTest::newRow("en frosted glass") << QStringLiteral("frosted glass") << QStringLiteral("appearance/frosted-glass");
+    QTest::newRow("en transparency") << QStringLiteral("transparency") << QStringLiteral("appearance/frosted-glass");
+    QTest::newRow("en blur intensity") << QStringLiteral("blur intensity") << QStringLiteral("appearance/blur-intensity");
+}
+
+void TstSearch::productionAppearanceOptionsAreFoundInPortugueseAndEnglish()
+{
+    QFETCH(QString, query);
+    QFETCH(QString, entry);
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const SearchIndex index = buildIndex(c);
+    QVERIFY2(index.entry(entry), qPrintable(entry));
+    QVERIFY2(ids(index.search(query)).contains(entry), qPrintable(query));
 }
 
 void TstSearch::productionSynonymsAreValid()

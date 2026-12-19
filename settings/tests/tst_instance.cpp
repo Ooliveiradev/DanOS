@@ -14,6 +14,10 @@
 #include <QTest>
 #include <memory>
 
+#ifdef APPEARANCE_E2E
+#include "appearanceenv.h"
+#endif
+
 namespace
 {
 const QString kBinary = QStringLiteral(APP_BINARY);
@@ -75,6 +79,8 @@ private Q_SLOTS:
     void unknownPageIsReportedAndStillOpens();
     void quitLeavesNoProcessBehind();
     void canStartAgainAfterQuit();
+    // CF24 (#151): o app de verdade, com o plugin real da Aparencia e o duble do CLI.
+    void appearancePageLoadsTheKcmAndReadsTheCliState();
 
 private:
     std::unique_ptr<QProcess> start(const QStringList &arguments);
@@ -87,6 +93,9 @@ private:
     std::unique_ptr<QProcess> m_first;
     std::unique_ptr<QProcess> m_second;
     QByteArray m_firstErr;
+#ifdef APPEARANCE_E2E
+    AppearanceEnv m_appearance;
+#endif
 };
 
 void TstInstance::initTestCase()
@@ -94,6 +103,10 @@ void TstInstance::initTestCase()
     QVERIFY2(QFileInfo::exists(kBinary), qPrintable(kBinary));
     QVERIFY2(QDBusConnection::sessionBus().isConnected(), "sem barramento de sessao: rode com `dbus-run-session -- ctest`");
     QVERIFY2(!serviceRegistered(), "ja existe uma instancia aberta desta sessao");
+#ifdef APPEARANCE_E2E
+    const QString envError = m_appearance.setUp();
+    QVERIFY2(envError.isEmpty(), qPrintable(envError));
+#endif
 }
 
 void TstInstance::cleanup()
@@ -301,6 +314,32 @@ void TstInstance::canStartAgainAfterQuit()
     QVERIFY(m_first->waitForFinished(30000));
     waitForRegistration(false);
     QCOMPARE(runningInstances(), 0);
+}
+
+void TstInstance::appearancePageLoadsTheKcmAndReadsTheCliState()
+{
+#ifdef APPEARANCE_E2E
+    // `danos-settings --page appearance`: catalogo de producao, plugin real do KCM (achado pelo id) e o
+    // duble do CLI no PATH. A pagina carregada le o estado pelo CLI; o app nao grava appearance.conf.
+    m_appearance.reset(QStringLiteral("light"), QStringLiteral("on"), QStringLiteral("violet"), 8);
+    m_first = start({QStringLiteral("--page"), QStringLiteral("appearance")});
+    waitForRegistration(true);
+    QTRY_VERIFY_WITH_TIMEOUT(m_appearance.calls().contains(QStringLiteral("status --json")), 30000);
+
+    askToQuit();
+    QVERIFY(m_first->waitForFinished(30000));
+    waitForRegistration(false);
+    const QString err = QString::fromUtf8(m_first->readAllStandardError());
+    QVERIFY2(!err.contains(QStringLiteral("failed to load")), qPrintable(err));
+    // So leitura: nenhuma mudanca foi pedida, e o arquivo real do CLI nao existe.
+    for (const QString &call : m_appearance.calls()) {
+        QVERIFY2(call.startsWith(QLatin1String("status")), qPrintable(call));
+    }
+    QCOMPARE(m_appearance.value(QStringLiteral("THEME")), QStringLiteral("light"));
+    QVERIFY(!QFile::exists(m_appearance.realConfPath()));
+#else
+    QSKIP("sem o plugin do KCM de Aparencia (veja DANOS_SETTINGS_APPEARANCE_KCM)");
+#endif
 }
 
 QTEST_MAIN(TstInstance)

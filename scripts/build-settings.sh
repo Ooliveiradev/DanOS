@@ -20,8 +20,12 @@ mkdir -p "$ROOT/.build/settings"
 # As variaveis abaixo expandem dentro do conteiner, de proposito.
 # shellcheck disable=SC2016
 "$ENGINE" run --rm \
+<<<<<<< HEAD
   -v "$ROOT/settings:/src:ro" -v "$ROOT/kcm/appearance:/kcm-appearance:ro" -v "$ROOT/.build/settings:/out" \
   -v "$ROOT/cmake:/cmake:ro" \
+=======
+  -v "$ROOT/settings:/src:ro" -v "$ROOT/kcm/appearance:/kcm-appearance:ro" -v "$ROOT/design:/design:ro" -v "$ROOT/.build/settings:/out" \
+>>>>>>> 1957f13 (feat(configuracoes): testes da Aparencia hospedada no app (CF24, #151))
   -v "$ROOT/scripts/check-settings-installed.sh:/check-installed.sh:ro" \
   "$BASE_IMAGE" bash -euxc '
     set -o pipefail
@@ -40,10 +44,19 @@ mkdir -p "$ROOT/.build/settings"
     apt-get install -y --no-install-recommends qml6-module-org-kde-qqc2-desktop-style || true
     rm -rf /work && mkdir /work && cp -a /src/. /work/ && cd /work
 
+    # Plugin REAL da Aparencia (CF24, #151): o mesmo codigo do .deb do KCM (kcm/appearance), so o alvo do
+    # plugin. Os testes o carregam pelo ModuleHost; o QML da pagina nao e copiado para settings/.
+    cmake -S /kcm-appearance -B /tmp/kcm-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
+    cmake --build /tmp/kcm-build --target kcm_danos_appearance
+    kcm_so=$(find /tmp/kcm-build -name kcm_danos_appearance.so -print -quit)
+    test -n "$kcm_so"
+
     # A pagina da Aparencia (so leitura): o teste da busca confere que as ancoras existem nela.
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
-      -DDANOS_SETTINGS_APPEARANCE_PAGE=/kcm-appearance/ui/AppearancePage.qml
+      -DDANOS_SETTINGS_APPEARANCE_PAGE=/kcm-appearance/ui/AppearancePage.qml \
+      -DDANOS_SETTINGS_APPEARANCE_KCM="$kcm_so" -DDANOS_SETTINGS_APPEARANCE_TOKENS=/design/tokens.json
     cmake --build build
     # Id do app (servico D-Bus, .desktop) e executavel: vem do CMake, um lugar so.
     app_id=$(sed -n "s/^#define DANOS_SETTINGS_APP_ID \"\(.*\)\"$/\1/p" build/appinfo.h)
@@ -118,6 +131,8 @@ mkdir -p "$ROOT/.build/settings"
     echo "Depends: $depends"
     grep -q "libkf6kcmutilsquick6 (>= 6.0" <<<"$depends"
     grep -q "qml6-module-org-kde-kirigami" <<<"$depends"
+    # A pagina Aparencia vem do pacote do KCM (CF24): recomendado, nunca exigido.
+    test "$(dpkg-deb -f "$deb" Recommends)" = "danos-appearance-kcm"
     # RNF02: nenhum pacote -dev entre as dependencias.
     if grep -Eq "(^|, )[^,]*-dev( |,|$)" <<<"$depends"; then
       echo "Depends com pacote -dev: $depends" >&2
