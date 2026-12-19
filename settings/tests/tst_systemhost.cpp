@@ -15,7 +15,6 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
-#include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QTest>
 #include <memory>
@@ -158,10 +157,11 @@ void TstSystemHost::shellKeepsWorkingAcrossTheThreePagesTwice()
             QVERIFY(m_shell->host()->mainUi());
         }
     }
-    // Trocar para outra pagina descarrega o modulo anterior (a Aparencia nao esta instalada neste teste:
-    // fica indisponivel, e nada continua hospedado).
-    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("danos-settings: page appearance failed to load")));
-    QVERIFY(m_shell->openPage(QStringLiteral("appearance")));
+    // Trocar para uma pagina indisponivel (sem o servico) descarrega o modulo anterior. Nao depende de a
+    // Aparencia estar instalada, que mudaria o resultado em outra maquina.
+    m_shell->setServiceProbe([](const QString &) { return false; });
+    QVERIFY(m_shell->openPage(QStringLiteral("display")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
     QVERIFY(!m_shell->host()->mainUi());
 }
 
