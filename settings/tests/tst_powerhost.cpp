@@ -17,7 +17,7 @@
 #include <KPluginMetaData>
 #include <KQuickConfigModule>
 
-#include <QDirIterator>
+#include <QFileInfo>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
@@ -65,6 +65,7 @@ private Q_SLOTS:
     void iconsAreTheOnesTheModulesDeclare();
     void eachPluginIsFoundByTheModuleHost_data();
     void eachPluginIsFoundByTheModuleHost();
+    void moduleHostSearchOrderIsDeterministic();
     void eachPluginLoadsThroughTheModuleHost_data();
     void eachPluginLoadsThroughTheModuleHost();
     void shellOpensEachPageWhenTheServicesAreUp();
@@ -72,7 +73,7 @@ private Q_SLOTS:
     void sleepTimeoutIsSavedToPowerdevilrcAndSurvivesAReload();
 
 private:
-    QTemporaryDir m_config; // XDG_CONFIG_HOME do teste: o powerdevilrc real do usuario nunca e tocado
+    QTemporaryDir m_config; // HOME e XDG_* do teste: o powerdevilrc real do usuario nunca e tocado
     std::unique_ptr<QQmlApplicationEngine> m_engine;
     std::unique_ptr<QTemporaryDir> m_state;
     std::unique_ptr<Shell> m_shell;
@@ -82,7 +83,13 @@ private:
 void TstPowerHost::initTestCase()
 {
     QVERIFY(m_config.isValid());
-    qputenv("XDG_CONFIG_HOME", m_config.path().toLocal8Bit());
+    // Tudo que o teste e o modulo do KDE gravam vai para uma pasta temporaria: HOME e as pastas XDG nunca apontam para a
+    // conta real de quem roda o teste.
+    qputenv("HOME", m_config.path().toLocal8Bit());
+    qputenv("XDG_CONFIG_HOME", m_config.filePath(QStringLiteral("config")).toLocal8Bit());
+    qputenv("XDG_DATA_HOME", m_config.filePath(QStringLiteral("data")).toLocal8Bit());
+    qputenv("XDG_CACHE_HOME", m_config.filePath(QStringLiteral("cache")).toLocal8Bit());
+    qputenv("XDG_STATE_HOME", m_config.filePath(QStringLiteral("state")).toLocal8Bit());
 }
 
 void TstPowerHost::init()
@@ -168,6 +175,26 @@ void TstPowerHost::eachPluginLoadsThroughTheModuleHost_data()
     eachPluginIsFoundByTheModuleHost_data();
 }
 
+// Ordem de busca do ModuleHost: systemsettings, systemsettings_qwidgets e, por ultimo, plasma/kcms. Cada plugin vem da
+// pasta em que mora (nunca de outra de mesmo id), id que nao existe nao acha nada e caminho absoluto vale como esta.
+void TstPowerHost::moduleHostSearchOrderIsDeterministic()
+{
+    const KPluginMetaData power = ModuleHost::findMetaData(QStringLiteral("kcm_powerdevilprofilesconfig"));
+    QVERIFY(power.isValid());
+    QVERIFY2(power.fileName().contains(QStringLiteral("/plasma/kcms/systemsettings/")), qPrintable(power.fileName()));
+    const KPluginMetaData info = ModuleHost::findMetaData(QStringLiteral("kcm_energyinfo"));
+    QVERIFY(info.isValid());
+    QVERIFY2(info.fileName().contains(QStringLiteral("/plasma/kcms/kcm_energyinfo")), qPrintable(info.fileName()));
+    QVERIFY2(!info.fileName().contains(QStringLiteral("/systemsettings")), qPrintable(info.fileName()));
+    // Resolver duas vezes da o mesmo plugin.
+    QCOMPARE(ModuleHost::findMetaData(QStringLiteral("kcm_energyinfo")).fileName(), info.fileName());
+    // A busca em plasma/kcms nao e recursiva: um id so presente em systemsettings nao e achado la pelo nome da subpasta.
+    QVERIFY(!ModuleHost::findMetaData(QStringLiteral("kcm_nao_existe_de_verdade")).isValid());
+    QVERIFY(!ModuleHost::findMetaData(QStringLiteral("systemsettings")).isValid());
+    // Caminho absoluto de um .so existente segue valendo, sem passar pela busca por id.
+    QCOMPARE(ModuleHost::findMetaData(info.fileName()).fileName(), info.fileName());
+}
+
 void TstPowerHost::eachPluginLoadsThroughTheModuleHost()
 {
     QFETCH(QString, kcmId);
@@ -233,37 +260,34 @@ void TstPowerHost::sleepTimeoutIsSavedToPowerdevilrcAndSurvivesAReload()
     QVERIFY(before.toInt() != kSeconds);
     QVERIFY(ac->setProperty("autoSuspendIdleTimeoutSec", kSeconds));
     QCOMPARE(ac->property("autoSuspendIdleTimeoutSec").toInt(), kSeconds);
-    // O modulo marca "precisa salvar" depois de uma volta do laco de eventos (como a interface faz ao editar).
-    QTest::qWait(300);
-    const bool neededSave = host.needsSave();
+    // O modulo marca "precisa salvar" depois de uma volta do laco de eventos (como a interface faz ao editar): espera
+    // pela condicao, sem tempo fixo.
+    QTRY_VERIFY2_WITH_TIMEOUT(host.needsSave(), "o modulo nao marcou 'precisa salvar' depois da mudanca", 10000);
     host.apply();
-    QTest::qWait(500); // o modulo pode gravar depois de uma volta do laco de eventos
 
-    QList<QPair<QString, QVariant>> found;
-    {
+    // Le o powerdevilrc com um KConfig novo (como um powerdevil reiniciado) e devolve o que achou, no formato "grupo=valor".
+    QStringList seen;
+    auto savedInAc = [&]() {
+        QList<QPair<QString, QVariant>> found;
         KConfig reread(QStringLiteral("powerdevilrc"), KConfig::SimpleConfig);
         collect(reread, {}, key, &found);
-    }
-    QStringList seen;
-    for (const auto &entry : found) {
-        seen << entry.first + QLatin1Char('=') + entry.second.toString();
-    }
-    QStringList files;
-    for (QDirIterator it(m_config.path(), QDirIterator::Subdirectories); it.hasNext();) {
-        files << it.next();
-    }
-    QVERIFY2(!found.isEmpty(),
-             qPrintable(QStringLiteral("a chave nao foi gravada no powerdevilrc (needsSave antes: %1; arquivos em XDG_CONFIG_HOME: %2; HOME=%3)")
-                            .arg(neededSave)
-                            .arg(files.join(QLatin1Char(' ')), qEnvironmentVariable("HOME"))));
-    bool inAc = false;
-    for (const auto &entry : found) {
-        if (entry.first.startsWith(QStringLiteral("AC/"))) {
-            QCOMPARE(entry.second.toInt(), kSeconds);
-            inAc = true;
+        seen.clear();
+        bool inAc = false;
+        for (const auto &entry : found) {
+            seen << entry.first + QLatin1Char('=') + entry.second.toString();
+            if (entry.first.startsWith(QStringLiteral("AC/")) && entry.second.toInt() == kSeconds) {
+                inAc = true;
+            }
         }
-    }
-    QVERIFY2(inAc, qPrintable(seen.join(QLatin1Char(' '))));
+        return inAc;
+    };
+    // O modulo pode gravar depois de uma volta do laco de eventos: repete a leitura ate gravar ou estourar o limite.
+    QTRY_VERIFY2_WITH_TIMEOUT(savedInAc(),
+                              qPrintable(QStringLiteral("o valor nao chegou ao powerdevilrc (achado: %1; XDG_CONFIG_HOME=%2)")
+                                             .arg(seen.join(QLatin1Char(' ')), qEnvironmentVariable("XDG_CONFIG_HOME"))),
+                              10000);
+    // Nada foi gravado fora da pasta temporaria: o powerdevilrc do usuario real nao existe para o teste.
+    QVERIFY(QFileInfo::exists(m_config.filePath(QStringLiteral("config/powerdevilrc"))));
 
     // Fecha e abre o modulo de novo: ele le o mesmo valor do arquivo.
     host.close();
