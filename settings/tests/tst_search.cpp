@@ -367,6 +367,36 @@ void TstSearch::productionSystemEntriesAreFoundInPortugueseAndEnglish_data()
 }
 
 void TstSearch::productionSystemEntriesAreFoundInPortugueseAndEnglish()
+{
+    QFETCH(QString, query);
+    QFETCH(QString, entry);
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const SearchIndex index = buildIndex(c);
+    QVERIFY2(index.entry(entry), qPrintable(entry));
+    QVERIFY2(ids(index.search(query)).contains(entry), qPrintable(query));
+}
+
+// As opcoes dos KCMs do KDE nao tem ancora conferida: aparecem como "a confirmar" e levam so a pagina.
+void TstSearch::productionSystemOptionsAreToConfirmAndOpenOnlyThePage()
+{
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const SearchIndex index = buildIndex(c);
+    int checked = 0;
+    for (const char *pageId : {"display", "sound", "notifications"}) {
+        const CatalogPage *page = c.page(QString::fromLatin1(pageId));
+        QVERIFY2(page, pageId);
+        for (const CatalogOption &o : page->options) {
+            const SearchEntry *e = index.entry(page->id + QLatin1Char('/') + o.id);
+            QVERIFY2(e, qPrintable(o.id));
+            QVERIFY2(e->toConfirm, qPrintable(o.id));
+            QCOMPARE(e->pageId, page->id);
+            QVERIFY2(e->anchor.isEmpty(), qPrintable(o.id));
+            ++checked;
+        }
+    }
+    QCOMPARE(checked, 13);
+}
+
 // CF29 (#156): Bluetooth, impressoras, mouse, touchpad, teclado e demais dispositivos, por palavras em pt-BR
 // e en-US. As opcoes dos KCMs do KDE sao "a confirmar" (toConfirm) ate o teste com o hardware.
 void TstSearch::productionDeviceEntriesAreFoundInPortugueseAndEnglish_data()
@@ -420,34 +450,12 @@ void TstSearch::productionDeviceEntriesAreFoundInPortugueseAndEnglish()
     const SearchIndex index = buildIndex(c);
     QVERIFY2(index.entry(entry), qPrintable(entry));
     QVERIFY2(ids(index.search(query)).contains(entry), qPrintable(query));
-}
-
-// As opcoes dos KCMs do KDE nao tem ancora conferida: aparecem como "a confirmar" e levam so a pagina.
-void TstSearch::productionSystemOptionsAreToConfirmAndOpenOnlyThePage()
-{
-    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
-    const SearchIndex index = buildIndex(c);
-    int checked = 0;
-    for (const char *pageId : {"display", "sound", "notifications"}) {
-        const CatalogPage *page = c.page(QString::fromLatin1(pageId));
-        QVERIFY2(page, pageId);
-        for (const CatalogOption &o : page->options) {
-            const SearchEntry *e = index.entry(page->id + QLatin1Char('/') + o.id);
-            QVERIFY2(e, qPrintable(o.id));
-            QVERIFY2(e->toConfirm, qPrintable(o.id));
-            QCOMPARE(e->pageId, page->id);
-            QVERIFY2(e->anchor.isEmpty(), qPrintable(o.id));
-            ++checked;
-        }
-    }
-    QCOMPARE(checked, 13);
-}
-
     // Opcao de KCM do KDE ainda nao conferida na pagina real: marcada como "a confirmar".
     if (entry.contains(QLatin1Char('/'))) {
         QVERIFY2(index.entry(entry)->toConfirm, qPrintable(entry));
     }
 }
+
 void TstSearch::productionSynonymsAreValid()
 {
     QString error;
