@@ -136,17 +136,18 @@ def test_vidro_tem_quadro_sombra_mascara_e_margens(files, rel, mode):
 
 @pytest.mark.parametrize("theme", gen.THEMES)
 @pytest.mark.parametrize("rel", gen.ELEMENTS)
-def test_base_opaca_tem_sombra_sem_mascara_e_sem_transparencia_no_fundo(tokens, files, theme, rel):
+def test_base_opaca_sem_sombra_nem_mascara_e_com_fundo_a_100(tokens, files, theme, rel):
+    """Issue C3: surface-base no painel, surface-raised nos flutuantes, 100%, sem sombra."""
     mode = theme.rsplit("-", 1)[1]
-    base_hex = tokens["color"]["surface-base"][mode]["hex"]
+    token = "surface-base" if rel == "widgets/panel-background" else "surface-raised"
+    bg_hex = tokens["color"][token][mode]["hex"]
     paths = [f"{theme}/{rel}.svg"] + ([f"{theme}/translucent/{rel}.svg"] if "solid" in theme else [])
     for path in paths:
         content = files[path]
         ids = ids_of(content)
         assert all(n in ids for n in NINE), path
-        assert all(f"shadow-{n}" in ids for n in NINE), path
-        assert not any(i.startswith("mask-") for i in ids), path
-        painted = fills(content, base_hex)
+        assert not any(i.startswith(("shadow-", "mask-", "shadow-hint")) for i in ids), path
+        painted = fills(content, bg_hex)
         assert painted, path
         # O fundo e opaco: so a borda (border-subtle) tem opacidade.
         assert all(el.get("opacity") is None for el in painted), path
@@ -206,11 +207,11 @@ def test_margens_internas_sao_as_do_breeze(files, rel, margin):
             assert float(hint.get("width")) == margin and float(hint.get("height")) == margin
 
 
-@pytest.mark.parametrize("theme", gen.THEMES)
+@pytest.mark.parametrize("theme", ["danos-glass-dark", "danos-glass-light"])
 def test_sombra_segue_os_tokens(tokens, files, theme):
     sh = tokens["shadow"]
     assert (sh["x"], sh["y"], sh["blur"], sh["opacity"], sh["color"]) == (0, 8, 24, 0.25, "#000000")
-    content = files[f"{theme}/widgets/background.svg"]
+    content = files[f"{theme}/translucent/widgets/background.svg"]
     root = ET.fromstring(content)
     hints = {el.get("id"): float(el.get("height")) for el in root.iter() if el.get("id", "").startswith("shadow-hint")}
     assert hints["shadow-hint-top-margin"] == sh["blur"] - sh["y"]

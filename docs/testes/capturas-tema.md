@@ -49,7 +49,7 @@ Os arquivos ficam em `~/capturas-danos/<combinação>/`, numerados (`01-dolphin.
 | Painel e menu em `*-solido` | Fundo opaco, nenhuma parte transparente (T-APP-02). |
 | Cantos | Sem artefatos nos cantos de 12 px. Se aparecerem, registre na issue #30. |
 | Texto | Legível (4,5:1 ou mais) sobre papel de parede claro e escuro. |
-| Sombra | 0 8 24 px a 25% preto nos dois tipos de tema. |
+| Sombra | Presente no vidro (0 8 24 px, 25% preto) e ausente no sólido (issue C3). |
 | Margens internas | Iguais às do Breeze (o design não define as do DanOS). Anote o que parecer errado. |
 
 ## Limites conhecidos do script

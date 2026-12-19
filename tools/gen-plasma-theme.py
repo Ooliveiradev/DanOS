@@ -17,7 +17,8 @@ o design nao define as margens, entao valem as do Breeze. Nenhum desenho do Bree
 copiado; o registro de licenca esta em THIRD-PARTY.md e REUSE.toml.
 
 Cores: valores literais dos tokens, por modo. Vidro: surface-glass (hex e opacidade);
-imagens base e solid: surface-base a 100%; borda: border-subtle (hex e opacidade).
+imagens base e solid: surface-base (painel) e surface-raised (flutuantes) a 100%;
+borda: border-subtle (hex e opacidade).
 """
 
 import argparse
@@ -237,12 +238,17 @@ def _shadow_pieces(shadow):
     return pieces, gradients, ext
 
 
+def surface_for(rel):
+    """Token do fundo opaco: o painel e surface-base, o resto (flutuante) e surface-raised (issue C3)."""
+    return "surface-base" if rel == "widgets/panel-background" else "surface-raised"
+
+
 def _build(tokens, theme, rel, translucent):
     """Pedacos, degrades e hints de um arquivo do tema.
 
-    translucent=True e o arquivo translucent/ do vidro (surface-glass e mascara do blur);
-    False e a imagem base opaca (surface-base, opacidade 100%). A sombra (token shadow) e a
-    borda (border-subtle) valem nos dois: o design define a sombra de janela sem condicionar ao vidro.
+    translucent=True e o arquivo translucent/ do vidro: surface-glass, sombra e mascara do blur.
+    False e a imagem base opaca (opacidade 100%, sem sombra, como a issue C3 pede).
+    A borda (border-subtle) e o raio valem nos dois.
     """
     _, mode = theme_parts(theme)
     colors = tokens["color"]
@@ -251,16 +257,16 @@ def _build(tokens, theme, rel, translucent):
         glass = colors["surface-glass"][mode]
         fill = {"hex": glass["hex"], "opacity": glass["opacity"]}
     else:
-        fill = {"hex": colors["surface-base"][mode]["hex"], "opacity": 1}
+        fill = {"hex": colors[surface_for(rel)][mode]["hex"], "opacity": 1}
     radius = tokens["radius"]["window"]
     pieces = _frame_shapes(radius, fill, border)
-    shadow_pieces, gradients, extents = _shadow_pieces(tokens["shadow"])
-    pieces += shadow_pieces
-    if translucent:
-        pieces += _mask_shapes(radius)
+    gradients = []
     margin = BREEZE_MARGINS[rel]
     hints = [(f"hint-{s}-margin", margin) for s in SIDES]
-    hints += [(f"shadow-hint-{s}-margin", extents[s]) for s in SIDES]
+    if translucent:
+        shadow_pieces, gradients, extents = _shadow_pieces(tokens["shadow"])
+        pieces += shadow_pieces + _mask_shapes(radius)
+        hints += [(f"shadow-hint-{s}-margin", extents[s]) for s in SIDES]
     return pieces, gradients, hints
 
 
@@ -445,6 +451,8 @@ def render_preview(tokens, theme):
     def frame(rel, x, y, w, h):
         prefix, pieces = element_pieces[rel]
         out = []
+        if not glass:
+            return _use_nine(prefix, pieces, x, y, w, h)
         # A sombra fica fora do quadro: margens esq/dir = blur, topo = blur - y, base = blur + y.
         sh = tokens["shadow"]
         top, bottom = sh["blur"] - sh["y"], sh["blur"] + sh["y"]
