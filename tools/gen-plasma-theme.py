@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 DanOS contributors
 # SPDX-License-Identifier: MIT
-"""Gera os temas do Plasma danos-glass e danos-solid a partir de design/tokens.json.
+"""Gera os temas do Plasma (danos-glass-dark, danos-glass-light, danos-solid-dark e
+danos-solid-light) a partir de design/tokens.json.
 
 Uso:
-    tools/gen-plasma-theme.py                  escreve os dois temas em packages/danos-theme/
+    tools/gen-plasma-theme.py                  escreve os quatro temas em packages/danos-theme/
     tools/gen-plasma-theme.py --check          falha se os arquivos no destino divergem
     tools/gen-plasma-theme.py --out DIR        escolhe outro destino
     tools/gen-plasma-theme.py --preview DIR    escreve PREVIAS ESTATICAS (SVG) dos paineis e menus
 
 Sem dependencias externas. A saida e deterministica: mesmos tokens, mesmos bytes.
-Os ids dos elementos (topleft, hint-top-margin, shadow-*, mask-*) seguem o vocabulario
-do Plasma Style do Breeze (KDE libplasma, src/desktoptheme/breeze). Nenhum byte do Breeze
-e copiado; o registro de licenca esta em THIRD-PARTY.md e REUSE.toml.
+Os ids dos elementos (topleft, hint-top-margin, shadow-*, mask-*) e as margens internas
+(hint-*-margin) seguem o Plasma Style do Breeze (KDE libplasma, src/desktoptheme/breeze):
+o design nao define as margens, entao valem as do Breeze. Nenhum desenho do Breeze e
+copiado; o registro de licenca esta em THIRD-PARTY.md e REUSE.toml.
 
-Cores: os SVG usam as classes ColorScheme-* que o Plasma substitui pelas cores do esquema
-ativo (DanOSDark/DanOSLight, gerados dos mesmos tokens). ColorScheme-Background e o
-surface-base, ColorScheme-ButtonBackground e o surface-raised, ColorScheme-Text e o
-text-primary. Por isso nenhum hex entra nos desenhos, so no bloco de cores padrao.
+Cores: valores literais dos tokens, por modo. Vidro: surface-glass (hex e opacidade);
+imagens base e solid: surface-base a 100%; borda: border-subtle (hex e opacidade).
 """
 
 import argparse
@@ -37,14 +37,17 @@ _cs = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_cs)
 TokenError = _cs.TokenError
 
-THEMES = ("danos-glass", "danos-solid")
 MODES = ("dark", "light")
+KINDS = ("glass", "solid")
+# Um tema por tipo e por modo: o Plasma nao muda a opacidade nem a cor da borda de um SVG
+# conforme o esquema de cores, e os tokens definem valores diferentes no escuro e no claro
+# (surface-glass 60% e 65%; border-subtle branco e preto). Ver docs/05-design-visual.md.
+THEMES = tuple(f"danos-{kind}-{mode}" for kind in KINDS for mode in MODES)
 SIDES = ("top", "bottom", "left", "right")
 CORNERS = ("topleft", "topright", "bottomleft", "bottomright")
 SHEET_GAP = 2
 
-# Arquivo do tema -> (token da margem interna, descricao). Margens internas sao PROVISORIAS:
-# o design define o raio e o espacamento, nao a margem de cada elemento (pendencia no PR).
+# Arquivo do tema -> descricao.
 ELEMENTS = {
     "dialogs/background": "dialogos",
     "widgets/background": "popups e menus",
@@ -52,17 +55,35 @@ ELEMENTS = {
     "widgets/tooltip": "dicas",
 }
 
+# Margem interna (hint-*-margin, em px) de cada arquivo: o design (docs/05-design-visual.md)
+# NAO define a margem interna dos elementos, entao ficam os valores do Breeze, sem mudanca.
+# Fonte: libplasma 6.6.4 (pacote plasma-desktoptheme do Ubuntu resolute, 6.6.4-0ubuntu1),
+# src/desktoptheme/breeze/<arquivo>.svg, retangulos id="hint-top-margin" etc.
+# PENDENCIA DE DESIGN DO DONO: definir as margens internas do DanOS.
+BREEZE_MARGINS = {
+    "dialogs/background": 4,
+    "widgets/background": 14,
+    "widgets/panel-background": 4,
+    "widgets/tooltip": 4,
+}
+
+
+def theme_parts(theme):
+    """'danos-glass-dark' -> ('glass', 'dark')."""
+    _, kind, mode = theme.split("-")
+    return kind, mode
+
 
 def load_theme_tokens(path):
     tokens = _cs.load_tokens(path)
     try:
         window_radius = tokens["radius"]["window"]
         shadow = tokens["shadow"]
-        scale = tokens["spacing"]["scale"]
-        margin = tokens["panel"]["margin"]
         for key in ("x", "y", "blur", "opacity", "color"):
             shadow[key]
         for mode in MODES:
+            for name in ("surface-base", "surface-glass", "border-subtle"):
+                tokens["color"][name][mode]["hex"]
             tokens["color"]["surface-glass"][mode]["opacity"]
             tokens["color"]["border-subtle"][mode]["opacity"]
         tokens["glass"]["blur-strength"]
@@ -70,25 +91,12 @@ def load_theme_tokens(path):
         raise TokenError(f"token de tema ausente em {path}: {exc}") from exc
     if not isinstance(window_radius, (int, float)) or window_radius < 2:
         raise TokenError("radius.window deve ser um numero maior ou igual a 2")
-    if not isinstance(scale, list) or len(scale) < 3 or not isinstance(margin, (int, float)):
-        raise TokenError("spacing.scale (3 valores ou mais) e panel.margin sao obrigatorios")
     return tokens
 
 
 def num(value):
     text = f"{round(float(value), 3):g}"
     return text
-
-
-def margins(tokens):
-    """Margem interna (px) de cada arquivo. Provisoria, derivada da escala de espacamento."""
-    scale = tokens["spacing"]["scale"]
-    return {
-        "dialogs/background": scale[2],
-        "widgets/background": scale[2],
-        "widgets/panel-background": tokens["panel"]["margin"],
-        "widgets/tooltip": scale[1],
-    }
 
 
 class Piece:
@@ -105,14 +113,22 @@ class Piece:
 
 
 def _frame_shapes(radius, fill, border):
-    """Desenho dos nove pedacos do quadro com cantos arredondados, borda de 1 px por dentro."""
+    """Desenho dos nove pedacos do quadro com cantos arredondados, borda de 1 px por dentro.
+
+    fill e border: {"hex": "#RRGGBB", "opacity": 0..1}, valores literais dos tokens.
+    """
     r = num(radius)
     inner = num(radius - 1)
     edge = 8  # largura dos pedacos esticaveis; o Plasma estica
-    fcls = f'class="{fill["cls"]}" fill="currentColor"' + (
-        f' opacity="{num(fill["opacity"])}"' if fill.get("opacity", 1) < 1 else ""
-    )
-    bcls = f'class="ColorScheme-Text" fill="currentColor" opacity="{num(border)}"'
+
+    def paint(spec):
+        out = f'fill="{spec["hex"]}"'
+        if spec["opacity"] < 1:
+            out += f' opacity="{num(spec["opacity"])}"'
+        return out
+
+    fcls = paint(fill)
+    bcls = paint(border)
     disc = f"M0,{r}A{r},{r} 0 0 1 {r},0L{r},{r}Z"
     ring = f"M0,{r}A{r},{r} 0 0 1 {r},0V1A{inner},{inner} 0 0 0 1,{r}Z"
     corner = f'<path {fcls} d="{disc}"/><path {bcls} d="{ring}"/>'
@@ -221,45 +237,31 @@ def _shadow_pieces(shadow):
     return pieces, gradients, ext
 
 
-def _build(tokens, kind, margin, radius, fill_token="base"):
-    glass = kind == "glass"
-    border = tokens["color"]["border-subtle"]["dark"]["opacity"]
-    if glass:
-        # Um unico SVG serve aos dois modos: usa a maior opacidade definida (65%, claro),
-        # o pior caso de leitura e o mais opaco. Ver pendencias no PR.
-        alpha = max(tokens["color"]["surface-glass"][m]["opacity"] for m in MODES)
-        fill = {"cls": "ColorScheme-Background", "opacity": alpha}
-    elif fill_token == "base":
-        fill = {"cls": "ColorScheme-Background"}
+def _build(tokens, theme, rel, translucent):
+    """Pedacos, degrades e hints de um arquivo do tema.
+
+    translucent=True e o arquivo translucent/ do vidro (surface-glass e mascara do blur);
+    False e a imagem base opaca (surface-base, opacidade 100%). A sombra (token shadow) e a
+    borda (border-subtle) valem nos dois: o design define a sombra de janela sem condicionar ao vidro.
+    """
+    _, mode = theme_parts(theme)
+    colors = tokens["color"]
+    border = {"hex": colors["border-subtle"][mode]["hex"], "opacity": colors["border-subtle"][mode]["opacity"]}
+    if translucent:
+        glass = colors["surface-glass"][mode]
+        fill = {"hex": glass["hex"], "opacity": glass["opacity"]}
     else:
-        fill = {"cls": "ColorScheme-ButtonBackground"}
+        fill = {"hex": colors["surface-base"][mode]["hex"], "opacity": 1}
+    radius = tokens["radius"]["window"]
     pieces = _frame_shapes(radius, fill, border)
-    gradients, extents = [], None
-    if glass:
-        shadow_pieces, gradients, extents = _shadow_pieces(tokens["shadow"])
-        pieces += shadow_pieces + _mask_shapes(radius)
-    hints = [f"hint-{s}-margin" for s in SIDES]
-    if glass:
-        hints += [f"shadow-hint-{s}-margin" for s in SIDES]
-    hint_values = {f"hint-{s}-margin": margin for s in SIDES}
-    if glass:
-        for s in SIDES:
-            hint_values[f"shadow-hint-{s}-margin"] = extents[s]
-    return pieces, gradients, [(h, hint_values[h]) for h in hints]
-
-
-def _color_style(tokens, mode):
-    c = tokens["color"]
-    def hx(name):
-        return c[name][mode]["hex"]
-    return (
-        '<style type="text/css" id="current-color-scheme">'
-        f'.ColorScheme-Text{{color:{hx("text-primary")};}}'
-        f'.ColorScheme-Background{{color:{hx("surface-base")};}}'
-        f'.ColorScheme-ButtonBackground{{color:{hx("surface-raised")};}}'
-        f'.ColorScheme-Highlight{{color:{hx("accent")};}}'
-        "</style>"
-    )
+    shadow_pieces, gradients, extents = _shadow_pieces(tokens["shadow"])
+    pieces += shadow_pieces
+    if translucent:
+        pieces += _mask_shapes(radius)
+    margin = BREEZE_MARGINS[rel]
+    hints = [(f"hint-{s}-margin", margin) for s in SIDES]
+    hints += [(f"shadow-hint-{s}-margin", extents[s]) for s in SIDES]
+    return pieces, gradients, hints
 
 
 def _layout(pieces, hints):
@@ -294,24 +296,19 @@ def _layout(pieces, hints):
     return pos, hint_pos, max(width, x), height
 
 
-def surface_for(theme, rel):
-    """Cor de fundo opaca de cada elemento: o painel e surface-base, o resto (flutuante) e surface-raised."""
-    return "base" if rel == "widgets/panel-background" else "raised"
-
-
 def theme_files(tokens):
-    """Mapa caminho-relativo -> conteudo de todos os arquivos dos dois temas."""
+    """Mapa caminho-relativo -> conteudo de todos os arquivos dos temas."""
     files = {}
-    marg = margins(tokens)
     for theme in THEMES:
+        kind, _ = theme_parts(theme)
         svgs = {}
         for rel in ELEMENTS:
-            if theme == "danos-glass":
-                svgs[f"translucent/{rel}.svg"] = render_sheet(tokens, "glass", marg[rel], "base")
-            # Imagens base: opacas nas duas variantes (sem blur o Plasma cai nelas).
-            opaque = render_sheet(tokens, "opaque", marg[rel], surface_for(theme, rel))
+            # Imagem base: opaca nos dois tipos (sem blur o Plasma cai nela).
+            opaque = render_sheet(tokens, theme, rel, translucent=False)
             svgs[f"{rel}.svg"] = opaque
-            if theme == "danos-solid":
+            if kind == "glass":
+                svgs[f"translucent/{rel}.svg"] = render_sheet(tokens, theme, rel, translucent=True)
+            else:
                 # O solid tambem leva translucent/ opaco: sem ele o Plasma usaria o Breeze
                 # translucido quando o blur do KWin estiver disponivel.
                 svgs[f"translucent/{rel}.svg"] = opaque
@@ -322,22 +319,21 @@ def theme_files(tokens):
     return files
 
 
-def render_sheet(tokens, kind, margin, surface):
-    pieces, gradients, hints = _build(tokens, kind, margin, tokens["radius"]["window"], surface)
-    return _emit(tokens, pieces, gradients, hints)
+def render_sheet(tokens, theme, rel, translucent):
+    pieces, gradients, hints = _build(tokens, theme, rel, translucent)
+    return _emit(pieces, gradients, hints)
 
 
-def _emit(tokens, pieces, gradients, hints):
+def _emit(pieces, gradients, hints):
     pos, hint_pos, width, height = _layout(pieces, hints)
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         "<!-- Gerado por tools/gen-plasma-theme.py a partir de design/tokens.json. Nao edite a mao. -->",
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{num(width)}" height="{num(height)}" '
         f'viewBox="0 0 {num(width)} {num(height)}">',
-        f"<defs>{_color_style(tokens, 'dark')}",
     ]
-    lines.extend(gradients)
-    lines.append("</defs>")
+    if gradients:
+        lines.append("<defs>" + "".join(gradients) + "</defs>")
     for piece in pieces:
         x, y = pos[piece.name]
         lines.append(f'<g id="{piece.name}" transform="translate({num(x)},{num(y)})">{piece.inner()}</g>')
@@ -350,7 +346,7 @@ def _emit(tokens, pieces, gradients, hints):
 
 
 def render_plasmarc(theme):
-    blur = "true" if theme == "danos-glass" else "false"
+    blur = "true" if theme_parts(theme)[0] == "glass" else "false"
     return (
         "# Gerado por tools/gen-plasma-theme.py. Nao edite a mao.\n"
         "# A intensidade do blur e do KWin (kwinrc, Effect-blur), nao deste arquivo.\n"
@@ -359,10 +355,11 @@ def render_plasmarc(theme):
     )
 
 
-NAMES = {"danos-glass": "DanOS Glass", "danos-solid": "DanOS Solid"}
+# Nome provisorio: igual ao id, sem texto de marca novo (pendencia de design do dono).
+MODE_NAMES = {"dark": "escuro", "light": "claro"}
 DESCRIPTIONS = {
-    "danos-glass": "Plasma Style translucido (vidro fosco), com imagens base opacas de reserva.",
-    "danos-solid": "Plasma Style opaco, sem translucidez.",
+    "glass": "Plasma Style translucido (vidro fosco), com imagens base opacas de reserva. Modo {mode}.",
+    "solid": "Plasma Style opaco, sem translucidez. Modo {mode}.",
 }
 
 
@@ -378,10 +375,10 @@ def render_metadata(theme, svgs):
     data = {
         "KPlugin": {
             "Authors": [{"Name": "DanOS contributors"}],
-            "Description": DESCRIPTIONS[theme],
+            "Description": DESCRIPTIONS[theme_parts(theme)[0]].format(mode=MODE_NAMES[theme_parts(theme)[1]]),
             "Id": theme,
             "License": "LGPL-2.0-or-later",
-            "Name": NAMES[theme],
+            "Name": theme,
             "Version": content_version(svgs),
         },
         "X-Plasma-API": "5.0",
@@ -415,18 +412,19 @@ def _use_nine(prefix, pieces, x, y, w, h):
     return out
 
 
-def render_preview(tokens, theme, mode):
+def render_preview(tokens, theme):
     """SVG de uma tela de 960x540 com painel, menu, dica e dialogo montados dos SVG do tema."""
-    marg = margins(tokens)
-    glass = theme == "danos-glass"
+    kind, mode = theme_parts(theme)
+    glass = kind == "glass"
     c = tokens["color"]
+
     def hx(n):
         return c[n][mode]["hex"]
+
     defs = []
     element_pieces = {}
     for index, rel in enumerate(ELEMENTS):
-        kind = "glass" if glass else "opaque"
-        pieces, gradients, _hints = _build(tokens, kind, marg[rel], tokens["radius"]["window"], surface_for(theme, rel))
+        pieces, gradients, _hints = _build(tokens, theme, rel, glass)
         prefix = f"e{index}-"
         # ids unicos por elemento: o prefixo vale para pedacos e para os degrades da sombra.
         gids = {}
@@ -443,28 +441,30 @@ def render_preview(tokens, theme, mode):
                 g = g.replace(f'id="{old}"', f'id="{new}"')
             defs.append(g)
         element_pieces[rel] = (prefix, pieces)
+
     def frame(rel, x, y, w, h):
         prefix, pieces = element_pieces[rel]
-        has_shadow = glass
         out = []
-        if has_shadow:
-            # A sombra fica fora do quadro: margens esq/dir = blur, topo = blur - y, base = blur + y.
-            sh = tokens["shadow"]
-            top, bottom = sh["blur"] - sh["y"], sh["blur"] + sh["y"]
-            side = sh["blur"]
-            by = {p.name: p for p in pieces}
-            def put(name, px, py, sx=1.0, sy=1.0):
-                out.append(f'<use href="#{prefix}shadow-{name}" transform="translate({num(px)},{num(py)}) '
-                           f'scale({num(sx)},{num(sy)})"/>')
-            put("top", x, y - top, w / by["shadow-top"].width)
-            put("bottom", x, y + h, w / by["shadow-bottom"].width)
-            put("left", x - side, y, 1.0, h / by["shadow-left"].height)
-            put("right", x + w, y, 1.0, h / by["shadow-right"].height)
-            put("topleft", x - side, y - top)
-            put("topright", x + w, y - top)
-            put("bottomleft", x - side, y + h)
-            put("bottomright", x + w, y + h)
+        # A sombra fica fora do quadro: margens esq/dir = blur, topo = blur - y, base = blur + y.
+        sh = tokens["shadow"]
+        top, bottom = sh["blur"] - sh["y"], sh["blur"] + sh["y"]
+        side = sh["blur"]
+        by = {p.name: p for p in pieces}
+
+        def put(name, px, py, sx=1.0, sy=1.0):
+            out.append(f'<use href="#{prefix}shadow-{name}" transform="translate({num(px)},{num(py)}) '
+                       f'scale({num(sx)},{num(sy)})"/>')
+
+        put("top", x, y - top, w / by["shadow-top"].width)
+        put("bottom", x, y + h, w / by["shadow-bottom"].width)
+        put("left", x - side, y, 1.0, h / by["shadow-left"].height)
+        put("right", x + w, y, 1.0, h / by["shadow-right"].height)
+        put("topleft", x - side, y - top)
+        put("topright", x + w, y - top)
+        put("bottomleft", x - side, y + h)
+        put("bottomright", x + w, y + h)
         return out + _use_nine(prefix, pieces, x, y, w, h)
+
     pm = tokens["panel"]["margin"]
     ph = tokens["panel"]["height"]
     scene = [
@@ -479,13 +479,13 @@ def render_preview(tokens, theme, mode):
     scene += frame("widgets/tooltip", 700, 150, 190, 48)
     bars = []
     for i in range(5):
-        bars.append(f'<rect class="ColorScheme-Text" fill="currentColor" opacity="0.25" x="76" y="{110 + i * 34}" '
+        bars.append(f'<rect fill="{hx("text-primary")}" opacity="0.25" x="76" y="{110 + i * 34}" '
                     'width="208" height="20" rx="4"/>')
     text = (
         f'<text x="{pm}" y="22" font-family="sans-serif" font-size="16" font-weight="bold" '
         f'fill="{hx("text-primary")}" stroke="{hx("surface-base")}" stroke-width="0.5">{PREVIEW_LABEL}</text>'
         f'<text x="{pm}" y="42" font-family="sans-serif" font-size="12" fill="{hx("text-primary")}" '
-        f'stroke="{hx("surface-base")}" stroke-width="0.3">{theme}, {mode}. Montada dos SVG do tema, sem Plasma '
+        f'stroke="{hx("surface-base")}" stroke-width="0.3">{theme}. Montada dos SVG do tema, sem Plasma '
         "e sem blur do KWin.</text>"
     )
     head = [
@@ -493,14 +493,13 @@ def render_preview(tokens, theme, mode):
         "<!-- PREVIA RENDERIZADA, NAO E CAPTURA REAL. Gerado por tools/gen-plasma-theme.py (modo de previa). -->",
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
         f'width="{PREVIEW_W}" height="{PREVIEW_H}" viewBox="0 0 {PREVIEW_W} {PREVIEW_H}">',
-        f"<defs>{_color_style(tokens, mode)}",
+        "<defs>",
     ]
     return "\n".join(head + defs + ["</defs>"] + scene + bars + [text, "</svg>"]) + "\n"
 
 
 def preview_files(tokens):
-    return {f"previa-{theme}-{mode}.svg": render_preview(tokens, theme, mode)
-            for theme in THEMES for mode in MODES}
+    return {f"previa-{theme}.svg": render_preview(tokens, theme) for theme in THEMES}
 
 
 def write_files(base, files):
@@ -542,7 +541,9 @@ def main(argv=None):
             if current != content.encode("utf-8"):
                 stale.append(rel)
         # Arquivo a mais no destino tambem desatualiza: o tema e gerado por inteiro.
-        for theme in THEMES:
+        # Inclui pastas danos-* que nao sao mais gerados (por exemplo, nomes antigos dos temas).
+        extra = sorted(d.name for d in args.out.glob("danos-*") if d.is_dir() and d.name not in THEMES)
+        for theme in (*THEMES, *extra):
             base = args.out / theme
             if base.is_dir():
                 for found in sorted(p for p in base.rglob("*") if p.is_file()):

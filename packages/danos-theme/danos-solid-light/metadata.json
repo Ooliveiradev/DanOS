@@ -1,0 +1,15 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "DanOS contributors"
+            }
+        ],
+        "Description": "Plasma Style opaco, sem translucidez. Modo claro.",
+        "Id": "danos-solid-light",
+        "License": "LGPL-2.0-or-later",
+        "Name": "danos-solid-light",
+        "Version": "0.1.43451"
+    },
+    "X-Plasma-API": "5.0"
+}
