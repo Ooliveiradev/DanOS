@@ -21,7 +21,7 @@ O **PR #128** (mesclado) criou `kcm/appearance/` (motor `AppearanceBackend` em Q
 | Fase | Conteúdo | Situação |
 |---|---|---|
 | 0 | Decisão e fundação: ADR, esqueleto de módulo, CI de build, CI em Plasma real | Especificada (CF01 a CF04). CF02 a CF04 são ajustadas ao app |
-| 1 | **App shell e páginas:** spike, shell Kirigami com barra lateral agrupada, busca e carregamento de páginas; página Aparência reaproveitando o KCM; páginas mínimas por categoria para o essencial do Windows; teste do RF26 | **Especificada** (CF10, C9, CF12 a CF36) |
+| 1 | **App shell e páginas:** spike, shell Kirigami com barra lateral agrupada, busca e carregamento de páginas; página Aparência reaproveitando o KCM; páginas mínimas por categoria para o essencial do Windows; teste do RF26 | **Especificada** (CF10, C9, CF12 a CF40) |
 | 2 (antiga) | Reorganizar as categorias e a busca do `systemsettings` | **Cancelada.** Opcional no futuro, sem prazo; sem issues |
 | 3 (antiga) | App unificado próprio | **Absorvida** pela Fase 1 |
 
@@ -39,7 +39,7 @@ Existentes: **RF10, RF11, RF12, RF13, RF14, RF30, RF33, RF34, RF35, RNF01, RNF02
 | RF17 | Painel e Dock: lado, posição, tamanho, flutuação e layouts | CF16, CF17 |
 | RF18 | Página de Privacidade | CF18 |
 | RF19 | Página Sobre o DanOS | CF20 |
-| **RF26** | Nenhuma tarefa comum exige terminal | CF21 a CF36 (transversal); teste em CF36 |
+| **RF26** | Nenhuma tarefa comum exige terminal | CF21 a CF40 (transversal); teste em CF36 |
 
 ## Chaves e mapa de issues
 As chaves `CFnn` de CF01 a CF20 mantêm o número do identificador da proposta de 2026-12-17 (E-nn). CF21 em diante são do ADR 0005. Os `#N` só existem depois da sincronização. **Títulos das issues existentes não mudam** neste PR, para a sincronização reaproveitar as issues já abertas; o dono decide se renomeia depois.
@@ -85,17 +85,21 @@ As chaves `CFnn` de CF01 a CF20 mantêm o número do identificador da proposta d
 | {{CF33}} | Acessibilidade | M | v0.3 | {{CF22}} |
 | {{CF34}} | Privacidade e segurança, parte 2: firewall, bloqueio, permissões e criptografia | M | v0.3 | {{CF22}}, {{CF18}}, {{F2}} |
 | {{CF35}} | Atualização | M | v0.3 | {{CF22}}, {{D8}} (snapshot antes de atualizar) |
+| {{CF37}} | Touchpad: página própria com a API do KWin (o kcm_touchpad não carrega no app) | M | v0.3 | {{CF22}}, {{CF29}} (PR #179) |
+| {{CF38}} | Ações dos dispositivos: o que fazer ao conectar pendrive, celular e cartão (kcm_solid_actions é QtWidgets) | M | v0.3 | {{CF22}}, {{CF29}} (PR #179) |
+| {{CF39}} | Montagem automática de discos (kcm_device_automounter): catálogo se for QML, senão página própria | M | v0.3 | {{CF22}}, {{CF29}}, {{CF38}} |
+| {{CF40}} | Scanners e câmeras: página de dispositivos e privacidade da câmera | M | v0.3 | {{CF22}}, {{CF29}}, {{CF34}} |
 | {{CF36}} | Teste de aceite do RF26: 35 tarefas sem terminal | M | v1.0 | {{CF22}} e as páginas CF24 a CF35, CF16, CF18, CF19, CF20 |
 
-Marcos decididos pelo dono (2026-12-17, ADR 0005, adendo, registrados em `docs/04-roadmap.md`): RF17 (CF16, CF17) na v0.3; RF18 (CF18) e RF19 (CF20) na v0.2; RF26 com cobertura total na v1.0 (CF36 fecha o critério). Os marcos das páginas CF25 a CF35 seguem **provisórios** até o dono encaixá-los.
+Marcos decididos pelo dono (2026-12-17, ADR 0005, adendo, registrados em `docs/04-roadmap.md`): RF17 (CF16, CF17) na v0.3; RF18 (CF18) e RF19 (CF20) na v0.2; RF26 com cobertura total na v1.0 (CF36 fecha o critério). Os marcos das páginas CF25 a CF35 e CF37 a CF40 seguem **provisórios** até o dono encaixá-los.
 
-Total: **31 issues** (CF01 concluída; C9 reescrita): 6 S, 15 M e 10 L, nenhuma XL. Novas deste ADR: 16 (CF21 a CF36), com 11 M e 5 L. **Cada issue cabe em um PR de cerca de 2000 linhas de diff**; as L trazem o plano de divisão em PRs sequenciais na própria spec.
+Total: **35 issues** (CF01 concluída; C9 reescrita): 6 S, 19 M e 10 L, nenhuma XL. Novas deste ADR: 20 (CF21 a CF40), com 15 M e 5 L; CF37 a CF40 foram acrescentadas em 2026-12-19 (R15-3), por causa dos módulos QtWidgets que o app não hospeda (PR #179). **Cada issue cabe em um PR de cerca de 2000 linhas de diff**; as L trazem o plano de divisão em PRs sequenciais na própria spec.
 
 ## Ordem sugerida e caminho crítico
 - **Fundação, em paralelo:** CF02, CF10, CF21 (spike).
 - **Shell:** CF22, depois CF23 (busca) e CF24 (Aparência no app). CF03 e CF04 acompanham o CF22.
 - **Aparência:** C9, CF12, CF13, CF14, CF15 (já especificadas; as páginas rodam também como KCM).
-- **Páginas, em paralelo depois do CF22:** CF16 e CF17, CF18, CF19, CF20, CF25 a CF35.
+- **Páginas, em paralelo depois do CF22:** CF16 e CF17, CF18, CF19, CF20, CF25 a CF35, CF37 a CF40 (CF37 a CF40 dependem também do CF29).
 - **Fecho:** CF36 (RF26).
 - **Caminho crítico:** CF21, CF22, CF23, páginas, CF36. O primeiro marco útil é CF21, CF22 e CF24: o app abre com a página Aparência funcionando.
 
@@ -140,7 +144,7 @@ Nenhuma é decidida aqui. Cada issue lista as suas.
 3. **Cores, tipografia, raios, espaçamentos, densidade.** Vale `docs/05-design-visual.md` e `design/tokens.json`.
 4. **Textos:** tom, nomes finais de grupos e páginas, pt-BR e en-US.
 5. Nomes, miniaturas e comportamento dos 2 layouts do Painel e do Dock além do padrão (CF17). Decidido: são 3 layouts e o padrão é a barra flutuante translúcida, ícones centralizados e bandeja à direita.
-6. Marcos das páginas CF25 a CF35 em `docs/04-roadmap.md` (RF17, RF18, RF19 e RF26 já decididos).
+6. Marcos das páginas CF25 a CF35 e CF37 a CF40 em `docs/04-roadmap.md` (RF17, RF18, RF19 e RF26 já decididos).
 7. ~~Prioridade do RF26~~: decidida, **M**, com cobertura total na v1.0.
 8. Se o `systemsettings` do KDE continua visível ao lado do app (hoje: sim, sem esconder).
 

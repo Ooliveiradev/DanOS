@@ -82,7 +82,7 @@ Prioridade: **M** = obrigatório na v0.1, **S** = v0.2 a v0.3, **C** = depois. E
 | RF17 | Especificações CF16 e CF17 em `docs/issues/configuracoes/` (ainda não implementado) |
 | RF18 | Especificação CF18 em `docs/issues/configuracoes/` (ainda não implementado) |
 | RF19 | Especificação CF20 em `docs/issues/configuracoes/` (ainda não implementado) |
-| RF26 | Especificações CF21 a CF36 em `docs/issues/configuracoes/` e lista de tarefas em `docs/configuracoes-paginas.md` (ainda não implementado); decisão no ADR 0005 |
+| RF26 | Especificações CF21 a CF40 em `docs/issues/configuracoes/` e lista de tarefas em `docs/configuracoes-paginas.md` (ainda não implementado); decisão no ADR 0005 |
 | RF20 | iso/config/includes.chroot/usr/bin/danos-git-setup, iso/config/includes.chroot/usr/lib/systemd/user/danos-ssh-agent.service |
 | RF20, RF21, RF24, RF30–RF34 | `iso/config/package-lists/` |
 | RF32 | `iso/config/includes.chroot/etc/apt/preferences.d/nosnap.pref` |
