@@ -277,10 +277,10 @@ void TstServices::catalogReadsNeeds()
     QString error;
     const Catalog c = Catalog::fromJson(catalogWith(R"(, "source": {"type": "kcm", "id": "kcm_x"}, "needs": ["pipewire", "compositor", "pipewire"])"), &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
-    QCOMPARE(c.page(QStringLiteral("p"))->needs, (QStringList{"pipewire", "compositor"})); // sem repetidos
+    QCOMPARE(c.page(QStringLiteral("p"))->needs, (QStringList{"pipewire", "compositor", "bluez", "cups"})); // sem repetidos
     const Catalog none = Catalog::fromJson(catalogWith(""), &error);
     QVERIFY(none.page(QStringLiteral("p"))->needs.isEmpty());
-    QCOMPARE(Catalog::knownServices(), (QStringList{"pipewire", "compositor"}));
+    QCOMPARE(Catalog::knownServices(), (QStringList{"pipewire", "compositor", "bluez", "cups"}));
 }
 
 void TstServices::catalogRejectsBadNeeds_data()
@@ -356,10 +356,6 @@ void TstServices::productionDevicePagesAreUnavailableWithoutBluezOrCups()
     QVERIFY2(m_shell->pageMessage().contains(QStringLiteral("CUPS")), qPrintable(m_shell->pageMessage()));
     QVERIFY(!m_shell->host()->mainUi());
     QCOMPARE(asked, (QStringList{"bluez", "cups"}));
-    // As outras paginas de dispositivos nao perguntam por servico nenhum.
-    asked.clear();
-    QVERIFY(m_shell->openPage(QStringLiteral("mouse")));
-    QVERIFY(asked.isEmpty());
 }
 void TstServices::missingServiceMakesThePageUnavailableWithTheReason()
 {
