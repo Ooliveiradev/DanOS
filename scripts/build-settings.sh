@@ -20,7 +20,7 @@ mkdir -p "$ROOT/.build/settings"
 # As variaveis abaixo expandem dentro do conteiner, de proposito.
 # shellcheck disable=SC2016
 "$ENGINE" run --rm \
-  -v "$ROOT/settings:/src:ro" -v "$ROOT/.build/settings:/out" \
+  -v "$ROOT/settings:/src:ro" -v "$ROOT/kcm/appearance:/kcm-appearance:ro" -v "$ROOT/.build/settings:/out" \
   -v "$ROOT/scripts/check-settings-installed.sh:/check-installed.sh:ro" \
   "$BASE_IMAGE" bash -euxc '
     set -o pipefail
@@ -39,8 +39,10 @@ mkdir -p "$ROOT/.build/settings"
     apt-get install -y --no-install-recommends qml6-module-org-kde-qqc2-desktop-style || true
     rm -rf /work && mkdir /work && cp -a /src/. /work/ && cd /work
 
+    # A pagina da Aparencia (so leitura): o teste da busca confere que as ancoras existem nela.
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
+      -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
+      -DDANOS_SETTINGS_APPEARANCE_PAGE=/kcm-appearance/ui/AppearancePage.qml
     cmake --build build
     # Id do app (servico D-Bus, .desktop) e executavel: vem do CMake, um lugar so.
     app_id=$(sed -n "s/^#define DANOS_SETTINGS_APP_ID \"\(.*\)\"$/\1/p" build/appinfo.h)
