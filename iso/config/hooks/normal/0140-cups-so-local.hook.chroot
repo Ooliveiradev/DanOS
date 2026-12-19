@@ -1,0 +1,40 @@
+#!/bin/sh
+# CUPS so local (RF34, CF29 #156): o que a ISO entrega para impressao nao abre nada na rede por padrao.
+#  - cupsd (pacote cups-daemon): o cupsd.conf do Ubuntu escuta so em localhost:631 e no soquete
+#    /run/cups/cups.sock, e vem com "Browsing No" (o pacote e compilado com --disable-browsing). Este hook
+#    CONFERE isso e derruba a build se a base mudar o padrao, em vez de supor.
+#  - cups-browsed: procura impressoras da rede por DNS-SD (mDNS) e cria filas sozinho. Fica mascarado: quem
+#    quiser descoberta na rede ativa de proposito (systemctl unmask cups-browsed) e a pagina Impressoras
+#    segue adicionando impressora de rede por endereco.
+# DANOS_CUPS_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_CUPS_ROOT:-}"
+CONF="$R/etc/cups/cupsd.conf"
+
+[ -r "$CONF" ] || { echo "cups-so-local: sem $CONF (o pacote cups-daemon nao esta instalado?)" >&2; exit 1; }
+
+# Sem comentarios nem linhas em branco.
+ativas() { sed -e 's/#.*$//' -e '/^[[:space:]]*$/d' "$CONF"; }
+
+# Listen e Port: so localhost ou soquete local (caminho absoluto).
+if ativas | grep -Ei '^[[:space:]]*(Listen|Port|SSLListen|SSLPort)[[:space:]]' \
+  | grep -Eiv '^[[:space:]]*Listen[[:space:]]+(localhost:[0-9]+|127\.0\.0\.1:[0-9]+|\[::1\]:[0-9]+|/[^[:space:]]*)[[:space:]]*$' > /dev/null; then
+  echo "cups-so-local: o cupsd.conf escuta fora da maquina:" >&2
+  ativas | grep -Ei '^[[:space:]]*(Listen|Port|SSLListen|SSLPort)[[:space:]]' >&2
+  exit 1
+fi
+
+# Browsing desligado (sem a linha, o padrao do cupsd e ligado: tambem reprova).
+if ! ativas | grep -Eiq '^[[:space:]]*Browsing[[:space:]]+(No|Off|False|0)[[:space:]]*$'; then
+  echo "cups-so-local: o cupsd.conf nao desliga o Browsing" >&2
+  exit 1
+fi
+
+if [ -n "$R" ]; then
+  mkdir -p "$R/etc/systemd/system"
+  ln -sf /dev/null "$R/etc/systemd/system/cups-browsed.service"
+else
+  systemctl mask cups-browsed.service
+fi
+echo "cups-so-local: cupsd so local, sem Browsing; cups-browsed mascarado"

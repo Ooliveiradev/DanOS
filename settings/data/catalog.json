@@ -1,10 +1,113 @@
 {
   "version": 1,
+  "defaultPage": "appearance",
   "groups": [
     {
       "id": "connectivity",
       "title": "Connectivity",
-      "pages": []
+      "pages": [
+        {
+          "id": "bluetooth",
+          "title": "Bluetooth",
+          "icon": "preferences-system-bluetooth",
+          "description": "Turn Bluetooth on, pair and remove devices",
+          "keywords": ["bluetooth", "blue tooth", "pareamento", "pairing", "fone de ouvido", "headphones", "headset", "wireless", "sem fio", "dispositivos", "devices"],
+          "source": { "type": "kcm", "id": "kcm_bluetooth" },
+          "needs": ["bluez"],
+          "options": [
+            { "id": "pair-device", "title": "Pair a device", "toConfirm": true, "keywords": ["parear", "pareamento", "emparelhar", "pair", "pairing", "fone", "fones de ouvido", "headphones", "headset", "caixa de som", "speaker"] },
+            { "id": "remove-device", "title": "Remove a paired device", "toConfirm": true, "keywords": ["remover dispositivo", "esquecer dispositivo", "esquecer", "remove", "forget", "unpair"] },
+            { "id": "turn-bluetooth-on", "title": "Turn Bluetooth on or off", "toConfirm": true, "keywords": ["ligar bluetooth", "desligar bluetooth", "ativar", "desativar", "turn on", "turn off", "enable", "disable"] }
+          ]
+        },
+        {
+          "id": "printers",
+          "title": "Printers",
+          "icon": "preferences-devices-printer",
+          "description": "Add printers, choose the default and see the queue",
+          "keywords": ["impressora", "impressoras", "impressão", "imprimir", "printer", "printers", "printing", "print", "cups"],
+          "source": { "type": "kcm", "id": "kcm_printer_manager" },
+          "needs": ["cups"],
+          "options": [
+            { "id": "add-printer", "title": "Add a printer", "toConfirm": true, "keywords": ["adicionar impressora", "nova impressora", "add printer", "new printer"] },
+            { "id": "default-printer", "title": "Default printer", "toConfirm": true, "keywords": ["impressora padrão", "impressora padrao", "padrão", "default printer", "default"] },
+            { "id": "print-queue", "title": "Print queue", "toConfirm": true, "keywords": ["fila de impressão", "fila", "trabalhos de impressão", "cancelar impressão", "queue", "print jobs", "cancel print"] }
+          ]
+        },
+        {
+          "id": "mouse",
+          "title": "Mouse",
+          "icon": "preferences-desktop-mouse",
+          "description": "Pointer speed, primary button and scrolling",
+          "keywords": ["mouse", "ponteiro", "cursor", "pointer", "botão do mouse", "mouse button", "rolagem", "scrolling"],
+          "source": { "type": "kcm", "id": "kcm_mouse" },
+          "options": [
+            { "id": "pointer-speed", "title": "Pointer speed", "toConfirm": true, "keywords": ["velocidade do ponteiro", "velocidade do mouse", "sensibilidade", "aceleração", "pointer speed", "mouse speed", "acceleration"] },
+            { "id": "primary-button", "title": "Primary mouse button", "toConfirm": true, "keywords": ["botão principal", "canhoto", "inverter botões", "left handed", "swap buttons", "primary button"] },
+            { "id": "mouse-scrolling", "title": "Mouse scrolling", "toConfirm": true, "keywords": ["rolagem do mouse", "roda do mouse", "rolagem", "scroll wheel", "scrolling", "scroll speed"] }
+          ]
+        },
+        {
+          "id": "touchpad",
+          "title": "Touchpad",
+          "icon": "preferences-desktop-touchpad",
+          "description": "Tap to click, scrolling and gestures",
+          "keywords": ["touchpad", "trackpad", "toque", "gestos", "rolagem", "laptop", "notebook", "tap", "gestures", "scrolling"],
+          "source": { "type": "kcm", "id": "kcm_touchpad" }
+        },
+        {
+          "id": "keyboard",
+          "title": "Keyboard",
+          "icon": "preferences-desktop-keyboard",
+          "description": "Layouts, key repeat and typing options",
+          "keywords": ["teclado", "layout", "digitação", "repetição", "abnt2", "keyboard", "typing", "key repeat", "numlock"],
+          "source": { "type": "kcm", "id": "kcm_keyboard" },
+          "options": [
+            { "id": "key-repeat", "title": "Key repeat", "toConfirm": true, "keywords": ["repetição de teclas", "repetição", "atraso", "key repeat", "repeat rate", "delay"] },
+            { "id": "keyboard-layout", "title": "Keyboard layout", "toConfirm": true, "keywords": ["layout do teclado", "idioma do teclado", "abnt2", "qwerty", "keyboard layout", "layouts"] }
+          ]
+        },
+        {
+          "id": "shortcuts",
+          "title": "Keyboard shortcuts",
+          "icon": "preferences-desktop-keyboard-shortcut",
+          "description": "Shortcuts for the system and the apps",
+          "keywords": ["atalhos", "atalhos de teclado", "teclas de atalho", "combinação de teclas", "shortcuts", "keyboard shortcuts", "hotkeys", "key bindings"],
+          "source": { "type": "kcm", "id": "kcm_keys" }
+        },
+        {
+          "id": "tablet",
+          "title": "Drawing tablet",
+          "icon": "preferences-desktop-tablet",
+          "description": "Pen, tablet buttons and the area of the screen",
+          "keywords": ["mesa digitalizadora", "tablet", "caneta", "desenho", "wacom", "pen", "drawing"],
+          "source": { "type": "kcm", "id": "kcm_tablet" }
+        },
+        {
+          "id": "touchscreen",
+          "title": "Touchscreen",
+          "icon": "preferences-desktop-touchscreen",
+          "description": "Turn the touchscreen on and choose its display",
+          "keywords": ["tela sensível ao toque", "tela de toque", "toque", "touchscreen", "touch"],
+          "source": { "type": "kcm", "id": "kcm_touchscreen" }
+        },
+        {
+          "id": "game-controllers",
+          "title": "Game controllers",
+          "icon": "preferences-desktop-gaming",
+          "description": "Test the buttons and sticks of a controller",
+          "keywords": ["controle de jogo", "controle", "joystick", "gamepad", "jogos", "game controller", "controller", "games", "calibrar", "calibrate"],
+          "source": { "type": "kcm", "id": "kcm_gamecontroller" }
+        },
+        {
+          "id": "device-actions",
+          "title": "Device actions",
+          "icon": "system-run",
+          "description": "Choose what happens when a device is connected",
+          "keywords": ["ação ao conectar", "dispositivos removíveis", "pendrive", "cartão de memória", "usb", "reprodução automática", "autoplay", "removable", "pen drive", "device actions"],
+          "source": { "type": "kcm", "id": "kcm_solid_actions" }
+        }
+      ]
     },
     {
       "id": "personal",

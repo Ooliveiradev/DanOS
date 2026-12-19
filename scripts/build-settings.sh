@@ -42,6 +42,8 @@ mkdir -p "$ROOT/.build/settings"
     # pacotes que o .deb recomenda (kscreen, plasma-pa, plasma-workspace). Sem Recommends, como no spike do
     # ADR 0006: so o que o modulo exige. O conteiner nao tem PipeWire nem compositor (funcionamento a confirmar).
     apt-get install -y --no-install-recommends kscreen plasma-pa plasma-workspace
+    # Plugins reais dos KCMs de dispositivos (CF29, #156): o teste devicehost os carrega pelo ModuleHost.
+    apt-get install -y --no-install-recommends bluedevil plasma-desktop print-manager
     rm -rf /work && mkdir /work && cp -a /src/. /work/ && cd /work
 
     # Plugin REAL da Aparencia (CF24, #151): o mesmo codigo do .deb do KCM (kcm/appearance), so o alvo do
@@ -57,7 +59,7 @@ mkdir -p "$ROOT/.build/settings"
       -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
       -DDANOS_SETTINGS_APPEARANCE_PAGE=/kcm-appearance/ui/AppearancePage.qml \
       -DDANOS_SETTINGS_APPEARANCE_KCM="$kcm_so" -DDANOS_SETTINGS_APPEARANCE_TOKENS=/design/tokens.json \
-      -DDANOS_SETTINGS_SYSTEM_KCMS=ON
+      -DDANOS_SETTINGS_SYSTEM_KCMS=ON -DDANOS_SETTINGS_DEVICE_KCMS=ON
     cmake --build build
     # Id do app (servico D-Bus, .desktop) e executavel: vem do CMake, um lugar so.
     app_id=$(sed -n "s/^#define DANOS_SETTINGS_APP_ID \"\(.*\)\"$/\1/p" build/appinfo.h)
@@ -132,12 +134,13 @@ mkdir -p "$ROOT/.build/settings"
     echo "Depends: $depends"
     grep -q "libkf6kcmutilsquick6 (>= 6.0" <<<"$depends"
     grep -q "qml6-module-org-kde-kirigami" <<<"$depends"
-    # As paginas hospedadas vem dos pacotes dos KCMs: Aparencia (CF24, #151) e Tela, Som e Notificacoes
-    # (CF25, #152). Recomendados, nunca exigidos: sem o modulo a pagina fica indisponivel.
+    # As paginas hospedadas vem dos pacotes dos KCMs: Aparencia (CF24, #151), Tela, Som e Notificacoes (CF25,
+    # #152) e dispositivos (CF29, #156: bluedevil, print-manager e plasma-desktop, com bluez e cups como motores).
+    # Recomendados, nunca exigidos: sem o modulo a pagina fica indisponivel.
     recommends=$(dpkg-deb -f "$deb" Recommends)
     echo "Recommends: $recommends"
-    test "$recommends" = "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace"
-    for pkg in kscreen plasma-pa plasma-workspace; do
+    test "$recommends" = "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop"
+    for pkg in kscreen plasma-pa plasma-workspace bluedevil bluez print-manager cups plasma-desktop; do
       if grep -Eq "(^|, )${pkg}( |,|$)" <<<"$depends"; then
         echo "${pkg} nao deve estar em Depends (so Recommends): $depends" >&2
         exit 1

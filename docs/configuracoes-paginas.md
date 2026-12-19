@@ -45,6 +45,32 @@ O dono decidiu manter a barra lateral agrupada; a página inicial de cartões do
 | USB e armazenamento removível: ação ao conectar (reprodução automática) | Ação por tipo de dispositivo | `kcm_solid_actions`, `kcm_device_automounter` **[V]** | KCM |
 | Câmeras | Lista de câmeras | PipeWire/portal **[NV]** | a confirmar |
 
+**Estado após o CF29 (#156, R14-2).** Sonda no contêiner `ubuntu:26.04` com `bluedevil`, `print-manager` e `plasma-desktop` de `resolute` (job `settings`, teste `devicehost`):
+
+| Página (id) | Módulo | Carrega no app? | Estado no app |
+|---|---|---|---|
+| Bluetooth (`bluetooth`) | `kcm_bluetooth` | sim | pronta |
+| Impressoras (`printers`) | `kcm_printer_manager` | sim | pronta |
+| Mouse (`mouse`) | `kcm_mouse` | sim | pronta |
+| Touchpad (`touchpad`) | `kcm_touchpad` | **não** (`not-a-qml-kcm`: é um `KCModule` que embrulha o QML) | indisponível, com a razão |
+| Teclado (`keyboard`) | `kcm_keyboard` | sim | pronta |
+| Atalhos de teclado (`shortcuts`) | `kcm_keys` | sim | pronta |
+| Mesa digitalizadora (`tablet`) | `kcm_tablet` | sim | pronta |
+| Tela de toque (`touchscreen`) | `kcm_touchscreen` | sim | pronta |
+| Controles de jogo (`game-controllers`) | `kcm_gamecontroller` | sim | pronta |
+| Ações dos dispositivos (`device-actions`) | `kcm_solid_actions` | **não** (QtWidgets, `systemsettings_qwidgets`) | indisponível, com a razão |
+
+`kcm_device_automounter` (QtWidgets) e as câmeras ficam fora desta entrega. "Carrega" quer dizer que o `ModuleHost` cria a página sem erro em `offscreen`; **o funcionamento com hardware real é [a confirmar]**. Sem o pacote do módulo a página mostra "O módulo desta página não está instalado" (o `.deb` do app só recomenda `bluedevil`, `bluez`, `print-manager`, `cups` e `plasma-desktop`). Sem o BlueZ (`org.bluez` no barramento do sistema) a página do Bluetooth fica indisponível com "O serviço Bluetooth (BlueZ) não está em execução"; sem o CUPS (soquete `/run/cups/cups.sock`) as Impressoras mostram "O serviço de impressão (CUPS) não está em execução" (`needs` do catálogo, sondas só de leitura). Com o BlueZ rodando e sem adaptador, quem mostra "nenhum adaptador" é o próprio KCM (**[a confirmar]**, texto do KDE). Se o BlueZ só sobe com um adaptador presente, a página fica indisponível até lá (**[a confirmar]**).
+
+**Pacotes da ISO, tamanho e rede (RNF02, RF34).** `bluedevil` (módulo Bluetooth e applet), `print-manager` (módulo Impressoras e applet) e `cups` (servidor de impressão que o `print-manager` usa) já vêm na ISO base do Kubuntu; a lista `desktop.list.chroot` só os declara, e o `bluez` já estava nela. Medido no artefato `danos-iso` do `build-iso` do PR contra o da `main` (mesmo tamanho de lista: 2293 pacotes; `Tamanho da ISO` 3,27 GiB nos dois, limite 3,5 GiB): o PR não acrescenta pacote. O que a build faz de novo é atualizar esses pacotes (e dependências: `cups-*`, `bluez-*`, `libcups2t64`) para a versão do arquivo do `resolute`. O `cupsd` do Ubuntu é compilado com `--disable-browsing`: `cupsd.conf` escuta só em `localhost:631` e em `/run/cups/cups.sock`, com `Browsing No`. O que **não** era local é o `cups-browsed` (Recomendado pelo `cups-daemon`), que descobre impressoras da rede por mDNS e cria filas sozinho; ele subia no boot da ISO do PR. O hook `0140-cups-so-local` o **mascara** e reprova a build se o `cupsd.conf` da base passar a escutar fora da máquina ou a ligar o `Browsing`. Impressora de rede continua possível, adicionada por endereço na página Impressoras; quem quiser a descoberta automática faz `systemctl unmask cups-browsed`. **Decisão do dono (pendente):** manter a descoberta de impressoras na rede desligada por padrão (assumido aqui por RF34 e RNF06).
+
+**Roteiro do dono (hardware real, não executado).** Abrir `danos-settings --page <id>` e conferir, marcando "não executado" até haver o aparelho:
+1. `bluetooth`: ligar o Bluetooth, buscar, parear um fone ou celular (PIN ou confirmação aparece na página), conectar, remover e ver sair da lista (RF26-11). Sem adaptador, conferir a mensagem do módulo.
+2. `printers`: adicionar uma impressora (pedido de senha pelo `polkit`, sem terminal), defini-la como padrão, ver a fila e remover (RF26-12). Com o `cups` parado, conferir a mensagem do módulo.
+3. `mouse`: mudar a velocidade do ponteiro e a rolagem, fechar e reabrir o app, e confirmar o valor por outra leitura (arquivo `kcminputrc` do usuário; o grupo exato é **[a confirmar]**), RF26-13.
+4. `touchpad`: **página indisponível**; a rolagem e o toque para clicar ficam para a página própria (issue sugerida no PR) e, até lá, só pelo `systemsettings`.
+5. `keyboard`, `shortcuts`, `tablet`, `touchscreen`, `game-controllers`: abrir cada uma e conferir que o módulo mostra os controles; teclado completo (Tab, setas, Enter).
+
 ## Pessoal
 
 ### Aparência (CF24; CF10, CF12 a CF15)

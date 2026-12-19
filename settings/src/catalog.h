@@ -66,7 +66,11 @@ public:
     QList<CatalogPage> pages() const;
     const CatalogPage *page(const QString &id) const;
     QString firstPageId() const;
+    // Pagina em que o app abre: o campo "defaultPage" do catalogo (explicito, nao depende da ordem dos grupos)
+    // ou, sem ele, a primeira pagina. Sempre existe no catalogo, ou e vazia se nao ha pagina.
+    QString defaultPageId() const;
 
 private:
     QList<CatalogGroup> m_groups;
+    QString m_defaultPage;
 };

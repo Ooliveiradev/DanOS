@@ -48,6 +48,7 @@ private Q_SLOTS:
     void productionCatalogIsValid();
     void parsesGroupsAndPages();
     void sourceDefaultsToNone();
+    void defaultPageIsExplicitAndSurvivesGroupOrder();
     void sidebarModelFlattensAndSkipsEmptyGroups();
     void rejectsInvalidCatalog_data();
     void rejectsInvalidCatalog();
@@ -65,7 +66,11 @@ void TstCatalog::productionCatalogIsValid()
         groups << g.id;
     }
     QCOMPARE(groups, (QStringList{"connectivity", "personal", "system"}));
-    QCOMPARE(c.firstPageId(), QStringLiteral("appearance"));
+    // Conectividade vem primeiro na barra lateral (docs/configuracoes-paginas.md), mas o app abre onde sempre abriu:
+    // a pagina inicial e o campo "defaultPage" do catalogo (Aparencia, decisao do dono pendente), nao a ordem dos grupos.
+    QCOMPARE(c.firstPageId(), QStringLiteral("bluetooth"));
+    QCOMPARE(c.defaultPageId(), QStringLiteral("appearance"));
+    QVERIFY(c.page(c.defaultPageId()));
     // Sistema (CF25, #152): Tela, Som e Notificacoes, nessa ordem, com icone do Breeze e opcoes a confirmar.
     QStringList system;
     for (const CatalogGroup &g : c.groups()) {
@@ -114,6 +119,32 @@ void TstCatalog::sourceDefaultsToNone()
 {
     const Catalog c = Catalog::fromJson(kTwoGroups, nullptr);
     QCOMPARE(c.page(QStringLiteral("three"))->source.type, PageSource::None);
+}
+
+// A pagina inicial vem do campo "defaultPage"; sem ele, da primeira pagina. Reordenar ou acrescentar grupos
+// antes dela nao muda a escolha (regressao do R14-2: o app passou a abrir no Bluetooth).
+void TstCatalog::defaultPageIsExplicitAndSurvivesGroupOrder()
+{
+    const QByteArray pageB = R"({"id": "b", "title": "B", "pages": [{"id": "beta", "title": "Beta", "icon": "i"}]})";
+    const QByteArray pageA = R"({"id": "a", "title": "A", "pages": [{"id": "alpha", "title": "Alpha", "icon": "i"}]})";
+    QString error;
+    // Sem o campo: a primeira pagina.
+    const Catalog implicit = Catalog::fromJson(R"({"version": 1, "groups": [)" + pageA + "," + pageB + "]}", &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(implicit.defaultPageId(), QStringLiteral("alpha"));
+    // Com o campo, em qualquer ordem dos grupos.
+    for (const QByteArray &groups : {pageA + "," + pageB, pageB + "," + pageA}) {
+        const Catalog c = Catalog::fromJson(R"({"version": 1, "defaultPage": "alpha", "groups": [)" + groups + "]}", &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(c.defaultPageId(), QStringLiteral("alpha"));
+    }
+    // Pagina inexistente ou valor que nao e texto: o catalogo e recusado.
+    for (const char *bad : {R"("defaultPage": "nope",)", R"("defaultPage": 1,)", R"("defaultPage": "",)"}) {
+        const Catalog c = Catalog::fromJson(R"({"version": 1, )" + QByteArray(bad) + R"( "groups": [)" + pageA + "]}", &error);
+        QVERIFY2(error.contains(QStringLiteral("defaultPage")), bad);
+        QVERIFY(c.groups().isEmpty());
+        QVERIFY(c.defaultPageId().isEmpty());
+    }
 }
 
 void TstCatalog::sidebarModelFlattensAndSkipsEmptyGroups()

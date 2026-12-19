@@ -174,7 +174,7 @@ bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *s
 
 QStringList Catalog::knownServices()
 {
-    return {QStringLiteral("pipewire"), QStringLiteral("compositor")};
+    return {QStringLiteral("pipewire"), QStringLiteral("compositor"), QStringLiteral("bluez"), QStringLiteral("cups")};
 }
 
 Catalog Catalog::fromJson(const QByteArray &json, QString *error)
@@ -231,6 +231,15 @@ Catalog Catalog::fromJson(const QByteArray &json, QString *error)
         }
         catalog.m_groups << group;
     }
+    // Pagina inicial explicita: acrescentar ou reordenar grupos nao muda em que pagina o app abre.
+    const QJsonValue defaultPage = root.value(QStringLiteral("defaultPage"));
+    if (!defaultPage.isUndefined()) {
+        if (!defaultPage.isString() || !catalog.page(defaultPage.toString())) {
+            *error = QStringLiteral("\"defaultPage\" must be the id of a page of the catalog");
+            return {};
+        }
+        catalog.m_defaultPage = defaultPage.toString();
+    }
     return catalog;
 }
 
@@ -265,6 +274,11 @@ const CatalogPage *Catalog::page(const QString &id) const
         }
     }
     return nullptr;
+}
+
+QString Catalog::defaultPageId() const
+{
+    return m_defaultPage.isEmpty() ? firstPageId() : m_defaultPage;
 }
 
 QString Catalog::firstPageId() const

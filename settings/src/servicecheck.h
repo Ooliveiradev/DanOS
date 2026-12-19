@@ -9,10 +9,18 @@
 namespace ServiceCheck
 {
 // `name` e um dos nomes de Catalog::knownServices(): "pipewire" (soquete do PipeWire na pasta de execucao
-// do usuario) ou "compositor" (o KWin registrado no barramento de sessao). Nome desconhecido: false.
+// do usuario), "compositor" (o KWin registrado no barramento de sessao), "bluez" (org.bluez no barramento do
+// sistema, ja rodando ou ativavel por D-Bus) ou "cups" (soquete do CUPS). Nome desconhecido: false.
 bool isRunning(const QString &name);
 
 // Caminho do soquete do PipeWire que o cliente usaria (PIPEWIRE_REMOTE, PIPEWIRE_RUNTIME_DIR e
 // XDG_RUNTIME_DIR, como a libpipewire); vazio se nao der para saber.
 QString pipewireSocketPath();
+
+// Endereco do barramento do sistema (DBUS_SYSTEM_BUS_ADDRESS ou o padrao do D-Bus).
+QString systemBusAddress();
+
+// Soquete do CUPS: CUPS_SERVER se for um caminho, senao /run/cups/cups.sock. Vazio quando CUPS_SERVER aponta
+// para um servidor de rede (nao se confere, sem rede: RNF06).
+QString cupsSocketPath();
 }

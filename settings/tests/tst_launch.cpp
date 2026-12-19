@@ -212,7 +212,11 @@ void TstLaunch::productionCatalogIsTheDefault()
         QCOMPARE(Launch::resolvePage(c, QString::fromLatin1(id), &warning), QString::fromLatin1(id));
         QVERIFY2(warning.isEmpty(), id);
     }
-    QVERIFY(!Launch::resolvePage(c, std::nullopt, nullptr).isEmpty());
+    // Sem --page, o app abre na Aparencia: a ordem dos grupos (Conectividade primeiro) nao muda a pagina inicial.
+    QCOMPARE(Launch::resolvePage(c, std::nullopt, &warning), QStringLiteral("appearance"));
+    QVERIFY(warning.isEmpty());
+    QCOMPARE(Launch::resolvePage(c, QStringLiteral("nope"), &warning), QStringLiteral("appearance"));
+    QVERIFY(!warning.isEmpty());
 }
 
 QTEST_MAIN(TstLaunch)

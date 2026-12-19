@@ -53,7 +53,7 @@ void setupParser(QCommandLineParser &parser, const Catalog &catalog)
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addOption(QCommandLineOption(pageOptionName(),
-                                        i18n("Open the page with this id instead of the first one. Available pages: %1.", pageIds(catalog).join(QStringLiteral(", "))),
+                                        i18n("Open the page with this id instead of the default one. Available pages: %1.", pageIds(catalog).join(QStringLiteral(", "))),
                                         i18n("id")));
 }
 
@@ -80,15 +80,15 @@ QString resolvePage(const Catalog &catalog, const std::optional<QString> &reques
         warning->clear();
     }
     if (!requested) {
-        return catalog.firstPageId();
+        return catalog.defaultPageId();
     }
     if (catalog.page(*requested)) {
         return *requested;
     }
     if (warning) {
-        *warning = i18n("Unknown page \"%1\". Opening the first page. Available pages: %2.", printable(*requested), pageIds(catalog).join(QStringLiteral(", ")));
+        *warning = i18n("Unknown page \"%1\". Opening the default page. Available pages: %2.", printable(*requested), pageIds(catalog).join(QStringLiteral(", ")));
     }
-    return catalog.firstPageId();
+    return catalog.defaultPageId();
 }
 
 bool handleActivation(const QStringList &arguments, const Catalog &catalog, Shell *shell, QWindow *window, QString *warning)

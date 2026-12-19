@@ -6,6 +6,7 @@
 #include <QDBusMessage>
 #include <QDBusReply>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 
 #include <sys/stat.h>
@@ -51,7 +52,70 @@ bool compositorRunning()
     const QDBusReply<bool> reply = bus.call(call, QDBus::Block, 1000);
     return reply.isValid() && reply.value();
 }
+bool bluezRunning()
+{
+    // Conexao propria e passageira ao barramento do sistema (nao a singleton do Qt): o endereco pode mudar
+    // entre chamadas e nada fica aberto. NameHasOwner e ListActivatableNames nao iniciam ninguem. Limite de 1 s
+    // para a sonda inteira (como o compositor): a segunda chamada so ganha o que sobrou. BlueZ costuma ser
+    // ativado so quando ha adaptador.
+    // Soquete do barramento ausente (sem D-Bus do sistema): nem tenta conectar.
+    const QString address = systemBusAddress();
+    if (address.startsWith(QLatin1String("unix:path="))) {
+        const QString socket = address.mid(int(sizeof("unix:path=") - 1)).section(QLatin1Char(','), 0, 0);
+        struct stat st;
+        if (::stat(QFile::encodeName(socket).constData(), &st) != 0) {
+            return false;
+        }
+    }
+    const QString connection = QStringLiteral("danos-settings-system-bus-probe");
+    constexpr int kBudgetMs = 1000;
+    QElapsedTimer clock;
+    clock.start();
+    bool found = false;
+    {
+        const QDBusConnection bus = QDBusConnection::connectToBus(address, connection);
+        if (bus.isConnected()) {
+            const QString service = QStringLiteral("org.bluez");
+            QDBusMessage owner = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
+                                                                QStringLiteral("org.freedesktop.DBus"), QStringLiteral("NameHasOwner"));
+            owner << service;
+            const QDBusReply<bool> ownerReply = bus.call(owner, QDBus::Block, kBudgetMs);
+            found = ownerReply.isValid() && ownerReply.value();
+            const int left = kBudgetMs - int(clock.elapsed());
+            if (!found && left > 0) {
+                const QDBusMessage list = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
+                                                                         QStringLiteral("org.freedesktop.DBus"), QStringLiteral("ListActivatableNames"));
+                const QDBusReply<QStringList> listReply = bus.call(list, QDBus::Block, left);
+                found = listReply.isValid() && listReply.value().contains(service);
+            }
+        }
+    }
+    QDBusConnection::disconnectFromBus(connection);
+    return found;
+}
+
+bool cupsRunning()
+{
+    const QString path = cupsSocketPath();
+    struct stat st;
+    return !path.isEmpty() && ::stat(QFile::encodeName(path).constData(), &st) == 0 && S_ISSOCK(st.st_mode);
+}
 } // namespace
+
+QString systemBusAddress()
+{
+    const QString address = qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS");
+    return address.isEmpty() ? QStringLiteral("unix:path=/var/run/dbus/system_bus_socket") : address;
+}
+
+QString cupsSocketPath()
+{
+    const QString server = qEnvironmentVariable("CUPS_SERVER");
+    if (server.isEmpty()) {
+        return QStringLiteral("/run/cups/cups.sock");
+    }
+    return QDir::isAbsolutePath(server) ? server : QString();
+}
 
 bool isRunning(const QString &name)
 {
@@ -60,6 +124,14 @@ bool isRunning(const QString &name)
     }
     if (name == QLatin1String("compositor")) {
         return compositorRunning();
+    }
+    if (name == QLatin1String("bluez")) {
+        return bluezRunning();
+    }
+    if (name == QLatin1String("cups")) {
+        // CUPS_SERVER de rede: o servidor e remoto e nao se confere aqui; a pagina abre e o modulo mostra o erro.
+        const QString server = qEnvironmentVariable("CUPS_SERVER");
+        return (!server.isEmpty() && !QDir::isAbsolutePath(server)) || cupsRunning();
     }
     return false;
 }

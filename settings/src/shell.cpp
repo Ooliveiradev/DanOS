@@ -83,6 +83,12 @@ QString serviceReason(const QString &service)
     if (service == QLatin1String("compositor")) {
         return i18n("The desktop compositor (KWin) is not running.");
     }
+    if (service == QLatin1String("bluez")) {
+        return i18n("The Bluetooth service (BlueZ) is not running.");
+    }
+    if (service == QLatin1String("cups")) {
+        return i18n("The printing service (CUPS) is not running.");
+    }
     return i18n("A service this page needs is not running.");
 }
 } // namespace
@@ -173,7 +179,7 @@ QString Shell::appIcon() const
 
 QString Shell::initialPageId() const
 {
-    return m_catalog.page(m_initialPageId) ? m_initialPageId : m_catalog.firstPageId();
+    return m_catalog.page(m_initialPageId) ? m_initialPageId : m_catalog.defaultPageId();
 }
 
 void Shell::setInitialPageId(const QString &id)
@@ -253,11 +259,19 @@ bool Shell::openPage(const QString &id)
             break;
         }
         if (!m_host->open(m_page.source.value)) {
-            qWarning().noquote() << "danos-settings: page" << id << "failed to load:" << m_host->error();
+            // Modulo QtWidgets e esperado (ADR 0006): estado "unavailable", sem aviso de falha no terminal.
+            if (!m_host->notQml()) {
+                qWarning().noquote() << "danos-settings: page" << id << "failed to load:" << m_host->error();
+            }
             if (m_host->error().startsWith(QLatin1String("not-found"))) {
                 // Plugin ausente (pacote do modulo nao instalado): a pagina fica indisponivel, com o motivo.
                 m_state = kUnavailable;
                 m_reason = i18n("The module of this page is not installed.");
+            } else if (m_host->notQml()) {
+                // Modulo QtWidgets: nao carrega no shell (ADR 0006). Estado claro, nao erro; a pagina propria
+                // fica para uma issue a parte.
+                m_state = kUnavailable;
+                m_reason = i18n("This module still uses an older interface and has no page in this app yet.");
             } else {
                 m_state = kError;
             }
