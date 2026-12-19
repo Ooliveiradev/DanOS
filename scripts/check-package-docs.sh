@@ -51,8 +51,8 @@ if [ -n "$MAN_EXE" ]; then
   gzip_header_clean "$man" || fail "a pagina de manual tem data no cabecalho do gzip"
   text="$(zcat "$man")"
   grep -q '^\.TH ' <<<"$text" || fail "a pagina de manual nao tem .TH"
-  for needle in '\-\-page' '\-\-help' '\-\-version' 'recentes\.json' 'ENGLISH SUMMARY' "$MAN_EXE"; do
-    grep -q -- "$needle" <<<"$text" || fail "a pagina de manual nao cita ${needle}"
+  for needle in '\-\-page' '\-\-help' '\-\-version' 'recentes.json' 'ENGLISH SUMMARY' "$MAN_EXE"; do
+    grep -qF -- "$needle" <<<"$text" || fail "a pagina de manual nao cita ${needle}"
   done
   if grep -q '@[A-Z_]*@' <<<"$text"; then
     fail "a pagina de manual tem marcador do CMake sem substituir"

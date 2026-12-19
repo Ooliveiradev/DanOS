@@ -11,12 +11,13 @@ DEB="${1:?uso: lintian-gate.sh <pacote.deb> <relatorio.txt>}"
 REPORT="${2:?uso: lintian-gate.sh <pacote.deb> <relatorio.txt>}"
 GATED='no-copyright-file|no-changelog|no-manual-page'
 
-# O lintian sai com 1 quando ha erros (E:), que aqui sao informativos; outro codigo e falha dele.
+# O lintian sai com codigo diferente de 0 quando acha erros (E:), que aqui sao informativos.
+# Se sair com erro sem imprimir nenhuma etiqueta, foi falha dele (pacote ilegivel, por exemplo).
 status=0
-lintian --no-tag-display-limit "$DEB" >"$REPORT" 2>&1 || status=$?
+lintian --tag-display-limit 0 "$DEB" >"$REPORT" 2>&1 || status=$?
 cat "$REPORT"
-if [ "$status" -gt 1 ]; then
-  echo "lintian-gate: o lintian falhou (codigo ${status})" >&2
+if [ "$status" -ne 0 ] && ! grep -Eq "^[EWIPXOC]: " "$REPORT"; then
+  echo "lintian-gate: o lintian falhou (codigo ${status}) sem relatorio de etiquetas" >&2
   exit 1
 fi
 # Formato das linhas do relatorio: "W: pacote: etiqueta [detalhe]".
