@@ -26,7 +26,8 @@ gzip_header_clean() {
 # Copyright: formato DEP-5 e as licencas do REUSE.toml.
 copyright="${DOC}/copyright"
 [ -f "$copyright" ] || fail "falta ${copyright}"
-head -n 1 "$copyright" | grep -q '^Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/$' ||
+first_line="$(head -n 1 "$copyright")"
+grep -q '^Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/$' <<<"$first_line" ||
   fail "o copyright nao esta no formato DEP-5"
 grep -q '^Files: \*$' "$copyright" || fail "o copyright nao tem o paragrafo Files: *"
 grep -q '^Copyright: 2026 DanOS contributors$' "$copyright" || fail "o copyright nao cita os autores"
@@ -38,10 +39,11 @@ changelog="${DOC}/changelog.Debian.gz"
 [ -f "$changelog" ] || fail "falta ${changelog}"
 [ ! -e "${DOC}/changelog.gz" ] || fail "changelog.gz no lugar de changelog.Debian.gz"
 gzip_header_clean "$changelog" || fail "o changelog.Debian.gz tem data no cabecalho do gzip (use gzip -n)"
-first="$(zcat "$changelog" | head -n 1)"
+changelog_text="$(zcat "$changelog")"
+first="$(head -n 1 <<<"$changelog_text")"
 grep -Eq "^${PACKAGE} \([0-9][^ ()]*-[0-9]+\) unstable; urgency=low$" <<<"$first" ||
   fail "primeira linha do changelog inesperada: ${first}"
-zcat "$changelog" | grep -Eq '^ -- .+ <.+>  [A-Z][a-z]{2}, [0-9]{2} [A-Z][a-z]{2} [0-9]{4} [0-9:]{8} \+0000$' ||
+grep -Eq '^ -- .+ <.+>  [A-Z][a-z]{2}, [0-9]{2} [A-Z][a-z]{2} [0-9]{4} [0-9:]{8} \+0000$' <<<"$changelog_text" ||
   fail "linha de assinatura do changelog inesperada"
 
 # Pagina de manual (so de pacote com executavel).
