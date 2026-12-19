@@ -603,7 +603,7 @@ def render_shadow_montage(tokens, theme, frame_w=300, frame_h=200, labeled=True)
     pieces, _gradients, _hints = _build(tokens, theme, rel, True)
     ext = _shadow_extents(tokens)
     pad = 24
-    width = max(frame_w + ext["left"] + ext["right"] + 2 * pad, 520 if labeled else 0)
+    width = max(frame_w + ext["left"] + ext["right"] + 2 * pad, 680 if labeled else 0)
     height = frame_h + ext["top"] + ext["bottom"] + 2 * pad + (60 if labeled else 0)
     top = pad + (60 if labeled else 0)
     x, y = pad + ext["left"], top + ext["top"]
