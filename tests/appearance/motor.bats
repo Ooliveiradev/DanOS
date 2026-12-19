@@ -19,21 +19,21 @@ hex_do_token() { jq -r --arg n "$1" --arg m "$2" '.["accent-variants"][$n][$m].h
 json() { danos status --json 2>/dev/null; }
 
 # T-APP-20
-@test "T-APP-20: status --json e JSON valido com os 5 campos e os valores padrao" {
+@test "T-APP-20: status --json e JSON valido com os 6 campos e os valores padrao" {
   run danos status --json
   [ "$status" -eq 0 ]
   printf '%s' "$output" | jq -e . >/dev/null
   printf '%s' "$output" | jq -e '
-    (keys | sort) == ["accent","blur","blur_strength","theme","version"]
+    (keys | sort) == ["accent","auto_blur_disabled","blur","blur_strength","theme","version"]
     and .version == 1 and .theme == "dark" and .blur == "on"
-    and .accent == "blue" and .blur_strength == 8' >/dev/null
+    and .accent == "blue" and .blur_strength == 8 and .auto_blur_disabled == false' >/dev/null
 }
 
 @test "T-APP-20: status --json tem uma linha e a ordem das chaves e fixa" {
   run danos status --json
   [ "$status" -eq 0 ]
   [ "${#lines[@]}" -eq 1 ]
-  [ "$output" = '{"version":1,"theme":"dark","blur":"on","accent":"blue","blur_strength":8}' ]
+  [ "$output" = '{"version":1,"theme":"dark","blur":"on","accent":"blue","blur_strength":8,"auto_blur_disabled":false}' ]
 }
 
 @test "T-APP-20: status --json nao altera nada no sistema" {
@@ -46,7 +46,7 @@ json() { danos status --json 2>/dev/null; }
 @test "T-APP-20: status --json segue o estado salvo" {
   run danos light
   run danos blur off
-  [ "$(json)" = '{"version":1,"theme":"light","blur":"off","accent":"blue","blur_strength":8}' ]
+  [ "$(json)" = '{"version":1,"theme":"light","blur":"off","accent":"blue","blur_strength":8,"auto_blur_disabled":false}' ]
 }
 
 @test "T-APP-20: status sem flag segue em texto, sem as chaves novas" {
@@ -63,6 +63,31 @@ json() { danos status --json 2>/dev/null; }
   [[ "$output" == *"Uso: danos-appearance"* ]]
 }
 
+@test "T-APP-20: auto_blur_disabled e true quando o danos-detect-3d desligou o vidro" {
+  mkdir -p "$XDG_CONFIG_HOME/danos"
+  printf 'THEME=dark\nBLUR=off\nAUTO_BLUR_DISABLED=true\n' > "$CONF"
+  [ "$(json)" = '{"version":1,"theme":"dark","blur":"off","accent":"blue","blur_strength":8,"auto_blur_disabled":true}' ]
+  [ "$(json | jq .version)" = 1 ]
+}
+
+@test "T-APP-20: auto_blur_disabled e false com a chave false, ausente ou invalida" {
+  mkdir -p "$XDG_CONFIG_HOME/danos"
+  printf 'AUTO_BLUR_DISABLED=false\n' > "$CONF"
+  [ "$(json | jq .auto_blur_disabled)" = false ]
+  printf 'THEME=dark\n' > "$CONF"
+  [ "$(json | jq .auto_blur_disabled)" = false ]
+  printf 'AUTO_BLUR_DISABLED=$(touch %s/pwned)\n' "$BATS_TEST_TMPDIR" > "$CONF"
+  [ "$(json | jq .auto_blur_disabled)" = false ]
+  [ ! -e "$BATS_TEST_TMPDIR/pwned" ]
+}
+
+@test "T-APP-20: accent e blur-strength preservam auto_blur_disabled no JSON" {
+  mkdir -p "$XDG_CONFIG_HOME/danos"
+  printf 'BLUR=off\nAUTO_BLUR_DISABLED=true\n' > "$CONF"
+  run danos accent pink
+  run danos blur-strength soft
+  [ "$(json | jq .auto_blur_disabled)" = true ]
+}
 # T-APP-21
 @test "T-APP-21: accent aceita as 5 variantes e aplica o hex do tokens.json (escuro)" {
   local nome
@@ -96,7 +121,7 @@ json() { danos status --json 2>/dev/null; }
   run danos blur off
   run danos accent green
   [ "$status" -eq 0 ]
-  [ "$(json)" = '{"version":1,"theme":"light","blur":"off","accent":"green","blur_strength":8}' ]
+  [ "$(json)" = '{"version":1,"theme":"light","blur":"off","accent":"green","blur_strength":8,"auto_blur_disabled":false}' ]
 }
 
 @test "T-APP-21: nome invalido sai com codigo 2, lista os validos e nao grava" {
@@ -266,7 +291,7 @@ JSON
     "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" > "$CONF"
   run danos status --json
   [ "$status" -eq 0 ]
-  [[ "$output" == *'{"version":1,"theme":"dark","blur":"on","accent":"blue","blur_strength":8}' ]]
+  [[ "$output" == *'{"version":1,"theme":"dark","blur":"on","accent":"blue","blur_strength":8,"auto_blur_disabled":false}' ]]
   [[ "$output" == *"valor inválido ignorado"* ]]
   run danos apply
   [ "$status" -eq 0 ]
@@ -278,22 +303,22 @@ JSON
   mkdir -p "$XDG_CONFIG_HOME/danos"
   printf 'ACCENT=teal\nBLUR_STRENGTH=99\n' > "$CONF"
   run danos status --json
-  [[ "$output" == *'"accent":"blue","blur_strength":8}' ]]
+  [[ "$output" == *'"accent":"blue","blur_strength":8,"auto_blur_disabled":false}' ]]
   printf 'ACCENT=../../etc\nBLUR_STRENGTH=0\n' > "$CONF"
   run danos status --json
-  [[ "$output" == *'"accent":"blue","blur_strength":8}' ]]
+  [[ "$output" == *'"accent":"blue","blur_strength":8,"auto_blur_disabled":false}' ]]
 }
 
 @test "T-APP-23: valores validos no arquivo sao lidos" {
   mkdir -p "$XDG_CONFIG_HOME/danos"
   printf 'THEME=light\nBLUR=off\nACCENT=orange\nBLUR_STRENGTH=12\n' > "$CONF"
-  [ "$(json)" = '{"version":1,"theme":"light","blur":"off","accent":"orange","blur_strength":12}' ]
+  [ "$(json)" = '{"version":1,"theme":"light","blur":"off","accent":"orange","blur_strength":12,"auto_blur_disabled":false}' ]
 }
 
 @test "T-APP-23: arquivo antigo, sem as chaves novas, usa os padroes" {
   mkdir -p "$XDG_CONFIG_HOME/danos"
   printf 'THEME=light\nBLUR=off\n' > "$CONF"
-  [ "$(json)" = '{"version":1,"theme":"light","blur":"off","accent":"blue","blur_strength":8}' ]
+  [ "$(json)" = '{"version":1,"theme":"light","blur":"off","accent":"blue","blur_strength":8,"auto_blur_disabled":false}' ]
 }
 
 @test "T-APP-23: AUTO_BLUR_DISABLED e preservado por accent e blur-strength" {

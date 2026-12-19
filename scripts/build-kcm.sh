@@ -15,7 +15,7 @@ mkdir -p "$ROOT/.build/kcm"
 # As variaveis abaixo expandem dentro do conteiner, de proposito.
 # shellcheck disable=SC2016
 "$ENGINE" run --rm \
-  -v "$ROOT/kcm/appearance:/src:ro" -v "$ROOT/.build/kcm:/out" \
+  -v "$ROOT/kcm:/repo/kcm:ro" -v "$ROOT/design:/repo/design:ro" -v "$ROOT/.build/kcm:/out" \
   "$BASE_IMAGE" bash -euxc '
     export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
     apt-get update
@@ -24,14 +24,15 @@ mkdir -p "$ROOT/.build/kcm"
       qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
       libkf6coreaddons-dev libkf6i18n-dev libkf6kcmutils-dev libkirigami-dev \
       qml6-module-org-kde-kirigami qml6-module-org-kde-kcmutils \
-      qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts
-    rm -rf /work && mkdir /work && cp -a /src/. /work/ && cd /work
+      qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+      qml6-module-qttest qml6-module-qtquick-window qml6-module-qtquick-templates
+    rm -rf /work && mkdir /work && cp -a /repo/. /work/ && cd /work/kcm/appearance
 
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
     cmake --build build
     QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
-    /usr/lib/qt6/bin/qmllint ui/main.qml
+    /usr/lib/qt6/bin/qmllint ui/*.qml
 
     (cd build && cpack -G DEB)
     deb=$(ls build/*.deb)

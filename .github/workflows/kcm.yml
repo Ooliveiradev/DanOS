@@ -6,11 +6,13 @@ on:
     branches: [main]
     paths:
       - "kcm/**"
+      - "design/tokens.json"
       - "scripts/build-kcm.sh"
       - ".github/workflows/kcm.yml"
   pull_request:
     paths:
       - "kcm/**"
+      - "design/tokens.json"
       - "scripts/build-kcm.sh"
       - ".github/workflows/kcm.yml"
 

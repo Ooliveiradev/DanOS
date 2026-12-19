@@ -14,7 +14,7 @@ class DanosAppearanceKCM : public KQuickConfigModule
 public:
     DanosAppearanceKCM(QObject *parent, const KPluginMetaData &data)
         : KQuickConfigModule(parent, data)
-        , m_backend(new AppearanceBackend(QStringLiteral("danos-appearance"), 10000, this))
+        , m_backend(new AppearanceBackend(QStringLiteral("danos-appearance"), AppearanceBackend::kUndoTimeoutMs, this))
     {
         // As mudancas valem na hora (previa ao vivo); nao ha Aplicar nem Padroes.
         setButtons(KAbstractConfigModule::NoAdditionalButton);
