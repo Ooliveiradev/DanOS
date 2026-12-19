@@ -29,7 +29,7 @@ mkdir -p "$ROOT/.build/settings"
     trap "chmod -R a+rX /out" EXIT
     apt-get update
     apt-get install -y --no-install-recommends \
-      build-essential cmake ninja-build extra-cmake-modules gettext dpkg-dev file dbus procps locales \
+      build-essential cmake ninja-build extra-cmake-modules gettext dpkg-dev file dbus procps locales strace \
       desktop-file-utils qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
       libkf6coreaddons-dev libkf6dbusaddons-dev libkf6i18n-dev libkf6kcmutils-dev libkirigami-dev \
       qml6-module-org-kde-kirigami qml6-module-org-kde-kcmutils \

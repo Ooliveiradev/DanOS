@@ -39,7 +39,13 @@ wait_registered() {
 version="$("$APP" --version)"
 grep -q "^${NAME} " <<<"$version" || fail "--version inesperado: ${version}"
 help="$("$APP" --help | tr -s ' \n' '  ')"
-grep -q "Abre a página com este id em vez da primeira" <<<"$help" || fail "--help sem o texto em pt-BR: ${help}"
+if ! grep -q "Abre a página com este id em vez da primeira" <<<"$help"; then
+  echo "DIAG env:"; env | grep -E "^(LC_|LANG|XDG|HOME)" || true
+  echo "DIAG mo:"; ls -l /usr/share/locale/pt_BR/LC_MESSAGES/ || true
+  echo "DIAG locale -a:"; locale -a | head || true
+  echo "DIAG strace:"; strace -f -e trace=openat,stat,newfstatat "$APP" --help 2>&1 | grep -E "locale|\.mo|danos" | head -40 || true
+  fail "--help sem o texto em pt-BR: ${help}"
+fi
 grep -q -- "--page" <<<"$help" || fail "--help sem --page"
 grep -q "appearance" <<<"$help" || fail "--help sem a lista de paginas"
 registered && fail "--help ou --version registrou o app"
