@@ -43,7 +43,7 @@ case "${1:-}" in
   status)
     if [ "${FAKE_BAD_STATUS:-}" = 1 ]; then echo "algo inesperado"; exit 0; fi
     if [ "${2:-}" != "--json" ]; then
-      # Texto livre do CLI real (o spike do shell, settings/, ainda o le).
+      # Texto livre do CLI real (o motor so le o --json).
       echo "Tema: $(get THEME)"
       echo "Vidro fosco: $(get BLUR)"
       exit 0
