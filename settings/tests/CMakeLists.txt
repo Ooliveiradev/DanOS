@@ -99,6 +99,18 @@ if(DANOS_SETTINGS_DEVICE_KCMS)
     add_test(NAME devicehost COMMAND tst_devicehost)
     set_tests_properties(devicehost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
 endif()
+
+# KCMs de energia (CF27, #154): so com os pacotes powerdevil e kinfocenter instalados (o conteiner do CI os instala em
+# build-settings.sh). Fora dele, o teste fica de fora. Usa KF6::Config para ler o powerdevilrc que o modulo grava.
+option(DANOS_SETTINGS_POWER_KCMS "Compila o teste com os plugins reais dos KCMs de energia (exige os pacotes instalados)" OFF)
+if(DANOS_SETTINGS_POWER_KCMS)
+    find_package(KF6Config REQUIRED)
+    add_executable(tst_powerhost tst_powerhost.cpp)
+    target_compile_definitions(tst_powerhost PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
+    target_link_libraries(tst_powerhost PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami KF6::ConfigCore)
+    add_test(NAME powerhost COMMAND tst_powerhost)
+    set_tests_properties(powerhost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
+endif()
 add_executable(tst_launch tst_launch.cpp)
 target_compile_definitions(tst_launch PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
 target_link_libraries(tst_launch PRIVATE danos_settings_core Qt6::Test)
