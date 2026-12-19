@@ -142,7 +142,10 @@ set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-org-kde-kirigami, qml6-module-qtqu
 # KCM puxa o systemsettings, e a ISO ja instala os dois (#138). As paginas Tela, Som e Notificacoes (CF25, #152)
 # sao modulos do KDE dos pacotes kscreen (kcm_kscreen), plasma-pa (kcm_pulseaudio) e plasma-workspace
 # (kcm_notifications): tambem so recomendados, pela mesma razao (sem o modulo a pagina fica indisponivel).
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace")
+# As paginas de dispositivos (CF29, #156) vem de bluedevil (Bluetooth, com o bluez como motor), print-manager
+# (impressoras, com o cups como motor) e plasma-desktop (mouse, teclado, atalhos, tablet, toque, controles de jogo
+# e acoes de dispositivos): tambem so recomendados, pela mesma razao.
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)
 

@@ -37,6 +37,7 @@ KPluginMetaData ModuleHost::findMetaData(const QString &idOrPath)
 bool ModuleHost::open(const QString &idOrPath)
 {
     close();
+    m_notQml = false;
 
     const KPluginMetaData meta = findMetaData(idOrPath);
     if (!meta.isValid()) {
@@ -49,6 +50,7 @@ bool ModuleHost::open(const QString &idOrPath)
         // Um plugin QtWidgets (KCModule) nao e KQuickConfigModule: a fabrica nao cria o objeto.
         static const char *const reasons[] = {"ok", "invalid-plugin", "invalid-factory", "not-a-qml-kcm"};
         const int reason = int(result.errorReason);
+        m_notQml = (reason == 3); // "not-a-qml-kcm" na lista acima: modulo QtWidgets, que o app nao hospeda
         const QString text = result.errorString.isEmpty() ? result.errorText : result.errorString;
         setError(QStringLiteral("load-failed (%1)%2")
                      .arg(QLatin1String(reason >= 0 && reason < 4 ? reasons[reason] : "unknown"),

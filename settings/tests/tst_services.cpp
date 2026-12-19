@@ -75,11 +75,14 @@ private Q_SLOTS:
     void pipewireRemoteAndRuntimeDirAreHonored();
     void pipewireSocketPathIsEmptyWithoutAnyDirectory();
     void compositorFollowsTheKWinName();
+    void bluezFollowsTheSystemBusName();
+    void cupsFollowsTheSocket();
 
     void catalogReadsNeeds();
     void catalogRejectsBadNeeds_data();
     void catalogRejectsBadNeeds();
     void productionPagesDeclareWhatTheyNeed();
+    void productionDevicePagesAreUnavailableWithoutBluezOrCups();
     void noPageAsksTheUserForATerminal();
 
     void missingServiceMakesThePageUnavailableWithTheReason();
@@ -210,6 +213,65 @@ void TstServices::compositorFollowsTheKWinName()
     QVERIFY(!ServiceCheck::isRunning(QStringLiteral("compositor")));
 }
 
+// BlueZ: o nome org.bluez no barramento do SISTEMA (aqui, o de sessao do teste, apontado por
+// DBUS_SYSTEM_BUS_ADDRESS). Sem barramento do sistema ou sem o nome, nao esta rodando.
+void TstServices::bluezFollowsTheSystemBusName()
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        QSKIP("sem barramento de sessao (use dbus-run-session)");
+    }
+    const QString name = QStringLiteral("org.bluez");
+    if (bus.interface()->isServiceRegistered(name).value()) {
+        QSKIP("ha um BlueZ de verdade nesta sessao");
+    }
+    const QByteArray saved = qgetenv("DBUS_SYSTEM_BUS_ADDRESS");
+    // Sem barramento nenhum: um caminho que nao existe.
+    qputenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=" + m_runtime.filePath(QStringLiteral("nao-existe")).toLocal8Bit());
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("bluez")));
+    qputenv("DBUS_SYSTEM_BUS_ADDRESS", qgetenv("DBUS_SESSION_BUS_ADDRESS"));
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("bluez")));
+    QVERIFY2(bus.registerService(name), "nao registrou o nome de teste");
+    QVERIFY(ServiceCheck::isRunning(QStringLiteral("bluez")));
+    QVERIFY(bus.unregisterService(name));
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("bluez")));
+    if (saved.isEmpty()) {
+        qunsetenv("DBUS_SYSTEM_BUS_ADDRESS");
+    } else {
+        qputenv("DBUS_SYSTEM_BUS_ADDRESS", saved);
+    }
+}
+
+// CUPS: o soquete do cupsd (CUPS_SERVER com um caminho, ou /run/cups/cups.sock). Servidor de rede nao se confere.
+void TstServices::cupsFollowsTheSocket()
+{
+    const QByteArray saved = qgetenv("CUPS_SERVER");
+    const QString path = m_runtime.filePath(QStringLiteral("cups.sock"));
+    qputenv("CUPS_SERVER", path.toLocal8Bit());
+    QCOMPARE(ServiceCheck::cupsSocketPath(), path);
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("cups")));
+    // Um arquivo comum nao e o cupsd.
+    QFile plain(path);
+    QVERIFY(plain.open(QIODevice::WriteOnly));
+    plain.close();
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("cups")));
+    QVERIFY(plain.remove());
+    const int fd = makeSocket(path);
+    QVERIFY2(fd >= 0, "nao criou o soquete de teste");
+    QVERIFY(ServiceCheck::isRunning(QStringLiteral("cups")));
+    ::close(fd);
+    QFile::remove(path);
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("cups")));
+    // Servidor de rede: nada a conferir sem rede (RNF06); a pagina abre e o modulo mostra o erro.
+    qputenv("CUPS_SERVER", "impressoras.exemplo:631");
+    QVERIFY(ServiceCheck::cupsSocketPath().isEmpty());
+    QVERIFY(ServiceCheck::isRunning(QStringLiteral("cups")));
+    qunsetenv("CUPS_SERVER");
+    QCOMPARE(ServiceCheck::cupsSocketPath(), QStringLiteral("/run/cups/cups.sock"));
+    if (!saved.isEmpty()) {
+        qputenv("CUPS_SERVER", saved);
+    }
+}
 void TstServices::catalogReadsNeeds()
 {
     QString error;
@@ -249,25 +311,56 @@ void TstServices::productionPagesDeclareWhatTheyNeed()
     QVERIFY2(error.isEmpty(), qPrintable(error));
     struct Expected {
         const char *id;
+        const char *group;
         const char *kcm;
         QStringList needs;
     };
-    // As tres paginas do CF25 no grupo Sistema; Notificacoes so le e grava configuracao (sem servico).
+    // As tres paginas do CF25 no grupo Sistema (Notificacoes so le e grava configuracao, sem servico) e as duas do
+    // CF29 que tem motor: Bluetooth (BlueZ) e Impressoras (CUPS). As demais paginas de dispositivos so leem
+    // configuracao ou falam com o KWin (a ser conferido no hardware) e nao declaram servico.
     const Expected expected[] = {
-        {"display", "kcm_kscreen", {"compositor"}},
-        {"sound", "kcm_pulseaudio", {"pipewire"}},
-        {"notifications", "kcm_notifications", {}},
+        {"display", "system", "kcm_kscreen", {"compositor"}},
+        {"sound", "system", "kcm_pulseaudio", {"pipewire"}},
+        {"notifications", "system", "kcm_notifications", {}},
+        {"bluetooth", "connectivity", "kcm_bluetooth", {"bluez"}},
+        {"printers", "connectivity", "kcm_printer_manager", {"cups"}},
+        {"mouse", "connectivity", "kcm_mouse", {}},
     };
     for (const Expected &e : expected) {
         const CatalogPage *page = c.page(QString::fromLatin1(e.id));
         QVERIFY2(page, e.id);
-        QCOMPARE(page->groupId, QStringLiteral("system"));
+        QCOMPARE(page->groupId, QString::fromLatin1(e.group));
         QCOMPARE(page->source.type, PageSource::Kcm);
         QCOMPARE(page->source.value, QString::fromLatin1(e.kcm));
         QCOMPARE(page->needs, e.needs);
     }
 }
 
+// Catalogo de producao: sem BlueZ ou sem CUPS a pagina fica indisponivel com o motivo e o modulo nem e carregado.
+void TstServices::productionDevicePagesAreUnavailableWithoutBluezOrCups()
+{
+    QFile file(QStringLiteral(CATALOG_FILE));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    makeShell(file.readAll());
+    QStringList asked;
+    m_shell->setServiceProbe([&asked](const QString &name) {
+        asked << name;
+        return false;
+    });
+    QVERIFY(m_shell->openPage(QStringLiteral("bluetooth")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
+    QVERIFY2(m_shell->pageMessage().contains(QStringLiteral("BlueZ")), qPrintable(m_shell->pageMessage()));
+    QVERIFY(!m_shell->host()->mainUi());
+    QVERIFY(m_shell->openPage(QStringLiteral("printers")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
+    QVERIFY2(m_shell->pageMessage().contains(QStringLiteral("CUPS")), qPrintable(m_shell->pageMessage()));
+    QVERIFY(!m_shell->host()->mainUi());
+    QCOMPARE(asked, (QStringList{"bluez", "cups"}));
+    // As outras paginas de dispositivos nao perguntam por servico nenhum.
+    asked.clear();
+    QVERIFY(m_shell->openPage(QStringLiteral("mouse")));
+    QVERIFY(asked.isEmpty());
+}
 void TstServices::missingServiceMakesThePageUnavailableWithTheReason()
 {
     makeShell(needsCatalog());
@@ -334,7 +427,8 @@ void TstServices::noPageAsksTheUserForATerminal()
     static const QRegularExpression terminal(QStringLiteral("konsole|xterm|x-terminal-emulator|terminal|\\bcomando\\b|\\bcommand\\b"),
                                              QRegularExpression::CaseInsensitiveOption);
     const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
-    for (const char *id : {"display", "sound", "notifications"}) {
+    for (const char *id : {"display", "sound", "notifications", "bluetooth", "printers", "mouse", "touchpad", "keyboard", "shortcuts", "tablet",
+                           "touchscreen", "game-controllers", "device-actions"}) {
         const CatalogPage *page = c.page(QString::fromLatin1(id));
         QVERIFY2(page, id);
         QStringList texts{page->title, page->description};

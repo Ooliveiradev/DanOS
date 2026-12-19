@@ -65,7 +65,8 @@ void TstCatalog::productionCatalogIsValid()
         groups << g.id;
     }
     QCOMPARE(groups, (QStringList{"connectivity", "personal", "system"}));
-    QCOMPARE(c.firstPageId(), QStringLiteral("appearance"));
+    // Conectividade vem primeiro no mapa (docs/configuracoes-paginas.md): o app abre no Bluetooth.
+    QCOMPARE(c.firstPageId(), QStringLiteral("bluetooth"));
     // Sistema (CF25, #152): Tela, Som e Notificacoes, nessa ordem, com icone do Breeze e opcoes a confirmar.
     QStringList system;
     for (const CatalogGroup &g : c.groups()) {

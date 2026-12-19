@@ -174,7 +174,7 @@ bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *s
 
 QStringList Catalog::knownServices()
 {
-    return {QStringLiteral("pipewire"), QStringLiteral("compositor")};
+    return {QStringLiteral("pipewire"), QStringLiteral("compositor"), QStringLiteral("bluez"), QStringLiteral("cups")};
 }
 
 Catalog Catalog::fromJson(const QByteArray &json, QString *error)
