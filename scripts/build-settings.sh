@@ -38,6 +38,10 @@ mkdir -p "$ROOT/.build/settings"
       qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript
     # Estilo dos controles (opcional): sem ele o Kirigami cai no estilo basico do Qt.
     apt-get install -y --no-install-recommends qml6-module-org-kde-qqc2-desktop-style || true
+    # Paginas Tela, Som e Notificacoes (CF25, #152): os tres KCMs reais do KDE que o app hospeda, nos mesmos
+    # pacotes que o .deb recomenda (kscreen, plasma-pa, plasma-workspace). Sem Recommends, como no spike do
+    # ADR 0006: so o que o modulo exige. O conteiner nao tem PipeWire nem compositor (funcionamento a confirmar).
+    apt-get install -y --no-install-recommends kscreen plasma-pa plasma-workspace
     rm -rf /work && mkdir /work && cp -a /src/. /work/ && cd /work
 
     # Plugin REAL da Aparencia (CF24, #151): o mesmo codigo do .deb do KCM (kcm/appearance), so o alvo do
@@ -52,7 +56,8 @@ mkdir -p "$ROOT/.build/settings"
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
       -DDANOS_SETTINGS_APPEARANCE_PAGE=/kcm-appearance/ui/AppearancePage.qml \
-      -DDANOS_SETTINGS_APPEARANCE_KCM="$kcm_so" -DDANOS_SETTINGS_APPEARANCE_TOKENS=/design/tokens.json
+      -DDANOS_SETTINGS_APPEARANCE_KCM="$kcm_so" -DDANOS_SETTINGS_APPEARANCE_TOKENS=/design/tokens.json \
+      -DDANOS_SETTINGS_SYSTEM_KCMS=ON
     cmake --build build
     # Id do app (servico D-Bus, .desktop) e executavel: vem do CMake, um lugar so.
     app_id=$(sed -n "s/^#define DANOS_SETTINGS_APP_ID \"\(.*\)\"$/\1/p" build/appinfo.h)
@@ -127,8 +132,17 @@ mkdir -p "$ROOT/.build/settings"
     echo "Depends: $depends"
     grep -q "libkf6kcmutilsquick6 (>= 6.0" <<<"$depends"
     grep -q "qml6-module-org-kde-kirigami" <<<"$depends"
-    # A pagina Aparencia vem do pacote do KCM (CF24): recomendado, nunca exigido.
-    test "$(dpkg-deb -f "$deb" Recommends)" = "danos-appearance-kcm"
+    # As paginas hospedadas vem dos pacotes dos KCMs: Aparencia (CF24, #151) e Tela, Som e Notificacoes
+    # (CF25, #152). Recomendados, nunca exigidos: sem o modulo a pagina fica indisponivel.
+    recommends=$(dpkg-deb -f "$deb" Recommends)
+    echo "Recommends: $recommends"
+    test "$recommends" = "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace"
+    for pkg in kscreen plasma-pa plasma-workspace; do
+      if grep -Eq "(^|, )${pkg}( |,|$)" <<<"$depends"; then
+        echo "${pkg} nao deve estar em Depends (so Recommends): $depends" >&2
+        exit 1
+      fi
+    done
     # RNF02: nenhum pacote -dev entre as dependencias.
     if grep -Eq "(^|, )[^,]*-dev( |,|$)" <<<"$depends"; then
       echo "Depends com pacote -dev: $depends" >&2

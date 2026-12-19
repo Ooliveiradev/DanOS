@@ -111,6 +111,7 @@ O dono decidiu manter a barra lateral agrupada; a página inicial de cartões do
 | Som: saída e entrada, volume, volume por aplicativo, mono | Dispositivo padrão e volumes | PipeWire (`kcm_pulseaudio` **[V]**) | KCM |
 | Notificações: ligar, por aplicativo, não incomodar | Por aplicativo e modo Não perturbe | `kcm_notifications` **[V]** | KCM |
 
+**Estado (CF25, #152, [R14-1]):** as três linhas são três páginas do grupo Sistema do app (`display`, `sound`, `notifications`), todas KCM hospedado (ADR 0006): o spike provou que `kcm_kscreen` (pacote `kscreen`), `kcm_pulseaudio` (`plasma-pa`) e `kcm_notifications` (`plasma-workspace`) carregam pelo `ModuleHost`, e o CI repete a carga dos três plugins reais no contêiner. **A confirmar** (sem compositor, PipeWire nem monitor no CI): que cada página funciona com serviços reais, que a luz noturna está dentro do `kcm_kscreen` (senão vira a página `kcm_nighttime`, em PR próprio), que o módulo do KDE oferece o desfazer ao mudar resolução, escala ou orientação e em quantos segundos (a issue pede 10 s; o app não altera o módulo hospedado) e o volume por aplicativo. Sem o serviço (PipeWire para o Som, KWin para a Tela) a página fica indisponível com o motivo; sem o pacote do módulo, indisponível com "módulo não instalado". Roteiro com hardware real: `docs/roteiro-sistema-tela-som-notificacoes.md`.
 ### Sistema: Armazenamento, Multitarefa, Recuperação (CF26)
 | O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
 |---|---|---|---|
@@ -214,10 +215,10 @@ Páginas: `appearance`, `panel-dock`, `network`, `devices`, `system`, `power`, `
 | RF26-11 | `devices/bluetooth-pair` |
 | RF26-12 | `devices/printer-add` |
 | RF26-13 | `devices/mouse-speed`, `devices/touchpad-scroll` |
-| RF26-14 | `system/display-resolution`, `system/display-scale`, `system/display-orientation` |
-| RF26-15 | `system/night-light` |
-| RF26-16 | `system/sound-output`, `system/volume` |
-| RF26-17 | `system/notifications-per-app` |
+| RF26-14 | `display/resolution`, `display/scale`, `display/orientation` (registradas, **a confirmar**: levam à página, sem âncora) |
+| RF26-15 | `display/night-light` (registrada, **a confirmar**) |
+| RF26-16 | `sound/output-device`, `sound/volume` (registradas, **a confirmar**) |
+| RF26-17 | `notifications/notifications-per-app` (registrada, **a confirmar**) |
 | RF26-18 | `system/storage-usage`, `system/empty-trash` |
 | RF26-19 | `power/power-profile`, `power/suspend-timeout` |
 | RF26-20 | `apps/uninstall` |

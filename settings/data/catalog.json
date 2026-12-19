@@ -30,7 +30,53 @@
     {
       "id": "system",
       "title": "System",
-      "pages": []
+      "pages": [
+        {
+          "id": "display",
+          "title": "Display",
+          "icon": "preferences-desktop-display",
+          "description": "Resolution, scale, orientation, refresh rate, monitors and night light",
+          "keywords": ["tela", "monitor", "resolucao", "escala", "orientacao", "taxa de atualizacao", "luz noturna", "display", "screen", "resolution", "scale", "scaling", "rotation", "refresh rate", "night light", "multiple monitors"],
+          "source": { "type": "kcm", "id": "kcm_kscreen" },
+          "needs": ["compositor"],
+          "options": [
+            { "id": "resolution", "title": "Resolution", "keywords": ["resolucao", "resolution", "tamanho da tela"], "toConfirm": true },
+            { "id": "scale", "title": "Scale", "keywords": ["escala", "zoom", "tamanho do texto", "scale", "scaling", "dpi"], "toConfirm": true },
+            { "id": "orientation", "title": "Orientation", "keywords": ["orientacao", "girar a tela", "retrato", "paisagem", "rotation", "portrait", "landscape"], "toConfirm": true },
+            { "id": "refresh-rate", "title": "Refresh rate", "keywords": ["taxa de atualizacao", "hertz", "hz", "refresh rate", "fps"], "toConfirm": true },
+            { "id": "multiple-monitors", "title": "Multiple monitors", "keywords": ["varios monitores", "segundo monitor", "estender", "duplicar", "multiple monitors", "extend", "mirror", "projector"], "toConfirm": true },
+            { "id": "night-light", "title": "Night light", "keywords": ["luz noturna", "modo noturno", "filtro de luz azul", "night light", "night color", "blue light"], "toConfirm": true }
+          ]
+        },
+        {
+          "id": "sound",
+          "title": "Sound",
+          "icon": "audio-volume-high",
+          "description": "Output and input devices, volume and volume per app",
+          "keywords": ["som", "audio", "alto-falante", "microfone", "fone de ouvido", "sound", "speaker", "microphone", "headphones", "pipewire"],
+          "source": { "type": "kcm", "id": "kcm_pulseaudio" },
+          "needs": ["pipewire"],
+          "options": [
+            { "id": "output-device", "title": "Output device", "keywords": ["saida de som", "alto-falante", "fone de ouvido", "output", "speakers", "headphones"], "toConfirm": true },
+            { "id": "input-device", "title": "Input device", "keywords": ["entrada de som", "microfone", "input", "microphone"], "toConfirm": true },
+            { "id": "volume", "title": "Volume", "keywords": ["volume", "mudo", "silenciar", "mute"], "toConfirm": true },
+            { "id": "app-volume", "title": "Volume per app", "keywords": ["volume por aplicativo", "volume por app", "aplicativos", "app volume", "per app"], "toConfirm": true }
+          ]
+        },
+        {
+          "id": "notifications",
+          "title": "Notifications",
+          "icon": "preferences-desktop-notification",
+          "description": "Turn on or off, choose per app and Do Not Disturb",
+          "keywords": ["notificacoes", "avisos", "alertas", "nao perturbe", "notifications", "alerts", "do not disturb"],
+          "source": { "type": "kcm", "id": "kcm_notifications" },
+          "options": [
+            { "id": "notifications-on-off", "title": "Turn notifications on or off", "keywords": ["ligar notificacoes", "desligar notificacoes", "silenciar notificacoes", "turn off notifications", "disable notifications"], "toConfirm": true },
+            { "id": "notifications-per-app", "title": "Notifications per app", "keywords": ["notificacoes por aplicativo", "por app", "silenciar aplicativo", "per app", "mute app"], "toConfirm": true },
+            { "id": "do-not-disturb", "title": "Do Not Disturb", "keywords": ["nao perturbe", "nao incomodar", "concentracao", "silencio", "do not disturb", "dnd", "focus"], "toConfirm": true }
+          ]
+        }
+      ]
     }
   ]
 }

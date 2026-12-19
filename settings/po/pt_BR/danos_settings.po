@@ -187,3 +187,94 @@ msgstr "Limpar os itens recentes"
 #, kde-format
 msgid "The module of this page is not installed."
 msgstr "O módulo desta página não está instalado."
+
+#: data/catalog.json
+msgid "Display"
+msgstr "Tela"
+
+#: data/catalog.json
+msgid "Resolution, scale, orientation, refresh rate, monitors and night light"
+msgstr "Resolução, escala, orientação, taxa de atualização, monitores e luz noturna"
+
+#: data/catalog.json
+msgid "Resolution"
+msgstr "Resolução"
+
+#: data/catalog.json
+msgid "Scale"
+msgstr "Escala"
+
+#: data/catalog.json
+msgid "Orientation"
+msgstr "Orientação"
+
+#: data/catalog.json
+msgid "Refresh rate"
+msgstr "Taxa de atualização"
+
+#: data/catalog.json
+msgid "Multiple monitors"
+msgstr "Vários monitores"
+
+#: data/catalog.json
+msgid "Night light"
+msgstr "Luz noturna"
+
+#: data/catalog.json
+msgid "Sound"
+msgstr "Som"
+
+#: data/catalog.json
+msgid "Output and input devices, volume and volume per app"
+msgstr "Dispositivos de saída e de entrada, volume e volume por aplicativo"
+
+#: data/catalog.json
+msgid "Output device"
+msgstr "Dispositivo de saída"
+
+#: data/catalog.json
+msgid "Input device"
+msgstr "Dispositivo de entrada"
+
+#: data/catalog.json
+msgid "Volume"
+msgstr "Volume"
+
+#: data/catalog.json
+msgid "Volume per app"
+msgstr "Volume por aplicativo"
+
+#: data/catalog.json
+msgid "Notifications"
+msgstr "Notificações"
+
+#: data/catalog.json
+msgid "Turn on or off, choose per app and Do Not Disturb"
+msgstr "Ligar ou desligar, escolher por aplicativo e Não perturbe"
+
+#: data/catalog.json
+msgid "Turn notifications on or off"
+msgstr "Ligar ou desligar as notificações"
+
+#: data/catalog.json
+msgid "Notifications per app"
+msgstr "Notificações por aplicativo"
+
+#: data/catalog.json
+msgid "Do Not Disturb"
+msgstr "Não perturbe"
+
+#: src/shell.cpp
+#, kde-format
+msgid "The sound service (PipeWire) is not running."
+msgstr "O serviço de som (PipeWire) não está em execução."
+
+#: src/shell.cpp
+#, kde-format
+msgid "The desktop compositor (KWin) is not running."
+msgstr "O compositor da área de trabalho (KWin) não está em execução."
+
+#: src/shell.cpp
+#, kde-format
+msgid "A service this page needs is not running."
+msgstr "Um serviço de que esta página precisa não está em execução."

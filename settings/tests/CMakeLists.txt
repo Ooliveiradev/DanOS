@@ -64,6 +64,29 @@ else()
     message(STATUS "DANOS_SETTINGS_APPEARANCE_KCM vazio: testes da Aparencia hospedada pulados")
 endif()
 
+# Servicos de que as paginas dependem (CF25, #152): sondas do PipeWire e do KWin, `needs` do catalogo e a
+# pagina indisponivel com o motivo. Nao carrega KCM do KDE. A sonda do compositor usa o barramento de
+# sessao (o CI roda dentro do dbus-run-session; sem ele esse caso e pulado).
+add_executable(tst_services tst_services.cpp)
+target_compile_definitions(tst_services PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
+target_link_libraries(tst_services PRIVATE danos_settings_core Qt6::Test)
+add_test(NAME services COMMAND tst_services)
+set_tests_properties(services PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 120)
+
+# Tela, Som e Notificacoes hospedadas (CF25, #152): os plugins REAIS do KDE (pacotes kscreen, plasma-pa e
+# plasma-workspace), como no spike do ADR 0006. So rodam onde os tres estao instalados: o CI os instala no
+# conteiner e liga a opcao; sem ela estes testes ficam de fora (o desenvolvedor sem os pacotes nao falha).
+option(DANOS_SETTINGS_SYSTEM_KCMS "Testa os KCMs reais kcm_kscreen, kcm_pulseaudio e kcm_notifications (exige os pacotes instalados)" OFF)
+if(DANOS_SETTINGS_SYSTEM_KCMS)
+    add_executable(tst_systemhost tst_systemhost.cpp)
+    target_compile_definitions(tst_systemhost PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
+    target_link_libraries(tst_systemhost PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami)
+    add_test(NAME systemhost COMMAND tst_systemhost)
+    set_tests_properties(systemhost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
+else()
+    message(STATUS "DANOS_SETTINGS_SYSTEM_KCMS desligado: testes dos KCMs reais de Tela, Som e Notificacoes pulados")
+endif()
+
 add_executable(tst_launch tst_launch.cpp)
 target_compile_definitions(tst_launch PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
 target_link_libraries(tst_launch PRIVATE danos_settings_core Qt6::Test)

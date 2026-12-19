@@ -11,6 +11,7 @@ App próprio de Configurações (ADR 0005): janela Kirigami, barra lateral **agr
 | `src/sidebarmodel.*` | A barra lateral é uma view do catálogo: uma linha por página, com o grupo como papel. |
 | `src/shell.*` | Estado do shell: página aberta, estado dela (`ready`, `unavailable`, `noPermission`, `error`) e a mensagem. |
 | `src/modulehost.*` | Hospeda um KCM QML por `KQuickConfigModuleLoader::loadModule` (ADR 0006) e expõe os botões do módulo. |
+| `src/servicecheck.*` | Sondas de leitura dos serviços de `needs` (PipeWire, KWin): sem o serviço a página fica indisponível (CF25). |
 | `src/launch.*` | Linha de comando (`--page`, `--help`, `--version`), validação do id e tratamento de uma segunda execução. |
 | `ui/Main.qml`, `ui/Sidebar.qml`, `ui/PageMessage.qml` | Janela, barra lateral e a mensagem da área da página. Só componentes padrão do Kirigami. |
 | `po/pt_BR/danos_settings.po` | Tradução pt-BR (en-US é o texto de origem). |
@@ -51,6 +52,21 @@ A Aparência é o primeiro módulo hospedado: `catalog.json` a registra no grupo
 - **Manter/Reverter:** o diálogo e o estado sem 3D funcionam hospedados. **Trocar de página** (ou fechar o app) durante o Manter/Reverter reverte, como fechar o KCM: o `ModuleHost` destrói o módulo e o motor reverte antes de morrer (limite de 3 s).
 - **Pacote:** o `.deb` do app **recomenda** `danos-appearance-kcm` (não exige: ele puxa o `systemsettings`). Sem o KCM o app abre e a página fica **indisponível**, com a mensagem "O módulo desta página não está instalado" (teste `missingKcmShowsMessage`), sem derrubar o app. Recomenda, e não exige, também porque o pacote ainda não está em nenhum repositório: um `Depends` faria `apt install ./danos-settings_*.deb` falhar.
 - **Testes:** `appearancehost` (offscreen, janela real, catálogo de produção, plugin real e o dublê do `danos-appearance` no `PATH`) e o caso `appearancePageLoadsTheKcmAndReadsTheCliState` do `instance` (`danos-settings --page appearance` de ponta a ponta). Eles só existem com `-DDANOS_SETTINGS_APPEARANCE_KCM=<kcm_danos_appearance.so>`; o `scripts/build-settings.sh` compila o plugin de `kcm/appearance` e passa o caminho.
+## Páginas Tela, Som e Notificações (CF25, #152)
+O grupo **System** do catálogo tem três páginas, todas KCM do KDE hospedados pelo `ModuleHost` (ADR 0006, caminho L; o spike provou que carregam):
+
+| Página (`--page`) | Módulo | Pacote | Serviço de que depende (`needs`) |
+|---|---|---|---|
+| `display` (Tela) | `kcm_kscreen` | `kscreen` | `compositor` (KWin no barramento de sessão) |
+| `sound` (Som) | `kcm_pulseaudio` | `plasma-pa` | `pipewire` (soquete na pasta de execução do usuário) |
+| `notifications` (Notificações) | `kcm_notifications` | `plasma-workspace` | nenhum (só lê e grava configuração) |
+
+- **Indisponível com o motivo:** o campo opcional `needs` do catálogo lista serviços (`pipewire`, `compositor`; outro nome é recusado, e `needs` numa página que não é `kcm` também; vale `"needs": ["pipewire"]` ao lado de `source`). Antes de carregar o módulo, o `Shell` confere cada um (`src/servicecheck.*`, só leitura: `stat` do soquete do PipeWire, que segue `PIPEWIRE_REMOTE`, `PIPEWIRE_RUNTIME_DIR` e `XDG_RUNTIME_DIR`, e `org.kde.KWin` no barramento de sessão). Faltando um, a página fica `unavailable` com "O serviço de som (PipeWire) não está em execução." ou "O compositor da área de trabalho (KWin) não está em execução.", e o módulo nem é carregado. Sem o pacote do módulo, `unavailable` com "O módulo desta página não está instalado." A conferência roda a cada abertura da página, então abrir de novo depois de iniciar o serviço funciona. O soquete é um `stat` e o KWin é uma pergunta `NameHasOwner` ao daemon do barramento com limite de 1 s (nada é iniciado nem fica bloqueado por mais tempo).
+- **Avisos do KDE nos logs do teste `systemhost`** (sem falha, vêm do código do KDE): `Binding loop detected for property "shortHeaderMargins"` em `OverlaySheet.qml` do Kirigami (Som) e `Cannot install element 'SourcesModel' into protected module 'org.kde.private.kcms.notifications'` (Notificações). O segundo é do construtor do `KCMNotifications` (plasma-workspace, `kcms/notifications/kcm.cpp`), que chama `qmlRegisterUncreatableType` e `qmlProtectModule` a cada instância; o systemsettings tem o mesmo aviso ao reabrir a página. O `ModuleHost` não registra tipo QML nenhum.
+- **Pacote:** o `.deb` do app **recomenda** `kscreen`, `plasma-pa` e `plasma-workspace` (e o `danos-appearance-kcm`), sem exigir: sem eles o app abre e a página fica indisponível. O `Depends` continua só com o que a janela importa.
+- **Busca:** título, descrição e palavras-chave pt-BR e en-US das três páginas e 13 opções (resolução, escala, orientação, taxa de atualização, vários monitores, luz noturna; dispositivo de saída, de entrada, volume e volume por aplicativo; ligar ou desligar, por aplicativo e Não perturbe). As opções dos KCMs do KDE não têm âncora conferida: ficam `toConfirm` e abrem só a página.
+- **Testes:** `services` (sondas com soquete e nome D-Bus de teste, `needs` do catálogo, página indisponível com o motivo, ausência de terminal nos textos) roda sempre; `systemhost` carrega os **três plugins reais** pelo `ModuleHost` e pelo `Shell` e só existe com `-DDANOS_SETTINGS_SYSTEM_KCMS=ON` (o `scripts/build-settings.sh` instala `kscreen`, `plasma-pa` e `plasma-workspace` no contêiner e liga a opção). O contêiner não tem PipeWire nem compositor: o **funcionamento com serviços reais está a confirmar** (roteiro em `docs/roteiro-sistema-tela-som-notificacoes.md`). Esta página não adiciona diálogo Manter/Reverter próprio: o módulo do KDE é o que muda a tela.
+
 ## Teclado e acessibilidade
 Tab leva o foco à lista da barra lateral; ↑ e ↓ movem a seleção, Enter abre a página, Esc devolve o foco à lista. O foco tem contorno na cor de foco do tema. Cada item tem `Accessible.name` (o título traduzido) e `Accessible.description`.
 

@@ -109,6 +109,21 @@ bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *s
         page->keywords << k.toString();
     }
 
+    const QJsonValue needs = o.value(QStringLiteral("needs"));
+    if (!needs.isUndefined() && !needs.isArray()) {
+        *error = pageWhere + QStringLiteral(": \"needs\" must be a list");
+        return false;
+    }
+    for (const QJsonValue &n : needs.toArray()) {
+        if (!n.isString() || !Catalog::knownServices().contains(n.toString())) {
+            *error = pageWhere + QStringLiteral(": unknown service in \"needs\" (use %1)").arg(Catalog::knownServices().join(QStringLiteral(", ")));
+            return false;
+        }
+        if (!page->needs.contains(n.toString())) {
+            page->needs << n.toString();
+        }
+    }
+
     if (!parseOptions(o, pageWhere, page, error)) {
         return false;
     }
@@ -144,12 +159,23 @@ bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *s
             return false;
         }
     }
+    // `needs` so faz sentido onde o shell confere antes de carregar o modulo (KCM); em outra origem seria
+    // ignorado em silencio, entao o catalogo recusa.
+    if (!page->needs.isEmpty() && page->source.type != PageSource::Kcm) {
+        *error = pageWhere + QStringLiteral(": \"needs\" only applies to \"kcm\" pages");
+        return false;
+    }
     page->groupId = group.id;
     page->groupTitle = group.title;
     seen->insert(id);
     return true;
 }
 } // namespace
+
+QStringList Catalog::knownServices()
+{
+    return {QStringLiteral("pipewire"), QStringLiteral("compositor")};
+}
 
 Catalog Catalog::fromJson(const QByteArray &json, QString *error)
 {

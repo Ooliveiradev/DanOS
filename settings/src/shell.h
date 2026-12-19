@@ -13,6 +13,7 @@
 
 #include <QObject>
 #include <QQmlEngine>
+#include <functional>
 
 class Shell : public QObject
 {
@@ -67,6 +68,9 @@ public:
     void setSynonyms(const QList<QStringList> &groups);
     // Refaz o indice no idioma ativo (ao abrir o app e ao mudar o idioma).
     void rebuildSearchIndex();
+    // Confere se um servico de `needs` esta rodando (padrao: ServiceCheck::isRunning). Os testes trocam.
+    using ServiceProbe = std::function<bool(const QString &)>;
+    void setServiceProbe(ServiceProbe probe);
 
     // A pagina QML propria, ja criada, declara o estado: "ready", "unavailable" ou
     // "noPermission", com a razao (texto da propria pagina, ja traduzido).
@@ -88,6 +92,7 @@ protected:
 
 private:
     void setState(const QString &state, const QString &reason);
+    QString firstMissingService(const CatalogPage &page) const;
 
     Catalog m_catalog;
     QString m_catalogError;
@@ -100,4 +105,5 @@ private:
     CatalogPage m_page;
     QString m_state;
     QString m_reason;
+    ServiceProbe m_probe;
 };
