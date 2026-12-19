@@ -65,6 +65,9 @@ QQC2.Dialog {
 
         QQC2.Label {
             objectName: "countdown"
+            // Largura preferida fixa: com `fillWidth` e `Text.Wrap` o implicitWidth do rotulo dependia da
+            // largura que o proprio dialogo tira dele (Binding loop em implicitWidth).
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 22
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: dialog.countdownText
