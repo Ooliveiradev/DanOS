@@ -106,11 +106,24 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${DANOS_SETTINGS_APP_ID}.desktop DESTI
 # Traducoes: po/<idioma>/danos_settings.po -> .mo (en-US e o texto de origem).
 ki18n_install(po)
 
+# Documentacao do pacote (R13-2): copyright DEP-5 e changelog.Debian.gz (cmake/DanosDebDocs.cmake,
+# compartilhado com o KCM) e a pagina de manual em pt-BR, gzipada em man1.
+set(DANOS_DEB_REVISION 1)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/DanosDebDocs.cmake)
+danos_deb_docs(PACKAGE ${DANOS_SETTINGS_EXE_NAME} VERSION ${PROJECT_VERSION} REVISION ${DANOS_DEB_REVISION}
+    CONTACT "DanOS contributors <noreply@users.noreply.github.com>")
+string(TOUPPER "${DANOS_SETTINGS_EXE_NAME}" DANOS_SETTINGS_MAN_TITLE)
+configure_file(data/danos-settings.1.in ${CMAKE_CURRENT_BINARY_DIR}/${DANOS_SETTINGS_EXE_NAME}.1 @ONLY)
+danos_install_gzipped(${CMAKE_CURRENT_BINARY_DIR}/${DANOS_SETTINGS_EXE_NAME}.1 ${KDE_INSTALL_MANDIR}/man1)
+
 # Pacote .deb do app (sem os testes nem o KCM de teste: use -DDANOS_SETTINGS_BUILD_TESTS=OFF).
 # O nome do pacote e o resumo saem das mesmas constantes do topo do arquivo.
 set(CPACK_GENERATOR DEB)
 set(CPACK_PACKAGE_NAME ${DANOS_SETTINGS_EXE_NAME})
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+# Com revisao (0.1.0-1) o pacote deixa de ser nativo do Debian e o changelog certo e o
+# changelog.Debian.gz (o lintian aponta wrong-name-for-changelog-of-native-package sem ela).
+set(CPACK_DEBIAN_PACKAGE_RELEASE ${DANOS_DEB_REVISION})
 set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
 set(CPACK_PACKAGE_CONTACT "DanOS contributors <noreply@users.noreply.github.com>")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${DANOS_SETTINGS_APP_NAME}")
@@ -122,6 +135,10 @@ set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
 set(CPACK_STRIP_FILES ON)
 set(CPACK_PACKAGE_DESCRIPTION "App de Configuracoes do sistema DanOS, em Qt 6 e Kirigami: barra lateral agrupada, paginas hospedadas dos modulos KDE e abertura direta por --page.")
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-org-kde-kirigami, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts")
+# A pagina Aparencia (CF24, #151) e o KCM kcm_danos_appearance, que vem no pacote proprio dele. Sem o
+# pacote o app abre normalmente e a pagina mostra "nao disponivel". Recomenda, nao exige: o pacote do
+# KCM puxa o systemsettings, e a ISO ja instala os dois (#138).
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)
 

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Módulo de Aparência (KCM)
 
-Módulo das Configurações do Sistema do Plasma 6 (C++/QML com Kirigami) para as issues #37 (RF13) e #136 (CF12: RF10, RF12, RF14). É só a interface do `danos-appearance`: o módulo chama o CLI e nunca repete a lógica dele. A mesma página roda no app Configurações do DanOS (`settings/`, ADR 0006), que a carrega com `KQuickConfigModuleLoader::loadModule`.
+Módulo das Configurações do Sistema do Plasma 6 (C++/QML com Kirigami) para as issues #37 (RF13) e #136 (CF12: RF10, RF12, RF14). É só a interface do `danos-appearance`: o módulo chama o CLI e nunca repete a lógica dele. A mesma página roda no app Configurações do DanOS (`settings/`, ADR 0006), que a carrega com `KQuickConfigModuleLoader::loadModule` (CF24, #151): o QML desta pasta é o único da página, sem cópia no app. O teste `appearancehost` de `settings/` compila este plugin e o carrega no app.
 
 ## Estado (CF12)
 - **Tema:** dois cartões com prévia (claro e escuro). O cartão do tema ativo fica marcado. Cada clique chama `danos-appearance dark|light`.
@@ -32,7 +32,7 @@ Módulo das Configurações do Sistema do Plasma 6 (C++/QML com Kirigami) para a
 - Os níveis do blur são uma constante única (`AppearanceBackend::kBlurLevels`); um teste confere que Padrão é igual a `glass.blur-strength` do `tokens.json`.
 
 ## Compilar e testar
-No CI (job `modulo`, em `kcm.yml`), por `scripts/build-kcm.sh`, dentro de um contêiner Ubuntu 26.04 (a 24.04 não tem KDE Frameworks 6). Roda `ctest` offscreen (motor e página QML), `qmllint` e gera o `.deb` em `.build/kcm/`.
+No CI (job `modulo`, em `kcm.yml`), por `scripts/build-kcm.sh`, dentro de um contêiner Ubuntu 26.04 (a 24.04 não tem KDE Frameworks 6). Roda `ctest` offscreen (motor e página QML), `qmllint` e gera o `.deb` em `.build/kcm/`. O pacote leva `copyright` (DEP-5, MIT) e `changelog.Debian.gz` (de `cmake/DanosDebDocs.cmake`, versão `0.1.0-1`); não leva página de manual, porque o módulo é só um plugin, sem executável (o `lintian` só cobra `no-manual-page` de binário em `/usr/bin`). Um contêiner novo extrai o `.deb`, roda `scripts/check-package-docs.sh` e o `lintian`, que reprova o job por `no-copyright-file`, `no-changelog` e `no-manual-page`; os outros avisos ficam em `lintian.txt` no artefato.
 
 Só o motor e os testes dele, em qualquer Linux com Qt 6 e CMake (sem KDE Frameworks; job `motor`):
 ```sh
@@ -45,8 +45,8 @@ O teste QML (`tests/qml/`) entra com `DANOS_BUILD_KCM=ON` e exige `qml6-module-q
 ## Roteiro de teste manual (dono, Plasma real)
 O CI testa o motor e a página sem Plasma, mas não a aparência real nem o KWin. Use uma VM ou o DanOS com Plasma 6 Wayland e o `danos-appearance` no `PATH` (o CLI vem na ISO, em `/usr/bin`, com `/usr/share/danos/tokens.json`; o `.deb` do módulo não depende dele porque não há pacote do CLI ainda). Para conferir o que o CLI gravou, use `danos-appearance status --json` no terminal da VM (o módulo em si não exige terminal).
 
-1. Baixe o artefato `danos-appearance-kcm-deb` do job `modulo` e instale: `sudo apt install ./danos-appearance-kcm_*.deb`.
-2. Abra Configurações do Sistema (ou o app Configurações do DanOS). Procure **DanOS Appearance** (ou **Aparência do DanOS** em pt-BR), em Aparência.
+1. Baixe o artefato `danos-appearance-kcm-deb` do job `modulo` e instale (o arquivo se chama `danos-appearance-kcm_0.1.0-1_amd64.deb`, com a revisão `-1`; o curinga serve para qualquer versão): `sudo apt install ./danos-appearance-kcm_*.deb`.
+2. Abra Configurações do Sistema, ou o app com `danos-settings --page appearance` (ou clique em **Appearance**/**Aparência** na barra lateral; o app vem do `.deb` `danos-settings`). As etapas abaixo valem nos dois. Procure **DanOS Appearance** (ou **Aparência do DanOS** em pt-BR), em Aparência.
 3. **Estado inicial:** com tema escuro e vidro ligado, o cartão **Escuro** está marcado, o círculo **azul** marcado, o interruptor ligado e a barra em **Padrão**. Confira com `danos-appearance status --json`.
 4. **Tema:** clique no cartão **Claro**. O tema muda na hora, sem logout, e abre o diálogo com a contagem de 10 s. Clique em **Reverter**: volta ao escuro. Repita e clique em **Manter**: fica claro e o diálogo fecha.
 5. **Sem escolha:** mude o tema e não clique em nada. Ao zerar a contagem (10 s) o tema volta sozinho e o diálogo fecha. Repita com a tecla **Esc**: também reverte.

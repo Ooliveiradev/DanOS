@@ -2,22 +2,31 @@ name: settings
 
 # App de Configuracoes do DanOS (CF22, #149): compila, testa (Qt Test em offscreen), mede
 # primeiro quadro e memoria, empacota o .deb e confere o app instalado (--page, instancia unica,
-# fechamento sem processo residente) no conteiner Ubuntu 26.04, sem Plasma real.
+# fechamento sem processo residente) no conteiner Ubuntu 26.04, sem Plasma real. O lintian reprova
+# o job por no-copyright-file, no-changelog e no-manual-page; os outros avisos sao informativos.
 on:
   push:
     branches: [main]
     paths:
       - "settings/**"
-      - "kcm/appearance/ui/AppearancePage.qml"
+      - "kcm/appearance/**"
+      - "design/tokens.json"
       - "scripts/build-settings.sh"
       - "scripts/check-settings-installed.sh"
+      - "scripts/check-package-docs.sh"
+      - "scripts/lintian-gate.sh"
+      - "cmake/**"
       - ".github/workflows/settings.yml"
   pull_request:
     paths:
       - "settings/**"
-      - "kcm/appearance/ui/AppearancePage.qml"
+      - "kcm/appearance/**"
+      - "design/tokens.json"
       - "scripts/build-settings.sh"
       - "scripts/check-settings-installed.sh"
+      - "scripts/check-package-docs.sh"
+      - "scripts/lintian-gate.sh"
+      - "cmake/**"
       - ".github/workflows/settings.yml"
 
 permissions:

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "PROVISORIO: lista de sinonimos da busca pendente de revisao do dono (conteudo de produto). Cada grupo e uma lista de termos equivalentes; troque este arquivo sem mexer no codigo.",
+  "note": "Lista de sinonimos da busca, aprovada pelo dono em 2026-12-19 (conteudo de produto). Cada grupo e uma lista de termos equivalentes; troque este arquivo sem mexer no codigo.",
   "groups": [
     ["wifi", "wi-fi", "rede sem fio", "wireless", "wlan"],
     ["rede", "network", "internet", "ethernet"],

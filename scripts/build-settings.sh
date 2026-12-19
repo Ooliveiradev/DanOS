@@ -20,7 +20,8 @@ mkdir -p "$ROOT/.build/settings"
 # As variaveis abaixo expandem dentro do conteiner, de proposito.
 # shellcheck disable=SC2016
 "$ENGINE" run --rm \
-  -v "$ROOT/settings:/src:ro" -v "$ROOT/kcm/appearance:/kcm-appearance:ro" -v "$ROOT/.build/settings:/out" \
+  -v "$ROOT/cmake:/cmake:ro" \
+  -v "$ROOT/settings:/src:ro" -v "$ROOT/kcm/appearance:/kcm-appearance:ro" -v "$ROOT/design:/design:ro" -v "$ROOT/.build/settings:/out" \
   -v "$ROOT/scripts/check-settings-installed.sh:/check-installed.sh:ro" \
   "$BASE_IMAGE" bash -euxc '
     set -o pipefail
@@ -39,10 +40,19 @@ mkdir -p "$ROOT/.build/settings"
     apt-get install -y --no-install-recommends qml6-module-org-kde-qqc2-desktop-style || true
     rm -rf /work && mkdir /work && cp -a /src/. /work/ && cd /work
 
+    # Plugin REAL da Aparencia (CF24, #151): o mesmo codigo do .deb do KCM (kcm/appearance), so o alvo do
+    # plugin. Os testes o carregam pelo ModuleHost; o QML da pagina nao e copiado para settings/.
+    cmake -S /kcm-appearance -B /tmp/kcm-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
+    cmake --build /tmp/kcm-build --target kcm_danos_appearance
+    kcm_so=$(find /tmp/kcm-build -name kcm_danos_appearance.so -print -quit)
+    test -n "$kcm_so"
+
     # A pagina da Aparencia (so leitura): o teste da busca confere que as ancoras existem nela.
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
-      -DDANOS_SETTINGS_APPEARANCE_PAGE=/kcm-appearance/ui/AppearancePage.qml
+      -DDANOS_SETTINGS_APPEARANCE_PAGE=/kcm-appearance/ui/AppearancePage.qml \
+      -DDANOS_SETTINGS_APPEARANCE_KCM="$kcm_so" -DDANOS_SETTINGS_APPEARANCE_TOKENS=/design/tokens.json
     cmake --build build
     # Id do app (servico D-Bus, .desktop) e executavel: vem do CMake, um lugar so.
     app_id=$(sed -n "s/^#define DANOS_SETTINGS_APP_ID \"\(.*\)\"$/\1/p" build/appinfo.h)
@@ -79,6 +89,11 @@ mkdir -p "$ROOT/.build/settings"
     grep -q "^StartupWMClass=org.exemplo.teste$" build-nome/org.exemplo.teste.desktop
     grep -q "DANOS_SETTINGS_ORG_DOMAIN \"exemplo.org\"" build-nome/appinfo.h
     grep -q "DANOS_SETTINGS_SHORT_NAME \"teste\"" build-nome/appinfo.h
+    # Data do changelog Debian: sem SOURCE_DATE_EPOCH e a epoch 0 (nunca a data do build); com ela,
+    # a data dela (1700000000 = terca-feira, 14 nov 2023, 22:13:20 UTC).
+    grep -q "^ -- .*  Thu, 01 Jan 1970 00:00:00 +0000$" build-nome/changelog.Debian
+    SOURCE_DATE_EPOCH=1700000000 cmake -S . -B build-sde -G Ninja -DDANOS_SETTINGS_BUILD_TESTS=OFF
+    grep -q "^ -- .*  Tue, 14 Nov 2023 22:13:20 +0000$" build-sde/changelog.Debian
     # Id fora do formato DNS reverso e recusado na configuracao.
     if cmake -S . -B build-ruim -G Ninja -DDANOS_SETTINGS_BUILD_TESTS=OFF -DDANOS_SETTINGS_APP_ID=sem-pontos; then
       echo "o CMake aceitou um id sem DNS reverso" >&2
@@ -100,6 +115,9 @@ mkdir -p "$ROOT/.build/settings"
     grep -q "usr/bin/${exe_name}$" <<<"$listing"
     grep -q "usr/share/applications/${app_id}.desktop$" <<<"$listing"
     grep -q "pt_BR/LC_MESSAGES/danos_settings.mo$" <<<"$listing"
+    grep -q "usr/share/doc/${exe_name}/copyright$" <<<"$listing"
+    grep -q "usr/share/doc/${exe_name}/changelog.Debian.gz$" <<<"$listing"
+    grep -q "usr/share/man/man1/${exe_name}.1.gz$" <<<"$listing"
     if grep -q "spike_probe" <<<"$listing"; then
       echo "o KCM de teste entrou no pacote" >&2
       exit 1
@@ -109,6 +127,8 @@ mkdir -p "$ROOT/.build/settings"
     echo "Depends: $depends"
     grep -q "libkf6kcmutilsquick6 (>= 6.0" <<<"$depends"
     grep -q "qml6-module-org-kde-kirigami" <<<"$depends"
+    # A pagina Aparencia vem do pacote do KCM (CF24): recomendado, nunca exigido.
+    test "$(dpkg-deb -f "$deb" Recommends)" = "danos-appearance-kcm"
     # RNF02: nenhum pacote -dev entre as dependencias.
     if grep -Eq "(^|, )[^,]*-dev( |,|$)" <<<"$depends"; then
       echo "Depends com pacote -dev: $depends" >&2
@@ -141,15 +161,18 @@ test -n "$DEB_FILE"
   -e "APP_ID=$APP_ID" -e "EXE_NAME=$EXE_NAME" -e "DEB_FILE=$DEB_FILE" \
   -v "$ROOT/.build/settings:/out" \
   -v "$ROOT/scripts/check-settings-installed.sh:/check-installed.sh:ro" \
+  -v "$ROOT/scripts/check-package-docs.sh:/check-package-docs.sh:ro" \
+  -v "$ROOT/scripts/lintian-gate.sh:/lintian-gate.sh:ro" \
   "$BASE_IMAGE" bash -euxc '
     set -o pipefail
     export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
     trap "chmod -R a+rX /out" EXIT
     apt-get update
     apt-get install -y --no-install-recommends dbus procps locales
-    # A imagem do Ubuntu exclui arquivos de traducao (.mo) na instalacao: sem isso o .deb
-    # chegaria sem o catalogo pt-BR e o --help sairia em ingles.
-    sed -i "/path-exclude=.*locale/d" /etc/dpkg/dpkg.cfg.d/* 2>/dev/null || true
+    # A imagem do Ubuntu exclui traducoes (.mo), documentacao e paginas de manual na instalacao:
+    # sem isso o .deb chegaria sem o catalogo pt-BR (o --help sairia em ingles) e sem o
+    # copyright, o changelog e o manual que o teste confere.
+    sed -i "/path-exclude=.*\(locale\|share\/doc\|share\/man\)/d" /etc/dpkg/dpkg.cfg.d/* 2>/dev/null || true
     apt-get install -y --no-install-recommends "/out/${DEB_FILE}"
     dpkg -s "$EXE_NAME" | grep -q "^Status: install ok installed"
     # O pacote traz o catalogo pt-BR e nenhuma biblioteca de desenvolvimento por dependencia.
@@ -160,9 +183,11 @@ test -n "$DEB_FILE"
     fi
     locale-gen pt_BR.UTF-8
     dbus-run-session -- bash /check-installed.sh "/usr/bin/${EXE_NAME}" "$APP_ID"
-    # Lintian (instalado depois, para nao poluir a conferencia acima): informativo (o CPack nao gera copyright nem changelog Debian). O relatorio fica no
-    # artefato; nao reprova o job.
+    # Documentacao instalada: copyright DEP-5, changelog.Debian.gz e a pagina de manual.
+    bash /check-package-docs.sh / "$EXE_NAME" "$EXE_NAME"
+    # Lintian (instalado depois, para nao poluir a conferencia acima): reprova o job so por
+    # no-copyright-file, no-changelog e no-manual-page; os demais avisos ficam no relatorio
+    # (artefato lintian.txt) e sao informativos.
     apt-get install -y --no-install-recommends lintian
-    lintian --no-tag-display-limit "/out/${DEB_FILE}" > /out/lintian.txt 2>&1 || true
-    cat /out/lintian.txt
+    bash /lintian-gate.sh "/out/${DEB_FILE}" /out/lintian.txt
   '
