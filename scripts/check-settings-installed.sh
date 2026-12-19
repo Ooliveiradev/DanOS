@@ -74,8 +74,6 @@ for _ in $(seq 1 100); do
   sleep 0.3
 done
 if alive "$first_pid"; then
-  echo "DIAG estado:"; head -5 "/proc/$first_pid/status" || true
-  echo "DIAG stderr:"; cat "$first_err" || true
   kill "$first_pid"
   fail "o app nao encerrou depois do quit"
 fi
