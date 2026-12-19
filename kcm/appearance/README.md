@@ -45,7 +45,7 @@ O teste QML (`tests/qml/`) entra com `DANOS_BUILD_KCM=ON` e exige `qml6-module-q
 ## Roteiro de teste manual (dono, Plasma real)
 O CI testa o motor e a página sem Plasma, mas não a aparência real nem o KWin. Use uma VM ou o DanOS com Plasma 6 Wayland e o `danos-appearance` no `PATH` (o CLI vem na ISO, em `/usr/bin`, com `/usr/share/danos/tokens.json`; o `.deb` do módulo não depende dele porque não há pacote do CLI ainda). Para conferir o que o CLI gravou, use `danos-appearance status --json` no terminal da VM (o módulo em si não exige terminal).
 
-1. Baixe o artefato `danos-appearance-kcm-deb` do job `modulo` e instale: `sudo apt install ./danos-appearance-kcm_*.deb`.
+1. Baixe o artefato `danos-appearance-kcm-deb` do job `modulo` e instale (o arquivo se chama `danos-appearance-kcm_0.1.0-1_amd64.deb`, com a revisão `-1`; o curinga serve para qualquer versão): `sudo apt install ./danos-appearance-kcm_*.deb`.
 2. Abra Configurações do Sistema (ou o app Configurações do DanOS). Procure **DanOS Appearance** (ou **Aparência do DanOS** em pt-BR), em Aparência.
 3. **Estado inicial:** com tema escuro e vidro ligado, o cartão **Escuro** está marcado, o círculo **azul** marcado, o interruptor ligado e a barra em **Padrão**. Confira com `danos-appearance status --json`.
 4. **Tema:** clique no cartão **Claro**. O tema muda na hora, sem logout, e abre o diálogo com a contagem de 10 s. Clique em **Reverter**: volta ao escuro. Repita e clique em **Manter**: fica claro e o diálogo fecha.
