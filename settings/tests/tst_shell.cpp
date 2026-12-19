@@ -135,6 +135,13 @@ private:
     QString state() const { return m_shell->pageState(); }
     QString shown() const { return m_win->property("shownKind").toString(); }
     QQuickItem *sidebar() const { return m_win->property("sidebarItem").value<QQuickItem *>(); }
+    // Digita no item com foco, tecla a tecla (QTest::keyClicks so existe para QWidget).
+    void typeText(const QString &text)
+    {
+        for (const QChar c : text) {
+            QTest::keyClick(m_win, c.toLatin1());
+        }
+    }
     QQuickItem *searchField() const { return m_win->findChild<QQuickItem *>(QStringLiteral("searchField")); }
     QQuickItem *searchResults() const { return m_win->findChild<QQuickItem *>(QStringLiteral("searchResults")); }
     void open(const QString &id)
@@ -564,7 +571,7 @@ void TstShell::searchBoxIsReachableAndNamed()
     // Aberta e sem texto: mostra os recentes (vazios) e a barra lateral some para dar lugar.
     QVERIFY(m_win->property("searchBox").value<QQuickItem *>()->property("active").toBool());
 
-    QTest::keyClicks(m_win, QStringLiteral("a"));
+    typeText(QStringLiteral("a"));
     auto *results = searchResults();
     QVERIFY(results);
     QTRY_VERIFY(results->property("count").toInt() > 0);
@@ -587,8 +594,8 @@ void TstShell::searchOpensPageAndFocusesAnchor()
     QVERIFY(QTest::qWaitForWindowActive(m_win));
     QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
     QTRY_VERIFY(searchField()->hasActiveFocus());
-    // Sem acento e sem diferenca de maiusculas; "listrado" e palavra-chave da opcao.
-    QTest::keyClicks(m_win, QStringLiteral("LISTRADO"));
+    // "listrado" e palavra-chave da opcao (acentos e maiusculas: tst_search).
+    typeText(QStringLiteral("listrado"));
     QTRY_COMPARE(m_shell->search()->rowCount(), 1);
     QCOMPARE(m_shell->search()->entryIdAt(0), QStringLiteral("anchor/zebra"));
 
@@ -651,7 +658,7 @@ void TstShell::searchByMouseClickAndRecents()
 void TstShell::searchWithoutResultShowsMessage()
 {
     QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
-    QTest::keyClicks(m_win, QStringLiteral("zzzz"));
+    typeText(QStringLiteral("zzzz"));
     QTRY_VERIFY(m_shell->search()->noResults());
     auto *status = m_win->findChild<QQuickItem *>(QStringLiteral("searchStatus"));
     QVERIFY(status);
@@ -666,7 +673,7 @@ void TstShell::searchEscapeClosesAndReturnsToSidebar()
 {
     QVERIFY(QTest::qWaitForWindowActive(m_win));
     QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
-    QTest::keyClicks(m_win, QStringLiteral("ok"));
+    typeText(QStringLiteral("ok"));
     QTRY_VERIFY(m_shell->search()->rowCount() > 0);
     QTest::keyClick(m_win, Qt::Key_Escape);
     QTRY_VERIFY(sidebar()->hasActiveFocus());
