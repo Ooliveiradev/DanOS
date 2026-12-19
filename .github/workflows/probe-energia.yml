@@ -1,0 +1,36 @@
+name: probe-energia
+on:
+  push:
+    branches: [feat/configuracoes-energia]
+    paths: [".github/workflows/probe-energia.yml"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: sonda
+        run: |
+          docker run --rm ubuntu:26.04 bash -euxc '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update >/dev/null
+            apt-cache policy powerdevil kinfocenter power-profiles-daemon upower systemsettings | grep -E "^[a-z]|Candidate"
+            for p in powerdevil kinfocenter power-profiles-daemon upower; do
+              echo "== $p"; apt-get install -s --no-install-recommends $p | grep -E "^Inst|upgraded" | wc -l
+              apt-cache show $p | grep -E "^(Installed-Size|Size|Depends|Recommends):" | head -5
+            done
+            apt-get install -y --no-install-recommends powerdevil kinfocenter power-profiles-daemon upower >/dev/null
+            for p in powerdevil kinfocenter power-profiles-daemon upower; do echo "== files $p"; dpkg -L $p | grep -Ei "kcm|\.so|/systemd/|dbus-1|\.service|\.socket|\.conf$|applications" | head -60; done
+            echo "== plugins"
+            find /usr/lib -path "*kcms*" -o -path "*systemsettings*" | grep -Ei "power|energy|battery|mobile" || true
+            echo "== desktop"
+            grep -rl "X-KDE-System-Settings-Parent-Category\|kcm" /usr/share/applications | grep -Ei "power|energy|batt" || true
+            echo "== QML kcm dirs"
+            find /usr/share/kpackage /usr/share/kcm* -ipath "*power*" -o -ipath "*energy*" 2>/dev/null | head -30
+            echo "== strings"
+            for f in $(find /usr/lib -name "kcm_powerdevil*.so" -o -name "kcm_energyinfo*.so" -o -name "kcm_mobile_power*.so"); do echo $f; ldd $f | grep -ci "widgets"; done
+            apt-get install -y --no-install-recommends iproute2 >/dev/null
+            echo "== ports after install (no services start in container)"; ss -ltnup || true
+            echo "== unit files"; ls /usr/lib/systemd/system | grep -Ei "upower|power-profiles|powerdevil" ; grep -E "Listen|ExecStart|BusName" /usr/lib/systemd/system/upower.service /usr/lib/systemd/system/power-profiles-daemon.service
+            grep -rE "TCP|INET|Listen" /usr/share/dbus-1/system-services/ 2>/dev/null | head
+          '
