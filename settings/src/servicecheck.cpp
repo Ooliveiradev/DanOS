@@ -6,6 +6,7 @@
 #include <QDBusMessage>
 #include <QDBusReply>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 
 #include <sys/stat.h>
@@ -54,23 +55,37 @@ bool compositorRunning()
 bool bluezRunning()
 {
     // Conexao propria e passageira ao barramento do sistema (nao a singleton do Qt): o endereco pode mudar
-    // entre chamadas e nada fica aberto. NameHasOwner e ListActivatableNames nao iniciam ninguem; com limite
-    // de 1 s cada, como o compositor. BlueZ costuma ser ativado so quando ha adaptador.
+    // entre chamadas e nada fica aberto. NameHasOwner e ListActivatableNames nao iniciam ninguem. Limite de 1 s
+    // para a sonda inteira (como o compositor): a segunda chamada so ganha o que sobrou. BlueZ costuma ser
+    // ativado so quando ha adaptador.
+    // Soquete do barramento ausente (sem D-Bus do sistema): nem tenta conectar.
+    const QString address = systemBusAddress();
+    if (address.startsWith(QLatin1String("unix:path="))) {
+        const QString socket = address.mid(int(sizeof("unix:path=") - 1)).section(QLatin1Char(','), 0, 0);
+        struct stat st;
+        if (::stat(QFile::encodeName(socket).constData(), &st) != 0) {
+            return false;
+        }
+    }
     const QString connection = QStringLiteral("danos-settings-system-bus-probe");
+    constexpr int kBudgetMs = 1000;
+    QElapsedTimer clock;
+    clock.start();
     bool found = false;
     {
-        const QDBusConnection bus = QDBusConnection::connectToBus(systemBusAddress(), connection);
+        const QDBusConnection bus = QDBusConnection::connectToBus(address, connection);
         if (bus.isConnected()) {
             const QString service = QStringLiteral("org.bluez");
             QDBusMessage owner = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
                                                                 QStringLiteral("org.freedesktop.DBus"), QStringLiteral("NameHasOwner"));
             owner << service;
-            const QDBusReply<bool> ownerReply = bus.call(owner, QDBus::Block, 1000);
+            const QDBusReply<bool> ownerReply = bus.call(owner, QDBus::Block, kBudgetMs);
             found = ownerReply.isValid() && ownerReply.value();
-            if (!found) {
+            const int left = kBudgetMs - int(clock.elapsed());
+            if (!found && left > 0) {
                 const QDBusMessage list = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
                                                                          QStringLiteral("org.freedesktop.DBus"), QStringLiteral("ListActivatableNames"));
-                const QDBusReply<QStringList> listReply = bus.call(list, QDBus::Block, 1000);
+                const QDBusReply<QStringList> listReply = bus.call(list, QDBus::Block, left);
                 found = listReply.isValid() && listReply.value().contains(service);
             }
         }

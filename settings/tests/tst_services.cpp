@@ -9,6 +9,7 @@
 
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QHash>
 #include <QQmlEngine>
@@ -230,7 +231,11 @@ void TstServices::bluezFollowsTheSystemBusName()
     const QByteArray saved = qgetenv("DBUS_SYSTEM_BUS_ADDRESS");
     // Sem barramento nenhum: um caminho que nao existe.
     qputenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=" + m_runtime.filePath(QStringLiteral("nao-existe")).toLocal8Bit());
+    // Sem soquete do barramento: resposta imediata, sem conectar nem esperar (a sonda inteira tem 1 s de limite).
+    QElapsedTimer clock;
+    clock.start();
     QVERIFY(!ServiceCheck::isRunning(QStringLiteral("bluez")));
+    QVERIFY2(clock.elapsed() < 1000, qPrintable(QString::number(clock.elapsed())));
     qputenv("DBUS_SYSTEM_BUS_ADDRESS", qgetenv("DBUS_SESSION_BUS_ADDRESS"));
     QVERIFY(!ServiceCheck::isRunning(QStringLiteral("bluez")));
     QVERIFY2(bus.registerService(name), "nao registrou o nome de teste");

@@ -259,7 +259,10 @@ bool Shell::openPage(const QString &id)
             break;
         }
         if (!m_host->open(m_page.source.value)) {
-            qWarning().noquote() << "danos-settings: page" << id << "failed to load:" << m_host->error();
+            // Modulo QtWidgets e esperado (ADR 0006): estado "unavailable", sem aviso de falha no terminal.
+            if (!m_host->notQml()) {
+                qWarning().noquote() << "danos-settings: page" << id << "failed to load:" << m_host->error();
+            }
             if (m_host->error().startsWith(QLatin1String("not-found"))) {
                 // Plugin ausente (pacote do modulo nao instalado): a pagina fica indisponivel, com o motivo.
                 m_state = kUnavailable;
