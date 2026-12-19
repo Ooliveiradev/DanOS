@@ -5,31 +5,19 @@ on:
     paths: [".github/workflows/probe-energia.yml"]
 permissions:
   contents: read
+  actions: read
 jobs:
   probe:
     runs-on: ubuntu-24.04
     steps:
-      - name: sonda
+      - name: manifesto da ISO da main
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          docker run --rm ubuntu:26.04 bash -xc '
-            export DEBIAN_FRONTEND=noninteractive
-            apt-get update >/dev/null
-            apt-cache show kde-plasma-desktop | grep -E "^(Depends|Recommends):" | tr "," "\n" | grep -Ei "powerdevil|upower|power-prof|kinfocenter|systemsettings"
-            apt-cache policy python3-dbusmock umockdev | grep -E "^[a-z]|Candidate"
-            apt-get install -y --no-install-recommends powerdevil kinfocenter power-profiles-daemon upower python3-dbusmock dbus iproute2 >/dev/null 2>&1
-            P=/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/kcms
-            for f in $P/systemsettings/kcm_powerdevilprofilesconfig.so $P/systemsettings/kcm_mobile_power.so $P/kcm_energyinfo.so; do echo "== $f"; ldd $f | grep -Ei "widgets|kcmutilsquick|kcmutils"; strings $f | grep -Ei "KQuickConfigModule|KCModule|KQuickManagedConfigModule|X-KDE-ParentApp|KPlugin" | head -5; done
-            echo "== desktop"; cat /usr/share/applications/kcm_powerdevilprofilesconfig.desktop /usr/share/applications/kcm_energyinfo.desktop | grep -E "^(Name|Icon|Exec|X-KDE|Keywords|Comment)=?" | grep -Ev "\[" 
-            echo "== json metadata"; for f in $P/systemsettings/kcm_powerdevilprofilesconfig.so $P/kcm_energyinfo.so; do strings $f | grep -E "\"Id\"|KPlugin|Icon" | head -5; done
-            echo "== kpackage"; find /usr/share/kpackage -ipath "*powerdevil*" -o -ipath "*energyinfo*" | head -30
-            for f in $(find /usr/share/kpackage -ipath "*powerdevilprofilesconfig*" -name "*.qml") $(find /usr/share/kpackage -ipath "*energyinfo*" -name "*.qml"); do echo "##### $f"; head -c 6000 $f; done
-            echo "== ppd help"; /usr/libexec/power-profiles-daemon --help 2>&1 | head -30; ls /usr/libexec | grep -i power
-            echo "== units"; grep -hE "ExecStart|BusName|Listen|^Type" /usr/lib/systemd/system/upower.service /usr/lib/systemd/system/power-profiles-daemon.service /usr/lib/systemd/user/plasma-powerdevil.service
-            echo "== dbus services"; grep -rh "" /usr/share/dbus-1/system-services/org.freedesktop.UPower.service /usr/share/dbus-1/system-services/*PowerProfiles*.service
-            echo "== powerdevil dbus names"; strings /usr/lib/x86_64-linux-gnu/libpowerdevilcore.so* 2>/dev/null | grep -E "org.kde.Solid.PowerManagement|org.freedesktop.PowerManagement|net.hadess|org.freedesktop.UPower" | sort -u | head
-            find /usr/lib -name "powerdevil*" -maxdepth 4 -type f | head; ls /usr/lib/x86_64-linux-gnu/libexec 2>/dev/null | grep -i power
-            strings /usr/lib/x86_64-linux-gnu/libexec/org_kde_powerdevil 2>/dev/null | grep -E "org.kde.Solid|net.hadess" | sort -u | head
-            echo "== ports"; ss -ltnup
-            echo "== dbusmock templates"; ls /usr/lib/python3/dist-packages/dbusmock/templates | head -40
-            exit 0
-          '
+          mkdir -p /mnt/m && cd /mnt/m
+          gh run download 50527290540 -R "$GITHUB_REPOSITORY" -n danos-iso -p "*manifest.txt" -p "build-report.md" || gh run download 50527290540 -R "$GITHUB_REPOSITORY" -n danos-iso
+          find . -type f | head
+          cat $(find . -name build-report.md)
+          M=$(find . -name "*manifest.txt")
+          wc -l $M
+          grep -E "^(powerdevil|powerdevil-data|upower|power-profiles-daemon|kinfocenter|libkf6screen|systemsettings|plasma-desktop|plasma-workspace|kde-plasma-desktop|libupower-glib3|python3-gi|libpowerdevilcore2|libddcutil5|kscreen|iproute2|dmidecode|lm-sensors|aha|clinfo|vulkan-tools|wayland-utils|mesa-utils|edid-decode|pciutils|x11-utils) " $M
