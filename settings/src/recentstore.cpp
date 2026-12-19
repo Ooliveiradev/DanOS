@@ -52,8 +52,14 @@ void RecentStore::save() const
     if (m_path.isEmpty()) {
         return;
     }
-    if (!QDir().mkpath(QFileInfo(m_path).absolutePath())) {
+    const QString dir = QFileInfo(m_path).absolutePath();
+    const bool dirExisted = QFileInfo::exists(dir);
+    if (!QDir().mkpath(dir)) {
         return;
+    }
+    if (!dirExisted) {
+        // Pasta do app criada agora: so o dono entra (o arquivo ja e 0600).
+        QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     }
     QSaveFile f(m_path);
     if (!f.open(QIODevice::WriteOnly)) {
@@ -88,7 +94,11 @@ void RecentStore::remove(const QString &id)
 void RecentStore::clear()
 {
     m_ids.clear();
-    if (!m_path.isEmpty()) {
-        QFile::remove(m_path);
+    if (m_path.isEmpty() || !QFile::exists(m_path)) {
+        return;
+    }
+    // Se o arquivo nao puder ser removido, grava a lista vazia: os recentes nao voltam na proxima abertura.
+    if (!QFile::remove(m_path)) {
+        save();
     }
 }
