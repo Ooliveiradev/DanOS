@@ -237,7 +237,7 @@ Medição: 35 tarefas; meta de 35 de 35 (100%) no roteiro do CF36. Tarefa que de
 ## Busca: ids reservados (CF23, #150)
 A busca das Configurações (`settings/`) indexa as páginas e as **opções** declaradas no catálogo (`settings/data/catalog.json`, campo `options`). O id de uma entrada é `<página>` ou `<página>/<opção>`; é o que os recentes guardam, então **não renomeie** um id depois de publicado. Os ids abaixo são **reservados** para as 35 tarefas do RF26 (provisórios até a página existir): quem entregar a página registra a opção com o mesmo id, com `anchor` (o `objectName` do controle) e palavras-chave em pt-BR e en-US. O teste de aceite do CF36 confere que cada tarefa é achada pela busca.
 
-Páginas: `appearance`, `panel-dock`, `network`, `devices`, `system`, `power`, `apps`, `accounts`, `time-language`, `accessibility`, `privacy`, `updates`, `snapshots`, `about`.
+Páginas: `appearance`, `panel-dock`, `network`, `devices`, `system`, `power`, `apps`, `accounts`, `time-language`, `accessibility`, `privacy`, `updates`, `snapshots`, `about`. Páginas das tarefas **propostas** (CF37 a CF40), fora das 35: `touchpad`, `device-actions`, `automount`, `scanners-cameras`.
 
 | Tarefa | Entradas reservadas (`página/opção`) |
 |---|---|

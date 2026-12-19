@@ -21,7 +21,7 @@ O **PR #128** (mesclado) criou `kcm/appearance/` (motor `AppearanceBackend` em Q
 | Fase | Conteúdo | Situação |
 |---|---|---|
 | 0 | Decisão e fundação: ADR, esqueleto de módulo, CI de build, CI em Plasma real | Especificada (CF01 a CF04). CF02 a CF04 são ajustadas ao app |
-| 1 | **App shell e páginas:** spike, shell Kirigami com barra lateral agrupada, busca e carregamento de páginas; página Aparência reaproveitando o KCM; páginas mínimas por categoria para o essencial do Windows; teste do RF26 | **Especificada** (CF10, C9, CF12 a CF36) |
+| 1 | **App shell e páginas:** spike, shell Kirigami com barra lateral agrupada, busca e carregamento de páginas; página Aparência reaproveitando o KCM; páginas mínimas por categoria para o essencial do Windows; teste do RF26 | **Especificada** (CF10, C9, CF12 a CF40) |
 | 2 (antiga) | Reorganizar as categorias e a busca do `systemsettings` | **Cancelada.** Opcional no futuro, sem prazo; sem issues |
 | 3 (antiga) | App unificado próprio | **Absorvida** pela Fase 1 |
 
@@ -144,7 +144,7 @@ Nenhuma é decidida aqui. Cada issue lista as suas.
 3. **Cores, tipografia, raios, espaçamentos, densidade.** Vale `docs/05-design-visual.md` e `design/tokens.json`.
 4. **Textos:** tom, nomes finais de grupos e páginas, pt-BR e en-US.
 5. Nomes, miniaturas e comportamento dos 2 layouts do Painel e do Dock além do padrão (CF17). Decidido: são 3 layouts e o padrão é a barra flutuante translúcida, ícones centralizados e bandeja à direita.
-6. Marcos das páginas CF25 a CF35 em `docs/04-roadmap.md` (RF17, RF18, RF19 e RF26 já decididos).
+6. Marcos das páginas CF25 a CF35 e CF37 a CF40 em `docs/04-roadmap.md` (RF17, RF18, RF19 e RF26 já decididos).
 7. ~~Prioridade do RF26~~: decidida, **M**, com cobertura total na v1.0.
 8. Se o `systemsettings` do KDE continua visível ao lado do app (hoje: sim, sem esconder).
 

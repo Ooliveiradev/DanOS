@@ -8,7 +8,7 @@
 | v1.0 | Estável, site, documentação, releases assinadas. Cobertura total do RF26: todas as tarefas da lista fixa feitas só pelo app, sem terminal. | RF26 (cobertura total) |
 | Futuro | Dual boot com Windows. | RF90 |
 
-Marcos dos requisitos das Configurações decididos pelo dono em 2026-12-17 (ADR 0005, adendo): RF17 na v0.3, RF18 e RF19 na v0.2, RF26 com cobertura total na v1.0. Os marcos das demais páginas do app (CF25 a CF35) seguem provisórios no épico.
+Marcos dos requisitos das Configurações decididos pelo dono em 2026-12-17 (ADR 0005, adendo): RF17 na v0.3, RF18 e RF19 na v0.2, RF26 com cobertura total na v1.0. Os marcos das demais páginas do app (CF25 a CF35 e CF37 a CF40) seguem provisórios no épico.
 
 ## Issues
 - [0001: Dual boot nativo com Windows](issues/0001-dual-boot-windows.md)
