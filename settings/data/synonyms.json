@@ -1,12 +1,13 @@
 {
   "version": 1,
+  "note": "PROVISORIO: lista de sinonimos da busca pendente de revisao do dono (conteudo de produto). Cada grupo e uma lista de termos equivalentes; troque este arquivo sem mexer no codigo.",
   "groups": [
     ["wifi", "wi-fi", "rede sem fio", "wireless", "wlan"],
     ["rede", "network", "internet", "ethernet"],
     ["som", "audio", "sound", "volume"],
     ["tema", "theme", "aparencia", "appearance"],
     ["bluetooth", "blue tooth", "pareamento", "pairing"],
-    ["senha", "password", "palavra-passe"],
+    ["senha", "password", "palavra-passe", "palavra passe"],
     ["energia", "power", "bateria", "battery"]
   ]
 }
