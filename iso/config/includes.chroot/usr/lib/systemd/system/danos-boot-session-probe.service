@@ -1,0 +1,13 @@
+[Unit]
+Description=Sonda da sessao grafica do teste de boot do DanOS
+After=graphical.target
+# So roda quando o teste de CI (scripts/boot-test.sh) liga o parametro no kernel.
+ConditionKernelCommandLine=danos.boot-test
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/danos/danos-boot-session-probe
+StandardOutput=journal+console
+
+[Install]
+WantedBy=graphical.target

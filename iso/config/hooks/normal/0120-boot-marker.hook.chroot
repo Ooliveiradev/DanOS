@@ -1,4 +1,5 @@
 #!/bin/sh
-# Habilita o marcador de boot usado pelo teste de CI (inerte sem danos.boot-test no kernel).
+# Habilita o marcador e a sonda de sessao usados pelo teste de CI (inertes sem danos.boot-test
+# no kernel).
 set -e
-systemctl enable danos-boot-marker.service
+systemctl enable danos-boot-marker.service danos-boot-session-probe.service

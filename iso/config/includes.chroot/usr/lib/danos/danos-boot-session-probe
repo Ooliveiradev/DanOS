@@ -1,0 +1,21 @@
+#!/bin/sh
+# Sonda do teste de boot do CI (scripts/boot-test.sh): espera a sessao grafica e escreve no
+# console serial se o Plasma subiu e se a tela de boas-vindas da base (installer-prompt) ficou
+# de fora.
+# So roda com danos.boot-test no kernel (veja danos-boot-session-probe.service).
+# Limite folgado (20 min, cobre o QEMU sem KVM): quem decide o tempo e o boot-test, que
+# reprova com sessao-sem-sonda se a resposta nao chegar dentro do limite dele.
+LIMITE="${DANOS_PROBE_LIMIT:-1200}"
+i=0
+while [ "$i" -lt "$LIMITE" ]; do
+  if pgrep -x plasmashell > /dev/null 2>&1; then break; fi
+  sleep 2
+  i=$((i + 2))
+done
+plasma=0
+prompt=0
+if pgrep -x plasmashell > /dev/null 2>&1; then plasma=1; fi
+if pgrep -f installer-prompt > /dev/null 2>&1; then prompt=1; fi
+# Sessao do login automatico (escrita pelo casper no boot), para diagnostico.
+sessao="$(grep -hs '^Session=' /etc/sddm.conf /etc/sddm.conf.d/*.conf | tail -n 1)"
+echo "DANOS-SESSION plasmashell=$plasma prompt=$prompt sddm=${sessao:-nenhuma} espera=${i}s"

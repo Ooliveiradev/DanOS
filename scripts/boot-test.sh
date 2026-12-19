@@ -5,11 +5,14 @@
 # A ISO de teste e a gerada por `DANOS_BUILD_TEST_ISO=1 scripts/build-iso.sh`: igual a
 # ISO final, mas com console serial e o parametro `danos.boot-test` no kernel.
 # Aprovado = o log serial mostra `Reached target graphical.target` e o marcador
-# DANOS-BOOT-MARKER (prova que o rootfs do DanOS foi o que iniciou), sem falha de sistema,
+# DANOS-BOOT-MARKER (prova que o rootfs do DanOS foi o que iniciou), `Welcome to DanOS` do systemd
+# (marca em texto, sem Ubuntu/Kubuntu; #11), a sonda DANOS-SESSION com o Plasma no ar e sem a
+# tela Try/Install do Kubuntu, sem falha de sistema,
 # e a captura de tela depois de DANOS_SETTLE segundos mostra imagem (nao esta preta).
 #
 # Saida em DANOS_BOOT_DIR (padrao .build/boot-<modo>): serial.log, qemu.out e screen.png.
-# Variaveis opcionais: DANOS_BOOT_DIR, DANOS_SETTLE (padrao 60), DANOS_MIN_PIXELS (padrao 5,
+# Variaveis opcionais: DANOS_BOOT_DIR, DANOS_SETTLE (padrao 60), DANOS_SESSION_LIMIT (padrao 360,
+# espera pela sonda da sessao), DANOS_MIN_PIXELS (padrao 5,
 # em % de pixels nao pretos). Uma linha "RESULT ..." resume o teste.
 set -euo pipefail
 
@@ -19,7 +22,10 @@ MODE="${2:?informe o modo: bios, uefi ou uefi-sb}"
 LIMIT="${3:-900}"
 SETTLE="${DANOS_SETTLE:-60}"
 MIN_PIXELS="${DANOS_MIN_PIXELS:-5}"
+SESSION_LIMIT="${DANOS_SESSION_LIMIT:-360}"
 MARKER="DANOS-BOOT-MARKER"
+# shellcheck source=/dev/null
+. "$ROOT/iso/branding.conf"
 
 DIR="${DANOS_BOOT_DIR:-$ROOT/.build/boot-$MODE}"
 rm -rf "$DIR"
@@ -40,6 +46,7 @@ else
   ACCEL_NAME=tcg
   LIMIT=$((LIMIT * 4))
   SETTLE=$((SETTLE * 4))
+  SESSION_LIMIT=$((SESSION_LIMIT * 4))
 fi
 
 ARGS=(-m 4096 -smp 2 -display none -vga std -no-reboot
@@ -88,9 +95,40 @@ while :; do
   sleep 5
 done
 BOOT_TIME=$(( $(date +%s) - START ))
+# Marca em texto (#11): o systemd mostra "Welcome to <PRETTY_NAME>!" ao iniciar o rootfs.
+# Tem que ser o nome do DanOS, nunca Ubuntu/Kubuntu.
+if [ "$RESULT" = ok ]; then
+  if grep -Eq 'Welcome to .*[Uu]buntu' "$SERIAL"; then
+    echo "marca: o systemd ainda mostra Ubuntu/Kubuntu:"; grep -E 'Welcome to ' "$SERIAL" | head -n 3
+    RESULT="marca-ubuntu"
+  elif ! grep -Eq "Welcome to .*$DANOS_NAME" "$SERIAL"; then
+    echo "marca: o log serial nao mostra 'Welcome to $DANOS_NAME'"
+    RESULT="marca-ausente"
+  else
+    echo "marca: $(grep -E 'Welcome to ' "$SERIAL" | head -n 1)"
+  fi
+fi
 
 # Depois do alvo grafico o SDDM e o Plasma ainda precisam subir: espera antes da captura.
 PIXELS="n/d"
+# Sessao grafica (#11, R9-3): a sonda danos-boot-session-probe escreve DANOS-SESSION quando o
+# Plasma sobe (ou desiste). O live abre direto no Plasma, sem a tela Try/Install do Kubuntu.
+if [ "$RESULT" = ok ]; then
+  log "Aguardando a sonda da sessao grafica (ate ${SESSION_LIMIT}s)"
+  T0=$(date +%s)
+  while ! grep -q 'DANOS-SESSION ' "$SERIAL" && [ $(( $(date +%s) - T0 )) -lt "$SESSION_LIMIT" ] \
+        && kill -0 "$QPID" 2>/dev/null; do
+    sleep 5
+  done
+  SESSAO="$(grep -a -o 'DANOS-SESSION [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  echo "sessao: ${SESSAO:-sem resposta da sonda}"
+  case "$SESSAO" in
+    "") RESULT="sessao-sem-sonda" ;;
+    *"plasmashell=1 prompt=0"*) ;;
+    *"prompt=1"*) RESULT="prompt-kubuntu" ;;
+    *) RESULT="sem-plasma" ;;
+  esac
+fi
 if [ "$RESULT" = ok ]; then
   log "Aguardando ${SETTLE}s para o desktop aparecer"
   sleep "$SETTLE"

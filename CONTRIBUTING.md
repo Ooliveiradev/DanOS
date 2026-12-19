@@ -72,7 +72,7 @@ O CI é pequeno de propósito, e cada execução precisa ter motivo.
 | `lint` | todo PR e push em `main` | jobs `reuse`, `shellcheck`, `workflows` (cadeia de suprimentos do CI) e `signoff` (DCO, só em PR) |
 | `tests` | todo PR e push em `main` | jobs `tests` (`bats`, `tests/`) e `colorscheme` (`pytest` e `gen-colorscheme.py --check`) |
 | `tracker` | issue aberta, fechada, reaberta, apagada ou transferida, e uma vez por dia | atualiza a issue fixada "Tracker de progresso" |
-| `build-iso` | manual, PR e push em `main` que toquem `iso/**`, `scripts/build-iso.sh`, `scripts/check-packages.sh`, `scripts/boot-test.sh` ou o próprio workflow | jobs `packages`, `build` (ISO e resumo; artefato de 14 dias) e `boot-test` (QEMU em BIOS e UEFI, com captura de tela). Nightly fica para depois |
+| `build-iso` | manual, PR e push em `main` que toquem `iso/**`, `scripts/build-iso.sh`, `scripts/check-packages.sh`, `scripts/boot-test.sh`, `scripts/brand-tree.sh`, `scripts/check-brand.sh` ou o próprio workflow | jobs `packages`, `build` (ISO e resumo; artefato de 14 dias) e `boot-test` (QEMU em BIOS e UEFI, com captura de tela). Nightly fica para depois |
 
 ### Desenho do pipeline e como reproduzir cada job
 Jobs com responsabilidades separadas. Nenhum job de PR usa segredos, e todos têm `timeout-minutes`.

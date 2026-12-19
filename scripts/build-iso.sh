@@ -20,11 +20,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=/dev/null
 . "$ROOT/iso/base.conf"
+# shellcheck source=/dev/null
+. "$ROOT/iso/branding.conf"
 
 OUT_DIR="${DANOS_OUT_DIR:-$ROOT/.build}"
 WORK="${DANOS_WORK_DIR:-$OUT_DIR/work}"
 VERSION="${DANOS_VERSION:-dev}"
 ISO_NAME="danos-$VERSION-amd64.iso"
+# Rotulo do volume (ISO 9660: ate 32 caracteres): nome do DanOS, sem marca Ubuntu/Kubuntu.
+# O boot nao depende do rotulo (casper acha a midia por /casper); o boot-test confirma.
+VOLUME_ID="$(printf '%s %s amd64' "$DANOS_NAME" "$VERSION" | cut -c1-32)"
 CONFIG="$ROOT/iso/config"
 
 log() { printf '\n==== %s ====\n' "$*"; }
@@ -197,7 +202,11 @@ extrair_e_personalizar() {
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/includes.chroot/." rootfs/
   # Fonte única das cores de destaque para o danos-appearance (CF10): copia, não duplica.
   "${SUDO[@]}" install -D -m 0644 "$ROOT/design/tokens.json" rootfs/usr/share/danos/tokens.json
-  "${SUDO[@]}" chmod 0755 rootfs/usr/bin/danos-appearance rootfs/usr/bin/danos-detect-3d rootfs/usr/bin/danos-git-setup
+  # Marca em texto: a fonte unica (iso/branding.conf) e o aviso de marcas vao para o hook 0130-marca.
+  "${SUDO[@]}" install -D -m 0644 "$ROOT/iso/branding.conf" rootfs/usr/share/danos/branding.conf
+  "${SUDO[@]}" install -D -m 0644 "$ROOT/TRADEMARKS.md" rootfs/usr/share/danos/TRADEMARKS.md
+  "${SUDO[@]}" chmod 0755 rootfs/usr/bin/danos-appearance rootfs/usr/bin/danos-detect-3d rootfs/usr/bin/danos-git-setup \
+    rootfs/usr/lib/danos/danos-boot-session-probe
   "${SUDO[@]}" mkdir -p rootfs/tmp/danos
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/package-lists" "$CONFIG/hooks/normal" "$CONFIG/purge.list" rootfs/tmp/danos/
   "${SUDO[@]}" mv rootfs/tmp/danos/normal rootfs/tmp/danos/hooks
@@ -225,6 +234,7 @@ extrair_e_personalizar() {
   fi
   "${SUDO[@]}" cp rootfs/tmp/manifest.txt "$WORK/manifest.txt"
   "${SUDO[@]}" rm -rf rootfs/tmp/danos rootfs/tmp/manifest.txt
+  "$ROOT/scripts/check-brand.sh" rootfs rootfs
   "${SUDO[@]}" du -sh rootfs | tail -n 1
   medir_disco
   fase_fim
@@ -258,7 +268,7 @@ montar_iso() {
   # As opcoes de boot referenciam base.iso no diretorio atual.
   cd "$WORK"
   rm -f "$out"
-  xorriso -as mkisofs -r -iso-level 3 -V "$BASE_VOLUME_ID" -o "$out" \
+  xorriso -as mkisofs -r -iso-level 3 -V "$VOLUME_ID" -o "$out" \
     "${XORRISO_BOOT_OPTS[@]}" tree > xorriso.log 2>&1 || { tail -n 40 xorriso.log; die "xorriso falhou ao montar $out"; }
   tail -n 5 xorriso.log
   [ -s "$out" ] || die "ISO $out nao foi criada"
@@ -271,6 +281,10 @@ montar_isos() {
   mkdir tree
   xorriso -osirrox on -indev base.iso -extract / tree > xorriso-extract.log 2>&1 || { tail -n 20 xorriso-extract.log; die "nao foi possivel extrair a base"; }
   chmod -R u+w tree
+  # Marca em texto no menu de boot e em .disk/ (antes de md5sum e da copia do grub de teste).
+  "$ROOT/scripts/brand-tree.sh" tree "$VERSION"
+  "$ROOT/scripts/check-brand.sh" tree tree
+  "$ROOT/scripts/check-brand.sh" volume "$VOLUME_ID"
   mv -f new.squashfs tree/casper/filesystem.squashfs
   cp tree/boot/grub/grub.cfg grub.orig.cfg
   # md5sum.txt alimenta a verificacao de disco do boot; precisa refletir o novo squashfs.
