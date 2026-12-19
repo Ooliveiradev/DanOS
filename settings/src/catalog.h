@@ -36,8 +36,8 @@ struct CatalogPage {
     QString description;
     QStringList keywords; // palavras-chave para a busca (#150)
     PageSource source;
-    // Servicos do sistema de que a pagina precisa (`pipewire`, `compositor`). Se faltar um, o shell nem
-    // carrega o modulo e mostra a pagina como indisponivel, com o motivo (CF25, #152).
+    // Servicos do sistema de que a pagina precisa (`pipewire`, `compositor`). Vale para paginas `kcm`: se faltar
+    // um, o shell nem carrega o modulo e mostra a pagina como indisponivel, com o motivo (CF25, #152).
     QStringList needs;
     QList<CatalogOption> options;
     QString groupId;
