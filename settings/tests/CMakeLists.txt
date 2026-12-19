@@ -64,6 +64,18 @@ else()
     message(STATUS "DANOS_SETTINGS_APPEARANCE_KCM vazio: testes da Aparencia hospedada pulados")
 endif()
 
+# KCMs de dispositivos (CF29, #156): so com os pacotes bluedevil, plasma-desktop e print-manager instalados
+# (o conteiner do CI os instala em build-settings.sh). Fora dele, os testes ficam de fora.
+option(DANOS_SETTINGS_DEVICE_KCMS "Compila os testes com os plugins reais dos KCMs de dispositivos (exige os pacotes instalados)" OFF)
+if(DANOS_SETTINGS_DEVICE_KCMS)
+    add_executable(tst_devicehost tst_devicehost.cpp)
+    target_compile_definitions(tst_devicehost PRIVATE
+        UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui"
+        CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
+    target_link_libraries(tst_devicehost PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami)
+    add_test(NAME devicehost COMMAND tst_devicehost)
+    set_tests_properties(devicehost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
+endif()
 add_executable(tst_launch tst_launch.cpp)
 target_compile_definitions(tst_launch PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
 target_link_libraries(tst_launch PRIVATE danos_settings_core Qt6::Test)

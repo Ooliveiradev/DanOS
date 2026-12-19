@@ -41,6 +41,8 @@ public:
     KQuickConfigModule *module() const { return m_module; }
     QQuickItem *mainUi() const;
     QString error() const { return m_error; }
+    // A ultima abertura falhou porque o plugin nao e um KCM QML (QtWidgets, ADR 0006): o app nao o hospeda.
+    bool notQml() const { return m_notQml; }
     bool needsSave() const;
     bool representsDefaults() const;
     bool showApply() const;
@@ -56,4 +58,5 @@ private:
     std::shared_ptr<QQmlEngine> m_engine; // nao e dono: o app guarda o motor
     KQuickConfigModule *m_module = nullptr;
     QString m_error;
+    bool m_notQml = false;
 };

@@ -84,6 +84,8 @@ private Q_SLOTS:
     void productionAnchorsExistInTheAppearancePage();
     void productionAppearanceOptionsAreFoundInPortugueseAndEnglish_data();
     void productionAppearanceOptionsAreFoundInPortugueseAndEnglish();
+    void productionDeviceEntriesAreFoundInPortugueseAndEnglish_data();
+    void productionDeviceEntriesAreFoundInPortugueseAndEnglish();
     void productionSynonymsAreValid();
     void badSynonymsAreRejected();
     void performanceWith300Entries();
@@ -317,6 +319,64 @@ void TstSearch::productionAppearanceOptionsAreFoundInPortugueseAndEnglish()
     QVERIFY2(ids(index.search(query)).contains(entry), qPrintable(query));
 }
 
+// CF29 (#156): Bluetooth, impressoras, mouse, touchpad, teclado e demais dispositivos, por palavras em pt-BR
+// e en-US. As opcoes dos KCMs do KDE sao "a confirmar" (toConfirm) ate o teste com o hardware.
+void TstSearch::productionDeviceEntriesAreFoundInPortugueseAndEnglish_data()
+{
+    QTest::addColumn<QString>("query");
+    QTest::addColumn<QString>("entry");
+    const auto row = [](const char *name, const char *query, const char *entry) {
+        QTest::newRow(name) << QString::fromUtf8(query) << QString::fromUtf8(entry);
+    };
+    row("pt fone de ouvido", "fone de ouvido", "bluetooth");
+    row("en headphones", "headphones", "bluetooth");
+    row("pt parear", "parear", "bluetooth/pair-device");
+    row("en pair", "pair", "bluetooth/pair-device");
+    row("pt esquecer dispositivo", "esquecer dispositivo", "bluetooth/remove-device");
+    row("en turn bluetooth off", "turn off", "bluetooth/turn-bluetooth-on");
+    row("pt impressora", "impressora", "printers");
+    row("en printer", "printer", "printers");
+    row("pt adicionar impressora", "adicionar impressora", "printers/add-printer");
+    row("en add printer", "add printer", "printers/add-printer");
+    row("pt impressora padrao", "impressora padrão", "printers/default-printer");
+    row("pt fila de impressao", "fila de impressão", "printers/print-queue");
+    row("en print queue", "print queue", "printers/print-queue");
+    row("pt mouse velocidade", "velocidade do mouse", "mouse/pointer-speed");
+    row("en pointer speed", "pointer speed", "mouse/pointer-speed");
+    row("pt canhoto", "canhoto", "mouse/primary-button");
+    row("en swap buttons", "swap buttons", "mouse/primary-button");
+    row("pt roda do mouse", "roda do mouse", "mouse/mouse-scrolling");
+    row("pt touchpad", "touchpad", "touchpad");
+    row("en trackpad", "trackpad", "touchpad");
+    row("pt teclado", "teclado", "keyboard");
+    row("en keyboard", "keyboard", "keyboard");
+    row("pt repeticao de teclas", "repetição de teclas", "keyboard/key-repeat");
+    row("en keyboard layout", "keyboard layout", "keyboard/keyboard-layout");
+    row("pt atalhos", "atalhos", "shortcuts");
+    row("en shortcuts", "shortcuts", "shortcuts");
+    row("pt mesa digitalizadora", "mesa digitalizadora", "tablet");
+    row("en drawing tablet", "drawing tablet", "tablet");
+    row("pt tela de toque", "tela de toque", "touchscreen");
+    row("en touchscreen", "touchscreen", "touchscreen");
+    row("pt controle de jogo", "controle de jogo", "game-controllers");
+    row("en game controller", "game controller", "game-controllers");
+    row("pt pendrive", "pendrive", "device-actions");
+    row("en autoplay", "autoplay", "device-actions");
+}
+
+void TstSearch::productionDeviceEntriesAreFoundInPortugueseAndEnglish()
+{
+    QFETCH(QString, query);
+    QFETCH(QString, entry);
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const SearchIndex index = buildIndex(c);
+    QVERIFY2(index.entry(entry), qPrintable(entry));
+    QVERIFY2(ids(index.search(query)).contains(entry), qPrintable(query));
+    // Opcao de KCM do KDE ainda nao conferida na pagina real: marcada como "a confirmar".
+    if (entry.contains(QLatin1Char('/'))) {
+        QVERIFY2(index.entry(entry)->toConfirm, qPrintable(entry));
+    }
+}
 void TstSearch::productionSynonymsAreValid()
 {
     QString error;

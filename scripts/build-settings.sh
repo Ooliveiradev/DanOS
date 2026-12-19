@@ -38,6 +38,8 @@ mkdir -p "$ROOT/.build/settings"
       qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript
     # Estilo dos controles (opcional): sem ele o Kirigami cai no estilo basico do Qt.
     apt-get install -y --no-install-recommends qml6-module-org-kde-qqc2-desktop-style || true
+    # Plugins reais dos KCMs de dispositivos (CF29, #156): o teste devicehost os carrega pelo ModuleHost.
+    apt-get install -y --no-install-recommends bluedevil plasma-desktop print-manager
     rm -rf /work && mkdir /work && cp -a /src/. /work/ && cd /work
 
     # Plugin REAL da Aparencia (CF24, #151): o mesmo codigo do .deb do KCM (kcm/appearance), so o alvo do
@@ -52,7 +54,7 @@ mkdir -p "$ROOT/.build/settings"
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
       -DDANOS_SETTINGS_APPEARANCE_PAGE=/kcm-appearance/ui/AppearancePage.qml \
-      -DDANOS_SETTINGS_APPEARANCE_KCM="$kcm_so" -DDANOS_SETTINGS_APPEARANCE_TOKENS=/design/tokens.json
+      -DDANOS_SETTINGS_APPEARANCE_KCM="$kcm_so" -DDANOS_SETTINGS_APPEARANCE_TOKENS=/design/tokens.json -DDANOS_SETTINGS_DEVICE_KCMS=ON
     cmake --build build
     # Id do app (servico D-Bus, .desktop) e executavel: vem do CMake, um lugar so.
     app_id=$(sed -n "s/^#define DANOS_SETTINGS_APP_ID \"\(.*\)\"$/\1/p" build/appinfo.h)
@@ -128,7 +130,16 @@ mkdir -p "$ROOT/.build/settings"
     grep -q "libkf6kcmutilsquick6 (>= 6.0" <<<"$depends"
     grep -q "qml6-module-org-kde-kirigami" <<<"$depends"
     # A pagina Aparencia vem do pacote do KCM (CF24): recomendado, nunca exigido.
-    test "$(dpkg-deb -f "$deb" Recommends)" = "danos-appearance-kcm"
+    # Os dispositivos (CF29) vem de bluedevil, print-manager e plasma-desktop, com bluez e cups como motores.
+    recommends=$(dpkg-deb -f "$deb" Recommends)
+    echo "Recommends: $recommends"
+    for pkg in danos-appearance-kcm bluedevil bluez print-manager cups plasma-desktop; do
+      grep -Eq "(^|, )${pkg}(,|$)" <<<"$recommends" || { echo "Recommends sem ${pkg}: ${recommends}" >&2; exit 1; }
+    done
+    if grep -Eq "(^|, )(bluedevil|bluez|print-manager|cups|plasma-desktop)(,|$)" <<<"$depends"; then
+      echo "pacote de dispositivos em Depends (deve ser so Recommends): $depends" >&2
+      exit 1
+    fi
     # RNF02: nenhum pacote -dev entre as dependencias.
     if grep -Eq "(^|, )[^,]*-dev( |,|$)" <<<"$depends"; then
       echo "Depends com pacote -dev: $depends" >&2
