@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "appearancebackend.h"
 
+#include <QElapsedTimer>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -72,10 +73,17 @@ AppearanceBackend::~AppearanceBackend()
     // Pagina fechada sem Manter nem Reverter: vale a decisao do dono (reverter sem escolha).
     // Sem laco de eventos aqui, entao roda em sequencia, cada comando com limite de tempo.
     const QList<QStringList> commands = uncertain ? allCommandsFor(m_snapshot) : commandsFor(m_state, m_snapshot);
+    // O limite vale para o conjunto: fechar a pagina nunca trava a interface por mais de kShutdownRevertMs.
+    QElapsedTimer budget;
+    budget.start();
     for (const QStringList &args : commands) {
+        const int left = kShutdownRevertMs - static_cast<int>(budget.elapsed());
+        if (left <= 0) {
+            break;
+        }
         QProcess process;
         process.start(m_program, args);
-        if (!process.waitForFinished(kShutdownRevertMs)) {
+        if (!process.waitForFinished(left)) {
             process.kill();
             process.waitForFinished(500);
             break;

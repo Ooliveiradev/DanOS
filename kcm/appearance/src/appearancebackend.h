@@ -53,7 +53,7 @@ public:
     static constexpr int kUndoTimeoutMs = 10000;
     // Tempo maximo de cada chamada do CLI; passado disso o processo e encerrado ("cli-timeout").
     static constexpr int kCliTimeoutMs = 15000;
-    // Ao destruir o motor com a janela Manter/Reverter aberta, cada comando do Reverter espera no maximo isto.
+    // Ao destruir o motor com a janela Manter/Reverter aberta, o Reverter inteiro espera no maximo isto.
     static constexpr int kShutdownRevertMs = 3000;
 
     explicit AppearanceBackend(QString program = QStringLiteral("danos-appearance"), int undoTimeoutMs = kUndoTimeoutMs, QObject *parent = nullptr);
