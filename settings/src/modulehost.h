@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Hospeda um KCM QML (KQuickConfigModule) dentro do app, sem o systemsettings (CF21, #148).
+// Hospeda um KCM QML (KQuickConfigModule) dentro do app, sem o systemsettings (CF21, #148; shell CF22, #149).
 // So API publica do KCMUtils: KQuickConfigModuleLoader e KAbstractConfigModule.
 #pragma once
 
@@ -33,8 +33,6 @@ public:
     Q_INVOKABLE void apply();
     Q_INVOKABLE void reset();
     Q_INVOKABLE void restoreDefaults();
-    // A pagina avisa que empilhou o mainUi (marca o tempo da primeira imagem).
-    Q_INVOKABLE void notifyPageShown() { Q_EMIT pageShown(); }
 
     KQuickConfigModule *module() const { return m_module; }
     QQuickItem *mainUi() const;
@@ -47,7 +45,6 @@ public:
 Q_SIGNALS:
     void moduleChanged();
     void stateChanged();
-    void pageShown();
 
 private:
     void setError(const QString &error);

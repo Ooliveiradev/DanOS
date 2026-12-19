@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// KCM de teste do spike CF21 (#148). Tem Aplicar, Restaurar e Padroes de verdade para
+// KCM de teste do shell (CF21, #148; CF22, #149). Tem Aplicar, Restaurar e Padroes de verdade para
 // medir como o host reage a needsSave, save(), load() e defaults(). Nao vai para a ISO.
 #include <KPluginFactory>
 #include <KQuickConfigModule>

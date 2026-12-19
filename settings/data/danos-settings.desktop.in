@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=@DANOS_SETTINGS_APP_NAME@
+Exec=@DANOS_SETTINGS_APP_ID@
+Icon=@DANOS_SETTINGS_APP_ICON@
+Terminal=false
+StartupNotify=true
+Categories=Qt;KDE;Settings;DesktopSettings;
