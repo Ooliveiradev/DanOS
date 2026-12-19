@@ -12,6 +12,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
+#include <QKeySequence>
 #include <QMetaObject>
 #include <QPointer>
 #include <QQmlApplicationEngine>
@@ -135,6 +136,16 @@ private:
     QString state() const { return m_shell->pageState(); }
     QString shown() const { return m_win->property("shownKind").toString(); }
     QQuickItem *sidebar() const { return m_win->property("sidebarItem").value<QQuickItem *>(); }
+    // Ctrl+F. O QTest nao dispara atalhos com Ctrl na plataforma offscreen (provado no CI: F3 dispara,
+    // Ctrl+F nao), entao o teste confere a sequencia declarada e emite o sinal do atalho; quem casa
+    // a tecla com a sequencia e o Qt.
+    void pressFind()
+    {
+        auto *shortcut = m_win->findChild<QObject *>(QStringLiteral("findShortcut"));
+        QVERIFY(shortcut);
+        QCOMPARE(shortcut->property("sequence").value<QKeySequence>(), QKeySequence(QStringLiteral("Ctrl+F")));
+        QVERIFY(QMetaObject::invokeMethod(shortcut, "activated"));
+    }
     // Digita no item com foco, tecla a tecla (QTest::keyClicks so existe para QWidget).
     void typeText(const QString &text)
     {
@@ -563,33 +574,10 @@ void TstShell::everySidebarItemHasAnAccessibleName()
 void TstShell::searchBoxIsReachableAndNamed()
 {
     QVERIFY(QTest::qWaitForWindowActive(m_win));
-    {
-        QTest::keyClick(m_win, Qt::Key_F3);
-        QTest::qWait(200);
-        qInfo() << "DBG F3 focus:" << m_win->activeFocusItem();
-        QMetaObject::invokeMethod(m_win, "focusSidebar");
-        QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
-        QTest::qWait(200);
-        qInfo() << "DBG ctrl+F focus:" << m_win->activeFocusItem();
-        QMetaObject::invokeMethod(m_win, "focusSidebar");
-        QTest::keyClick(m_win, 'f', Qt::ControlModifier);
-        QTest::qWait(200);
-        qInfo() << "DBG ctrl+f char focus:" << m_win->activeFocusItem();
-        QMetaObject::invokeMethod(m_win, "focusSidebar");
-        QTest::keyPress(m_win, Qt::Key_Control);
-        QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
-        QTest::keyRelease(m_win, Qt::Key_Control);
-        QTest::qWait(200);
-        qInfo() << "DBG ctrl pressed first focus:" << m_win->activeFocusItem();
-        QMetaObject::invokeMethod(m_win, "focusSidebar");
-    }
-    QVERIFY(QTest::qWaitForWindowActive(m_win));
     QQuickItem *field = searchField();
     QVERIFY(field);
     QVERIFY(!field->property("text").toString().size());
-    QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
-    QTest::qWait(300);
-    qInfo() << "DBG" << m_win->activeFocusItem() << m_win->isActive();
+    pressFind();
     QTRY_VERIFY(field->hasActiveFocus());
     // Aberta e sem texto: mostra os recentes (vazios) e a barra lateral some para dar lugar.
     QVERIFY(m_win->property("searchBox").value<QQuickItem *>()->property("active").toBool());
@@ -615,7 +603,7 @@ void TstShell::searchBoxIsReachableAndNamed()
 void TstShell::searchOpensPageAndFocusesAnchor()
 {
     QVERIFY(QTest::qWaitForWindowActive(m_win));
-    QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
+    pressFind();
     QTRY_VERIFY(searchField()->hasActiveFocus());
     // "listrado" e palavra-chave da opcao (acentos e maiusculas: tst_search).
     typeText(QStringLiteral("listrado"));
@@ -680,7 +668,7 @@ void TstShell::searchByMouseClickAndRecents()
 
 void TstShell::searchWithoutResultShowsMessage()
 {
-    QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
+    pressFind();
     typeText(QStringLiteral("zzzz"));
     QTRY_VERIFY(m_shell->search()->noResults());
     auto *status = m_win->findChild<QQuickItem *>(QStringLiteral("searchStatus"));
@@ -695,7 +683,7 @@ void TstShell::searchWithoutResultShowsMessage()
 void TstShell::searchEscapeClosesAndReturnsToSidebar()
 {
     QVERIFY(QTest::qWaitForWindowActive(m_win));
-    QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
+    pressFind();
     typeText(QStringLiteral("ok"));
     QTRY_VERIFY(m_shell->search()->rowCount() > 0);
     QTest::keyClick(m_win, Qt::Key_Escape);

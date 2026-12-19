@@ -192,17 +192,9 @@ Kirigami.ApplicationWindow {
 
     // Ctrl+F leva o foco para a caixa de busca.
     Shortcut {
+        objectName: "findShortcut"
         sequence: "Ctrl+F"
-        onActivated: { console.log("DBG ctrlF"); searchBox.focusField(); console.log("DBG focus", win.activeFocusItem, searchBox.field.activeFocus) }
-    }
-
-    Shortcut {
-        sequence: "F3"
-        onActivated: { console.log("DBG F3"); searchBox.focusField() }
-    }
-    Shortcut {
-        sequence: StandardKey.Find
-        onActivated: { console.log("DBG StdFind"); searchBox.focusField() }
+        onActivated: searchBox.focusField()
     }
 
     // Esc leva o foco de volta para a barra lateral.
