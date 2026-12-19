@@ -422,10 +422,11 @@ void TstShell::escapeLeavesFieldsAndPopupsAlone()
     QVERIFY(!sidebar()->hasActiveFocus());
 
     // Foco na pagina, fora de campo e de popup: Esc volta para a lateral.
-    page->forceActiveFocus();
+    QMetaObject::invokeMethod(page, "focusPageOnly");
+    QTRY_VERIFY(!page->property("fieldFocused").toBool());
     QVERIFY(!sidebar()->hasActiveFocus());
     QTest::keyClick(m_win, Qt::Key_Escape);
-    QTRY_VERIFY(sidebar()->hasActiveFocus());
+    QTRY_VERIFY2(sidebar()->hasActiveFocus(), qPrintable(QString::fromLatin1(m_win->activeFocusItem() ? m_win->activeFocusItem()->metaObject()->className() : "nenhum")));
 }
 
 void TstShell::everySidebarItemHasAnAccessibleName()

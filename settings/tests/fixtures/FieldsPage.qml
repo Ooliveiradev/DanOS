@@ -12,6 +12,11 @@ Kirigami.Page {
     readonly property bool fieldFocused: field.activeFocus
     function focusField() { field.forceActiveFocus() }
     function openPopup() { popup.open() }
+    // Foco na pagina, fora do campo e do popup.
+    function focusPageOnly() {
+        field.focus = false
+        forceActiveFocus()
+    }
 
     QQC2.TextField {
         id: field
