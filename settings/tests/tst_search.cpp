@@ -368,7 +368,7 @@ void TstSearch::recentsKeepTenAndClearDeletesTheFile()
     }
     QVERIFY(QFile::exists(path));
     // A pasta do app, criada pelo store, so e acessivel ao dono.
-    QVERIFY(!(QFileInfo(path).absoluteDir().permissions() & (QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ReadGroup | QFileDevice::WriteGroup)));
+    QVERIFY(!(QFile::permissions(QFileInfo(path).absolutePath()) & (QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ReadGroup | QFileDevice::WriteGroup)));
     // Outra instancia le o que a primeira gravou.
     RecentStore again(path);
     QCOMPARE(again.ids().size(), 10);
