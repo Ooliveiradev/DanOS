@@ -162,7 +162,12 @@ Kirigami.ApplicationWindow {
     }
     Connections {
         target: win.shell
-        function onAboutToChangePage() { win.dropPage() }
+        function onAboutToChangePage() {
+            win.dropPage()
+            // A pagina pode chegar de fora da busca (--page de uma segunda execucao): a lista de
+            // resultados fecha e a barra lateral volta a mostrar a pagina aberta.
+            searchBox.reset()
+        }
         function onPageChanged() { win.showCurrent() }
         function onAnchorRequested(anchor) { win.focusAnchor(anchor) }
     }

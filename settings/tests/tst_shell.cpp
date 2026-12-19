@@ -130,6 +130,7 @@ private Q_SLOTS:
     void searchUsesKcmPluginKeywords();
     void searchWithoutResultShowsMessage();
     void searchEscapeClosesAndReturnsToSidebar();
+    void searchWorksAfterSecondRunOpensAPage();
     void startupBudget();
     // Por ultimo: roda um exec() de verdade e deixa a janela fechada.
     void closingTheLastWindowEndsTheEventLoop();
@@ -632,6 +633,38 @@ void TstShell::searchOpensPageAndFocusesAnchor()
     m_shell->search()->setQuery(QStringLiteral("listras"));
     QCOMPARE(m_shell->search()->entryIdAt(0), QStringLiteral("anchor/zebra"));
     m_shell->search()->setQuery(QString());
+}
+
+// --page de uma segunda execucao com a busca aberta: a pagina abre, a lista fecha e a busca
+// continua funcionando na mesma janela (Ctrl+F, resultado, recentes).
+void TstShell::searchWorksAfterSecondRunOpensAPage()
+{
+    QVERIFY(QTest::qWaitForWindowActive(m_win));
+    pressFind();
+    QTRY_VERIFY(searchField()->hasActiveFocus());
+    typeText(QStringLiteral("listrado"));
+    QTRY_COMPARE(m_shell->search()->rowCount(), 1);
+    auto *box = m_win->property("searchBox").value<QQuickItem *>();
+    QVERIFY(box->property("active").toBool());
+
+    QString warning;
+    QVERIFY(Launch::handleActivation({QStringLiteral("danos-settings"), QStringLiteral("--page"), QStringLiteral("ok")}, m_catalog, m_shell.get(), m_win, &warning));
+    QVERIFY2(warning.isEmpty(), qPrintable(warning));
+    QCOMPARE(m_shell->currentPageId(), QStringLiteral("ok"));
+    QTRY_VERIFY(!box->property("active").toBool());
+    QVERIFY(searchField()->property("text").toString().isEmpty());
+    QVERIFY(sidebar()->isVisible());
+    // --page nao entra nos recentes: so o que foi aberto pela busca.
+    QVERIFY(m_shell->recents().ids().isEmpty());
+
+    pressFind();
+    QTRY_VERIFY(searchField()->hasActiveFocus());
+    typeText(QStringLiteral("listrado"));
+    QTRY_COMPARE(m_shell->search()->rowCount(), 1);
+    QTest::keyClick(m_win, Qt::Key_Return);
+    QCOMPARE(m_shell->currentPageId(), QStringLiteral("anchor"));
+    QTRY_COMPARE(m_win->activeFocusItem()->objectName(), QStringLiteral("target"));
+    QCOMPARE(m_shell->recents().ids(), QStringList{QStringLiteral("anchor/zebra")});
 }
 
 // Clique e recentes: sem texto a lista mostra os recentes; "Limpar" apaga a lista e o arquivo.
