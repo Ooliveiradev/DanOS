@@ -663,7 +663,8 @@ void TstShell::searchWorksAfterSecondRunOpensAPage()
     QTRY_COMPARE(m_shell->search()->rowCount(), 1);
     QTest::keyClick(m_win, Qt::Key_Return);
     QCOMPARE(m_shell->currentPageId(), QStringLiteral("anchor"));
-    QTRY_COMPARE(m_win->activeFocusItem()->objectName(), QStringLiteral("target"));
+    // Sem item com foco a expressao nao derruba o teste: so falha o QTRY_COMPARE.
+    QTRY_COMPARE(m_win->activeFocusItem() ? m_win->activeFocusItem()->objectName() : QString(), QStringLiteral("target"));
     QCOMPARE(m_shell->recents().ids(), QStringList{QStringLiteral("anchor/zebra")});
 }
 
