@@ -253,6 +253,7 @@ if [ "$RESULT" = ok ]; then
   echo "hardening: ${HARDENING:-sem resposta da sonda}"
   # Informativo (nao reprova): user namespaces como usuario comum, para a medicao do #64 e o perfil do Podman (#54).
   echo "userns: $(grep -a -o 'DANOS-USERNS [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  grep -a -o 'DANOS-USERNS-DIAG [^[:cntrl:]]*' "$SERIAL" | sed 's/^/userns-diag: /' || true
   case "$HARDENING" in
     "") RESULT="hardening-sem-sonda" ;;
     *"sysctl=ok userns=1 ptrace=1 sshd=ausente"*) ;;

@@ -53,5 +53,29 @@ tentar() {
 }
 tentar_se_existe() { if command -v "$1" > /dev/null 2>&1; then tentar "$@"; else echo ausente; fi; }
 [ -z "$usuario" ] || chown "$usuario" "$casa" 2> /dev/null || true
+# Diagnostico (#204): por que um comando negou. perfis= lista os perfis do AppArmor carregados para bwrap, flatpak, podman e
+# unshare (so "sim" se o nome aparece em /sys/kernel/security/apparmor/profiles); sem_restricao= repete as tentativas com a
+# chave em 0 por instantes e a devolve ao valor anterior; se mesmo assim negar, o motivo nao e a restricao de userns.
+diag_perfis() {
+  lista="$(cat /sys/kernel/security/apparmor/profiles 2> /dev/null || true)"
+  saida=""
+  for nome in bwrap-userns-restrict flatpak podman unshare-userns-restrict; do
+    if printf '%s\n' "$lista" | grep -q "^$nome "; then saida="$saida $nome:sim"; else saida="$saida $nome:nao"; fi
+  done
+  echo "${saida# }"
+}
+primeiro_erro() {
+  if [ -z "$usuario" ] || ! command -v runuser > /dev/null 2>&1; then echo "n/d"; return 0; fi
+  timeout 30 runuser -u "$usuario" -- env HOME="$casa" "$@" 2>&1 > /dev/null | head -n 1 | tr -c '[:alnum:] :._/-' '_' | cut -c1-120
+}
+echo "DANOS-USERNS-DIAG aa=$(cat /sys/module/apparmor/parameters/enabled 2> /dev/null || echo n/d) perfis=$(diag_perfis) bwrap=$(command -v bwrap || echo ausente) erro_unshare=$(primeiro_erro unshare --user true) erro_bwrap=$(primeiro_erro bwrap --unshare-user --ro-bind / / true)"
+CHAVE="$PROC/kernel/apparmor_restrict_unprivileged_userns"
+if [ -w "$CHAVE" ]; then
+  anterior="$(tr -d '[:space:]' < "$CHAVE")"
+  echo 0 > "$CHAVE" 2> /dev/null || true
+  sem="unshare=$(tentar unshare --user true) bwrap=$(tentar_se_existe bwrap --unshare-user --ro-bind / / true)"
+  echo "$anterior" > "$CHAVE" 2> /dev/null || true
+  echo "DANOS-USERNS-DIAG sem_restricao: $sem restaurado=$(valor kernel.apparmor_restrict_unprivileged_userns)"
+fi
 echo "DANOS-USERNS unshare=$(tentar unshare --user true) bwrap=$(tentar_se_existe bwrap --unshare-user --ro-bind / / true) podman=$(tentar_se_existe podman info)"
 rm -rf "$casa"

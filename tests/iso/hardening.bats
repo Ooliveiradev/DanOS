@@ -358,6 +358,23 @@ sonda() {
   [[ "$output" == *"DANOS-USERNS unshare=ok bwrap=negado podman=ok"* ]]
 }
 
+@test "T-HARD-41: diagnostico do userns repete sem a restricao e devolve a chave ao valor anterior" {
+  proc_falso
+  B="$BATS_TEST_TMPDIR/bin"
+  printf '#!/bin/sh\necho "live:x:1000:1000"\n' > "$B/getent"
+  printf '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n' > "$B/runuser"
+  printf '#!/bin/sh\nshift\nexec "$@"\n' > "$B/timeout"
+  printf '#!/bin/sh\nexit 1\n' > "$B/unshare"
+  printf '#!/bin/sh\nexit 1\n' > "$B/pgrep"
+  chmod +x "$B"/*
+  DANOS_HARDENING_PROC="$P" DANOS_HARDENING_SYSCTL="$SYSCTL" DANOS_HARDENING_SSHD="$BATS_TEST_TMPDIR/sshd" run sh "$SONDA"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"DANOS-USERNS-DIAG aa="* ]]
+  [[ "$output" == *"perfis=bwrap-userns-restrict:"* ]]
+  [[ "$output" == *"DANOS-USERNS-DIAG sem_restricao: unshare=negado"* ]]
+  [[ "$output" == *"restaurado=1"* ]]
+  [ "$(tr -d '[:space:]' < "$P/kernel/apparmor_restrict_unprivileged_userns")" = 1 ]
+}
 @test "T-HARD-37: sem o usuario do live o DANOS-USERNS responde n/d" {
   proc_falso
   run sonda
