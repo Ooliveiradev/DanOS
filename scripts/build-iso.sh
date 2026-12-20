@@ -247,7 +247,8 @@ extrair_e_personalizar() {
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/includes.chroot/." rootfs/
   # Chave do repositorio da Mozilla (#22, RF31): baixada aqui, no host, e so aceita se a impressao digital for a
   # registrada em scripts/mozilla-key.sh. O sources.list.d/mozilla.sources do includes.chroot aponta para ela.
-  "$ROOT/scripts/mozilla-key.sh" "$WORK/packages.mozilla.org.asc"
+  # `env -u`: as variaveis DANOS_MOZILLA_* existem so para os testes; na build real nunca trocam a URL nem a impressao digital.
+  env -u DANOS_MOZILLA_KEY_URL -u DANOS_MOZILLA_FPR "$ROOT/scripts/mozilla-key.sh" "$WORK/packages.mozilla.org.asc"
   "${SUDO[@]}" install -D -m 0644 -o root -g root "$WORK/packages.mozilla.org.asc" rootfs/etc/apt/keyrings/packages.mozilla.org.asc
   # Fonte única das cores de destaque para o danos-appearance (CF10): copia, não duplica.
   "${SUDO[@]}" install -D -m 0644 "$ROOT/design/tokens.json" rootfs/usr/share/danos/tokens.json
