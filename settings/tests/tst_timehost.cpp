@@ -15,7 +15,11 @@
 
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <KConfig>
+#include <KConfigGroup>
+
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <memory>
@@ -25,6 +29,7 @@ class TstTimeHost : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void initTestCase();
     void init();
     void cleanup();
 
@@ -33,6 +38,8 @@ private Q_SLOTS:
     void keyboardKeepsTheHostedModuleAndGainsLayoutOptions();
     void languageModuleIsQmlAndLoadsThroughTheModuleHost();
     void languageModuleOpensInTheShell();
+    void languageModuleOpeningNeverMarksAPendingChange();
+    void languageModuleApplyWritesAndTheNextSessionNoticeKeepsTheAppWorking();
     void clockModuleIsQtWidgetsAndNeverLoads();
     void clockPageIsUnavailableWithAReasonNotAnError();
     void keyboardOpensInTheShell();
@@ -48,15 +55,24 @@ private:
     std::unique_ptr<QTemporaryDir> m_home;
 };
 
+void TstTimeHost::initTestCase()
+{
+    // Tudo que o teste e os modulos do KDE gravam (plasma-localerc, kdeglobals, kxkbrc) vai para uma pasta temporaria:
+    // HOME e as pastas XDG nunca apontam para a conta real de quem roda o teste (mesmo padrao do teste powerhost).
+    m_home = std::make_unique<QTemporaryDir>();
+    QVERIFY(m_home->isValid());
+    qputenv("HOME", m_home->path().toLocal8Bit());
+    qputenv("XDG_CONFIG_HOME", m_home->filePath(QStringLiteral("config")).toLocal8Bit());
+    qputenv("XDG_DATA_HOME", m_home->filePath(QStringLiteral("data")).toLocal8Bit());
+    qputenv("XDG_CACHE_HOME", m_home->filePath(QStringLiteral("cache")).toLocal8Bit());
+    qputenv("XDG_STATE_HOME", m_home->filePath(QStringLiteral("state")).toLocal8Bit());
+}
+
 void TstTimeHost::init()
 {
     QString error;
     m_catalog = Catalog::fromFile(QStringLiteral(CATALOG_FILE), &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
-    // A configuracao do usuario (plasma-localerc, kxkbrc) vai para uma pasta de teste: nada toca no sistema.
-    m_home = std::make_unique<QTemporaryDir>();
-    QVERIFY(m_home->isValid());
-    qputenv("XDG_CONFIG_HOME", m_home->filePath(QStringLiteral("config")).toLocal8Bit());
 }
 
 void TstTimeHost::cleanup()
@@ -67,7 +83,6 @@ void TstTimeHost::cleanup()
     m_engine.reset();
     m_shell.reset();
     m_state.reset();
-    m_home.reset();
 }
 
 void TstTimeHost::startApp(const QString &pageId)
@@ -174,6 +189,63 @@ void TstTimeHost::languageModuleOpensInTheShell()
     QVERIFY(m_shell->pageMessage().isEmpty());
 }
 
+// Abrir so carrega (load() depois do mainUi()): nem na volta ao laco de eventos o modulo passa a "precisar salvar"
+// (o Aplicar do rodape ficaria habilitado sem o usuario ter mudado nada). Mesma prova dos testes do #191.
+void TstTimeHost::languageModuleOpeningNeverMarksAPendingChange()
+{
+    startApp(QStringLiteral("language-region"));
+    QVERIFY(m_shell->openPage(QStringLiteral("language-region")));
+    QVERIFY(!m_shell->host()->needsSave());
+    for (int i = 0; i < 5; ++i) {
+        QCoreApplication::processEvents();
+        QVERIFY(!m_shell->host()->needsSave());
+    }
+    // Reabrir a mesma pagina e voltar a ela tambem nao deixa mudanca pendente.
+    QVERIFY(m_shell->openPage(QStringLiteral("keyboard")));
+    QVERIFY(m_shell->openPage(QStringLiteral("language-region")));
+    QCoreApplication::processEvents();
+    QVERIFY(!m_shell->host()->needsSave());
+}
+
+// Aplicar na pagina hospedada: muda a unidade binaria (so grava no kdeglobals do HOME temporario; nao mexe no idioma, que
+// chamaria o gerador de locales do sistema) e aplica. O modulo avisa "valera no proximo login" (takeEffectNextTime, o
+// InlineMessage dele): o app segue na mesma pagina, pronto, e a janela continua desenhando.
+void TstTimeHost::languageModuleApplyWritesAndTheNextSessionNoticeKeepsTheAppWorking()
+{
+    startApp(QStringLiteral("language-region"));
+    m_engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(m_shell.get())}});
+    m_engine->load(QUrl::fromLocalFile(QStringLiteral(UI_DIR "/Main.qml")));
+    QVERIFY(!m_engine->rootObjects().isEmpty());
+    auto *win = qobject_cast<QQuickWindow *>(m_engine->rootObjects().first());
+    QVERIFY(win);
+    QVERIFY(QTest::qWaitForWindowExposed(win));
+    QTRY_COMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
+    QVERIFY(!m_shell->host()->needsSave());
+
+    QObject *module = m_shell->host()->module();
+    QVERIFY(module);
+    QObject *options = module->property("optionsModel").value<QObject *>();
+    QVERIFY2(options, "o modulo nao expoe `optionsModel`");
+    QSignalSpy nextTime(module, SIGNAL(takeEffectNextTime()));
+    QVERIFY2(nextTime.isValid(), "o modulo nao tem o sinal takeEffectNextTime");
+    const int jedec = 1; // KFormat::JEDECBinaryDialect; o padrao do modulo e o IEC (0)
+    QVERIFY(options->property("binaryDialect").toInt() != jedec);
+    QVERIFY(options->setProperty("binaryDialect", jedec));
+    QTRY_VERIFY2(m_shell->host()->needsSave(), "o modulo nao marcou 'precisa salvar' depois da mudanca");
+
+    m_shell->host()->apply();
+    QTRY_VERIFY2(!nextTime.isEmpty(), "o modulo nao emitiu o aviso de nova sessao");
+    KConfig reread(QStringLiteral("kdeglobals"), KConfig::SimpleConfig);
+    QVERIFY(reread.group(QStringLiteral("Locale")).hasKey("BinaryUnitDialect"));
+
+    // O app continua inteiro depois do aviso: mesma pagina, estado pronto, janela desenhando.
+    QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
+    QCOMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
+    QVERIFY(m_shell->host()->mainUi());
+    QTRY_VERIFY(!win->grabWindow().isNull());
+    QVERIFY(m_shell->openPage(QStringLiteral("keyboard")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
+}
 // kcm_clock instala em systemsettings_qwidgets: o plugin existe, mas nao e um modulo QML (ADR 0006).
 void TstTimeHost::clockModuleIsQtWidgetsAndNeverLoads()
 {
@@ -223,7 +295,9 @@ void TstTimeHost::capturesThePagesWhenAskedTo()
     QVERIFY(QTest::qWaitForWindowExposed(win));
     for (const char *page : {"language-region", "date-time", "keyboard"}) {
         QVERIFY2(m_shell->openPage(QString::fromLatin1(page)), page);
-        QTest::qWait(500);
+        // Espera pela condicao, sem tempo fixo: a janela ja mostra a pagina (modulo, ou a mensagem de indisponivel).
+        QTRY_COMPARE(win->property("shownKind").toString(), QString::fromLatin1(QByteArray(page) == "date-time" ? "message" : "kcm"));
+        QTRY_VERIFY(!win->grabWindow().isNull());
         QVERIFY2(win->grabWindow().save(dir + QLatin1Char('/') + QStringLiteral("hora-idioma-") + QString::fromLatin1(page) + QStringLiteral(".png")), page);
     }
 }
