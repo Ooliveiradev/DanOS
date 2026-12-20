@@ -26,7 +26,10 @@ int main(int argc, char **argv)
 {
     // A pagina Privacidade (CF18, #142) le o data/coletores.json do recurso do app (qrc:) por XMLHttpRequest, e o Qt trata
     // qrc: como arquivo local, que o XMLHttpRequest nega por padrao. Ligar a leitura vale so para este processo, que ja
-    // carrega plugins de KCM como codigo nativo (nada novo ganha acesso); nao abre rede. Tem de vir antes do primeiro uso.
+    // carrega plugins de KCM como codigo nativo. PENDENCIA (docs/privacidade-coletores.md): a variavel vale para todo QML do
+    // processo e os processos filhos a herdam; ela nao toca na rede (o XMLHttpRequest de rede ja era permitido), mas qualquer
+    // pagina futura com XHR passaria a poder ler arquivos locais. Sai quando o backend do #192 entregar o coletores.json por C++
+    // (como o main() ja le o synonyms.json), sem mecanismo novo aqui. Tem de vir antes do primeiro uso.
     if (!qEnvironmentVariableIsSet("QML_XHR_ALLOW_FILE_READ")) {
         qputenv("QML_XHR_ALLOW_FILE_READ", "1");
     }
