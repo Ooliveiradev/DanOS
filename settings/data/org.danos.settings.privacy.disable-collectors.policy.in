@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Acao polkit do "Desligar tudo" da pagina Privacidade (CF18, #142). Decisao do dono: acao de administrador separada, com
+     aviso antes e senha (auth_admin_keep). O pkexec so executa o auxiliar abaixo, sem argumento (o auxiliar recusa qualquer um).
+     Textos provisorios. -->
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<policyconfig>
+  <vendor>DanOS</vendor>
+  <action id="org.danos.settings.privacy.disable-collectors">
+    <description>Turn off the programs that collect data</description>
+    <description xml:lang="pt_BR">Desligar os programas que coletam dados</description>
+    <message>Authentication is required to turn off the programs that collect data on this computer</message>
+    <message xml:lang="pt_BR">É preciso se autenticar para desligar os programas que coletam dados neste computador</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@DANOS_PRIVACY_HELPER_PATH@</annotate>
+  </action>
+</policyconfig>

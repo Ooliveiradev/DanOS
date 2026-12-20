@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
-// Pagina Privacidade (CF18, #142, RF18, RNF06): lista cada coletor de dados conhecido, o que ele envia, o padrao desta
-// imagem e o estado agora. So QML, sem backend proprio (ADR 0006: o contrato de pagina com backend C++ e do PR #192).
-// Por isso a leitura do estado real e o "Desligar tudo" ainda nao existem: todo estado aparece como "Unknown" (a regra da
-// issue: o que nao foi lido nunca aparece como desligado) e o botao fica desabilitado, com o motivo escrito na pagina.
-// A lista vem de data/coletores.json (declarativo, validado por tests/settings/coletores.bats). Sem rede: o unico
-// XMLHttpRequest e uma leitura do recurso local, e nenhum endereco da lista vira link.
+// Pagina Privacidade (CF18, #142, RF18, RNF06): lista cada coletor de dados conhecido, o que ele envia, o padrao da imagem e o
+// estado REAL agora, e tem o "Desligar tudo". Backend C++ (PrivacyBackend, contrato do ADR 0006, adendo CF33): a lista vem do
+// coletores.json lido por ele (sem XMLHttpRequest), o estado vem da leitura de cada coletor e o que nao foi lido aparece como
+// "Unknown", nunca como desligado. "Desligar tudo" avisa antes; o que exige administrador passa por uma acao polkit separada,
+// com senha, e o resultado aparece por coletor. Sem rede: nenhum endereco da lista vira link. Textos e icone provisorios.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -13,50 +12,54 @@ import org.kde.kirigami as Kirigami
 Kirigami.ScrollablePage {
     id: page
 
-    // Contrato da pagina (README, "Como criar uma pagina"): sem a lista de coletores a pagina fica indisponivel.
-    readonly property var collectors: loadCollectors()
-    property string pageState: collectors.length > 0 ? "ready" : "unavailable"
-    property string pageReason: collectors.length > 0 ? "" : i18n("The list of data collectors could not be read.")
+    // PrivacyBackend, criado pelo Shell (catalogo: source.backend). Nulo enquanto a pagina e solta.
+    property var backend: null
+    readonly property bool hasBackend: backend !== null
+    readonly property var collectors: hasBackend ? backend.collectors : []
 
-    // Estado de cada coletor, por id: "on", "off", "absent" ou "unknown". O leitor de estado (backend, depois do PR #192)
-    // preenche este mapa; sem ele, tudo e "unknown".
-    property var states: ({})
-    readonly property bool canDisableAll: false
+    // Contrato das paginas QML do app (ui/Main.qml): sem a lista de coletores a pagina fica indisponivel, com o motivo.
+    readonly property string pageState: hasBackend && backend.available ? "ready" : "unavailable"
+    readonly property string pageReason: hasBackend && backend.available ? "" : i18n("The list of data collectors could not be read.")
+
+    // O aviso de "Desligar tudo" esta aberto (os testes leem).
+    readonly property bool confirming: confirmDialog.opened
 
     title: i18n("Privacy")
 
-    function loadCollectors() {
-        try {
-            const xhr = new XMLHttpRequest()
-            // Recurso local do proprio app (qrc:), de forma sincrona: a lista e pequena e a pagina precisa dela para abrir.
-            xhr.open("GET", Qt.resolvedUrl("../../data/coletores.json"), false)
-            xhr.send()
-            if ((xhr.status !== 0 && xhr.status !== 200) || xhr.responseText.length === 0) {
-                console.warn("danos-settings: privacy: could not read coletores.json (status " + xhr.status + ")")
-                return []
+    // Nomes dos coletores que exigem administrador e ainda estao ligados ou desconhecidos.
+    function adminNames() {
+        const names = []
+        for (let i = 0; i < collectors.length; ++i) {
+            const c = collectors[i]
+            if (c.needsAdmin && (c.state === "on" || c.state === "unknown")) {
+                names.push(c.name)
             }
-            const doc = JSON.parse(xhr.responseText)
-            if (doc.version !== 1 || !Array.isArray(doc.collectors)) {
-                console.warn("danos-settings: privacy: unsupported coletores.json")
-                return []
-            }
-            return doc.collectors
-        } catch (e) {
-            console.warn("danos-settings: privacy: could not read coletores.json: " + e)
-            return []
         }
+        return names
     }
 
-    // Texto do idioma do usuario (pt-BR ou en-US, os dois do coletores.json).
-    function localized(text) {
-        if (!text) {
-            return ""
+    function warningText() {
+        const parts = [i18n("This turns off every program below that is on or whose state could not be read. Turning off apport also stops the local collection of crash reports. Nothing is sent over the network.")]
+        const names = adminNames()
+        if (names.length > 0) {
+            parts.push(i18n("These need an administrator, so a separate window will ask for your password: %1", names.join(", ")))
         }
-        return Qt.locale().name.indexOf("pt") === 0 ? text["pt-BR"] : text["en-US"]
+        return parts.join("\n\n")
     }
 
-    function stateOf(id) {
-        return states[id] !== undefined ? states[id] : "unknown"
+    function askDisableAll() {
+        confirmDialog.open()
+    }
+
+    function cancelDisableAll() {
+        confirmDialog.close()
+    }
+
+    function startDisableAll() {
+        confirmDialog.close()
+        if (hasBackend) {
+            backend.disableAll()
+        }
     }
 
     function stateText(state) {
@@ -76,6 +79,65 @@ Kirigami.ScrollablePage {
         return isoDefault === "absent" ? i18n("Not installed") : i18n("Off")
     }
 
+    function resultText(result) {
+        switch (result) {
+        case "unchanged":
+            return i18n("Already off, nothing changed")
+        case "disabled":
+            return i18n("Turned off")
+        case "unverified":
+            return i18n("The command ran, but the state could not be confirmed as off")
+        case "failed":
+            return i18n("Could not be turned off")
+        case "cancelled":
+            return i18n("Not changed: administrator permission was not given")
+        case "absent":
+            return i18n("Not installed, nothing to do")
+        default:
+            return ""
+        }
+    }
+
+    function outcomeText(outcome) {
+        switch (outcome) {
+        case "denied":
+            return i18n("Administrator permission was not given, so the programs that need an administrator were not changed.")
+        case "helperMissing":
+            return i18n("The administrator helper is not installed, so the programs that need an administrator were not changed.")
+        case "failed":
+            return i18n("The administrator step failed. See the result of each program below.")
+        default:
+            return i18n("Finished. See the result of each program below.")
+        }
+    }
+
+    // De volta a esta janela (por exemplo depois de mudar algo num terminal): le o estado de novo.
+    Connections {
+        target: Qt.application
+        function onStateChanged() {
+            if (Qt.application.state === Qt.ApplicationActive && page.hasBackend) {
+                page.backend.refresh()
+            }
+        }
+    }
+
+    Kirigami.PromptDialog {
+        id: confirmDialog
+        objectName: "confirmDialog"
+        title: i18n("Turn off all data collectors?")
+        subtitle: page.warningText()
+        dialogType: Kirigami.PromptDialog.Warning
+        standardButtons: Kirigami.Dialog.Cancel
+        customFooterActions: [
+            Kirigami.Action {
+                objectName: "confirmDisableAll"
+                text: i18n("Turn off all")
+                icon.name: "dialog-ok-apply"
+                onTriggered: page.startDisableAll()
+            }
+        ]
+    }
+
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
 
@@ -86,10 +148,19 @@ Kirigami.ScrollablePage {
         }
 
         Kirigami.InlineMessage {
+            objectName: "readingMessage"
             Layout.fillWidth: true
-            visible: page.collectors.length > 0
+            visible: page.hasBackend && page.backend.reading
             type: Kirigami.MessageType.Information
-            text: i18n("The current state of each program is not read yet, so every state shows as Unknown. A program is only shown as Off after its state is read.")
+            text: i18n("Reading the current state of each program.")
+        }
+
+        Kirigami.InlineMessage {
+            objectName: "outcomeMessage"
+            Layout.fillWidth: true
+            visible: page.hasBackend && page.backend.outcome !== ""
+            type: page.hasBackend && page.backend.outcome === "done" ? Kirigami.MessageType.Information : Kirigami.MessageType.Warning
+            text: page.hasBackend ? page.outcomeText(page.backend.outcome) : ""
         }
 
         RowLayout {
@@ -100,14 +171,16 @@ Kirigami.ScrollablePage {
                 objectName: "disableAllButton"
                 text: i18n("Turn off all")
                 icon.name: "dialog-ok-apply"
-                enabled: page.canDisableAll
+                enabled: page.hasBackend && page.backend.canDisableAll
                 Accessible.name: text
-                Accessible.description: i18n("Turns off every collector that is on, then reads the states again. Not available yet.")
+                Accessible.description: i18n("Asks for confirmation, then turns off every program that is on or unknown. Programs that need an administrator are turned off in a separate step that asks for your password.")
+                onClicked: page.askDisableAll()
             }
             QQC2.Label {
+                objectName: "disableAllReason"
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: i18n("Available when the current state can be read.")
+                text: !page.hasBackend ? "" : page.backend.busy ? i18n("Turning off. A window may ask for your administrator password.") : page.backend.reading ? i18n("Reading the current state.") : page.backend.canDisableAll ? i18n("Asks for confirmation first.") : i18n("Nothing to turn off: every program is off or not installed.")
             }
         }
 
@@ -128,7 +201,7 @@ Kirigami.ScrollablePage {
 
                     objectName: "collector-" + modelData.id
                     Layout.fillWidth: true
-                    Accessible.name: page.localized(modelData.name) + ", " + page.stateText(page.stateOf(modelData.id))
+                    Accessible.name: modelData.name + ", " + page.stateText(modelData.state)
 
                     contentItem: ColumnLayout {
                         spacing: Kirigami.Units.smallSpacing
@@ -138,13 +211,13 @@ Kirigami.ScrollablePage {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             font.bold: true
-                            text: page.localized(card.modelData.name)
+                            text: card.modelData.name
                         }
                         QQC2.Label {
                             objectName: "sends-" + card.modelData.id
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: page.localized(card.modelData.sends)
+                            text: card.modelData.sends
                         }
                         QQC2.Label {
                             objectName: "default-" + card.modelData.id
@@ -156,7 +229,14 @@ Kirigami.ScrollablePage {
                             objectName: "state-" + card.modelData.id
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: i18n("State now: %1", page.stateText(page.stateOf(card.modelData.id)))
+                            text: i18n("State now: %1", page.stateText(card.modelData.state))
+                        }
+                        QQC2.Label {
+                            objectName: "result-" + card.modelData.id
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            visible: card.modelData.result !== ""
+                            text: card.modelData.result !== "" ? i18n("Result: %1", page.resultText(card.modelData.result)) : ""
                         }
                         QQC2.Label {
                             objectName: "admin-" + card.modelData.id

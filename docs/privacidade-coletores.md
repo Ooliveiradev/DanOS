@@ -42,23 +42,71 @@ O hook `iso/config/hooks/normal/0170-coletores-desligados.hook.chroot` **desliga
 
 **Pacote novo na ISO:** nenhum. O hook só escreve arquivos de configuração e links; o tamanho da imagem não muda (limite de 3,5 GiB, base de 2293 pacotes) e nenhuma porta de rede é aberta (nenhuma unidade nova; as de rede são mascaradas).
 
-## Página Privacidade (esta entrega) e o que falta
+## Página Privacidade: leitor de estado e "Desligar tudo" ([R23-1], fecha a parte 2 da #142)
 
-A página `privacy` (grupo **Privacidade e segurança**) é só QML (`settings/ui/pages/PrivacyPage.qml`), sem backend próprio: o contrato oficial de página com backend C++ é o do PR #192 (mesclado depois do início desta entrega, 4dcfac1) e esta entrega não cria outro mecanismo.
+A página `privacy` (grupo **Privacidade e segurança**) tem backend C++ pelo contrato oficial de página com backend (ADR 0006, adendo CF33, PR #192): `"backend": "privacy"` no catálogo, `Catalog::knownBackends()`, `PageBackends::create` e `property var backend` na página. O `PrivacyBackend` (`settings/src/privacybackend.*`, só Qt Core: sem rede, e o teste confere que o Qt Network não é carregado) nasce ao abrir a página e morre ao sair dela.
 
-- **Já faz:** lista cada coletor de `settings/data/coletores.json` (nome pt-BR e en-US, o que envia, o padrão desta imagem, se desligar exige administrador) e abre sem rede (a lista é um recurso do app; o teste `privacy` proíbe link, `openUrlExternally` e qualquer URL na página).
-- **Estado agora = "Desconhecido" para todos.** Ler o estado vivo precisa executar comandos e ler `/etc` (processo), o que é backend. Pela regra da issue ("falha de leitura aparece como desconhecido, nunca como desligado"), o que não foi lido nunca aparece como desligado. O **padrão desta imagem** (desligado ou ausente) aparece à parte, e vem da conferência do hook na build.
-- **"Desligar tudo"** fica desabilitado, com o motivo escrito na página, até haver leitura do estado.
-- **Depois do #192 (próximo PR):** um backend lê o estado de cada coletor com os `read` do `coletores.json` (quatro estados: ligado, desligado, ausente por `package` e desconhecido para qualquer falha ou valor fora de `on` e `off`) e executa os `disable`. Os coletores `needsAdmin: true` (apport, whoopsie, popularity-contest, motd-news, apt-news, release-check) precisam de `polkit`: o dono decidiu uma ação separada de administrador, com aviso e senha (ver "Decisões do dono").
-- **Limite conhecido da leitura:** `apt_news` pode estar em `/var/lib/ubuntu-advantage/private/user-config.json` (só root lê); a leitura pelo `uaclient.conf` nunca afirma "desligado" sem ver o valor, mas pode dizer "ligado" quando o `pro config set apt_news=false` do usuário valer. Por isso o `disable` do `apt-news` é `pro config set apt_news=false` e a leitura final deve vir de um auxiliar com administrador.
+### Lista de coletores por C++ (sem `QML_XHR_ALLOW_FILE_READ`)
 
-`coletores.json` (esquema validado por `scripts/check-coletores.sh` e `tests/settings/coletores.bats`): `id`, `name` e `sends` (pt-BR e en-US), `package`, `page` (opcional), `isoDefault` (`off` ou `absent`), `needsAdmin`, `read` (`argv` **ou** `file`+`key`, com `on`, `off` e `missing`) e `disable.argv`. **Nenhuma entrada usa shell:** o esquema só aceita como programa `kreadconfig6`, `kwriteconfig6`, `sed`, `systemctl`, `ubuntu-report` e `pro` (lista fechada: interpretador, `curl` e afins reprovam, e incluir um programa exige mexer no validador), recusa texto no lugar de lista, shell e lançador, caminho ou metacaractere no nome do programa, quebra de linha e endereço de rede, e aceita o `sed` só no formato `-i -e s/padrão/troca/ caminho` (sem flags que executam comando ou gravam em outro arquivo). O teste confere cada recusa.
+O backend lê `settings/data/coletores.json` do recurso do módulo QML do app (`:/qt/qml/Danos/Settings/data/coletores.json`) e entrega à página a lista pronta (`collectors`: id, nome e texto no idioma do usuário, padrão da imagem, `needsAdmin`, estado e resultado). A página não tem mais `XMLHttpRequest`, e o `main()` **não liga mais `QML_XHR_ALLOW_FILE_READ`** (pendência da R21-2 resolvida). O teste `privacy` confere as duas coisas lendo o código. A lista é validada de novo na carga (cada comando é lista de argumentos, `argv[0]` é só um nome de programa, sem quebra de linha); lista inválida deixa a página indisponível com o motivo.
 
-## Pendência técnica: `QML_XHR_ALLOW_FILE_READ` no `main()`
+### Como o estado de cada coletor é lido
 
-A página lê o `coletores.json` por `XMLHttpRequest` e o Qt trata `qrc:` como arquivo local, que o XHR nega por padrão; por isso o `main()` liga `QML_XHR_ALLOW_FILE_READ=1` (só se o usuário não tiver definido a variável). **Alcance real:** vale para todo QML do processo (as páginas do app e os KCMs hospedados) e os processos filhos a herdam. Não muda nada na rede (o XHR de rede já era permitido); o que muda é que qualquer página futura com XHR poderia ler arquivo local. Hoje nenhuma outra página usa XHR, e a Licenças (#198) evitou a variável pelo mesmo motivo.
+Quatro estados: `on` (ligado), `off` (desligado), `absent` (pacote não instalado) e `unknown`. **Falha de leitura é sempre `unknown`, nunca `off`.**
 
-**Alternativa mais estreita:** entregar a lista por C++ com o carregador que o app já tem para recursos (`Catalog::fromFile` e a leitura do `synonyms.json` no `main()`, ambos de `:/danos/settings/`), sem variável de ambiente. Isso exige uma propriedade ou página com backend, que é o contrato do PR #192 (ainda não mesclado). Esta entrega não cria esse mecanismo. **Pendente para o PR do backend da Privacidade:** ler o `coletores.json` por C++, trocar o `loadCollectors()` por essa fonte e remover a variável do `main()` (o teste `instance` já cobre a página abrindo do recurso).
+| Leitura (`read` do coletores.json) | O que o backend faz | Resultado |
+|---|---|---|
+| `argv` | executa o programa direto (`QProcess`, sem shell), com `LC_ALL=C`, entrada nula e limite de 5 s; só a primeira linha da **saída** conta (o `systemctl is-enabled` sai com código diferente de zero para "disabled") | a linha em `on` → ligado; em `off` → desligado; programa que não existe, tempo esgotado, morto por sinal ou saída fora das duas listas → `unknown`, **a menos que** o pacote não esteja instalado (`absent`) |
+| `file` + `key` (+ `separator` `=` ou `:`, `fallbackFile`) | lê o arquivo como texto; o último valor da chave vale, sem aspas e sem comentário no fim da linha | valor em `on` → ligado; em `off` → desligado; outro valor → `unknown`; arquivo que existe e não abre → `unknown` |
+| `file` sem a chave, ou sem nenhum dos arquivos | pacote não instalado (conforme o dpkg) → `absent`; dpkg ilegível → `unknown`; pacote instalado → vale o `missing` do coletores.json (`on` ou `off`) | |
+
+"Pacote não instalado" vem de `/var/lib/dpkg/status`, lido como texto (sem processo): só `Status: ... ok installed` conta como instalado, e uma linha `Package:` dentro de uma descrição (começa com espaço) não conta. Estados `unknown` e `on` entram no "Desligar tudo"; `off` e `absent`, não.
+
+### "Desligar tudo" (decisão do dono: ação de administrador separada)
+
+1. O botão só abre um **aviso**: o que será desligado, que desligar o `apport` também para a coleta **local** de falhas, que nada vai pela rede e **quais coletores exigem administrador**, com a frase de que uma janela separada vai pedir a senha.
+2. Cancelar fecha o aviso e não roda nada (nem o `pkexec`).
+3. Confirmar: os coletores **sem administrador** (`needsAdmin: false`: KUserFeedback e `ubuntu-report`) são desligados aqui, com a conta do usuário, pelo `disable.argv` do coletores.json (lista de argumentos, sem shell, 15 s de limite).
+4. Os que exigem administrador vão por **uma única** ação polkit `org.danos.settings.privacy.disable-collectors` (**`auth_admin_keep`** nos três contextos): o backend executa `/usr/bin/pkexec <auxiliar>`, **com um só argumento, o caminho do auxiliar**. Se nenhum coletor de administrador está ligado ou desconhecido, o `pkexec` nem é chamado (não pede senha à toa).
+5. O backend lê o estado de novo e mostra, **por coletor**, o resultado: `Desligado agora`, `Já estava desligado`, `Não instalado`, `Não foi possível desligar`, `Não alterado: a permissão de administrador não foi dada` ou `O comando rodou, mas não foi possível confirmar que o estado é desligado` (o auxiliar disse "ok" e a leitura seguinte não mostrou "desligado": a página nunca afirma "desligado" sem ter lido isso).
+6. Resultado geral (`outcome`): `done`, `denied` (o `pkexec` saiu com 126 ou 127: senha recusada, janela fechada ou sem agente do polkit na sessão), `helperMissing` (sem `pkexec` ou sem auxiliar instalado) ou `failed`. Em `denied` e `helperMissing` os coletores de usuário já foram desligados e os de administrador ficam como estavam (a página diz isso e dá para tentar de novo).
+
+Se a pessoa trocar de página no meio, o `pkexec` não é morto (não é filho do backend): o auxiliar termina o que começou.
+
+### O auxiliar privilegiado (`danos-privacy-disable`): fronteira de privilégio
+
+Instalado em `/usr/libexec/danos-settings/danos-privacy-disable` (root, 755). Roda como root pelo `pkexec`, só depois da ação polkit. O processo do usuário é tratado como hostil:
+
+- **Nenhum argumento, nenhuma variável de ambiente, nenhuma entrada padrão.** Com qualquer argumento sai com 2 sem ler nada. Só roda como root.
+- **A lista de coletores não vem do usuário:** é a cópia instalada `/usr/share/danos-settings/coletores.json`. O auxiliar confere que o arquivo é comum (não link simbólico), é de root e ninguém mais grava, e que a pasta também.
+- **Cada comando é validado de novo, com formato fechado por programa** (e conferido outra vez logo antes de rodar): `sed -i -e s/^CHAVE=.*/CHAVE=valor/ <arquivo em /etc>` (mesma chave nos dois lados, sem flag, sem `..`), `systemctl mask <unidade>.path|.service|.timer` (até 4 unidades) e `pro config set apt_news=false`. Qualquer outra coisa recusa a lista **inteira** (falha fechada: nada roda, saída 2). Só os coletores `needsAdmin: true` são tratados.
+- **Programa em pasta fixa** (`/usr/sbin`, `/usr/bin`, `/sbin`, `/bin`), nunca no `PATH` de quem chamou; `fork` e `execve` direto, **sem shell**, ambiente próprio (`PATH`, `LC_ALL=C`, `HOME=/root`), saída descartada e 30 s de limite por comando. O `sed -i` só age em arquivo comum de root (nunca link simbólico).
+- **Pacote ausente sem arquivo de configuração:** não faz nada e relata `absent` (não mascara unidade de pacote que não existe).
+- **Saída:** uma linha `<id>=<ok|absent|failed>` por coletor. O processo do usuário só aceita ids que ele mesmo conhece.
+
+A decisão do mecanismo (não é decisão de design): o `pkexec` com a ação `org.danos.settings.privacy.disable-collectors` e o anotador `org.freedesktop.policykit.exec.path` apontando para o auxiliar. A alternativa seria um auxiliar KAuth (como o `kcm_sddm`), que traz mais código e um serviço D-Bus de sistema; não foi adotada. Se o dono preferir, a troca fica dentro do `PrivacyBackend::startHelper()` e do auxiliar.
+
+### Arquivos instalados pelo `.deb` (pacote `danos-settings`)
+
+| Arquivo | Para quê |
+|---|---|
+| `/usr/libexec/danos-settings/danos-privacy-disable` | auxiliar privilegiado |
+| `/usr/share/danos-settings/coletores.json` | a lista que **só o auxiliar** lê (cópia de `settings/data/coletores.json`) |
+| `/usr/share/polkit-1/actions/org.danos.settings.privacy.disable-collectors.policy` | a ação (`auth_admin_keep`, texto em en-US e pt-BR provisório) |
+
+`pkexec` (pacote `pkexec`) é só recomendado: sem ele a leitura do estado funciona e o "Desligar tudo" avisa que falta o auxiliar de administrador.
+
+### Limites conhecidos
+
+- `apt-news`: o `pro config set apt_news=false` grava em `/var/lib/ubuntu-advantage/private/user-config.json` (só root lê). A leitura sem administrador é pelo `uaclient.conf`: ela não afirma "desligado" sem ver o valor, e se o `uaclient.conf` não tem a chave a página mostra "ligado" (o `missing` do coletor) mesmo depois do comando. Nesse caso o resultado é "não foi possível confirmar", nunca "desligado".
+- `systemctl mask` não para uma unidade que já está rodando (igual ao hook da ISO): vale daqui para frente.
+- O auxiliar não usa trava de execução: rodar duas vezes junto é inofensivo (os comandos são idempotentes).
+- O `pkexec` precisa de um agente do polkit na sessão (o Plasma traz o `polkit-kde-agent`). Sem agente a pessoa vê "permissão não dada".
+- Textos e ícones continuam provisórios (decisão do dono).
+
+### Testes no CI
+
+`tst_privacybackend` (coletores falsos: scripts no `PATH`, arquivos temporários, `dpkg/status` de mentira e `pkexec` de mentira; cobre cada tipo de leitura, falha de leitura, argumento hostil sem shell, "Desligar tudo" com e sem permissão, auxiliar ausente, resultado por coletor), `tst_privacyhelper` (executor falso: formatos permitidos e recusados, lista fora do esquema, arquivo gravável por outros, pacote ausente, `sed` e link simbólico, argumento, saída e código de saída, executor real com ambiente limpo e tempo limite, binário recusa argumento, ação polkit com `auth_admin_keep` e o mesmo caminho do backend), `tst_privacy` (janela real offscreen: estados lidos, "Unknown" nunca "Off", aviso antes, resultado por coletor, busca em pt-BR e en-US) e, no contêiner limpo depois de instalar o `.deb`, o auxiliar real (root) recusa argumento e, sem argumento, trata os seis coletores de administrador. Nenhum teste usa rede nem roda comando de administrador no sistema de quem testa.
 
 ## Decisão já tomada
 
@@ -70,13 +118,16 @@ Respondidas em 2026-12-20:
 
 1. **`apport` desligado:** sim, mesmo que isso pare a coleta **local** de falhas (`/var/crash`). O hook mantém `enabled=0`.
 2. **`update-notifier-download.timer` e `fwupd`:** seguem ligados (ver acima).
-3. **"Desligar tudo" com administrador:** uma **ação separada de administrador (`polkit`), com aviso e senha**. Fica para o PR do backend, depois do #192; esta entrega não a implementa e o botão segue desabilitado.
+3. **"Desligar tudo" com administrador:** uma **ação separada de administrador (`polkit`), com aviso e senha**. **Implementada no [R23-1]** (`org.danos.settings.privacy.disable-collectors`, `auth_admin_keep`; ver acima).
 4. **Texto, nome do grupo e ícones** (`preferences-security`, `preferences-desktop-feedback`): seguem **provisórios**; a página não usa ícone nem cor de estado.
 5. **Caminho do `coletores.json`:** fica em `settings/data/` (ao lado do `catalog.json` e do `synonyms.json`), em vez de `settings/pages/privacidade/` (decisão do coordenador).
 ## Roteiro de teste em Plasma real (worker de VM e dono)
 
-1. Instalar a ISO numa VM, abrir **Configurações → Privacidade e segurança → Privacidade**: devem aparecer os 8 coletores, "Padrão desta imagem" e "Estado agora: Desconhecido"; "Desligar tudo" desabilitado.
-2. Abrir **Feedback de uso**: a coleta aparece desligada ("nenhum") e a página não grava nada ao abrir (`~/.config/PlasmaUserFeedback` não existe).
-3. Conferir a imagem (testador, fora da regra de RF26): `systemctl is-enabled whoopsie.path update-notifier-motd.timer` → `masked`; `grep enabled /etc/default/apport` → `enabled=0`; `grep -A1 ua_config /etc/ubuntu-advantage/uaclient.conf` → `apt_news: false`; `ls /etc/xdg/PlasmaUserFeedback`.
-4. Tráfego (critério da #142, 60 s com a página aberta): `ss -tupn state established` e `ss -tupn` a cada 5 s por 60 s; nenhuma conexão de saída com o PID do `danos-settings` (`pgrep -x danos-settings`).
-5. O que o hook não cobre e a #62 confirma: captura de 30 minutos ocioso com `tcpdump` (destinos DNS e IP).
+1. Instalar a ISO numa VM, abrir **Configurações → Privacidade e segurança → Privacidade**: devem aparecer os 8 coletores, "Padrão desta imagem" e "Estado agora" **lido de verdade** (na imagem: `apport`, `whoopsie`, `motd-news`, `apt-news` e `release-check` em "Desligado"; `popularity-contest` e `ubuntu-report` em "Não instalado"; `KUserFeedback` em "Desligado"). Se algum aparecer "Desconhecido", anotar qual (é o limite do `apt-news`, abaixo).
+2. Ligar um coletor de propósito (por exemplo `sudo systemctl unmask update-notifier-motd.timer && sudo systemctl enable update-notifier-motd.timer`, e `sudo sed -i s/^enabled=.*/enabled=1/ /etc/default/apport`), voltar à janela (a página lê de novo ao ganhar foco) e conferir "Ligado".
+3. **Desligar tudo:** o botão abre o aviso com os nomes dos coletores que pedem administrador. Cancelar: nada muda e nenhuma janela de senha aparece. Confirmar: o Plasma pede a senha de administrador (texto da ação em pt-BR); com a senha certa, cada coletor mostra o resultado e o estado volta "Desligado". Conferir fora do app: `systemctl is-enabled update-notifier-motd.timer` → `masked`; `grep enabled /etc/default/apport` → `enabled=0`.
+4. **Senha errada ou janela fechada:** a mensagem diz que a permissão de administrador não foi dada, os coletores de usuário (KUserFeedback) já estão desligados e os de administrador ficam como estavam; o botão continua disponível.
+5. **Segunda vez com tudo desligado:** o botão fica desabilitado ("Nada para desligar") e nenhuma senha é pedida.
+6. Segurança do auxiliar (como usuário comum): `/usr/libexec/danos-settings/danos-privacy-disable` sem `pkexec` sai com 2; `pkexec /usr/libexec/danos-settings/danos-privacy-disable x` recusa o argumento (sai com 2, depois da senha); `polkit` mostra a ação `org.danos.settings.privacy.disable-collectors` com `pkaction --action-id org.danos.settings.privacy.disable-collectors --verbose` (`implicit active: auth_admin_keep`).
+7. Tráfego (critério da #142, 60 s com a página aberta, **e** durante um "Desligar tudo"): `ss -tupn state established` e `ss -tupn` a cada 5 s por 60 s; nenhuma conexão de saída com o PID do `danos-settings` (`pgrep -x danos-settings`) nem do auxiliar.
+8. O que o hook não cobre e a #62 confirma: captura de 30 minutos ocioso com `tcpdump` (destinos DNS e IP).

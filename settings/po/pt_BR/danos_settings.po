@@ -757,20 +757,8 @@ msgid "These programs can collect or send data about how you use the computer. D
 msgstr "Estes programas podem coletar ou enviar dados sobre como você usa o computador. O DanOS entrega todos desligados."
 
 #: ui/pages/PrivacyPage.qml
-msgid "The current state of each program is not read yet, so every state shows as Unknown. A program is only shown as Off after its state is read."
-msgstr "O estado atual de cada programa ainda não é lido, então todo estado aparece como Desconhecido. Um programa só aparece como Desligado depois que o estado dele é lido."
-
-#: ui/pages/PrivacyPage.qml
 msgid "Turn off all"
 msgstr "Desligar tudo"
-
-#: ui/pages/PrivacyPage.qml
-msgid "Turns off every collector that is on, then reads the states again. Not available yet."
-msgstr "Desliga todo coletor que está ligado e lê os estados de novo. Ainda não está disponível."
-
-#: ui/pages/PrivacyPage.qml
-msgid "Available when the current state can be read."
-msgstr "Disponível quando o estado atual puder ser lido."
 
 #: ui/pages/PrivacyPage.qml
 msgid "Default in this image: %1"
@@ -960,3 +948,83 @@ msgstr "Não foi possível abrir o Discover."
 #: src/shell.cpp
 msgid "The update service (PackageKit) is not running."
 msgstr "O serviço de atualizações (PackageKit) não está em execução."
+
+#: ui/pages/PrivacyPage.qml
+msgid "Reading the current state of each program."
+msgstr "Lendo o estado atual de cada programa."
+
+#: ui/pages/PrivacyPage.qml
+msgid "Reading the current state."
+msgstr "Lendo o estado atual."
+
+#: ui/pages/PrivacyPage.qml
+msgid "Finished. See the result of each program below."
+msgstr "Concluído. Veja abaixo o resultado de cada programa."
+
+#: ui/pages/PrivacyPage.qml
+msgid "Administrator permission was not given, so the programs that need an administrator were not changed."
+msgstr "A permissão de administrador não foi dada, então os programas que exigem administrador não foram alterados."
+
+#: ui/pages/PrivacyPage.qml
+msgid "The administrator helper is not installed, so the programs that need an administrator were not changed."
+msgstr "O auxiliar de administrador não está instalado, então os programas que exigem administrador não foram alterados."
+
+#: ui/pages/PrivacyPage.qml
+msgid "The administrator step failed. See the result of each program below."
+msgstr "A etapa de administrador falhou. Veja abaixo o resultado de cada programa."
+
+#: ui/pages/PrivacyPage.qml
+msgid "Asks for confirmation, then turns off every program that is on or unknown. Programs that need an administrator are turned off in a separate step that asks for your password."
+msgstr "Pede confirmação e depois desliga todo programa que está ligado ou desconhecido. Os programas que exigem administrador são desligados em uma etapa separada, que pede a sua senha."
+
+#: ui/pages/PrivacyPage.qml
+msgid "Turning off. A window may ask for your administrator password."
+msgstr "Desligando. Uma janela pode pedir a senha de administrador."
+
+#: ui/pages/PrivacyPage.qml
+msgid "Asks for confirmation first."
+msgstr "Pede confirmação antes."
+
+#: ui/pages/PrivacyPage.qml
+msgid "Nothing to turn off: every program is off or not installed."
+msgstr "Nada para desligar: todos os programas estão desligados ou não instalados."
+
+#: ui/pages/PrivacyPage.qml
+msgid "Turn off all data collectors?"
+msgstr "Desligar todos os coletores de dados?"
+
+#: ui/pages/PrivacyPage.qml
+msgid "This turns off every program below that is on or whose state could not be read. Turning off apport also stops the local collection of crash reports. Nothing is sent over the network."
+msgstr "Isto desliga todo programa abaixo que está ligado ou cujo estado não pôde ser lido. Desligar o apport também para a coleta local de relatórios de falha. Nada é enviado pela rede."
+
+#: ui/pages/PrivacyPage.qml
+msgid "These need an administrator, so a separate window will ask for your password: %1"
+msgstr "Estes exigem administrador, então uma janela separada vai pedir a sua senha: %1"
+
+#: ui/pages/PrivacyPage.qml
+msgid "Result: %1"
+msgstr "Resultado: %1"
+
+#: ui/pages/PrivacyPage.qml
+msgid "Already off, nothing changed"
+msgstr "Já estava desligado, nada mudou"
+
+#: ui/pages/PrivacyPage.qml
+msgid "Turned off"
+msgstr "Desligado agora"
+
+#: ui/pages/PrivacyPage.qml
+msgid "The command ran, but the state could not be confirmed as off"
+msgstr "O comando rodou, mas não foi possível confirmar que o estado é desligado"
+
+#: ui/pages/PrivacyPage.qml
+msgid "Could not be turned off"
+msgstr "Não foi possível desligar"
+
+#: ui/pages/PrivacyPage.qml
+msgid "Not changed: administrator permission was not given"
+msgstr "Não alterado: a permissão de administrador não foi dada"
+
+#: ui/pages/PrivacyPage.qml
+msgid "Not installed, nothing to do"
+msgstr "Não instalado, nada a fazer"
