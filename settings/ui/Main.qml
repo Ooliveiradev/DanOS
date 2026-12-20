@@ -173,6 +173,7 @@ Kirigami.ApplicationWindow {
     }
 
     Component.onCompleted: {
+        shell.attachFindShortcut(win)
         if (shell.initialPageId.length > 0) {
             shell.openPage(shell.initialPageId)
         } else {
@@ -199,11 +200,28 @@ Kirigami.ApplicationWindow {
         return true
     }
 
-    // Ctrl+F leva o foco para a caixa de busca.
-    Shortcut {
-        objectName: "findShortcut"
-        sequence: "Ctrl+F"
-        onActivated: searchBox.focusField()
+    // Ctrl+F (D4) e tratado no C++ (FindShortcut, ligado em Component.onCompleted), antes do mapa de
+    // atalhos do Qt: um Shortcut de QML com Ctrl+F ficava ambiguo com o do Kirigami.SearchField (e o de
+    // um KCM que tenha busca), e o Qt nao disparava nenhum. Esta funcao diz quando a tecla e nossa:
+    // nao dentro de um popup ou dialogo (um Manter/Reverter aberto fica com o foco) e nao no campo de
+    // busca do proprio KCM (o Kirigami.SearchField dele, que tem `focusSequences`). A barra lateral e a
+    // caixa moram no drawer, que tambem esta no overlay: ali a tecla vale.
+    function findIsFree() {
+        const f = win.activeFocusItem
+        for (let p = f; p; p = p.parent) {
+            if (p === searchBox || p === sidebar) {
+                return true
+            }
+            if (p === win.overlay) {
+                return false
+            }
+        }
+        return !(f && ("focusSequences" in f))
+    }
+
+    // Leva o foco para a caixa de busca (chamada pelo FindShortcut).
+    function focusSearch() {
+        searchBox.focusField()
     }
 
     // Esc leva o foco de volta para a barra lateral.

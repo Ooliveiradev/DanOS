@@ -33,7 +33,7 @@ mkdir -p "$ROOT/.build/settings"
     apt-get install -y --no-install-recommends \
       build-essential cmake ninja-build extra-cmake-modules gettext dpkg-dev file dbus procps locales \
       desktop-file-utils qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
-      libkf6coreaddons-dev libkf6dbusaddons-dev libkf6i18n-dev libkf6kcmutils-dev libkirigami-dev \
+      libkf6coreaddons-dev libkf6dbusaddons-dev libkf6i18n-dev libkf6kcmutils-dev libkirigami-dev libkf6windowsystem-dev \
       qml6-module-org-kde-kirigami qml6-module-org-kde-kcmutils \
       qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
       qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript
@@ -141,6 +141,8 @@ mkdir -p "$ROOT/.build/settings"
     depends=$(dpkg-deb -f "$deb" Depends)
     echo "Depends: $depends"
     grep -q "libkf6kcmutilsquick6 (>= 6.0" <<<"$depends"
+    # D5 (R17-2): a ativacao por token usa o KWindowSystem; o dpkg-shlibdeps tem de pedir a biblioteca.
+    grep -q "libkf6windowsystem6 (>= 6.0" <<<"$depends"
     grep -q "qml6-module-org-kde-kirigami" <<<"$depends"
     # As paginas hospedadas vem dos pacotes dos KCMs: Aparencia (CF24, #151), Tela, Som e Notificacoes (CF25,
     # #152), dispositivos (CF29, #156: bluedevil, print-manager e plasma-desktop, com bluez e cups como motores)

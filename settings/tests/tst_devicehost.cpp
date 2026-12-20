@@ -210,6 +210,8 @@ void TstDeviceHost::everyPageOpensInTheShellWithAClearState()
         if (d.qml) {
             QVERIFY2(m_shell->pageState() == QLatin1String("ready"), d.page);
             QVERIFY2(m_shell->host()->mainUi(), d.page);
+            // Abrir so carrega (load() depois do mainUi()): nao marca 'precisa salvar'.
+            QVERIFY2(!m_shell->host()->needsSave(), d.page);
             QVERIFY(m_shell->pageMessage().isEmpty());
         } else {
             QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));

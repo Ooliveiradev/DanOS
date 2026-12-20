@@ -5,6 +5,7 @@
 #include "shell.h"
 
 #include <KLocalizedString>
+#include <KWindowSystem>
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -91,7 +92,24 @@ QString resolvePage(const Catalog &catalog, const std::optional<QString> &reques
     return catalog.defaultPageId();
 }
 
-bool handleActivation(const QStringList &arguments, const Catalog &catalog, Shell *shell, QWindow *window, QString *warning)
+QString activationToken()
+{
+    return QString::fromUtf8(qgetenv("XDG_ACTIVATION_TOKEN"));
+}
+
+void activateWindowWithToken(QWindow *window, const QString &token)
+{
+    if (!window) {
+        return;
+    }
+    // O token vale para a proxima ativacao; sem ele o compositor trata o pedido como roubo de foco.
+    if (!token.isEmpty()) {
+        KWindowSystem::setCurrentXdgActivationToken(token);
+    }
+    KWindowSystem::activateWindow(window);
+}
+
+bool handleActivation(const QStringList &arguments, const Catalog &catalog, Shell *shell, QWindow *window, QString *warning, const WindowActivator &activator)
 {
     bool valid = true;
     if (warning) {
@@ -122,6 +140,13 @@ bool handleActivation(const QStringList &arguments, const Catalog &catalog, Shel
         window->show();
         window->setWindowStates(window->windowStates() & ~Qt::WindowMinimized);
         window->raise();
+        // O token tem de ser lido aqui: o KDBusService o remove do ambiente ao voltar do sinal.
+        const QString token = activationToken();
+        if (activator) {
+            activator(window, token);
+        } else {
+            activateWindowWithToken(window, token);
+        }
         window->requestActivate();
     }
     return valid;

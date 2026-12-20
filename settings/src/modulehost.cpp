@@ -75,6 +75,11 @@ bool ModuleHost::open(const QString &idOrPath)
         setError(QStringLiteral("no-main-ui: %1").arg(why));
         return false;
     }
+    // O host chama load() depois do mainUi(), como o KCModuleQml do KCMUtils (systemsettings, kcmshell6):
+    // o KQuickConfigModule nao carrega no construtor (o kcm_kscreen so cria o modelo das saidas em load();
+    // sem a chamada a pagina Tela abria vazia na sessao real), e ha modulos que usam engine() em load()
+    // (kcm_fonts), que so existe depois do mainUi().
+    m_module->load();
     setError(QString());
     Q_EMIT moduleChanged();
     Q_EMIT stateChanged();
