@@ -38,7 +38,7 @@ O hook `iso/config/hooks/normal/0170-coletores-desligados.hook.chroot` **desliga
 | `apt-news` | notícias do Ubuntu Pro no `apt update` (`ubuntu-pro-client`) | `UAConfig.apt_news` devolve **True** sem valor; no máximo uma busca por dia | sim | grava `ua_config:` / `apt_news: false` em `/etc/ubuntu-advantage/uaclient.conf` (o cliente aplica o `ua_config` por cima do `user-config.json`, `uaclient/config.py`) | desligado |
 | `release-check` | verificação de nova versão (`update-notifier-common`) | `update-notifier-motd.timer` semanal, consulta o servidor de versões da Canonical | sim | mascara `update-notifier-motd.timer` e `.service` | desligado |
 
-**Mantido de propósito:** `update-notifier-download.timer` (baixa dados de pacotes que falharam na instalação, só de pacotes que o usuário instalou; não envia dados sobre ele) e o `fwupd` (metadados do LVFS, necessário para firmware). Decisão do dono se quiser mascarar também.
+**Mantido de propósito:** `update-notifier-download.timer` (baixa dados de pacotes que falharam na instalação, só de pacotes que o usuário instalou; não envia dados sobre ele) e o `fwupd` (metadados do LVFS, necessário para firmware). Os dois ficam ligados e o hook `0220-atualizacoes` confere que não estão mascarados (`docs/atualizacoes.md`; o `fwupd-refresh.timer` roda uma vez por dia e só na tomada). Decisão do dono se quiser mascarar também.
 
 **Pacote novo na ISO:** nenhum. O hook só escreve arquivos de configuração e links; o tamanho da imagem não muda (limite de 3,5 GiB, base de 2293 pacotes) e nenhuma porta de rede é aberta (nenhuma unidade nova; as de rede são mascaradas).
 

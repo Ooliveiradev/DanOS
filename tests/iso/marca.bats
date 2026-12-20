@@ -209,7 +209,9 @@ aplicar_hook() { DANOS_BRANDING_ROOT="$RF" sh "$HOOK"; }
 
 @test "T-MARCA-13: o repositorio nao traz Ubuntu/Kubuntu nos arquivos copiados para o sistema" {
   # Fonte da marca e includes.chroot (o que o usuario recebe) ficam limpos.
-  if grep -rniE 'ubuntu' "$REPO/iso/config/includes.chroot" "$REPO/iso/branding.conf"; then false; fi
+  # Unica excecao: 52danos-unattended-upgrades (#26). O filtro do unattended-upgrade compara o campo Origin do repositorio de
+  # seguranca, que se chama "Ubuntu"; e um identificador tecnico, nao texto de marca (o ${distro_id} nao serve: vale DanOS).
+  if grep -rniE 'ubuntu' --exclude=52danos-unattended-upgrades "$REPO/iso/config/includes.chroot" "$REPO/iso/branding.conf"; then false; fi
 }
 
 @test "T-MARCA-14: motd do terminal sem o texto de ajuda do Ubuntu e sem motd-news (rede)" {

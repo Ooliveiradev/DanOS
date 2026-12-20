@@ -260,7 +260,7 @@ extrair_e_personalizar() {
   "${SUDO[@]}" install -D -m 0644 "$ROOT/THIRD-PARTY.md" rootfs/usr/share/danos/THIRD-PARTY.md
   "${SUDO[@]}" install -D -m 0644 "$ROOT/LICENSE" rootfs/usr/share/danos/LICENSE
   printf '%s\n' "$VERSION" | "${SUDO[@]}" tee rootfs/usr/share/danos/version > /dev/null
-  "${SUDO[@]}" chmod 0755 rootfs/usr/bin/danos-appearance rootfs/usr/bin/danos-detect-3d rootfs/usr/bin/danos-git-setup \
+  "${SUDO[@]}" chmod 0755 rootfs/usr/bin/danos-appearance rootfs/usr/bin/danos-detect-3d rootfs/usr/bin/danos-git-setup rootfs/usr/bin/danos-auto-seguranca \
     rootfs/usr/lib/danos/danos-boot-session-probe
   "${SUDO[@]}" mkdir -p rootfs/tmp/danos
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/package-lists" "$CONFIG/hooks/normal" "$CONFIG/purge.list" rootfs/tmp/danos/
@@ -294,6 +294,8 @@ extrair_e_personalizar() {
   # Plasma leve (#23, RNF01): confere o rootfs FINAL (o que vira squashfs), alem da conferencia do hook 0180 dentro do chroot.
   # Baloo desligado e sem KDE Connect, Akonadi nem e-mail/agenda do KDE; a build falha se faltar algum padrao.
   "${SUDO[@]}" env DANOS_LEVE_ROOT="$WORK/rootfs" sh "$CONFIG/hooks/normal/0180-plasma-leve.hook.chroot"
+  # Atualizacoes (#26, RF35): idem para o rootfs final (config do Discover e do apt, drop-ins do fwupd, timers sem mascara).
+  "${SUDO[@]}" env DANOS_ATUALIZACOES_ROOT="$WORK/rootfs" sh "$CONFIG/hooks/normal/0220-atualizacoes.hook.chroot"
   # Inventario dos 40 maiores pacotes e do que sobe no login, guardado junto da ISO.
   "${SUDO[@]}" "$ROOT/scripts/inventory.sh" rootfs rootfs > "$OUT_DIR/inventario-pacotes.md"
   "${SUDO[@]}" rm -rf rootfs/tmp/danos rootfs/tmp/manifest.txt
