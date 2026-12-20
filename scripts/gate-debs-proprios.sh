@@ -5,11 +5,14 @@
 #   gate-debs-proprios.sh conferir <arquivo>   compara com a lista de agora e reprova (saida 1) se os .deb
 #                                              puxaram pacote -dev (RNF02) ou unidade de sistema .socket
 #                                              que abra porta de rede (RF34)
+# Um terceiro argumento opcional troca o nome do que e conferido nas mensagens (padrao ".deb proprios"); a build o usa
+# em volta dos hooks, que instalam o Firefox da Mozilla e as dependencias dele (#22).
 # Teste: tests/iso/gate-debs.bats (dpkg-query e dpkg de mentira no PATH).
 set -euo pipefail
 
 MODO="${1:-}"
 LISTA="${2:-}"
+ORIGEM="${3:-.deb proprios}"
 if [ -z "$MODO" ] || [ -z "$LISTA" ]; then
   echo "uso: gate-debs-proprios.sh antes|conferir <arquivo>" >&2
   exit 2
@@ -34,12 +37,12 @@ case "$MODO" in
     trap 'rm -f "$depois"' EXIT
     instalados > "$depois"
     novos="$(comm -13 "$LISTA" "$depois")"
-    echo "pacotes novos pelos .deb proprios: $(printf '%s\n' "$novos" | grep -c . || true)"
+    echo "pacotes novos pelos $ORIGEM: $(printf '%s\n' "$novos" | grep -c . || true)"
     printf '%s\n' "$novos"
     erro=0
     dev="$(printf '%s\n' "$novos" | grep -E -- '-dev$' || true)"
     if [ -n "$dev" ]; then
-      echo "ERRO: os .deb proprios puxaram pacote -dev (RNF02):" >&2
+      echo "ERRO: os $ORIGEM puxaram pacote -dev (RNF02):" >&2
       echo "$dev" >&2
       erro=1
     fi

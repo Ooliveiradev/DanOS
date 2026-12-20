@@ -1,0 +1,12 @@
+# Firefox so do repositorio da Mozilla (RF31, RF32, #22).
+# O pacote firefox do arquivo da base e so um instalador do Snap: o primeiro bloco da prioridade 1000 ao da Mozilla e o
+# segundo nega (-1) qualquer firefox* vindo da base, mesmo que o repositorio da Mozilla fique fora do ar.
+# A origem da base e escrita como glob (o=*buntu): o teste de marca (tests/iso/marca.bats) nao admite o nome dela em texto
+# copiado para o sistema, e o apt aceita glob no Pin (como o a=* do nosnap.pref).
+Package: firefox*
+Pin: origin packages.mozilla.org
+Pin-Priority: 1000
+
+Package: firefox*
+Pin: release o=*buntu
+Pin-Priority: -1

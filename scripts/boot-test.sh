@@ -7,12 +7,13 @@
 # Aprovado = o log serial mostra `Reached target graphical.target` e o marcador
 # DANOS-BOOT-MARKER (prova que o rootfs do DanOS foi o que iniciou), `Welcome to DanOS` do systemd
 # (marca em texto, sem Ubuntu/Kubuntu; #11), a sonda DANOS-SESSION com o Plasma no ar e sem a
-# tela Try/Install do Kubuntu, sem falha de sistema,
+# tela Try/Install do Kubuntu, a sonda DANOS-NAVEGADOR (#22: Firefox da Mozilla abre e e o padrao, sem o comando snap nem o
+# snapd, politicas sem telemetria; a versao do Firefox vai para o log), sem falha de sistema,
 # e a captura de tela depois de DANOS_SETTLE segundos mostra imagem (nao esta preta).
 #
 # Saida em DANOS_BOOT_DIR (padrao .build/boot-<modo>): serial.log, qemu.out e screen.png.
 # Variaveis opcionais: DANOS_BOOT_DIR, DANOS_SETTLE (padrao 60), DANOS_SESSION_LIMIT (padrao 360,
-# espera pela sonda da sessao), DANOS_MIN_PIXELS (padrao 5,
+# espera pela sonda da sessao), DANOS_NAV_LIMIT (padrao 300, espera pela sonda do navegador), DANOS_MIN_PIXELS (padrao 5,
 # em % de pixels nao pretos). Uma linha "RESULT ..." resume o teste.
 set -euo pipefail
 
@@ -23,6 +24,7 @@ LIMIT="${3:-900}"
 SETTLE="${DANOS_SETTLE:-60}"
 MIN_PIXELS="${DANOS_MIN_PIXELS:-5}"
 SESSION_LIMIT="${DANOS_SESSION_LIMIT:-360}"
+NAV_LIMIT="${DANOS_NAV_LIMIT:-300}"
 MARKER="DANOS-BOOT-MARKER"
 # shellcheck source=/dev/null
 . "$ROOT/iso/branding.conf"
@@ -47,6 +49,7 @@ else
   LIMIT=$((LIMIT * 4))
   SETTLE=$((SETTLE * 4))
   SESSION_LIMIT=$((SESSION_LIMIT * 4))
+  NAV_LIMIT=$((NAV_LIMIT * 4))
 fi
 
 ARGS=(-m 4096 -smp 2 -display none -vga std -no-reboot
@@ -111,6 +114,7 @@ fi
 
 # Depois do alvo grafico o SDDM e o Plasma ainda precisam subir: espera antes da captura.
 PIXELS="n/d"
+FIREFOX_VERSAO="n/d"
 # Sessao grafica (#11, R9-3): a sonda danos-boot-session-probe escreve DANOS-SESSION quando o
 # Plasma sobe (ou desiste). O live abre direto no Plasma, sem a tela Try/Install do Kubuntu.
 if [ "$RESULT" = ok ]; then
@@ -141,6 +145,65 @@ if [ "$RESULT" = ok ]; then
     *"danos-appearance-kcm=ausente"* | *"danos-settings=ausente"*) RESULT="pacotes-ausentes" ;;
     *"desktop-app=ausente"* | *"plugin-kcm=ausente"* | *"desktop-kcm=ausente"*) RESULT="pacotes-sem-arquivos" ;;
   esac
+fi
+# Firewall (F2, #63): a sonda escreve DANOS-FIREWALL antes de DANOS-SESSION. Aprovado = ufw instalado e ativo, entrada negada
+# (deny ou reject) e saida liberada, com o servico habilitado. Reprova com `porta-aberta` se algo escutar fora de localhost alem do mDNS do avahi (udp 5353); a lista vai ao log e ao resumo.
+FIREWALL_ESCUTANDO="n/d"
+if [ "$RESULT" = ok ]; then
+  FIREWALL="$(grep -a -o 'DANOS-FIREWALL [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  echo "firewall: ${FIREWALL:-sem resposta da sonda}"
+  case "$FIREWALL" in
+    "") RESULT="firewall-sem-sonda" ;;
+    *"ufw=ativo entrada=deny saida=allow servico=enabled"* | *"ufw=ativo entrada=reject saida=allow servico=enabled"*) ;;
+    *) RESULT="firewall-desligado" ;;
+  esac
+  FIREWALL_ESCUTANDO="$(printf '%s' "$FIREWALL" | sed -n 's/.*escutando=\(.*\)$/\1/p')"
+  echo "escutando fora de localhost: ${FIREWALL_ESCUTANDO:-n/d}"
+  # A sonda sempre escreve o campo (nenhuma, ss-ausente ou a lista): campo vazio e sonda quebrada, nao e aprovacao.
+  if [ "$RESULT" = ok ] && [ -z "$FIREWALL_ESCUTANDO" ]; then RESULT="firewall-sem-sonda"; fi
+  # Nenhuma porta fora de localhost, exceto o documentado: mDNS do avahi (udp 5353, em IPv4 e IPv6; docs/firewall.md).
+  if [ "$RESULT" = ok ]; then
+    INESPERADAS="$(printf '%s\n' "$FIREWALL_ESCUTANDO" | tr ',' '\n' | grep -Ev '^(udp:0\.0\.0\.0:5353|udp:\[::\]:5353|nenhuma)$' || true)"
+    if [ -n "$INESPERADAS" ]; then
+      echo "porta escutando fora de localhost e nao documentada:"; echo "$INESPERADAS"
+      RESULT="porta-aberta"
+    fi
+  fi
+fi
+# Navegador sem Snap (#22): a sonda escreve DANOS-NAVEGADOR depois de DANOS-SESSION (abrir o Firefox leva
+# tempo). Aprovado = Firefox instalado, do repositorio da Mozilla (mantenedor), sem o comando snap nem o
+# pacote snapd, padrao para https, politicas sem telemetria e o Firefox abre (captura em modo headless).
+# A versao do Firefox fica no log e no resumo do CI.
+if [ "$RESULT" = ok ]; then
+  log "Aguardando a sonda do navegador (ate ${NAV_LIMIT}s)"
+  T0=$(date +%s)
+  while ! grep -q 'DANOS-NAVEGADOR ' "$SERIAL" && [ $(( $(date +%s) - T0 )) -lt "$NAV_LIMIT" ] \
+        && kill -0 "$QPID" 2>/dev/null; do
+    sleep 5
+  done
+  NAVEGADOR="$(grep -a -o 'DANOS-NAVEGADOR [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  echo "navegador: ${NAVEGADOR:-sem resposta da sonda}"
+  case "$NAVEGADOR" in
+    "") RESULT="navegador-sem-sonda" ;;
+    *"snap=ausente snapd=ausente"*) ;;
+    *) RESULT="snap-presente" ;;
+  esac
+  if [ "$RESULT" = ok ]; then
+    case "$NAVEGADOR" in
+      *"firefox=ausente"*) RESULT="firefox-ausente" ;;
+      *"mantenedor=Mozilla"*) ;;
+      *) RESULT="firefox-fora-da-mozilla" ;;
+    esac
+  fi
+  if [ "$RESULT" = ok ]; then
+    case "$NAVEGADOR" in
+      *"padrao=firefox.desktop"*) ;;
+      *) RESULT="navegador-nao-padrao" ;;
+    esac
+  fi
+  if [ "$RESULT" = ok ] && [[ "$NAVEGADOR" != *"politicas=ok"* ]]; then RESULT="firefox-sem-politicas"; fi
+  if [ "$RESULT" = ok ] && [[ "$NAVEGADOR" != *"abre=ok"* ]]; then RESULT="firefox-nao-abre"; fi
+  FIREFOX_VERSAO="$(printf '%s' "$NAVEGADOR" | sed -n 's/.*firefox=\([^ ]*\).*/\1/p')"
 fi
 if [ "$RESULT" = ok ]; then
   log "Aguardando ${SETTLE}s para o desktop aparecer"
@@ -207,7 +270,7 @@ tail -n 25 "$SERIAL"
 echo "linhas no log: $(wc -l < "$SERIAL")"
 echo "saida do QEMU:"; sed -n '1,10p' "$DIR/qemu.out"
 
-LINE="RESULT mode=$MODE accel=$ACCEL_NAME result=$RESULT boot=${BOOT_TIME}s pixels=${PIXELS}% secure_boot_no_kernel=$SB"
+LINE="RESULT mode=$MODE accel=$ACCEL_NAME result=$RESULT firefox=${FIREFOX_VERSAO:-n/d} escutando=${FIREWALL_ESCUTANDO:-n/d} boot=${BOOT_TIME}s pixels=${PIXELS}% secure_boot_no_kernel=$SB"
 echo "$LINE"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "- $LINE" >> "$GITHUB_STEP_SUMMARY"; fi
 [ "$RESULT" = ok ]

@@ -1,0 +1,54 @@
+#!/bin/sh
+# Plasma leve (RNF01, #23): CONFERE que a imagem sai com o Baloo desligado e sem KDE Connect, Akonadi nem e-mail/agenda do
+# KDE, e derruba a build se algum padrao faltar. Nao instala nem remove nada: o Baloo vem desligado por
+# etc/xdg/baloofilerc e etc/skel/.config/baloofilerc (includes.chroot), e os pacotes saem por iso/config/purge.list.
+# Roda dentro do chroot (hooks, depois de tudo instalado) e de novo no host, sobre o rootfs final, em scripts/build-iso.sh.
+# DANOS_LEVE_ROOT aponta para um rootfs (no host e nos testes); sem ele, vale "/".
+set -eu
+# Os padroes de pacote (akonadi*) sao globs do dpkg-query, nao do shell.
+set -f
+
+R="${DANOS_LEVE_ROOT:-}"
+ADMIN="${R:-}/var/lib/dpkg"
+falhas=0
+falha() { echo "plasma-leve: $*" >&2; falhas=$((falhas + 1)); }
+
+# Sem o banco do dpkg a conferencia dos pacotes passaria em branco (o dpkg-query falha e o erro e descartado): reprova.
+if [ ! -r "$ADMIN/status" ]; then falha "banco do dpkg ilegivel em $ADMIN/status: nao da para conferir os pacotes"; fi
+
+# Nomes ou padroes (glob) de pacotes que nao podem estar instalados.
+PROIBIDOS="kdeconnect akonadi* kmail korganizer kaddressbook kontact"
+
+instalados() {
+  # shellcheck disable=SC2016  # ${db:Status-Abbrev} e ${Package} sao campos do dpkg-query.
+  # Estado do dpkg: 2o caractere i (instalado), U, F, H, W ou t (meio instalado/configurado). Vale com "hold" (hi); "in" e "rc" nao.
+  dpkg-query --admindir="$ADMIN" -W -f='${db:Status-Abbrev} ${Package}\n' "$1" 2> /dev/null | awk '$1 ~ /^.[iUFHWt]/ {print $2}' || true
+}
+
+for padrao in $PROIBIDOS; do
+  achados="$(instalados "$padrao")"
+  if [ -n "$achados" ]; then
+    falha "pacote instalado que nao deve estar na imagem ($padrao): $(echo "$achados" | tr '\n' ' ')(veja iso/config/purge.list)"
+  fi
+done
+
+# Lancadores e servicos de D-Bus que subiriam o KDE Connect ou o Akonadi no login, mesmo sem o pacote conhecido.
+for f in etc/xdg/autostart/org.kde.kdeconnect.daemon.desktop etc/xdg/autostart/org.kde.kdeconnect.nonplasma.desktop \
+  usr/share/dbus-1/services/org.kde.kdeconnect.service usr/share/dbus-1/services/org.freedesktop.Akonadi.Control.service; do
+  if [ -e "$R/$f" ]; then falha "arquivo que sobe o KDE Connect ou o Akonadi existe: /$f"; fi
+done
+
+# Baloo: Indexing-Enabled=false em [Basic Settings], no padrao do sistema e no skel (usuarios novos). O ultimo valor vale.
+baloo_desligado() {
+  [ -r "$1" ] || return 1
+  [ "$(sed -e 's/[[:space:]]*#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$1" | awk '
+    /^\[.*\]$/ { sec = $0; next }
+    sec == "[Basic Settings]" && /^Indexing-Enabled[[:space:]]*=/ { sub(/^[^=]*=[[:space:]]*/, ""); v = tolower($0) }
+    END { print v }')" = false ]
+}
+for f in etc/xdg/baloofilerc etc/skel/.config/baloofilerc; do
+  baloo_desligado "$R/$f" || falha "/$f nao traz Indexing-Enabled=false em [Basic Settings] (Baloo precisa vir desligado)"
+done
+
+if [ "$falhas" -gt 0 ]; then exit 1; fi
+echo "plasma-leve: Baloo desligado por padrao; sem KDE Connect, Akonadi nem e-mail/agenda do KDE"

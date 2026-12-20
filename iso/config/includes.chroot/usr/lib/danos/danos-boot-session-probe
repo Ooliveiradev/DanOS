@@ -26,6 +26,22 @@ if command -v kcmshell6 > /dev/null 2>&1; then
   if timeout 60 kcmshell6 --list 2> /dev/null | grep -q kcm_danos_appearance; then kcmshell=ok; else kcmshell=ausente; fi
 fi
 echo "DANOS-PACOTES danos-appearance-kcm=$(versao danos-appearance-kcm) danos-settings=$(versao danos-settings) desktop-app=$(arquivo /usr/share/applications/org.danos.settings.desktop) plugin-kcm=$plugin desktop-kcm=$(arquivo /usr/share/applications/kcm_danos_appearance.desktop) kcmshell6-list=$kcmshell"
+# Firewall (F2, #63): ufw ligado no boot, entrada negada e saida liberada (ufw status verbose, como root). `escutando` lista
+# o que escuta fora de localhost (ss -tuln): o boot-test reprova se houver algo alem do mDNS do avahi (udp 5353). Sem o ss, escreve
+# ss-ausente (nunca nenhuma), para o boot-test nao aprovar sem medir. Escrito antes do DANOS-SESSION.
+ufwstatus="$(ufw status verbose 2> /dev/null || true)"
+fw=inativo
+if printf '%s\n' "$ufwstatus" | grep -q '^Status: active'; then fw=ativo; fi
+if ! command -v ufw > /dev/null 2>&1; then fw=ausente; fi
+fwpadrao="$(printf '%s\n' "$ufwstatus" | sed -n 's/^Default: //p' | head -n 1)"
+fwentrada=n/d
+fwsaida=n/d
+case "$fwpadrao" in *"deny (incoming)"*) fwentrada=deny ;; *"reject (incoming)"*) fwentrada=reject ;; *"allow (incoming)"*) fwentrada=allow ;; esac
+case "$fwpadrao" in *"allow (outgoing)"*) fwsaida=allow ;; *"deny (outgoing)"*) fwsaida=deny ;; esac
+fwservico="$(systemctl is-enabled ufw.service 2> /dev/null || true)"
+escutando="$(ss -H -tuln 2> /dev/null | awk '$5 !~ /^(127\.|\[::1\]|::1)/ {printf "%s%s:%s", sep, $1, $5; sep=","}')"
+if ! command -v ss > /dev/null 2>&1; then escutando=ss-ausente; fi
+echo "DANOS-FIREWALL ufw=$fw entrada=$fwentrada saida=$fwsaida servico=${fwservico:-n/d} escutando=${escutando:-nenhuma}"
 plasma=0
 prompt=0
 if pgrep -x plasmashell > /dev/null 2>&1; then plasma=1; fi
@@ -33,3 +49,44 @@ if pgrep -f installer-prompt > /dev/null 2>&1; then prompt=1; fi
 # Sessao do login automatico (escrita pelo casper no boot), para diagnostico.
 sessao="$(grep -hs '^Session=' /etc/sddm.conf /etc/sddm.conf.d/*.conf | tail -n 1)"
 echo "DANOS-SESSION plasmashell=$plasma prompt=$prompt sddm=${sessao:-nenhuma} espera=${i}s"
+# Navegador sem Snap (#22, RF31, RF32, T-BLD-04): depois do DANOS-SESSION, porque abrir o Firefox leva tempo
+# (o boot-test espera esta linha por conta propria). O Firefox so e iniciado em modo headless, com HOME temporario, como o
+# usuario do live (uid 1000) quando ele existe: o sandbox de conteudo usa namespaces de usuario, que a base restringe
+# a quem nao e root (perfil do AppArmor); como root o teste nao provaria isso.
+# snap=presente se existe o comando snap; snapd=<versao> se o pacote esta instalado; mantenedor vem do dpkg
+# (o pacote da Mozilla diz Mozilla, o da base diria outro nome); padrao e o aplicativo de x-scheme-handler/https;
+# politicas=ok com DisableTelemetry, DisableFirefoxStudies e DisableAppUpdate ligadas; abre=ok se o Firefox gerou uma captura.
+snap=ausente
+if command -v snap > /dev/null 2>&1 || [ -e /usr/bin/snap ]; then snap=presente; fi
+ffversao=ausente
+ffmantenedor=n/d
+abre=nao
+if command -v firefox > /dev/null 2>&1; then
+  casa="$(mktemp -d)"
+  usuario="$(getent passwd 1000 | cut -d: -f1)"
+  if [ -n "$usuario" ] && command -v runuser > /dev/null 2>&1; then chown "$usuario" "$casa"; else usuario=""; fi
+  # Executa "$@" com HOME temporario, como o usuario do live quando houver.
+  executar() {
+    if [ -n "$usuario" ]; then runuser -u "$usuario" -- env HOME="$casa" "$@"; else env HOME="$casa" "$@"; fi
+  }
+  ffversao="$(executar timeout 120 firefox --version 2> /dev/null | awk '{print $NF}')"
+  ffversao="${ffversao:-ausente}"
+  # shellcheck disable=SC2016  # ${Maintainer} e campo do dpkg-query, nao do shell.
+  ffmantenedor="$(dpkg-query -W -f='${Maintainer}' firefox 2> /dev/null | awk '{print $1}')"
+  ffmantenedor="${ffmantenedor:-n/d}"
+  if executar env MOZ_CRASHREPORTER_DISABLE=1 timeout 180 firefox --headless --screenshot "$casa/abrir.png" about:blank > /dev/null 2>&1 \
+     && [ -s "$casa/abrir.png" ]; then
+    abre=ok
+  fi
+  rm -rf "$casa"
+fi
+padrao="$(xdg-mime query default x-scheme-handler/https 2> /dev/null || true)"
+if [ -z "$padrao" ]; then padrao="$(sed -n 's|^x-scheme-handler/https=||p' /etc/xdg/mimeapps.list 2> /dev/null | head -n 1)"; fi
+politicas=ausente
+pol=/etc/firefox/policies/policies.json
+if grep -Eq '"DisableTelemetry"[[:space:]]*:[[:space:]]*true' "$pol" 2> /dev/null \
+   && grep -Eq '"DisableFirefoxStudies"[[:space:]]*:[[:space:]]*true' "$pol" 2> /dev/null \
+   && grep -Eq '"DisableAppUpdate"[[:space:]]*:[[:space:]]*true' "$pol" 2> /dev/null; then
+  politicas=ok
+fi
+echo "DANOS-NAVEGADOR firefox=$ffversao mantenedor=$ffmantenedor snap=$snap snapd=$(versao snapd) padrao=${padrao:-nenhum} politicas=$politicas abre=$abre"

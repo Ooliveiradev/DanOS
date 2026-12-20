@@ -1,0 +1,57 @@
+#!/bin/sh
+# zram e ajustes de memoria (#27, RNF01): confere que a ISO leva o gerador, o zram-generator.conf e o sysctl,
+# com os valores esperados, e que nao ha swap em disco no fstab. Derruba a build se faltar algo.
+# O pacote systemd-zram-generator vem de iso/config/package-lists/desktop.list.chroot; os dois arquivos de
+# configuracao vem de includes.chroot (copiados antes dos hooks).
+# DANOS_ZRAM_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_ZRAM_ROOT:-}"
+GEN="$R/usr/lib/systemd/system-generators/zram-generator"
+CONF="$R/etc/systemd/zram-generator.conf"
+SYSCTL="$R/etc/sysctl.d/99-danos-memoria.conf"
+FSTAB="$R/etc/fstab"
+
+falha() { echo "zram: $*" >&2; exit 1; }
+
+# Valor de uma chave, sem comentarios e sem espacos nas pontas (ultima ocorrencia vale).
+valor() {
+  sed -e 's/[#;].*$//' "$1" | awk -F= -v k="$2" '
+    { c = $1; gsub(/^[ \t]+|[ \t]+$/, "", c) }
+    c == k { v = $2; gsub(/^[ \t]+|[ \t]+$/, "", v) }
+    END { print v }'
+}
+
+[ -x "$GEN" ] || falha "falta $GEN (o pacote systemd-zram-generator nao esta instalado?)"
+[ -r "$CONF" ] || falha "falta $CONF"
+[ -r "$SYSCTL" ] || falha "falta $SYSCTL"
+
+grep -Eq '^[[:space:]]*\[zram0\][[:space:]]*$' "$CONF" || falha "$CONF nao declara o dispositivo [zram0]"
+[ "$(valor "$CONF" compression-algorithm)" = "zstd" ] || falha "compression-algorithm de $CONF nao e zstd"
+[ "$(valor "$CONF" zram-size)" = "min(ram / 2, 4096)" ] || falha "zram-size de $CONF diferente de min(ram / 2, 4096)"
+[ "$(valor "$SYSCTL" vm.swappiness)" = "100" ] || falha "vm.swappiness de $SYSCTL diferente de 100"
+[ "$(valor "$SYSCTL" vm.page-cluster)" = "0" ] || falha "vm.page-cluster de $SYSCTL diferente de 0"
+
+# Precedencia: nenhum outro arquivo da base pode redefinir os valores. O systemd-sysctl le os arquivos de todos os
+# diretorios em ordem alfabetica do nome (o de /etc vence o de mesmo nome em /usr/lib), e /etc/sysctl.conf vale por ultimo.
+# O zram-generator soma os drop-ins de zram-generator.conf.d ao arquivo principal.
+for f in "$R"/etc/sysctl.conf "$R"/etc/sysctl.d/*.conf "$R"/run/sysctl.d/*.conf "$R"/usr/local/lib/sysctl.d/*.conf \
+         "$R"/usr/lib/sysctl.d/*.conf "$R"/lib/sysctl.d/*.conf; do
+  [ -f "$f" ] || continue
+  [ "$f" = "$SYSCTL" ] && continue
+  if sed -e 's/[#;].*$//' "$f" | grep -Eq '^[[:space:]]*vm[./](swappiness|page[-_]cluster)[[:space:]]*='; then
+    falha "$f tambem define vm.swappiness ou vm.page-cluster e pode sobrepor $SYSCTL"
+  fi
+done
+for f in "$R"/etc/systemd/zram-generator.conf.d/*.conf "$R"/run/systemd/zram-generator.conf.d/*.conf \
+         "$R"/usr/local/lib/systemd/zram-generator.conf.d/*.conf "$R"/usr/lib/systemd/zram-generator.conf.d/*.conf; do
+  [ -f "$f" ] || continue
+  falha "drop-in $f pode sobrepor $CONF"
+done
+
+# Sem swap em disco por padrao (swap em arquivo ou particao e escolha do usuario no instalador).
+if [ -r "$FSTAB" ] && sed -e 's/#.*$//' "$FSTAB" | awk '$3 == "swap" { f = 1 } END { exit !f }'; then
+  falha "$FSTAB tem swap em disco; o padrao do DanOS e so zram"
+fi
+
+echo "zram: zram0 zstd, tamanho min(ram / 2, 4096) MiB, swappiness 100, page-cluster 0; sem swap em disco"

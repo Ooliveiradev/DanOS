@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Baloo (indexador de arquivos) desligado por padrao (RNF01, #23). Reativar: Configuracoes > Pesquisa > Pesquisa de arquivos,
+# ou `balooctl6 enable`. O valor do usuario (gravado pelas Configuracoes) vale sobre este.
+[Basic Settings]
+Indexing-Enabled=false

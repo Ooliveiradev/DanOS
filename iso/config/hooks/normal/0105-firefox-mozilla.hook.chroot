@@ -1,0 +1,66 @@
+#!/bin/sh
+# Firefox em .deb do repositorio oficial da Mozilla, sem Snap (RF31, RF32, #22) e como navegador padrao.
+#
+# O pacote `firefox` do Ubuntu e so um instalador do Snap (fica fora por iso/config/purge.list e pela
+# preferencia iso/config/includes.chroot/etc/apt/preferences.d/mozilla.pref). O repositorio
+# (etc/apt/sources.list.d/mozilla.sources) e a chave (conferida por impressao digital em scripts/mozilla-key.sh,
+# no host) ja estao no rootfs quando este hook roda; o `apt-get update` do inicio da build ja leu o indice da Mozilla.
+#
+# Este hook: instala o firefox e o pacote de idioma pt-BR, CONFERE que o instalado vem de packages.mozilla.org
+# (nunca do Ubuntu, nunca do Snap), confere as politicas sem telemetria e fixa o Firefox como navegador padrao.
+# DANOS_FIREFOX_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_FIREFOX_ROOT:-}"
+DESKTOP=firefox.desktop
+erro() { echo "firefox-mozilla: ERRO: $*" >&2; exit 1; }
+
+[ -s "$R/etc/apt/keyrings/packages.mozilla.org.asc" ] \
+  || erro "falta /etc/apt/keyrings/packages.mozilla.org.asc (o build-iso.sh a instala com scripts/mozilla-key.sh)"
+[ -f "$R/etc/apt/sources.list.d/mozilla.sources" ] || erro "falta /etc/apt/sources.list.d/mozilla.sources"
+[ -f "$R/etc/apt/preferences.d/mozilla.pref" ] || erro "falta /etc/apt/preferences.d/mozilla.pref"
+
+# O `apt-get update` da build segue em frente se um indice nao baixa (rede) e so avisa se a chave nao confere. Sem o indice
+# da Mozilla o `firefox` nao teria candidato (o da base esta em -1), com uma mensagem do apt que nao diz o motivo: falha aqui, claro.
+apt-cache madison firefox | grep -q 'packages\.mozilla\.org' \
+  || erro "o indice de packages.mozilla.org nao foi carregado pelo apt-get update (rede fora do ar ou chave/assinatura recusada): veja os avisos W:/E: do apt-get update acima"
+
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends firefox firefox-l10n-pt-br
+
+# Origem: a versao instalada precisa existir no repositorio da Mozilla e ser a candidata do apt.
+# `apt-cache madison` lista "pacote | versao | origem" de cada versao conhecida.
+instalada="$(apt-cache policy firefox | awk '$1 == "Installed:" {print $2}')"
+candidata="$(apt-cache policy firefox | awk '$1 == "Candidate:" {print $2}')"
+if [ -z "$instalada" ] || [ "$instalada" = "(none)" ]; then erro "o firefox nao ficou instalado"; fi
+if [ "$instalada" != "$candidata" ]; then erro "o apt prefere $candidata ao firefox instalado ($instalada): confira o mozilla.pref"; fi
+if ! apt-cache madison firefox | awk -F'|' -v v="$instalada" \
+  '{ gsub(/^ +| +$/, "", $2) } $2 == v && $3 ~ /packages\.mozilla\.org/ { ok = 1 } END { exit !ok }'; then
+  erro "o firefox $instalada nao vem de packages.mozilla.org"
+fi
+case "$instalada" in
+  *snap* | *ubuntu*) erro "versao do firefox com cara de pacote do Ubuntu/Snap: $instalada" ;;
+esac
+echo "firefox-mozilla: firefox $instalada, origem packages.mozilla.org"
+apt-cache policy firefox
+
+[ -x "$R/usr/bin/firefox" ] || erro "falta /usr/bin/firefox"
+[ -f "$R/usr/share/applications/$DESKTOP" ] || erro "falta /usr/share/applications/$DESKTOP"
+if [ -e "$R/usr/bin/snap" ] || [ -n "$(ls -A "$R/snap" 2> /dev/null)" ]; then erro "ha Snap no sistema (/usr/bin/snap ou arquivos em /snap)"; fi
+
+# Politicas sem telemetria (RF31 + regra do projeto): lidas pelo Firefox em /etc/firefox/policies.
+POL="$R/etc/firefox/policies/policies.json"
+[ -f "$POL" ] || erro "falta /etc/firefox/policies/policies.json"
+for politica in DisableTelemetry DisableFirefoxStudies DisableAppUpdate; do
+  grep -Eq "\"$politica\"[[:space:]]*:[[:space:]]*true" "$POL" || erro "$politica nao esta ligada em $POL"
+done
+
+# Navegador padrao do Plasma. No KF6 o `preferred://browser` e o `OpenUrlJob` usam o aplicativo associado a
+# x-scheme-handler/https (e http); o `BrowserApplication` do kdeglobals e o campo que o KDE antigo e alguns
+# aplicativos ainda leem. Ambos em /etc/xdg (padrao do sistema; a escolha do usuario em ~/.config vale por cima).
+command -v kwriteconfig6 > /dev/null 2>&1 || erro "falta o kwriteconfig6 (libkf6config-bin)"
+mkdir -p "$R/etc/xdg"
+for tipo in x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml; do
+  kwriteconfig6 --file "$R/etc/xdg/mimeapps.list" --group "Default Applications" --key "$tipo" "$DESKTOP"
+done
+kwriteconfig6 --file "$R/etc/xdg/kdeglobals" --group General --key BrowserApplication "$DESKTOP"
+echo "firefox-mozilla: navegador padrao $DESKTOP (x-scheme-handler/http, https, text/html; BrowserApplication)"

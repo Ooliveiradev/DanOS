@@ -1,6 +1,6 @@
 # Desktop KDE Plasma (RF02, RF03, RF30, RF34)
 # Pacotes que a ISO do Kubuntu ja traz ficam aqui como declaracao do que o DanOS exige.
-# Sem `firefox` (instala o Snap, #22) e sem `calamares-settings-ubuntu` (nao existe, #45 e #46).
+# Sem `firefox` aqui (o do Ubuntu instala o Snap; o Firefox da Mozilla entra pelo hook 0105-firefox-mozilla, #22) e sem `calamares-settings-ubuntu` (nao existe, #45 e #46).
 kde-plasma-desktop
 sddm
 plasma-nm
@@ -38,3 +38,12 @@ orca
 accountsservice
 kde-config-sddm
 kaccounts-integration
+# zram como swap padrao (#27, RNF01): swap comprimido em RAM para maquinas com 2 a 4 GiB. O pacote traz so o gerador do
+# systemd (binario em /usr/lib/systemd/system-generators, sem daemon e sem porta de rede); a configuracao e o sysctl vem de
+# includes.chroot e o hook 0161-zram confere tudo. Medicao de tamanho: docs/zram.md.
+systemd-zram-generator
+# Firewall ligado por padrao (F2, #63, RF34): a ISO base do Kubuntu ja traz ufw 0.36.2 e plasma-firewall 6.6.4 (medido no
+# manifesto da base); a lista so os declara. O hook 0175-firewall-ufw liga o ufw. plasma-firewall e o modulo kcm_firewall que
+# gerencia o ufw. Sem pacote novo: tamanho e numero de pacotes iguais aos da main (conferir no relatorio do build-iso).
+ufw
+plasma-firewall
