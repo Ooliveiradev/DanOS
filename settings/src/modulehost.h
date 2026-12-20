@@ -54,6 +54,9 @@ public:
     int depth() const;
     // Subpagina `index` (0 e a primeira depois da principal), ou nulo fora do intervalo.
     Q_INVOKABLE QQuickItem *subPage(int index) const;
+    // A janela voltou (botao Voltar, Backspace) e ja tirou a ultima subpagina da pilha dela: tira-a tambem do modulo, que nao sabe
+    // disso (takeLast, o que o KCMUtils oferece a quem hospeda), e a apaga. Sem subpagina, nao faz nada.
+    Q_INVOKABLE void dropLastSubPage();
 
 Q_SIGNALS:
     void moduleChanged();

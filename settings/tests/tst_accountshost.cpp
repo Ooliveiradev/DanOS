@@ -18,6 +18,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -439,6 +440,40 @@ void TstAccountsHost::subPagesOfTheModulesAreShownInTheWindow()
     QVERIFY(QMetaObject::invokeMethod(module, "pop"));
     QTRY_COMPARE(win->property("pageDepth").toInt(), 1);
     QVERIFY(!m_shell->host()->needsSave());
+
+    // Voltar pela JANELA (botao Voltar, Backspace): o modulo precisa ficar sabendo, ou o depth dele e o proximo kcm.pop() saem do
+    // compasso com a pilha. Depois de voltar, uma nova subpagina entra e sai normalmente.
+    QVERIFY(QMetaObject::invokeMethod(module, "push", Q_ARG(QString, QStringLiteral("Advanced.qml")), Q_ARG(QVariantMap, {})));
+    QTRY_COMPARE(win->property("pageDepth").toInt(), 2);
+    QCOMPARE(m_shell->host()->depth(), 2);
+    QObject *stack = win->property("pageStack").value<QObject *>();
+    QVERIFY(stack);
+    QVERIFY(QMetaObject::invokeMethod(stack, "pop", Q_ARG(QVariant, QVariant())));
+    QTRY_COMPARE(win->property("pageDepth").toInt(), 1);
+    QTRY_COMPARE(m_shell->host()->depth(), 1);
+    QVERIFY(QMetaObject::invokeMethod(module, "push", Q_ARG(QString, QStringLiteral("Advanced.qml")), Q_ARG(QVariantMap, {})));
+    QTRY_COMPARE(win->property("pageDepth").toInt(), 2);
+    QCOMPARE(m_shell->host()->depth(), 2);
+    QVERIFY(QMetaObject::invokeMethod(module, "pop"));
+    QTRY_COMPARE(win->property("pageDepth").toInt(), 1);
+    QCOMPARE(m_shell->host()->depth(), 1);
+    QVERIFY(!m_shell->host()->needsSave());
+
+    // Ctrl+F com o foco dentro de uma subpagina leva o foco a caixa de busca do app, como numa pagina principal.
+    QVERIFY(QMetaObject::invokeMethod(module, "push", Q_ARG(QString, QStringLiteral("Advanced.qml")), Q_ARG(QVariantMap, {})));
+    QTRY_COMPARE(win->property("pageDepth").toInt(), 2);
+    QVERIFY(QTest::qWaitForWindowActive(win));
+    QQuickItem *sub = m_shell->host()->subPage(0);
+    QVERIFY(sub);
+    sub->forceActiveFocus();
+    QTRY_VERIFY(win->activeFocusItem() && (win->activeFocusItem() == sub || sub->isAncestorOf(win->activeFocusItem())));
+    QTest::keyClick(win, Qt::Key_F, Qt::ControlModifier);
+    QObject *search = win->property("searchBox").value<QObject *>();
+    QVERIFY(search);
+    QTRY_VERIFY(search->property("hasFocus").toBool());
+    QCOMPARE(m_shell->host()->depth(), 2);
+    QVERIFY(QMetaObject::invokeMethod(module, "pop"));
+    QTRY_COMPARE(win->property("pageDepth").toInt(), 1);
 }
 
 // So quando pedido: com DANOS_SETTINGS_SHOT_ACCESS=1 (a opcao "capturas" do workflow settings) e DANOS_SETTINGS_SHOT_DIR,

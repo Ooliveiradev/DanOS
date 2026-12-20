@@ -35,12 +35,13 @@ Kirigami.ApplicationWindow {
     // Larga a pagina atual. O KCM hospedado morre junto com o modulo, entao a pilha
     // precisa soltar o item antes (o Shell avisa por aboutToChangePage).
     function dropPage() {
+        // Antes de limpar a pilha: a limpeza nao pode ser lida como "o usuario voltou" (Connections abaixo).
+        shownKind = "none"
         pageStack.clear()
         if (qmlPage) {
             qmlPage.destroy()
             qmlPage = null
         }
-        shownKind = "none"
         focusedAnchor = ""
         pendingAnchor = ""
     }
@@ -119,8 +120,21 @@ Kirigami.ApplicationWindow {
             }
         }
         function onSubPageRemoved() {
-            if (win.shownKind === "kcm" && win.pageStack.depth > 1) {
+            // O modulo ja tirou a pagina da conta dele: a pilha so recua se ainda tem uma a mais (se a janela voltou
+            // primeiro, ver abaixo, as duas ja concordam).
+            if (win.shownKind === "kcm" && win.pageStack.depth > win.shell.host.depth) {
                 win.pageStack.pop()
+            }
+        }
+    }
+
+    // Voltar pela janela (botao Voltar do Kirigami, Backspace, gesto): o modulo nao fica sabendo, e a conta dele
+    // (depth, e o proximo kcm.pop()) sairia do compasso com a pilha. A janela devolve a subpagina ao modulo.
+    Connections {
+        target: win.pageStack
+        function onPageRemoved(page) {
+            if (win.shownKind === "kcm" && win.pageStack.depth < win.shell.host.depth) {
+                win.shell.host.dropLastSubPage()
             }
         }
     }

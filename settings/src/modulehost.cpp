@@ -131,6 +131,16 @@ QQuickItem *ModuleHost::subPage(int index) const
     return m_module->subPage(index);
 }
 
+void ModuleHost::dropLastSubPage()
+{
+    if (!m_module || m_module->depth() < 2) {
+        return;
+    }
+    if (QQuickItem *page = m_module->takeLast()) {
+        page->deleteLater();
+    }
+}
+
 bool ModuleHost::needsSave() const
 {
     return m_module && m_module->needsSave();

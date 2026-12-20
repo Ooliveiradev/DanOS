@@ -24,6 +24,7 @@ mkdir -p "$ROOT/.build/settings"
   -v "$ROOT/cmake:/cmake:ro" \
   -v "$ROOT/settings:/src:ro" -v "$ROOT/kcm/appearance:/kcm-appearance:ro" -v "$ROOT/design:/design:ro" -v "$ROOT/.build/settings:/out" \
   -v "$ROOT/scripts/check-settings-installed.sh:/check-installed.sh:ro" \
+  -v "$ROOT/scripts/gate-debs-proprios.sh:/gate-debs.sh:ro" \
   "$BASE_IMAGE" bash -euxc '
     set -o pipefail
     export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
@@ -55,8 +56,12 @@ mkdir -p "$ROOT/.build/settings"
     # Plugins reais dos KCMs de Contas (CF31, #158): kcm_users (plasma-workspace, acima, com o AccountsService como motor),
     # kcm_sddm (kde-config-sddm, com o helper do KAuth e a acao do polkit) e kcm_kaccounts (kaccounts-integration). O polkitd
     # autoriza o helper. Os provedores de contas online (kaccounts-providers, Qt WebEngine) ficam de fora.
+    # O portao da ISO (scripts/gate-debs-proprios.sh) em volta da instalacao: reprova pacote -dev novo (RNF02) ou unidade de
+    # sistema nova com porta de rede (RF34) entre TUDO o que os tres pacotes puxam, nao so entre os tres.
+    bash /gate-debs.sh antes /tmp/antes-contas.txt
     apt-get install -y --no-install-recommends accountsservice kaccounts-integration kde-config-sddm polkitd
-    # RF34: nenhum dos pacotes novos das Contas (nem o que eles puxam, como o signond) traz unidade systemd que escute porta.
+    bash /gate-debs.sh conferir /tmp/antes-contas.txt
+    # RF34: nenhum dos pacotes das Contas (nem o signond) traz unidade systemd, de sistema ou de usuario, que escute porta.
     unidades=$(dpkg -L accountsservice kaccounts-integration kde-config-sddm signond 2> /dev/null | grep -E "/systemd/(system|user)/[^/]+\.(service|socket)$" || true)
     echo "unidades das Contas: ${unidades:-nenhuma}"
     for unidade in $unidades; do
@@ -96,8 +101,19 @@ mkdir -p "$ROOT/.build/settings"
     : > /out/metricas.txt
     # Barramento do SISTEMA e AccountsService reais no conteiner, e um usuario comum (`alice`) para rodar os testes de Contas:
     # o kcm_users lista o usuario do processo, que nao pode ser o root (o spike do ADR 0006 viu os TypeError por isso).
-    mkdir -p /run/dbus; dbus-daemon --system --fork; useradd -m -u 1001 alice; /usr/libexec/accounts-daemon > /tmp/accounts-daemon.log 2>&1 & sleep 2
-    /usr/lib/polkit-1/polkitd --no-debug & sleep 2
+    # Espera o nome no barramento (ate 30 s) em vez de dormir um tempo fixo: runner lento nao derruba o teste.
+    espera_nome() {
+      for _ in $(seq 60); do
+        if dbus-send --system --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner "string:$1" 2> /dev/null | grep -q "boolean true"; then return 0; fi
+        sleep 0.5
+      done
+      echo "o nome $1 nao apareceu no barramento do sistema" >&2
+      return 1
+    }
+    mkdir -p /run/dbus; dbus-daemon --system --fork; useradd -m -u 1001 alice; /usr/libexec/accounts-daemon > /tmp/accounts-daemon.log 2>&1 &
+    espera_nome org.freedesktop.Accounts
+    /usr/lib/polkit-1/polkitd --no-debug &
+    espera_nome org.freedesktop.PolicyKit1
     mkdir -p /etc/polkit-1/rules.d
     cat > /etc/polkit-1/rules.d/49-teste.rules <<EOF
 polkit.addRule(function(a, s) { if (s.user == "alice" && (a.id.indexOf("org.kde.kcontrol.kcmsddm.") == 0 || a.id.indexOf("org.freedesktop.accounts.") == 0)) { return polkit.Result.YES; } });
