@@ -16,7 +16,7 @@ No Ubuntu, o pacote `firefox` do arquivo oficial é um instalador do Snap. Por i
 | Preferência do apt | `iso/config/includes.chroot/etc/apt/preferences.d/mozilla.pref` | `firefox*` de `packages.mozilla.org` com prioridade 1000. `firefox*` com origem da base (`o=*buntu`, em glob por causa do teste de marca) com prioridade -1: o pacote de transição do Snap nunca é candidato, nem se o repositório da Mozilla estiver fora do ar. |
 | Sem o snapd | `iso/config/includes.chroot/etc/apt/preferences.d/nosnap.pref` (já existia, conferido) e `purge.list` | `snapd` com prioridade -10: o apt o recusa ("no installation candidate"). A build confere isso com `apt-get install --dry-run snapd`, com os índices ainda carregados, e confere que o comando `snap` não existe. |
 | Instala `firefox` e `firefox-l10n-pt-br` | hook `iso/config/hooks/normal/0105-firefox-mozilla.hook.chroot` | `apt-cache madison` mostra a versão instalada vinda de `packages.mozilla.org`; a candidata do apt é a instalada; o `.desktop` e `/usr/bin/firefox` existem. |
-| Políticas sem telemetria | `iso/config/includes.chroot/etc/firefox/policies/policies.json` | `DisableTelemetry` e `DisableFirefoxStudies` ligadas. O hook reprova se faltarem. O Firefox lê `/etc/firefox/policies` como política do sistema ([documentação das políticas](https://mozilla.github.io/policy-templates/)); o `.deb` da Mozilla não traz `policies.json` próprio (conferido na lista de arquivos do pacote 162.0.1). |
+| Políticas sem telemetria | `iso/config/includes.chroot/etc/firefox/policies/policies.json` | `DisableTelemetry`, `DisableFirefoxStudies` e `DisableAppUpdate` ligadas (a última desliga o atualizador interno: quem atualiza é o `apt`). O hook e a sonda do boot reprovam se faltarem. O Firefox lê `/etc/firefox/policies` como política do sistema ([documentação das políticas](https://mozilla.github.io/policy-templates/)); o `.deb` da Mozilla não traz `policies.json` próprio (conferido na lista de arquivos do pacote 162.0.1). |
 | Navegador padrão | mesmo hook | `x-scheme-handler/http`, `x-scheme-handler/https`, `text/html` e `application/xhtml+xml` em `/etc/xdg/mimeapps.list`, e `BrowserApplication=firefox.desktop` em `/etc/xdg/kdeglobals`. No KF6, o `OpenUrlJob` do KIO abre links com o aplicativo associado a `x-scheme-handler/https` e, se não houver, ao `http`; é isso que o `preferred://browser` e os links dos aplicativos usam. É padrão do sistema: a escolha do usuário nas Configurações (em `~/.config`) vale por cima. |
 | Portão de `-dev` e de portas de rede | `scripts/gate-debs-proprios.sh antes/conferir`, em volta dos hooks | O que os hooks instalam (o Firefox e as dependências dele que faltavam) não pode ser pacote `-dev` (RNF02) nem trazer unidade `.socket` com porta de rede (RF34). A lista de pacotes novos vai para o log da build. |
 | Teste de boot | `scripts/boot-test.sh` e `danos-boot-session-probe` | Ver "Prova no boot" abaixo. |
@@ -41,7 +41,7 @@ O `boot-test.sh` reprova com `navegador-sem-sonda`, `snap-presente`, `firefox-au
 
 ## Atualizações
 
-O Firefox é atualizado pelo `apt` (repositório da Mozilla, `apt upgrade`), como qualquer pacote. O `.deb` traz o marcador `is-packaged-app`; a leitura aqui é que ele desliga o atualizador interno do Firefox (o pacote também inclui o binário `updater`), mas isso não foi verificado em execução. **A confirmar na VM:** que o Firefox não se atualiza sozinho e que o Discover lista a atualização do Firefox (critério da issue "Atualizações do Firefox chegam pelo Discover/`apt`"). Depende de o Discover usar o backend do PackageKit, o que este PR não altera.
+O Firefox é atualizado pelo `apt` (repositório da Mozilla, `apt upgrade`), como qualquer pacote. O `.deb` traz o marcador `is-packaged-app` (conferido na lista de arquivos do 162.0.1) e a política `DisableAppUpdate` desliga o atualizador interno de forma explícita, sem depender do marcador. **A confirmar na VM:** que o Firefox não se atualiza sozinho (`about:policies`) e que o Discover lista a atualização do Firefox (critério da issue "Atualizações do Firefox chegam pelo Discover/`apt`"). Depende de o Discover usar o backend do PackageKit, o que este PR não altera.
 
 ## Se a Mozilla mudar a chave ou a URL
 
@@ -57,7 +57,7 @@ Como o `firefox`, o pacote `thunderbird` do Ubuntu é um instalador do Snap. A I
 
 ## Telemetria do Firefox: o que está feito e o que é decisão do dono
 
-Feito (política do sistema, travada para o usuário): `DisableTelemetry` e `DisableFirefoxStudies`.
+Feito (política do sistema, travada para o usuário): `DisableTelemetry`, `DisableFirefoxStudies` e `DisableAppUpdate`.
 
 **Pendência do dono** (não ligado por este PR; cada item é uma escolha de produto ou privacidade, confira o nome e o efeito na [referência das políticas](https://mozilla.github.io/policy-templates/) antes de ligar):
 
@@ -66,14 +66,14 @@ Feito (política do sistema, travada para o usuário): `DisableTelemetry` e `Dis
 - Relatório de falhas (`crashreporter` vem no pacote) e envio de dados do Normandy/Remote Settings, que as duas políticas acima não cobrem por completo.
 - Mecanismos de busca e página inicial padrão (o Firefox vem com os da Mozilla), e o acordo comercial de parceiros do `distribution.ini` do pacote.
 - Navegação segura (consulta à Google), detecção de portal cativo e conexões de pré-busca (`NetworkPrediction`, `CaptivePortal`).
-- Verificação de atualização do próprio Firefox: o marcador `is-packaged-app` deve desligá-la, mas **a confirmar na VM** em `about:policies` e `about:config`.
+- Verificação de atualização do próprio Firefox: desligada pela política `DisableAppUpdate` (e pelo marcador `is-packaged-app`); **a confirmar na VM** em `about:policies`.
 
 ## Roteiro de teste na VM (dono)
 
 1. `command -v snap` vazio; `dpkg -l snapd` sem o pacote; `sudo apt install snapd` falha com "no installation candidate".
 2. `apt policy firefox`: instalado e candidato iguais, origem `https://packages.mozilla.org/apt mozilla/main`, prioridade 1000. `apt policy firefox | grep -i ubuntu` sem versão candidata do Ubuntu.
 3. Abrir o Firefox pelo menu: idioma Português (Brasil) quando o sistema está em pt-BR. Navegar para uma página.
-4. `about:policies`: `DisableTelemetry` e `DisableFirefoxStudies` ativas, sem erro.
+4. `about:policies`: `DisableTelemetry`, `DisableFirefoxStudies` e `DisableAppUpdate` ativas, sem erro.
 5. Configurações do Plasma, "Aplicativos padrão" (ou `xdg-settings get default-web-browser`): `firefox.desktop`. Clicar num link em outro aplicativo (por exemplo, Kate ou o Konsole) abre o Firefox.
 6. Discover: o Firefox aparece em "Instalados", e, com uma versão mais nova no repositório, em "Atualizações".
 7. Captura de tela do Firefox aberto e de `about:policies`, para o PR (regra das evidências visuais).

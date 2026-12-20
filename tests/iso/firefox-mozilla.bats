@@ -92,17 +92,24 @@ EOF
 }
 
 @test "T-FFMOZ-06: politica DisableTelemetry desligada reprova" {
-  printf '{"policies": {"DisableTelemetry": false, "DisableFirefoxStudies": true}}\n' > "$RF/etc/firefox/policies/policies.json"
+  printf '{"policies": {"DisableTelemetry": false, "DisableFirefoxStudies": true, "DisableAppUpdate": true}}\n' > "$RF/etc/firefox/policies/policies.json"
   run sh "$HOOK"
   [ "$status" -eq 1 ]
   [[ "$output" == *"DisableTelemetry nao esta ligada"* ]]
 }
 
 @test "T-FFMOZ-07: politica DisableFirefoxStudies ausente reprova" {
-  printf '{"policies": {"DisableTelemetry": true}}\n' > "$RF/etc/firefox/policies/policies.json"
+  printf '{"policies": {"DisableTelemetry": true, "DisableAppUpdate": true}}\n' > "$RF/etc/firefox/policies/policies.json"
   run sh "$HOOK"
   [ "$status" -eq 1 ]
   [[ "$output" == *"DisableFirefoxStudies nao esta ligada"* ]]
+}
+
+@test "T-FFMOZ-13: politica DisableAppUpdate ausente (atualizador interno ligado) reprova" {
+  printf '{"policies": {"DisableTelemetry": true, "DisableFirefoxStudies": true}}\n' > "$RF/etc/firefox/policies/policies.json"
+  run sh "$HOOK"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"DisableAppUpdate nao esta ligada"* ]]
 }
 
 @test "T-FFMOZ-08: comando snap no sistema reprova" {
@@ -128,6 +135,7 @@ EOF
 @test "T-FFMOZ-11: as politicas reais do repositorio ligam telemetria e estudos desligados e sao JSON valido" {
   grep -Eq '"DisableTelemetry"[[:space:]]*:[[:space:]]*true' "$POLITICAS_REAIS"
   grep -Eq '"DisableFirefoxStudies"[[:space:]]*:[[:space:]]*true' "$POLITICAS_REAIS"
+  grep -Eq '"DisableAppUpdate"[[:space:]]*:[[:space:]]*true' "$POLITICAS_REAIS"
   if command -v jq > /dev/null 2>&1; then jq -e . "$POLITICAS_REAIS" > /dev/null; fi
 }
 

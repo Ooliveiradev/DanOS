@@ -45,7 +45,7 @@ if [ -e "$R/usr/bin/snap" ] || [ -n "$(ls -A "$R/snap" 2> /dev/null)" ]; then er
 # Politicas sem telemetria (RF31 + regra do projeto): lidas pelo Firefox em /etc/firefox/policies.
 POL="$R/etc/firefox/policies/policies.json"
 [ -f "$POL" ] || erro "falta /etc/firefox/policies/policies.json"
-for politica in DisableTelemetry DisableFirefoxStudies; do
+for politica in DisableTelemetry DisableFirefoxStudies DisableAppUpdate; do
   grep -Eq "\"$politica\"[[:space:]]*:[[:space:]]*true" "$POL" || erro "$politica nao esta ligada em $POL"
 done
 
