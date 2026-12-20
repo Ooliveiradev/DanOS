@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Paginas de Acessibilidade hospedadas (CF33, #160), em `offscreen`: o catalogo de producao e os plugins REAIS
-// dos pacotes plasma-desktop (kcm_access), plasma-workspace (kcm_fonts, kcm_cursortheme, kcm_colors) e
+// dos pacotes plasma-desktop (kcm_access), plasma-workspace (kcm_cursortheme, kcm_colors) e
 // kwin-common (kcm_animations, kcm_virtualkeyboard), instalados no conteiner do CI. Sem Orca, KWin nem tela:
 // o teste prova que cada pagina carrega, que o Orca simulado (um `orca` falso no PATH) e chamado pelo
 // modulo e que as teclas de aderencia persistem em disco. O efeito em Plasma real e a leitura de tela com
@@ -33,10 +33,10 @@ struct AccessPage {
     bool needsKwin;
 };
 
-// Resultado esperado no conteiner ubuntu:26.04: os seis modulos sao KCM QML.
+// Resultado esperado no conteiner ubuntu:26.04: os cinco modulos sao KCM QML. O Tamanho do texto (`text-size`) nao e KCM:
+// e pagina propria com backend (RF26-28), testada no tst_textscale.
 const AccessPage kPages[] = {
     {"accessibility", "kcm_access", false},
-    {"text-size", "kcm_fonts", false},
     {"cursor-size", "kcm_cursortheme", false},
     {"contrast", "kcm_colors", false},
     {"reduce-motion", "kcm_animations", true},

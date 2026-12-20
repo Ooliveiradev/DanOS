@@ -528,16 +528,16 @@ msgid "Text size"
 msgstr "Tamanho do texto"
 
 #: data/catalog.json
-msgid "Fonts and the size of the text on the screen"
-msgstr "Fontes e tamanho do texto na tela"
+msgid "The size of the text on the screen, in percent"
+msgstr "O tamanho do texto na tela, em porcentagem"
 
 #: data/catalog.json
 msgid "Change the font size"
 msgstr "Mudar o tamanho da fonte"
 
 #: data/catalog.json
-msgid "Force font DPI"
-msgstr "Forçar DPI das fontes"
+msgid "Text size in percent"
+msgstr "Tamanho do texto em porcentagem"
 
 #: data/catalog.json
 msgid "Cursor size"
@@ -768,3 +768,49 @@ msgstr "Abrir os componentes de terceiros (THIRD-PARTY.md)"
 #: ui/LegalPage.qml
 msgid "Open the trademark notice (TRADEMARKS.md)"
 msgstr "Abrir o aviso de marcas (TRADEMARKS.md)"
+
+#: ui/TextSizePage.qml
+msgid "The text sizes were set one by one in System Settings. They count as 100% here, and the other sizes make each one bigger or smaller."
+msgstr "Os tamanhos do texto foram ajustados um a um nas Configurações do Sistema. Aqui eles valem 100%, e os outros tamanhos deixam cada um maior ou menor."
+
+#: ui/TextSizePage.qml
+msgid "Make the text on the screen bigger or smaller. Some programs may only change when they are opened again."
+msgstr "Deixe o texto da tela maior ou menor. Alguns programas podem só mudar quando forem abertos de novo."
+
+#: ui/TextSizePage.qml
+msgid "Preview of the text size"
+msgstr "Prévia do tamanho do texto"
+
+#: ui/TextSizePage.qml
+msgid "The quick brown fox jumps over the lazy dog."
+msgstr "Um pequeno jabuti xereta viu dez cegonhas felizes."
+
+#: ui/TextSizePage.qml
+msgid "Keep this text size?"
+msgstr "Manter este tamanho de texto?"
+
+#: ui/TextSizePage.qml
+msgid "Keep"
+msgstr "Manter"
+
+#: ui/TextSizePage.qml
+msgid "Revert"
+msgstr "Reverter"
+
+#: ui/TextSizePage.qml
+msgid "The previous text size returns in %1 second if you do not choose."
+msgid_plural "The previous text size returns in %1 seconds if you do not choose."
+msgstr[0] "O tamanho anterior do texto volta em %1 segundo se você não escolher."
+msgstr[1] "O tamanho anterior do texto volta em %1 segundos se você não escolher."
+
+#: src/textscalebackend.cpp
+msgid "This text size is not available."
+msgstr "Este tamanho de texto não está disponível."
+
+#: src/textscalebackend.cpp
+msgid "The text size is locked by the system administrator."
+msgstr "O tamanho do texto está travado pelo administrador do sistema."
+
+#: src/textscalebackend.cpp
+msgid "The text size could not be saved."
+msgstr "Não foi possível salvar o tamanho do texto."
