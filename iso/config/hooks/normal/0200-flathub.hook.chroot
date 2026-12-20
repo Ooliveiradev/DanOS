@@ -1,0 +1,52 @@
+#!/bin/sh
+# Flatpak com Flathub e backend do Discover (#57, RF24), sem rede e sem baixar runtime na build.
+#
+# O remoto NAO e adicionado aqui (o antigo hook 0100 rodava `flatpak remote-add ... || true` no chroot e a falha
+# sumia). A ISO leva o arquivo oficial do Flathub em /usr/share/danos/flathub.flatpakrepo (traz a chave GPG) e a unit
+# danos-flathub.service o registra no sistema (--system) no primeiro boot, no live e no instalado, sem rede.
+#
+# Este hook so CONFERE e habilita a unit; qualquer item faltando reprova a build:
+#  - flatpak instalado, o backend Flatpak do Discover (plugin em .../discover/) e SEM o backend Snap do Discover;
+#  - xdg-desktop-portal-kde (portal que da o tema claro/escuro aos apps em sandbox, #35);
+#  - o .flatpakrepo com o SHA-256 esperado, a URL oficial e a chave GPG embutida;
+#  - a unit presente, com o ExecStart esperado, e habilitada.
+# Origem do .flatpakrepo: https://dl.flathub.org/repo/flathub.flatpakrepo (conferido em 2026-12-20; chave
+# "Flathub Repo Signing Key", impressao digital 6E5C05D979C76DAF93C081354184DD4D907A7CAE). Se o Flathub trocar o arquivo,
+# a build falha aqui de proposito: confira a origem e atualize o arquivo e o SHA-256 (docs/flathub.md).
+# DANOS_FLATHUB_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_FLATHUB_ROOT:-}"
+REPO="$R/usr/share/danos/flathub.flatpakrepo"
+UNIT="$R/usr/lib/systemd/system/danos-flathub.service"
+SHA256_ESPERADO=3371dd250e61d9e1633630073fefda153cd4426f72f4afa0c3373ae2e8fea03a
+
+erro() { echo "flathub: ERRO: $*" >&2; exit 1; }
+
+[ -x "$R/usr/bin/flatpak" ] || erro "falta /usr/bin/flatpak (pacote flatpak, dev.list.chroot)"
+backend="$(find "$R/usr/lib" -path '*/discover/*' -name '*flatpak*.so' 2> /dev/null | head -n 1)"
+[ -n "$backend" ] || erro "falta o backend Flatpak do Discover (pacote plasma-discover-backend-flatpak, desktop.list.chroot)"
+[ -z "$(find "$R/usr/lib" -path '*/discover/*' -name '*snap*.so' 2> /dev/null | head -n 1)" ] \
+  || erro "o backend Snap do Discover (plasma-discover-backend-snap) voltou: ele leva a loja do Snap ao Discover (RF32; iso/config/purge.list)"
+[ -f "$R/usr/share/xdg-desktop-portal/portals/kde.portal" ] \
+  || erro "falta o portal do KDE (pacote xdg-desktop-portal-kde): sem ele os apps Flatpak nao seguem o tema claro/escuro"
+
+[ -f "$REPO" ] || erro "falta /usr/share/danos/flathub.flatpakrepo"
+obtido="$(sha256sum "$REPO" | cut -d' ' -f1)"
+[ "$obtido" = "$SHA256_ESPERADO" ] || erro "SHA-256 do flathub.flatpakrepo nao confere (esperado $SHA256_ESPERADO, obtido $obtido)"
+grep -Eq '^Url=https://dl\.flathub\.org/repo/$' "$REPO" || erro "o flathub.flatpakrepo nao aponta para https://dl.flathub.org/repo/"
+grep -Eq '^GPGKey=[A-Za-z0-9+/=]{100,}$' "$REPO" || erro "o flathub.flatpakrepo nao traz a chave GPG"
+
+[ -f "$UNIT" ] || erro "falta danos-flathub.service"
+grep -Eq '^ExecStart=/usr/bin/flatpak remote-add --system --if-not-exists flathub /usr/share/danos/flathub\.flatpakrepo$' "$UNIT" \
+  || erro "o ExecStart do danos-flathub.service nao registra o flathub com --system --if-not-exists"
+
+if [ -n "$R" ]; then
+  mkdir -p "$R/etc/systemd/system/multi-user.target.wants"
+  ln -sf /usr/lib/systemd/system/danos-flathub.service "$R/etc/systemd/system/multi-user.target.wants/danos-flathub.service"
+else
+  systemctl enable danos-flathub.service
+  [ "$(systemctl is-enabled danos-flathub.service)" = enabled ] || erro "danos-flathub.service nao ficou habilitado"
+fi
+
+echo "flathub: flatpak $("$R/usr/bin/flatpak" --version 2> /dev/null | awk '{print $2}'), backend $(basename "$backend"), portal KDE, flathub.flatpakrepo (sha256 $(printf %s "$obtido" | cut -c1-12)...) e danos-flathub.service habilitada"

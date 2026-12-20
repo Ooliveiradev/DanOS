@@ -42,6 +42,26 @@ fwservico="$(systemctl is-enabled ufw.service 2> /dev/null || true)"
 escutando="$(ss -H -tuln 2> /dev/null | awk '$5 !~ /^(127\.|\[::1\]|::1)/ {printf "%s%s:%s", sep, $1, $5; sep=","}')"
 if ! command -v ss > /dev/null 2>&1; then escutando=ss-ausente; fi
 echo "DANOS-FIREWALL ufw=$fw entrada=$fwentrada saida=$fwsaida servico=${fwservico:-n/d} escutando=${escutando:-nenhuma}"
+# Flathub (#57, RF24): a unit danos-flathub.service registra o remoto no boot, sem rede. Escrito antes do DANOS-SESSION.
+# remoto=ok se `flatpak remotes --system` lista flathub; unit e o resultado da unit (success quando rodou sem erro);
+# backend=ok se o plugin Flatpak do Discover existe; portal=ok se o portal do KDE esta instalado.
+fhremoto=ausente
+if command -v flatpak > /dev/null 2>&1 && timeout 60 flatpak remotes --system --columns=name 2> /dev/null | grep -qx flathub; then fhremoto=ok; fi
+fhunit="$(systemctl show -p Result --value danos-flathub.service 2> /dev/null || true)"
+fhbackend=ausente
+if [ -n "$(find /usr/lib -path '*/discover/*' -name '*flatpak*.so' -print -quit 2> /dev/null)" ]; then fhbackend=ok; fi
+fhportal=ausente
+if [ -f /usr/share/xdg-desktop-portal/portals/kde.portal ]; then fhportal=ok; fi
+# bwrap=ok|negado|ausente: o Flatpak roda cada app dentro do bwrap, que precisa de user namespace; a base restringe isso a quem nao
+# tem perfil do AppArmor (com a chave em 1 a #204 mediu bwrap=negado). userns_restrito e essa chave. Medido como usuario comum (uid 1000) e so informativo: o perfil e da #54.
+fhbwrap=ausente
+if command -v bwrap > /dev/null 2>&1; then
+  fhusuario="$(getent passwd 1000 | cut -d: -f1)"
+  if [ -z "$fhusuario" ] || ! command -v runuser > /dev/null 2>&1; then fhbwrap=sem-usuario
+  elif runuser -u "$fhusuario" -- timeout 30 bwrap --unshare-user --ro-bind / / true > /dev/null 2>&1; then fhbwrap=ok
+  else fhbwrap=negado; fi
+fi
+echo "DANOS-FLATPAK remoto=$fhremoto unit=${fhunit:-n/d} backend=$fhbackend portal=$fhportal bwrap=$fhbwrap userns_restrito=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2> /dev/null || echo n/d)"
 plasma=0
 prompt=0
 if pgrep -x plasmashell > /dev/null 2>&1; then plasma=1; fi

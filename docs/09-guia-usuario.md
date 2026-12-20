@@ -60,7 +60,7 @@ Use o **Discover** para apps do Ubuntu e do Flathub, ou:
 sudo apt install <pacote>
 flatpak install flathub <app>
 ```
-O DanOS não usa Snap.
+O DanOS não usa Snap. O Flathub já vem registrado (`flatpak remotes`); para adicionar outros remotos, veja docs/flathub.md.
 
 ### Git, SSH e GPG
 Na primeira vez, rode o assistente:

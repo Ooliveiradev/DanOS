@@ -56,3 +56,7 @@ systemd-zram-generator
 # gerencia o ufw. Sem pacote novo: tamanho e numero de pacotes iguais aos da main (conferir no relatorio do build-iso).
 ufw
 plasma-firewall
+# Flathub e Discover com Flatpak (#57, RF24): flatpak (dev.list.chroot) e plasma-discover-backend-flatpak ja estao nas listas; o
+# portal do KDE da o tema claro/escuro e os seletores de arquivo aos apps em sandbox. A base ja o traz; a lista so o declara
+# (tamanho e numero de pacotes iguais aos da main; conferir no relatorio do build-iso). O hook 0200-flathub confere tudo.
+xdg-desktop-portal-kde

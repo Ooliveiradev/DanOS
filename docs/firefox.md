@@ -49,7 +49,7 @@ O `scripts/mozilla-key.sh` falha com a mensagem do que não bateu. Para trocar a
 
 ## Alternativa documentada: Flatpak
 
-O Flathub já vem habilitado na ISO (hook `0100-flathub`, RF24). Quem preferir o Firefox em sandbox pode instalar `org.mozilla.firefox` pelo Discover (ou `flatpak install flathub org.mozilla.firefox`). Vantagens: sandbox e atualização independente do sistema. Desvantagens: precisa de rede no primeiro uso (ou aumenta a ISO se for pré-instalado), e o Firefox da ISO e o Flatpak ficam os dois no menu. Trocar o padrão da ISO para Flatpak é uma decisão de produto: exigiria tirar `mozilla.sources`, `mozilla.pref` e o hook `0105`, e instalar o Flatpak na primeira inicialização.
+O Flathub já vem habilitado na ISO (`danos-flathub.service`, hook `0200-flathub`, RF24; veja `flathub.md`). Quem preferir o Firefox em sandbox pode instalar `org.mozilla.firefox` pelo Discover (ou `flatpak install flathub org.mozilla.firefox`). Vantagens: sandbox e atualização independente do sistema. Desvantagens: precisa de rede no primeiro uso (ou aumenta a ISO se for pré-instalado), e o Firefox da ISO e o Flatpak ficam os dois no menu. Trocar o padrão da ISO para Flatpak é uma decisão de produto: exigiria tirar `mozilla.sources`, `mozilla.pref` e o hook `0105`, e instalar o Flatpak na primeira inicialização.
 
 ## Aviso sobre o Thunderbird
 

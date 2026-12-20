@@ -12,6 +12,7 @@ O DanOS é uma composição. O código próprio é MIT e a arte própria é CC B
 | Firefox e `firefox-l10n-pt-br` | MPL-2.0 | Navegador. **Dependência externa:** `.deb` do repositório APT oficial da Mozilla (`https://packages.mozilla.org/apt`, suíte `mozilla`), fora do Ubuntu; instalado na build da ISO e atualizado pelo `apt` no sistema. Chave de assinatura aceita só com a impressão digital `35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3` (`scripts/mozilla-key.sh`). Marca da Mozilla, ver `TRADEMARKS.md`. Detalhes em `docs/firefox.md`. |
 | Podman, Distrobox | Apache-2.0 / GPL-3.0 | Contêineres. |
 | Flatpak | LGPL-2.1-or-later | Aplicativos sandbox. Flathub é um repositório de terceiros com licenças variadas. |
+| flathub.flatpakrepo | Arquivo de configuração do Flathub (sem licença declarada; só aponta o remoto e a chave pública) | Cópia byte a byte de https://dl.flathub.org/repo/flathub.flatpakrepo em iso/config/includes.chroot/usr/share/danos/, com SHA-256 fixado (docs/flathub.md). |
 | xorriso, squashfs-tools | GPL-3.0-or-later, GPL-2.0-or-later | Ferramentas de build (remasterização da ISO). Não fazem parte da imagem final. |
 | Inter (fonte) | OFL-1.1 | Fonte da interface. |
 | JetBrains Mono (fonte) | OFL-1.1 | Fonte do terminal. |
