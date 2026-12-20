@@ -699,3 +699,72 @@ msgstr "Adicionar uma conta online"
 #: data/catalog.json
 msgid "Remove an online account"
 msgstr "Remover uma conta online"
+
+#: data/catalog.json
+msgid "About"
+msgstr "Sobre"
+
+#: data/catalog.json
+msgid "DanOS version, base system, Plasma, kernel and system details"
+msgstr "Versão do DanOS, sistema base, Plasma, kernel e detalhes do sistema"
+
+#: data/catalog.json
+msgid "DanOS version"
+msgstr "Versão do DanOS"
+
+#: data/catalog.json
+msgid "Base system and Plasma"
+msgstr "Sistema base e Plasma"
+
+#: data/catalog.json
+msgid "Kernel version"
+msgstr "Versão do kernel"
+
+#: data/catalog.json
+msgid "Copy system information"
+msgstr "Copiar informações do sistema"
+
+#: data/catalog.json
+#: ui/LegalPage.qml
+msgid "Licenses and trademarks"
+msgstr "Licenças e marcas"
+
+#: data/catalog.json
+msgid "Project license, third-party components and trademark notices"
+msgstr "Licença do projeto, componentes de terceiros e avisos de marca"
+
+#: data/catalog.json
+msgid "DanOS license"
+msgstr "Licença do DanOS"
+
+#: data/catalog.json
+msgid "Third-party components"
+msgstr "Componentes de terceiros"
+
+#: data/catalog.json
+msgid "Trademark notice"
+msgstr "Aviso de marcas"
+
+#: ui/LegalPage.qml
+msgid "Could not open %1. The file is installed with the system in %2."
+msgstr "Não foi possível abrir %1. O arquivo é instalado com o sistema em %2."
+
+#: ui/LegalPage.qml
+msgid "DanOS is based on Ubuntu, but it is not affiliated with Canonical and is not endorsed by Canonical."
+msgstr "O DanOS é baseado em Ubuntu, mas não é afiliado à Canonical nem endossado por ela."
+
+#: ui/LegalPage.qml
+msgid "The full texts are installed with the system. Each button opens one of them in your text viewer."
+msgstr "Os textos completos são instalados com o sistema. Cada botão abre um deles no seu visualizador de texto."
+
+#: ui/LegalPage.qml
+msgid "Open the DanOS license (LICENSE)"
+msgstr "Abrir a licença do DanOS (LICENSE)"
+
+#: ui/LegalPage.qml
+msgid "Open the third-party components (THIRD-PARTY.md)"
+msgstr "Abrir os componentes de terceiros (THIRD-PARTY.md)"
+
+#: ui/LegalPage.qml
+msgid "Open the trademark notice (TRADEMARKS.md)"
+msgstr "Abrir o aviso de marcas (TRADEMARKS.md)"

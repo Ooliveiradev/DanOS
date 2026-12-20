@@ -447,6 +447,8 @@ void TstServices::productionPagesDeclareWhatTheyNeed()
         {"contrast", "personal", "kcm_colors", {}},
         {"reduce-motion", "personal", "kcm_animations", {"compositor"}},
         {"on-screen-keyboard", "personal", "kcm_virtualkeyboard", {"compositor"}},
+        // CF20 (#144): o Sobre hospeda o kcm_about-distro (kinfocenter), que so le arquivos e o /proc; nao declara servico.
+        {"about", "system", "kcm_about-distro", {}},
     };
     for (const Expected &e : expected) {
         const CatalogPage *page = c.page(QString::fromLatin1(e.id));
@@ -599,7 +601,7 @@ void TstServices::noPageAsksTheUserForATerminal()
     const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
     for (const char *id : {"display", "sound", "notifications", "power", "battery", "bluetooth", "printers", "mouse", "touchpad", "keyboard",
                            "shortcuts", "tablet", "touchscreen", "game-controllers", "device-actions", "accessibility", "text-size", "cursor-size",
-                           "contrast", "reduce-motion", "on-screen-keyboard", "date-time", "language-region", "users", "login-screen", "online-accounts"}) {
+                           "contrast", "reduce-motion", "on-screen-keyboard", "date-time", "language-region", "users", "login-screen", "online-accounts", "about", "legal"}) {
         const CatalogPage *page = c.page(QString::fromLatin1(id));
         QVERIFY2(page, id);
         QStringList texts{page->title, page->description};

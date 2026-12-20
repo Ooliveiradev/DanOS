@@ -5,6 +5,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QRegularExpression>
 #include <QSet>
 #include <QTest>
@@ -46,6 +47,7 @@ class TstCatalog : public QObject
 
 private Q_SLOTS:
     void productionCatalogIsValid();
+    void everyQmlPageOfTheCatalogIsAFileOfTheAppModule();
     void parsesGroupsAndPages();
     void sourceDefaultsToNone();
     void defaultPageIsExplicitAndSurvivesGroupOrder();
@@ -80,13 +82,18 @@ void TstCatalog::productionCatalogIsValid()
                 QVERIFY2(!p.icon.isEmpty() && !p.description.isEmpty() && !p.keywords.isEmpty(), qPrintable(p.id));
                 QVERIFY2(!p.options.isEmpty(), qPrintable(p.id));
                 for (const CatalogOption &o : p.options) {
-                    // Controles de KCM do KDE: sem ancora conferida, a opcao leva so a pagina e fica a confirmar.
-                    QVERIFY2(o.toConfirm && o.anchor.isEmpty(), qPrintable(p.id + QLatin1Char('/') + o.id));
+                    if (p.source.type == PageSource::Qml) {
+                        // Pagina QML propria (Licencas e marca, CF20): a ancora e o objectName de um botao da pagina.
+                        QVERIFY2(!o.toConfirm && !o.anchor.isEmpty(), qPrintable(p.id + QLatin1Char('/') + o.id));
+                    } else {
+                        // Controles de KCM do KDE: sem ancora conferida, a opcao leva so a pagina e fica a confirmar.
+                        QVERIFY2(o.toConfirm && o.anchor.isEmpty(), qPrintable(p.id + QLatin1Char('/') + o.id));
+                    }
                 }
             }
         }
     }
-    QCOMPARE(system, (QStringList{"display", "sound", "notifications", "power", "battery"}));
+    QCOMPARE(system, (QStringList{"display", "sound", "notifications", "power", "battery", "about", "legal"}));
     const CatalogPage *appearance = c.page(QStringLiteral("appearance"));
     QVERIFY(appearance);
     QCOMPARE(appearance->source.type, PageSource::Kcm);
@@ -95,6 +102,28 @@ void TstCatalog::productionCatalogIsValid()
     // As opcoes da Apariencia apontam para controles que existem na pagina (objectName).
     QCOMPARE(appearance->options.size(), 5);
     QCOMPARE(appearance->options.at(0).anchor, QStringLiteral("lightCard"));
+}
+
+// A pagina QML propria e achada pelo endereco qrc: o do catalogo tem de ser o caminho de recurso do arquivo que o
+// CMakeLists.txt registra em QML_FILES (qt_add_qml_module mantem o caminho relativo: ui/X.qml vira Danos/Settings/ui/X.qml).
+void TstCatalog::everyQmlPageOfTheCatalogIsAFileOfTheAppModule()
+{
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const QString prefix = QStringLiteral("qrc:/qt/qml/Danos/Settings/");
+    const QString cmake = QString::fromUtf8(readAll(QStringLiteral(SETTINGS_DIR "/CMakeLists.txt")));
+    int checked = 0;
+    for (const CatalogPage &p : c.pages()) {
+        if (p.source.type != PageSource::Qml) {
+            continue;
+        }
+        QVERIFY2(p.source.value.startsWith(prefix), qPrintable(p.id + QStringLiteral(": ") + p.source.value));
+        const QString relative = p.source.value.mid(prefix.size());
+        QVERIFY2(QFileInfo::exists(QStringLiteral(SETTINGS_DIR "/") + relative), qPrintable(relative));
+        QVERIFY2(cmake.contains(QRegularExpression(QStringLiteral("(?m)^\\s+") + QRegularExpression::escape(relative) + QStringLiteral("\\s*$"))),
+                 qPrintable(relative + QStringLiteral(" nao esta em QML_FILES")));
+        ++checked;
+    }
+    QVERIFY2(checked >= 1, "o catalogo de producao tem ao menos a pagina Licencas e marca");
 }
 
 void TstCatalog::parsesGroupsAndPages()

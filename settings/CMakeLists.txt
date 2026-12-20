@@ -90,6 +90,7 @@ qt_add_qml_module(danos-settings
     # Prefixo padrao do Qt 6.5+; o motor QML procura os modulos em qrc:/qt/qml.
     RESOURCE_PREFIX /qt/qml
     QML_FILES
+        ui/LegalPage.qml
         ui/Main.qml
         ui/PageMessage.qml
         ui/SearchBox.qml
@@ -157,6 +158,8 @@ set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-org-kde-kirigami, qml6-module-qtqu
 # kde-config-sddm (kcm_sddm: login automatico, grava por um helper do KAuth) e kaccounts-integration (kcm_kaccounts):
 # tambem so recomendados, pela mesma razao. O kaccounts-providers (provedores como Nextcloud e Google, que puxa o Qt
 # WebEngine) NAO entra: decisao do dono, pendente (docs/configuracoes-paginas.md).
+# A pagina Sobre (CF20, #144) hospeda o kcm_about-distro, do kinfocenter (ja recomendado acima); a Licencas e marcas e QML
+# propria do app e abre os textos de /usr/share/doc/danos, que a ISO instala.
 set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca, accountsservice, kde-config-sddm, kaccounts-integration")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)
