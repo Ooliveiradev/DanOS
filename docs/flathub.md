@@ -48,9 +48,11 @@ Estas escolhas foram feitas na pergunta ao DanOSeiro e podem ser revistas:
 
 ## Apps em sandbox como usuário comum (bwrap e AppArmor)
 
-O Flatpak roda cada app dentro do `bwrap`, que cria um user namespace. A base restringe isso (`kernel.apparmor_restrict_unprivileged_userns=1`) a quem tem perfil do AppArmor com a regra `userns`. O `boot-test` da #204 (job do CI, BIOS e UEFI, mesma base e mesmo kernel) mediu como usuário comum: `bwrap: Creating new namespace failed: Permission denied`, `perfis=bwrap-userns-restrict:nao flatpak:nao` e, com a restrição desligada só no teste, `bwrap=ok`. Portanto **na base atual um app Flatpak instalado não abre para o usuário comum** até a #54 entregar o perfil do AppArmor do `bwrap` (decisão já registrada na issue de hardening: perfil por binário, sem desligar a restrição global). Este PR não cria o perfil, para não decidir a política de segurança aqui. A sonda `DANOS-FLATPAK` ganhou o campo `bwrap=` (mesma medição, uid 1000, só no log) para o CI deste PR e dos seguintes mostrar quando o perfil passar a valer; depois da #54 o campo deve virar `ok` e pode virar critério do `boot-test`.
+O Flatpak roda cada app dentro do `bwrap`, que cria um user namespace. A chave `kernel.apparmor_restrict_unprivileged_userns=1` o nega a quem não tem perfil do AppArmor com a regra `userns`.
 
-Efeito no critério de aceite "o app respeita o tema" (#57): só dá para testar depois do perfil. O roteiro abaixo registra o resultado como pendente se o app não abrir.
+**Medido no CI deste PR** (job `boot-test`, BIOS e UEFI, ISO da base atual, usuário uid 1000): `DANOS-FLATPAK ... bwrap=ok userns_restrito=0`. Ou seja, na base atual a chave vem em 0 e o `bwrap --unshare-user` funciona para o usuário comum: o Flatpak consegue criar a sandbox. Não rodei um app Flatpak de fato (não há rede nem app na ISO do CI; a prova é o `bwrap` que o Flatpak usa).
+
+**Conflito com a #204 (hardening, aberto):** ela fixa a chave em 1 e mediu no CI `bwrap=negado` (`bwrap: Creating new namespace failed: Permission denied`, sem perfil `bwrap-userns-restrict` nem `flatpak` carregado). Com a #204 mesclada antes do perfil do AppArmor do `bwrap` (#54), **um app Flatpak instalado deixa de abrir para o usuário comum**. A ordem segura é o perfil (#54) entrar antes ou junto da #204. Este PR não cria o perfil, para não decidir a política de segurança aqui. O campo `bwrap=` da sonda fica só no log; depois da #54 ele deve continuar `ok` com `userns_restrito=1`, e pode virar critério do `boot-test`.
 ## Como adicionar outros remotos
 
 Para todo o sistema (precisa de administrador, aparece no Discover):
@@ -75,7 +77,7 @@ Não faz parte do CI, porque precisa de rede e de uma sessão real:
 1. Boot do live e do sistema instalado: `flatpak remotes --system` lista `flathub`; `systemctl status danos-flathub.service` mostra `active (exited)`.
 2. Discover: abra o Discover, busque um app pequeno (ex.: `org.gnome.Calculator`) e instale. O Discover deve oferecer a instalação do runtime junto. Depois, em "Atualizações", confira que o Flathub aparece como fonte.
 3. Atualização: `flatpak update` (ou o Discover) conclui sem erro.
-4. Tema (depende do perfil do AppArmor do `bwrap`, #54: se o app não abrir com `bwrap: Creating new namespace failed`, registre como pendente): com o app aberto, troque o tema claro/escuro (`danos-appearance` ou Configurações). O app deve seguir (portal `org.freedesktop.appearance`). Se não seguir, abra uma issue com a captura; a integração depende do portal do KDE e do `xdg-desktop-portal` da base.
+4. Tema (se o app não abrir com `bwrap: Creating new namespace failed`, a restrição de user namespaces da #204 está ativa sem o perfil da #54: registre): com o app aberto, troque o tema claro/escuro (`danos-appearance` ou Configurações). O app deve seguir (portal `org.freedesktop.appearance`). Se não seguir, abra uma issue com a captura; a integração depende do portal do KDE e do `xdg-desktop-portal` da base.
 5. Sem rede: boot sem rede, `flatpak remotes --system` ainda lista `flathub`.
 6. Sem Snap: nenhuma fonte "Snap" no Discover.
 
