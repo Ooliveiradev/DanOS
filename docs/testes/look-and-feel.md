@@ -11,7 +11,7 @@ Exige a VM com 3D (`start-com3d.cmd`) e a ISO deste PR (artefato `danos-iso`). O
 6. Troque o tema por esse seletor (ou por `plasma-apply-lookandfeel`) e rode `danos-appearance status`: deve mostrar o tema escolhido. Faça logout e login: o tema escolhido continua.
 
 ## Alternar com aplicativos abertos
-1. Abra Dolphin, Kate, Konsole e Configurações do Sistema. O Firefox não vem na ISO (volta na #22); se tiver um navegador, abra-o também.
+1. Abra Dolphin, Kate, Konsole, Configurações do Sistema e Firefox.
 2. No Konsole da própria sessão: `plasma-apply-lookandfeel --apply org.danos.light`.
 3. Confira: cores, ícones (Breeze claro), Plasma Style do painel mudam **sem reiniciar** os aplicativos; o painel **não** é recriado (mova um ícone do painel antes e confira que ele continua no lugar depois da troca). Anote o que não mudou na hora (cursor e aplicativos GTK costumam precisar reabrir).
 4. `plasma-apply-lookandfeel --apply org.danos.dark` e confira que tudo voltou ao que era (cores, ícones, Plasma Style).

@@ -73,8 +73,6 @@ A ISO leva em `/etc/skel/.config/` o `kdeglobals` (`LookAndFeelPackage=org.danos
 | Fontes (interface, menu, barra de ferramentas, largura fixa, títulos de janela e `smallestReadableFont`) | padrão do sistema. O Look and Feel não grava chave de fonte; `docs/05` define Inter e JetBrains Mono, que entram com a C6 | C6 |
 | Miniaturas do Tema global | provisórias: capturas da VM com 3D (`contents/previews`), com o papel de parede e os ícones atuais; arte própria depois da #38, #39 e #40 | #40 |
 | Tela de abertura durante o login | `Theme=None` configurado, mas **não foi vista** na tela (a captura da VM com 3D não pega o login) | #14 |
-| `danos-appearance-kcm` | não vem na ISO; o seletor Aparência do DanOS só existe depois do pacote | #138 |
-| Navegador padrão | a ISO não tem navegador; o lançador `preferred://browser` abre o Kate até o Firefox voltar | #22 |
 | Lançadores da barra de tarefas | Configurações, Discover, Dolphin, Konsole e navegador padrão | CF17 |
 | Nome "DanOS Escuro" e "DanOS Claro" | provisório, em pt-BR com `Name[en]` | — |
 
