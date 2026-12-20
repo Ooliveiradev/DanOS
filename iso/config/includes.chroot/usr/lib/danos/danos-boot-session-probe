@@ -27,7 +27,8 @@ if command -v kcmshell6 > /dev/null 2>&1; then
 fi
 echo "DANOS-PACOTES danos-appearance-kcm=$(versao danos-appearance-kcm) danos-settings=$(versao danos-settings) desktop-app=$(arquivo /usr/share/applications/org.danos.settings.desktop) plugin-kcm=$plugin desktop-kcm=$(arquivo /usr/share/applications/kcm_danos_appearance.desktop) kcmshell6-list=$kcmshell"
 # Firewall (F2, #63): ufw ligado no boot, entrada negada e saida liberada (ufw status verbose, como root). `escutando` lista
-# o que escuta fora de localhost (ss -tuln), so como informacao: o mDNS do avahi (udp 5353) e esperado. Escrito antes do DANOS-SESSION.
+# o que escuta fora de localhost (ss -tuln): o boot-test reprova se houver algo alem do mDNS do avahi (udp 5353). Sem o ss, escreve
+# ss-ausente (nunca nenhuma), para o boot-test nao aprovar sem medir. Escrito antes do DANOS-SESSION.
 ufwstatus="$(ufw status verbose 2> /dev/null || true)"
 fw=inativo
 if printf '%s\n' "$ufwstatus" | grep -q '^Status: active'; then fw=ativo; fi
@@ -39,6 +40,7 @@ case "$fwpadrao" in *"deny (incoming)"*) fwentrada=deny ;; *"reject (incoming)"*
 case "$fwpadrao" in *"allow (outgoing)"*) fwsaida=allow ;; *"deny (outgoing)"*) fwsaida=deny ;; esac
 fwservico="$(systemctl is-enabled ufw.service 2> /dev/null || true)"
 escutando="$(ss -H -tuln 2> /dev/null | awk '$5 !~ /^(127\.|\[::1\]|::1)/ {printf "%s%s:%s", sep, $1, $5; sep=","}')"
+if ! command -v ss > /dev/null 2>&1; then escutando=ss-ausente; fi
 echo "DANOS-FIREWALL ufw=$fw entrada=$fwentrada saida=$fwsaida servico=${fwservico:-n/d} escutando=${escutando:-nenhuma}"
 plasma=0
 prompt=0

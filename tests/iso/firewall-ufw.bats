@@ -131,8 +131,45 @@ aplicar() { DANOS_UFW_ROOT="$RF" sh "$HOOK"; }
   [ -f "$HOOK" ]
 }
 
-@test "T-UFW-13: a sonda do boot-test confere o firewall e o boot-test reprova se nao estiver ativo" {
+# Roda so o trecho do firewall da sonda (de `ufwstatus=` ate o echo DANOS-FIREWALL) com ufw, ss e systemctl falsos.
+sonda_firewall() {
+  local sonda="$BATS_TEST_DIRNAME/../../iso/config/includes.chroot/usr/lib/danos/danos-boot-session-probe"
+  sed -n '/^ufwstatus=/,/^echo "DANOS-FIREWALL/p' "$sonda" > "$BATS_TEST_TMPDIR/trecho.sh"
+  [ -s "$BATS_TEST_TMPDIR/trecho.sh" ]
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  printf '#!/bin/sh\nprintf "Status: active\\nLogging: on (low)\\nDefault: deny (incoming), allow (outgoing), disabled (routed)\\n"\n' > "$BATS_TEST_TMPDIR/bin/ufw"
+  printf '#!/bin/sh\necho enabled\n' > "$BATS_TEST_TMPDIR/bin/systemctl"
+  chmod +x "$BATS_TEST_TMPDIR/bin/ufw" "$BATS_TEST_TMPDIR/bin/systemctl"
+}
+
+@test "T-UFW-13: a sonda lista so o que escuta fora de localhost" {
+  sonda_firewall
+  cat > "$BATS_TEST_TMPDIR/bin/ss" << 'EOF'
+#!/bin/sh
+cat << 'SAIDA'
+udp UNCONN 0 0 0.0.0.0:5353 0.0.0.0:*
+udp UNCONN 0 0 127.0.0.53%lo:53 0.0.0.0:*
+tcp LISTEN 0 128 0.0.0.0:22 0.0.0.0:*
+tcp LISTEN 0 5 [::1]:631 [::]:*
+SAIDA
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/bin/ss"
+  run env PATH="$BATS_TEST_TMPDIR/bin:$PATH" sh "$BATS_TEST_TMPDIR/trecho.sh"
+  [ "$status" -eq 0 ]
+  [ "$output" = "DANOS-FIREWALL ufw=ativo entrada=deny saida=allow servico=enabled escutando=udp:0.0.0.0:5353,tcp:0.0.0.0:22" ]
+}
+
+@test "T-UFW-14: sem o ss a sonda escreve ss-ausente, nunca nenhuma" {
+  sonda_firewall
+  for c in sh sed awk grep head tr cat; do ln -sf "$(command -v $c)" "$BATS_TEST_TMPDIR/bin/$c"; done
+  run env PATH="$BATS_TEST_TMPDIR/bin" sh "$BATS_TEST_TMPDIR/trecho.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"escutando=ss-ausente" ]]
+}
+
+@test "T-UFW-15: a sonda do boot-test confere o firewall e o boot-test reprova se nao estiver ativo" {
   grep -q 'DANOS-FIREWALL' "$BATS_TEST_DIRNAME/../../iso/config/includes.chroot/usr/lib/danos/danos-boot-session-probe"
   grep -q 'firewall-desligado' "$BATS_TEST_DIRNAME/../../scripts/boot-test.sh"
   grep -q 'porta-aberta' "$BATS_TEST_DIRNAME/../../scripts/boot-test.sh"
+  grep -q 'firewall-sem-sonda' "$BATS_TEST_DIRNAME/../../scripts/boot-test.sh"
 }

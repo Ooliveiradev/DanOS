@@ -20,7 +20,7 @@ Pacotes: `ufw` (0.36.2) e `plasma-firewall` (6.6.4) já vêm na ISO base do Kubu
 
 - `tests/iso/firewall-ufw.bats` (job `tests`): o hook sobre um rootfs de mentira (liga, política, idempotência, regras base ausentes reprovam).
 - Na build: o hook reprova a ISO se o ufw não ficar ligado com a política acima.
-- No `boot-test` (BIOS e UEFI): a sonda `danos-boot-session-probe` escreve `DANOS-FIREWALL ufw=ativo entrada=deny saida=allow servico=enabled escutando=...`. O teste reprova com `firewall-desligado` se o ufw não estiver ativo no boot real, e reprova com `porta-aberta` se algo escutar fora de `localhost` (`ss -tuln`) além do mDNS do avahi (udp 5353, IPv4 e IPv6; medido nas duas runs do CI: é a única). A lista `escutando` vai ao log e ao resumo.
+- No `boot-test` (BIOS e UEFI): a sonda `danos-boot-session-probe` escreve `DANOS-FIREWALL ufw=ativo entrada=deny saida=allow servico=enabled escutando=...`. O teste reprova com `firewall-desligado` se o ufw não estiver ativo no boot real, e reprova com `porta-aberta` se algo escutar fora de `localhost` (`ss -tuln`) além do mDNS do avahi (udp 5353, IPv4 e IPv6; medido nas duas runs do CI: é a única). A lista `escutando` vai ao log e ao resumo. Sem o `ss` a sonda escreve `escutando=ss-ausente` (reprova como `porta-aberta`, nunca aprova sem medir); sem a sonda ou com o campo vazio, o resultado é `firewall-sem-sonda`.
 
 ## Decisões do dono (#63)
 

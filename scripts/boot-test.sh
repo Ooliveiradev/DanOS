@@ -159,9 +159,11 @@ if [ "$RESULT" = ok ]; then
   esac
   FIREWALL_ESCUTANDO="$(printf '%s' "$FIREWALL" | sed -n 's/.*escutando=\(.*\)$/\1/p')"
   echo "escutando fora de localhost: ${FIREWALL_ESCUTANDO:-n/d}"
+  # A sonda sempre escreve o campo (nenhuma, ss-ausente ou a lista): campo vazio e sonda quebrada, nao e aprovacao.
+  if [ "$RESULT" = ok ] && [ -z "$FIREWALL_ESCUTANDO" ]; then RESULT="firewall-sem-sonda"; fi
   # Nenhuma porta fora de localhost, exceto o documentado: mDNS do avahi (udp 5353, em IPv4 e IPv6; docs/firewall.md).
   if [ "$RESULT" = ok ]; then
-    INESPERADAS="$(printf '%s\n' "$FIREWALL_ESCUTANDO" | tr ',' '\n' | grep -Ev '^(udp:0\.0\.0\.0:5353|udp:\[::\]:5353|nenhuma|n/d)?$' || true)"
+    INESPERADAS="$(printf '%s\n' "$FIREWALL_ESCUTANDO" | tr ',' '\n' | grep -Ev '^(udp:0\.0\.0\.0:5353|udp:\[::\]:5353|nenhuma)$' || true)"
     if [ -n "$INESPERADAS" ]; then
       echo "porta escutando fora de localhost e nao documentada:"; echo "$INESPERADAS"
       RESULT="porta-aberta"
