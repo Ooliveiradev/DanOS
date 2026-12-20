@@ -8,7 +8,8 @@
 # DANOS-BOOT-MARKER (prova que o rootfs do DanOS foi o que iniciou), `Welcome to DanOS` do systemd
 # (marca em texto, sem Ubuntu/Kubuntu; #11), a sonda DANOS-SESSION com o Plasma no ar e sem a
 # tela Try/Install do Kubuntu, a sonda DANOS-NAVEGADOR (#22: Firefox da Mozilla abre e e o padrao, sem o comando snap nem o
-# snapd, politicas sem telemetria; a versao do Firefox vai para o log), sem falha de sistema,
+# snapd, politicas sem telemetria; a versao do Firefox vai para o log), a sonda DANOS-HARDENING (#64: ajustes de sysctl do
+# DanOS aplicados, ptrace no padrao, sem sshd; user namespaces so no log), sem falha de sistema,
 # e a captura de tela depois de DANOS_SETTLE segundos mostra imagem (nao esta preta).
 #
 # Saida em DANOS_BOOT_DIR (padrao .build/boot-<modo>): serial.log, qemu.out, screen.png, rede.pcap (captura do QEMU) e rede.md
@@ -268,6 +269,28 @@ if [ "$RESULT" = ok ]; then
   fi
 fi
 # <<< rede-audio-bluetooth
+# Hardening (#64): a sonda escreve DANOS-HARDENING e DANOS-USERNS (a ultima) logo depois de DANOS-NAVEGADOR. Aprovado = os ajustes de
+# 99-danos-seguranca.conf aplicados no kernel (sysctl=ok), user namespaces so informativo (userns=0 no live, onde a base o desliga; 1 instalado),
+# ptrace do Yama no padrao do Ubuntu (ptrace=1: depuradores anexam so a filhos) e nenhum sshd. Quem escuta na rede
+# e conferido pela sonda do firewall (DANOS-FIREWALL).
+if [ "$RESULT" = ok ]; then
+  T0=$(date +%s)
+  while ! grep -q 'DANOS-USERNS ' "$SERIAL" && [ $(( $(date +%s) - T0 )) -lt "$NAV_LIMIT" ] \
+        && kill -0 "$QPID" 2>/dev/null; do
+    sleep 5
+  done
+  HARDENING="$(grep -a -o 'DANOS-HARDENING [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  echo "hardening: ${HARDENING:-sem resposta da sonda}"
+  # Informativo (nao reprova): user namespaces como usuario comum, para a medicao do #64 e o perfil do Podman (#54).
+  echo "userns: $(grep -a -o 'DANOS-USERNS [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  grep -a -o 'DANOS-USERNS-DIAG [^[:cntrl:]]*' "$SERIAL" | sed 's/^/userns-diag: /' || true
+  case "$HARDENING" in
+    "") RESULT="hardening-sem-sonda" ;;
+    *"sysctl=ok userns=1 ptrace=1 sshd=ausente"* | *"sysctl=ok userns=0 ptrace=1 sshd=ausente"*) ;;
+    *"sysctl=ok"*) RESULT="hardening-padrao-fraco" ;;
+    *) RESULT="hardening-sysctl" ;;
+  esac
+fi
 if [ "$RESULT" = ok ]; then
   log "Aguardando ${SETTLE}s para o desktop aparecer"
   sleep "$SETTLE"

@@ -1,0 +1,112 @@
+#!/bin/sh
+# Sonda do hardening no teste de boot do CI (#64, scripts/boot-test.sh): escreve UMA linha DANOS-HARDENING no console
+# serial com o que o kernel esta usando de verdade (o hook 0190-hardening so confere os arquivos).
+#   sysctl=ok | difere:<chave>=<valor> ...   cada ajuste de 99-danos-seguranca.conf contra /proc/sys
+#   userns=<0|1|n/d>                         kernel.apparmor_restrict_unprivileged_userns (so informativo: 0 na sessao live, onde a base o desliga porque os perfis do AppArmor nao carregam; 1 no sistema instalado)
+#   ptrace=<0|1|2|3|n/d>                     kernel.yama.ptrace_scope (precisa ser 1: nem solto nem fechado demais)
+#   sshd=ausente|presente                    nenhum servidor SSH instalado nem rodando
+# Variaveis so dos testes: DANOS_HARDENING_PROC (padrao /proc/sys), DANOS_HARDENING_SYSCTL (padrao
+# /etc/sysctl.d/99-danos-seguranca.conf) e DANOS_HARDENING_SSHD (padrao /usr/sbin/sshd).
+PROC="${DANOS_HARDENING_PROC:-/proc/sys}"
+CONF="${DANOS_HARDENING_SYSCTL:-/etc/sysctl.d/99-danos-seguranca.conf}"
+SSHD="${DANOS_HARDENING_SSHD:-/usr/sbin/sshd}"
+
+valor() { tr -d '[:space:]' 2> /dev/null < "$PROC/$(echo "$1" | tr . /)" || echo "n/d"; }
+
+# Sem o arquivo nao ha o que comparar: "ausente" reprova no boot-test (nao vira "ok" em branco).
+if [ -r "$CONF" ]; then
+  difere=""
+  # Linhas "chave = valor" sem comentario; o prefixo "-" (ignorar chave ausente) sai. Chave que o kernel nao tem e ignorada pelo sysctl.
+  linhas="$(sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' -e 's/^[[:space:]]*-//' "$CONF")"
+  while IFS= read -r linha; do
+    [ -n "$linha" ] || continue
+    chave="$(echo "${linha%%=*}" | tr -d '[:space:]')"
+    esperado="$(echo "${linha#*=}" | tr -d '[:space:]')"
+    atual="$(valor "$chave")"
+    # Chave que o kernel nao expoe: nao e diferenca (o systemd-sysctl a ignora com o prefixo "-").
+    if [ "$atual" = "n/d" ] && [ ! -e "$PROC/$(echo "$chave" | tr . /)" ]; then continue; fi
+    if [ "$atual" != "$esperado" ]; then difere="$difere $chave=$atual(esperado $esperado)"; fi
+  done << EOF
+$linhas
+EOF
+  if [ -n "$difere" ]; then sysctl="difere:${difere# }"; else sysctl=ok; fi
+else
+  sysctl=ausente
+fi
+
+sshd=ausente
+if [ -e "$SSHD" ] || pgrep -x sshd > /dev/null 2>&1; then sshd=presente; fi
+
+echo "DANOS-HARDENING sysctl=$sysctl userns=$(valor kernel.apparmor_restrict_unprivileged_userns) ptrace=$(valor kernel.yama.ptrace_scope) sshd=$sshd"
+
+# Informativo, nunca reprova (#64, #54): o que um usuario comum consegue com user namespaces sob a restricao do AppArmor.
+# Roda como o usuario do live (uid 1000) quando existe. ok = o comando funcionou, negado = falhou ou passou de 30 s.
+#   unshare=  `unshare --user true` (processo sem perfil: a base restringe ou nega)
+#   bwrap=    `bwrap --unshare-user` (o que o Flatpak usa; o perfil do AppArmor do bwrap/Flatpak deve permitir)
+#   podman=   `podman info` rootless (so ok depois do perfil do #54; "ausente" se o comando nao existe)
+# O resultado vai para o log do CI e para a medicao do #64; nao e criterio de aprovacao.
+usuario="$(getent passwd 1000 | cut -d: -f1)"
+casa="$(mktemp -d)"
+tentar() {
+  if [ -z "$usuario" ] || ! command -v runuser > /dev/null 2>&1; then echo "n/d"; return 0; fi
+  if timeout 30 runuser -u "$usuario" -- env HOME="$casa" "$@" > /dev/null 2>&1; then echo ok; else echo negado; fi
+}
+tentar_se_existe() { if command -v "$1" > /dev/null 2>&1; then tentar "$@"; else echo ausente; fi; }
+[ -z "$usuario" ] || chown "$usuario" "$casa" 2> /dev/null || true
+# A medicao que vale (linha DANOS-USERNS) vem ANTES do diagnostico, que mexe na chave e carrega perfis, e so e impressa no fim.
+r_unshare="$(tentar unshare --user true)"
+r_bwrap="$(tentar_se_existe bwrap --unshare-user --ro-bind / / true)"
+r_podman="$(tentar_se_existe podman info)"
+# Diagnostico (#204): por que um comando negou. perfis= lista os perfis do AppArmor carregados para bwrap, flatpak, podman e
+# unshare (so "sim" se o nome aparece em /sys/kernel/security/apparmor/profiles); restricao1_* repete as tentativas com a
+# chave em 1 por instantes (sem e com os perfis do pacote) e a devolve ao valor anterior.
+diag_perfis() {
+  lista="$(cat /sys/kernel/security/apparmor/profiles 2> /dev/null || true)"
+  saida=""
+  for nome in bwrap-userns-restrict flatpak podman unshare-userns-restrict; do
+    if printf '%s\n' "$lista" | grep -q "^$nome "; then saida="$saida $nome:sim"; else saida="$saida $nome:nao"; fi
+  done
+  echo "${saida# }"
+}
+primeiro_erro() {
+  if [ -z "$usuario" ] || ! command -v runuser > /dev/null 2>&1; then echo "n/d"; return 0; fi
+  if ! command -v "$1" > /dev/null 2>&1; then echo ausente; return 0; fi
+  timeout 30 runuser -u "$usuario" -- env HOME="$casa" "$@" 2>&1 > /dev/null | head -n 1 | tr -c '[:alnum:] :._/-' '_' | cut -c1-120
+}
+echo "DANOS-USERNS-DIAG aa=$(cat /sys/module/apparmor/parameters/enabled 2> /dev/null || echo n/d) perfis=$(diag_perfis) bwrap=$(command -v bwrap || echo ausente) erro_unshare=$(primeiro_erro unshare --user true) erro_bwrap=$(primeiro_erro bwrap --unshare-user --ro-bind / / true)"
+# Por que nenhum perfil esta carregado: pacote, arquivos dos perfis, estado da unidade e quantos perfis o kernel tem.
+aa_pacote="$(dpkg-query -W -f '${Status}' apparmor 2> /dev/null | tr ' ' _)"
+aa_arquivo=sem_arquivo
+[ -e /etc/apparmor.d/bwrap-userns-restrict ] && aa_arquivo=arquivo
+aa_unidade="$(systemctl is-enabled apparmor.service 2> /dev/null || true)/$(systemctl is-active apparmor.service 2> /dev/null || true)"
+aa_total="$(grep -c . /sys/kernel/security/apparmor/profiles 2> /dev/null || true)"
+aa_motivo="$(systemctl status apparmor.service --no-pager 2> /dev/null | grep -i -E 'condition|skipped|failed' | head -n 2 | tr -c '[:alnum:] :._/=()-' '_' | cut -c1-200)"
+aa_cmdline="$({ cat /proc/cmdline 2> /dev/null || true; } | tr ' ' '\n' | grep -E '^(apparmor|security|lsm)=' | tr '\n' ',')"
+origem="$(grep -rsH -E '^[[:space:]]*-?kernel.apparmor_restrict_unprivileged_userns' /etc/sysctl.d /run/sysctl.d /usr/lib/sysctl.d /etc/sysctl.conf 2> /dev/null | tr -c '[:alnum:] :._/=-' '_' | tr '\n' ';' | cut -c1-300)"
+dono="$(dpkg -S /etc/sysctl.d/20-apparmor.conf 2> /dev/null | tr -c '[:alnum:] :._/=-' '_' | cut -c1-80)"
+echo "DANOS-USERNS-DIAG origem_sysctl=${origem:-nenhuma} dono_20=${dono:-sem_pacote}"
+echo "DANOS-USERNS-DIAG apparmor: pacote=${aa_pacote:-n/d} perfil_bwrap=$aa_arquivo unidade=$aa_unidade perfis_carregados=${aa_total:-n/d} cmdline=${aa_cmdline:-nenhum} motivo=${aa_motivo:-n/d}"
+CHAVE_USERNS="$PROC/kernel/apparmor_restrict_unprivileged_userns"
+# Com a chave em 1 por instantes (a base a deixa em 0): sem perfis e depois com os do pacote apparmor carregados na mao. So aqui
+# no diagnostico: a unidade apparmor.service nao roda no live (ConditionPathExists=!/rofs/etc/apparmor.d). Mostra se o bwrap e o
+# podman passam a ser permitidos pelo perfil de cada binario quando a restricao for ligada (#54). A chave volta ao valor anterior.
+if [ -w "$CHAVE_USERNS" ]; then
+  anterior="$(tr -d '[:space:]' < "$CHAVE_USERNS")"
+  echo 1 > "$CHAVE_USERNS" 2> /dev/null || true
+  # HOME novo a cada medicao: o podman guarda estado no HOME na primeira vez e uma segunda medicao herdaria isso.
+  medir() { casa="$(mktemp -d)"; [ -z "$usuario" ] || chown "$usuario" "$casa" 2> /dev/null || true; echo "unshare=$(tentar unshare --user true) bwrap=$(tentar_se_existe bwrap --unshare-user --ro-bind / / true) podman=$(tentar_se_existe podman info)"; rm -rf "$casa"; }
+  echo "DANOS-USERNS-DIAG restricao1_sem_perfis: $(medir)"
+  if command -v apparmor_parser > /dev/null 2>&1 && [ -w /sys/kernel/security/apparmor/.replace ]; then
+    carregados=""
+    for perfil in bwrap-userns-restrict flatpak podman; do
+      if [ -r "/etc/apparmor.d/$perfil" ] && apparmor_parser -r "/etc/apparmor.d/$perfil" > /dev/null 2>&1; then carregados="$carregados $perfil"; fi
+    done
+    com="$(medir)"
+    for perfil in $carregados; do apparmor_parser -R "/etc/apparmor.d/$perfil" > /dev/null 2>&1 || true; done
+    echo "DANOS-USERNS-DIAG restricao1_com_perfis:${carregados:- nenhum} $com"
+  fi
+  echo "$anterior" > "$CHAVE_USERNS" 2> /dev/null || true
+  echo "DANOS-USERNS-DIAG chave_restaurada=$(valor kernel.apparmor_restrict_unprivileged_userns)"
+fi
+echo "DANOS-USERNS unshare=$r_unshare bwrap=$r_bwrap podman=$r_podman"
+rm -rf "$casa"
