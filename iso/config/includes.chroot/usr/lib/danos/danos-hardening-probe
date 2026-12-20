@@ -53,6 +53,10 @@ tentar() {
 }
 tentar_se_existe() { if command -v "$1" > /dev/null 2>&1; then tentar "$@"; else echo ausente; fi; }
 [ -z "$usuario" ] || chown "$usuario" "$casa" 2> /dev/null || true
+# A medicao que vale (linha DANOS-USERNS) vem ANTES do diagnostico, que mexe na chave e carrega perfis, e so e impressa no fim.
+r_unshare="$(tentar unshare --user true)"
+r_bwrap="$(tentar_se_existe bwrap --unshare-user --ro-bind / / true)"
+r_podman="$(tentar_se_existe podman info)"
 # Diagnostico (#204): por que um comando negou. perfis= lista os perfis do AppArmor carregados para bwrap, flatpak, podman e
 # unshare (so "sim" se o nome aparece em /sys/kernel/security/apparmor/profiles); sem_restricao= repete as tentativas com a
 # chave em 0 por instantes e a devolve ao valor anterior; se mesmo assim negar, o motivo nao e a restricao de userns.
@@ -99,5 +103,5 @@ if command -v apparmor_parser > /dev/null 2>&1 && [ -w /sys/kernel/security/appa
   echo "DANOS-USERNS-DIAG com_perfis:${carregados:- nenhum} $com"
 fi
 
-echo "DANOS-USERNS unshare=$(tentar unshare --user true) bwrap=$(tentar_se_existe bwrap --unshare-user --ro-bind / / true) podman=$(tentar_se_existe podman info)"
+echo "DANOS-USERNS unshare=$r_unshare bwrap=$r_bwrap podman=$r_podman"
 rm -rf "$casa"
