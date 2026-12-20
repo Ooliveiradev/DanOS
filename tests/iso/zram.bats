@@ -99,3 +99,34 @@ aplicar() { DANOS_ZRAM_ROOT="$RF" sh "$HOOK"; }
 @test "T-ZRAM-12: o pacote nao esta na lista de remocao (purge.list)" {
   ! grep -Eq 'zram' "$RAIZ/iso/config/purge.list"
 }
+
+@test "T-ZRAM-13: outro sysctl que redefine swappiness ou page-cluster reprova; comentario nao conta" {
+  printf '# vm.swappiness = 10\n' > "$RF/etc/sysctl.d/99-zz.conf"
+  run aplicar
+  [ "$status" -eq 0 ]
+  printf 'vm.swappiness=10\n' > "$RF/etc/sysctl.d/99-zz.conf"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"99-zz.conf"* ]]
+  rm "$RF/etc/sysctl.d/99-zz.conf"
+  printf 'vm.page-cluster = 3\n' > "$RF/etc/sysctl.conf"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"sysctl.conf"* ]]
+}
+
+@test "T-ZRAM-14: sysctl da base em /usr/lib que define swappiness reprova" {
+  mkdir -p "$RF/usr/lib/sysctl.d"
+  printf 'vm.swappiness = 60\n' > "$RF/usr/lib/sysctl.d/10-base.conf"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"10-base.conf"* ]]
+}
+
+@test "T-ZRAM-15: drop-in de zram-generator.conf.d reprova" {
+  mkdir -p "$RF/etc/systemd/zram-generator.conf.d"
+  printf '[zram0]\nzram-size = ram\n' > "$RF/etc/systemd/zram-generator.conf.d/x.conf"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"drop-in"* ]]
+}

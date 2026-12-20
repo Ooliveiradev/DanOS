@@ -32,6 +32,23 @@ grep -Eq '^[[:space:]]*\[zram0\][[:space:]]*$' "$CONF" || falha "$CONF nao decla
 [ "$(valor "$SYSCTL" vm.swappiness)" = "100" ] || falha "vm.swappiness de $SYSCTL diferente de 100"
 [ "$(valor "$SYSCTL" vm.page-cluster)" = "0" ] || falha "vm.page-cluster de $SYSCTL diferente de 0"
 
+# Precedencia: nenhum outro arquivo da base pode redefinir os valores. O systemd-sysctl le os arquivos de todos os
+# diretorios em ordem alfabetica do nome (o de /etc vence o de mesmo nome em /usr/lib), e /etc/sysctl.conf vale por ultimo.
+# O zram-generator soma os drop-ins de zram-generator.conf.d ao arquivo principal.
+for f in "$R"/etc/sysctl.conf "$R"/etc/sysctl.d/*.conf "$R"/run/sysctl.d/*.conf "$R"/usr/local/lib/sysctl.d/*.conf \
+         "$R"/usr/lib/sysctl.d/*.conf "$R"/lib/sysctl.d/*.conf; do
+  [ -f "$f" ] || continue
+  [ "$f" = "$SYSCTL" ] && continue
+  if sed -e 's/[#;].*$//' "$f" | grep -Eq '^[[:space:]]*vm[./](swappiness|page[-_]cluster)[[:space:]]*='; then
+    falha "$f tambem define vm.swappiness ou vm.page-cluster e pode sobrepor $SYSCTL"
+  fi
+done
+for f in "$R"/etc/systemd/zram-generator.conf.d/*.conf "$R"/run/systemd/zram-generator.conf.d/*.conf \
+         "$R"/usr/local/lib/systemd/zram-generator.conf.d/*.conf "$R"/usr/lib/systemd/zram-generator.conf.d/*.conf; do
+  [ -f "$f" ] || continue
+  falha "drop-in $f pode sobrepor $CONF"
+done
+
 # Sem swap em disco por padrao (swap em arquivo ou particao e escolha do usuario no instalador).
 if [ -r "$FSTAB" ] && sed -e 's/#.*$//' "$FSTAB" | awk '$3 == "swap" { f = 1 } END { exit !f }'; then
   falha "$FSTAB tem swap em disco; o padrao do DanOS e so zram"

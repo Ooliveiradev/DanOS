@@ -9,7 +9,7 @@ O DanOS usa swap comprimido em RAM (zram) como único swap padrão. Ajuda máqui
 | Pacote `systemd-zram-generator` | `iso/config/package-lists/desktop.list.chroot` | gerador do systemd (sem daemon, sem porta de rede) |
 | `/etc/systemd/zram-generator.conf` | `iso/config/includes.chroot/etc/systemd/` | `zram0`, `zram-size = min(ram / 2, 4096)`, `compression-algorithm = zstd`, `swap-priority = 100` |
 | `/etc/sysctl.d/99-danos-memoria.conf` | `iso/config/includes.chroot/etc/sysctl.d/` | `vm.swappiness = 100`, `vm.page-cluster = 0` |
-| Hook `0161-zram` | `iso/config/hooks/normal/` | confere os três itens acima e que o `fstab` não tem swap em disco |
+| Hook `0161-zram` | `iso/config/hooks/normal/` | confere os três itens acima, que nenhum outro sysctl ou drop-in os sobrepõe e que o `fstab` não tem swap em disco |
 
 O tamanho `min(ram / 2, 4096)` MiB dá 1 GiB com 2 GiB de RAM, 2 GiB com 4 GiB e 4 GiB de 8 GiB em diante. O zram só ocupa RAM conforme recebe páginas; com `zstd` costuma comprimir cerca de 2 a 3 vezes.
 
@@ -30,7 +30,7 @@ O `systemd-zram-generator` é um binário em `/usr/lib/systemd/system-generators
 
 ## Instalador
 
-O sistema instalado herda a configuração (Calamares copia o rootfs). O instalador não cria swap em disco por padrão; hibernação só com swap em partição escolhida pelo usuário (`docs/06-instalador.md`). Quem escolher swap em arquivo ou partição ficará com os dois; o zram tem prioridade 100 e é usado primeiro.
+O ambiente live (casper) e o sistema instalado recebem o zram: o `zram-generator.conf` e o sysctl vão no rootfs da ISO (`includes.chroot`), o live roda esse rootfs e o Calamares o copia (`unpackfs`) para o disco. O hook também recusa outro arquivo de sysctl ou drop-in `zram-generator.conf.d` que redefina os valores (o `systemd-sysctl` aplica por ordem alfabética do nome, e `99-danos-memoria.conf` só vence arquivos anteriores a ele). O instalador não deve criar swap em disco por padrão (a configuração do Calamares é a da base; a conferência de `partition.conf` fica com a #45/#46 e a VM); hibernação só com swap em partição escolhida pelo usuário (`docs/06-instalador.md`). Quem escolher swap em arquivo ou partição ficará com os dois; o zram tem prioridade 100 e é usado primeiro.
 
 ## Teste automatizado
 
