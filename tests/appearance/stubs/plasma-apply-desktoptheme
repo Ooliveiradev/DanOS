@@ -8,4 +8,5 @@ case "${1:-}" in
   --list-schemes|--list-themes)
     read -ra itens <<< "${STUB_AVAILABLE:-}"
     [ "${#itens[@]}" -eq 0 ] || printf '%s\n' "${itens[@]}" ;;
+  *) [ -z "${STUB_FAIL_APPLY_THEME:-}" ] || exit 1 ;;
 esac
