@@ -162,9 +162,9 @@ has_lookandfeel() {
   grep -qwF -- "$1" <<<"$lista"
 }
 
-# Troca o tema inteiro de uma vez (cores, Plasma Style, icones, cursor, fontes e estilo dos
+# Troca o tema inteiro de uma vez (cores, Plasma Style, icones, cursor e estilo dos
 # widgets) com o Look and Feel org.danos.dark ou org.danos.light (C4, #32). So os comandos
-# dark e light o chamam: o apply do login e os demais nao reaplicam icones nem fontes que o
+# dark e light o chamam: o apply do login e os demais nao reaplicam icones que o
 # usuario mudou. Sem o plasma-apply-lookandfeel ou sem o pacote danos-theme, nada acontece e
 # o caminho antigo (esquema, destaque e Plasma Style, abaixo) segue sozinho.
 # Sem --resetLayout o plasma-apply-lookandfeel aplica so o grupo Aparencia (lnftool.cpp, plasma-
