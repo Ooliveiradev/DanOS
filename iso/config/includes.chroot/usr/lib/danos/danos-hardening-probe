@@ -58,8 +58,8 @@ r_unshare="$(tentar unshare --user true)"
 r_bwrap="$(tentar_se_existe bwrap --unshare-user --ro-bind / / true)"
 r_podman="$(tentar_se_existe podman info)"
 # Diagnostico (#204): por que um comando negou. perfis= lista os perfis do AppArmor carregados para bwrap, flatpak, podman e
-# unshare (so "sim" se o nome aparece em /sys/kernel/security/apparmor/profiles); sem_restricao= repete as tentativas com a
-# chave em 0 por instantes e a devolve ao valor anterior; se mesmo assim negar, o motivo nao e a restricao de userns.
+# unshare (so "sim" se o nome aparece em /sys/kernel/security/apparmor/profiles); restricao1_* repete as tentativas com a
+# chave em 1 por instantes (sem e com os perfis do pacote) e a devolve ao valor anterior.
 diag_perfis() {
   lista="$(cat /sys/kernel/security/apparmor/profiles 2> /dev/null || true)"
   saida=""
@@ -82,29 +82,30 @@ aa_unidade="$(systemctl is-enabled apparmor.service 2> /dev/null || true)/$(syst
 aa_total="$(grep -c . /sys/kernel/security/apparmor/profiles 2> /dev/null || true)"
 aa_motivo="$(systemctl status apparmor.service --no-pager 2> /dev/null | grep -i -E 'condition|skipped|failed' | head -n 2 | tr -c '[:alnum:] :._/=()-' '_' | cut -c1-200)"
 aa_cmdline="$({ cat /proc/cmdline 2> /dev/null || true; } | tr ' ' '\n' | grep -E '^(apparmor|security|lsm)=' | tr '\n' ',')"
-origem="$(grep -rsH apparmor_restrict_unprivileged_userns /etc/sysctl.d /run/sysctl.d /usr/lib/sysctl.d /etc/sysctl.conf 2> /dev/null | tr -c '[:alnum:] :._/=-' '_' | tr '\n' ';' | cut -c1-300)"
+origem="$(grep -rsH -E '^[[:space:]]*-?kernel.apparmor_restrict_unprivileged_userns' /etc/sysctl.d /run/sysctl.d /usr/lib/sysctl.d /etc/sysctl.conf 2> /dev/null | tr -c '[:alnum:] :._/=-' '_' | tr '\n' ';' | cut -c1-300)"
 dono="$(dpkg -S /etc/sysctl.d/20-apparmor.conf 2> /dev/null | tr -c '[:alnum:] :._/=-' '_' | cut -c1-80)"
 echo "DANOS-USERNS-DIAG origem_sysctl=${origem:-nenhuma} dono_20=${dono:-sem_pacote}"
 echo "DANOS-USERNS-DIAG apparmor: pacote=${aa_pacote:-n/d} perfil_bwrap=$aa_arquivo unidade=$aa_unidade perfis_carregados=${aa_total:-n/d} cmdline=${aa_cmdline:-nenhum} motivo=${aa_motivo:-n/d}"
 CHAVE_USERNS="$PROC/kernel/apparmor_restrict_unprivileged_userns"
+# Com a chave em 1 por instantes (a base a deixa em 0): sem perfis e depois com os do pacote apparmor carregados na mao. So aqui
+# no diagnostico: a unidade apparmor.service nao roda no live (ConditionPathExists=!/rofs/etc/apparmor.d). Mostra se o bwrap e o
+# podman passam a ser permitidos pelo perfil de cada binario quando a restricao for ligada (#54). A chave volta ao valor anterior.
 if [ -w "$CHAVE_USERNS" ]; then
   anterior="$(tr -d '[:space:]' < "$CHAVE_USERNS")"
-  echo 0 > "$CHAVE_USERNS" 2> /dev/null || true
-  sem="unshare=$(tentar unshare --user true) bwrap=$(tentar_se_existe bwrap --unshare-user --ro-bind / / true)"
+  echo 1 > "$CHAVE_USERNS" 2> /dev/null || true
+  medir() { echo "unshare=$(tentar unshare --user true) bwrap=$(tentar_se_existe bwrap --unshare-user --ro-bind / / true) podman=$(tentar_se_existe podman info)"; }
+  echo "DANOS-USERNS-DIAG restricao1_sem_perfis: $(medir)"
+  if command -v apparmor_parser > /dev/null 2>&1 && [ -w /sys/kernel/security/apparmor/.replace ]; then
+    carregados=""
+    for perfil in bwrap-userns-restrict flatpak podman; do
+      if [ -r "/etc/apparmor.d/$perfil" ] && apparmor_parser -r "/etc/apparmor.d/$perfil" > /dev/null 2>&1; then carregados="$carregados $perfil"; fi
+    done
+    com="$(medir)"
+    for perfil in $carregados; do apparmor_parser -R "/etc/apparmor.d/$perfil" > /dev/null 2>&1 || true; done
+    echo "DANOS-USERNS-DIAG restricao1_com_perfis:${carregados:- nenhum} $com"
+  fi
   echo "$anterior" > "$CHAVE_USERNS" 2> /dev/null || true
-  echo "DANOS-USERNS-DIAG sem_restricao: $sem restaurado=$(valor kernel.apparmor_restrict_unprivileged_userns)"
+  echo "DANOS-USERNS-DIAG chave_restaurada=$(valor kernel.apparmor_restrict_unprivileged_userns)"
 fi
-# Com os perfis do pacote apparmor carregados na mao (so aqui no diagnostico; a unidade apparmor.service nao roda na sessao
-# live por causa de ConditionPathExists=!/rofs/etc/apparmor.d): o bwrap e o podman passam a ser permitidos pelo perfil de cada binario?
-if command -v apparmor_parser > /dev/null 2>&1 && [ -w /sys/kernel/security/apparmor/.replace ]; then
-  carregados=""
-  for perfil in bwrap-userns-restrict flatpak podman; do
-    if [ -r "/etc/apparmor.d/$perfil" ] && apparmor_parser -r "/etc/apparmor.d/$perfil" > /dev/null 2>&1; then carregados="$carregados $perfil"; fi
-  done
-  com="unshare=$(tentar unshare --user true) bwrap=$(tentar_se_existe bwrap --unshare-user --ro-bind / / true) podman=$(tentar_se_existe podman info)"
-  for perfil in $carregados; do apparmor_parser -R "/etc/apparmor.d/$perfil" > /dev/null 2>&1 || true; done
-  echo "DANOS-USERNS-DIAG com_perfis:${carregados:- nenhum} $com"
-fi
-
 echo "DANOS-USERNS unshare=$r_unshare bwrap=$r_bwrap podman=$r_podman"
 rm -rf "$casa"
