@@ -52,10 +52,10 @@ mkdir -p "$ROOT/.build/settings"
       # e kcm_colors (plasma-workspace, acima), kcm_animations e kcm_virtualkeyboard (kwin-common). O Orca NAO e instalado:
       # o teste usa um orca falso no PATH.
       apt-get install -y --no-install-recommends kwin-common
+    # Plugins reais dos KCMs de Contas (CF31, #158): kcm_users (plasma-workspace, acima, com o AccountsService como motor),
+    # kcm_sddm (kde-config-sddm, com o helper do KAuth e a acao do polkit) e kcm_kaccounts (kaccounts-integration). O polkitd
+    # autoriza o helper. Os provedores de contas online (kaccounts-providers, Qt WebEngine) ficam de fora.
     apt-get install -y --no-install-recommends accountsservice kaccounts-integration kde-config-sddm polkitd
-    apt-cache depends kde-plasma-desktop | grep -E "sddm|accounts|polkit" || true
-    apt-cache show accountsservice kde-config-sddm kaccounts-integration kaccounts-providers polkitd | grep -E "^(Package|Installed-Size|Depends|Recommends):" || true
-    dpkg -L kde-config-sddm kaccounts-integration | grep -iE "kauth|polkit|dbus|sddm.conf|helper" || true
     rm -rf /work && mkdir /work && cp -a /src/. /work/ && cd /work
 
     # Plugin REAL da Aparencia (CF24, #151): o mesmo codigo do .deb do KCM (kcm/appearance), so o alvo do
@@ -85,8 +85,9 @@ mkdir -p "$ROOT/.build/settings"
     export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/xdg QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
     export DANOS_SETTINGS_METRICS_FILE=/out/metricas.txt DANOS_SETTINGS_SHOT_DIR=/out/capturas
     : > /out/metricas.txt
+    # Barramento do SISTEMA e AccountsService reais no conteiner, e um usuario comum (`alice`) para rodar os testes de Contas:
+    # o kcm_users lista o usuario do processo, que nao pode ser o root (o spike do ADR 0006 viu os TypeError por isso).
     mkdir -p /run/dbus; dbus-daemon --system --fork; useradd -m -u 1001 alice; /usr/libexec/accounts-daemon & sleep 2
-    ls /usr/lib/polkit-1/ || true
     /usr/lib/polkit-1/polkitd --no-debug & sleep 2
     mkdir -p /etc/polkit-1/rules.d
     cat > /etc/polkit-1/rules.d/49-teste.rules <<EOF
@@ -94,8 +95,10 @@ polkit.addRule(function(a, s) { if (s.user == "alice" && a.id.indexOf("org.kde.k
 EOF
     sleep 1
     mkdir -p /tmp/xdg-alice; chown alice /tmp/xdg-alice; chmod 700 /tmp/xdg-alice
-    runuser -u alice -- env HOME=/home/alice XDG_RUNTIME_DIR=/tmp/xdg-alice QT_QPA_PLATFORM=offscreen dbus-run-session -- /work/build/bin/tst_accountshost 2>&1 | tee /out/accounts-alice.log || true
-    dbus-run-session -- ctest --test-dir build -R accountshost --output-on-failure -V 2>&1 | tee /out/ctest.log
+    runuser -u alice -- env HOME=/home/alice XDG_RUNTIME_DIR=/tmp/xdg-alice QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software DANOS_SETTINGS_ACCOUNTS_REAL=1 dbus-run-session -- /work/build/bin/tst_accountshost 2>&1 | tee /out/accounts-alice.log
+    # Como usuario comum nada pode ser pulado: o teste do sistema real e o que prova as Contas.
+    if grep -q "^SKIP" /out/accounts-alice.log; then echo "teste de Contas pulado como usuario comum" >&2; exit 1; fi
+    dbus-run-session -- ctest --test-dir build --output-on-failure -V 2>&1 | tee /out/ctest.log
 
     # Lint do QML e do lancador (o resultado do ctest acima ja cobre --page, a instancia unica
     # e o encerramento sem processo residente: testes launch, shell e instance).
@@ -164,8 +167,8 @@ EOF
     # Recomendados, nunca exigidos: sem o modulo a pagina fica indisponivel.
     recommends=$(dpkg-deb -f "$deb" Recommends)
     echo "Recommends: $recommends"
-      test "$recommends" = "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca"
-      for pkg in kscreen plasma-pa plasma-workspace bluedevil bluez print-manager cups plasma-desktop powerdevil upower kinfocenter kwin-common orca; do
+      test "$recommends" = "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca, accountsservice, kde-config-sddm, kaccounts-integration"
+      for pkg in kscreen plasma-pa plasma-workspace bluedevil bluez print-manager cups plasma-desktop powerdevil upower kinfocenter kwin-common orca accountsservice kde-config-sddm kaccounts-integration; do
       if grep -Eq "(^|, )${pkg}( |,|$)" <<<"$depends"; then
         echo "${pkg} nao deve estar em Depends (so Recommends): $depends" >&2
         exit 1

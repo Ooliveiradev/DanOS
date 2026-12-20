@@ -94,6 +94,8 @@ private Q_SLOTS:
     void productionTimeAndLanguageEntriesAreFoundInPortugueseAndEnglish_data();
     void productionTimeAndLanguageEntriesAreFoundInPortugueseAndEnglish();
     void productionKeyboardLayoutOptionsStayOnTheKeyboardPage();
+    void productionAccountEntriesAreFoundInPortugueseAndEnglish_data();
+    void productionAccountEntriesAreFoundInPortugueseAndEnglish();
     void productionSynonymsAreValid();
     void badSynonymsAreRejected();
     void performanceWith300Entries();
@@ -637,6 +639,60 @@ void TstSearch::productionKeyboardLayoutOptionsStayOnTheKeyboardPage()
         }
     }
     QCOMPARE(ids(index.search(QStringLiteral("idioma"))).first(), QStringLiteral("language-region"));
+}
+
+// CF31 (#158): Usuarios, Tela de login e Contas online, por palavras em pt-BR e en-US. As opcoes dos KCMs do KDE ficam
+// "a confirmar" e levam so a pagina. A consulta tem de ACHAR a entrada esperada (nao precisa ser a primeira: "senha" tambem
+// e sinonimo de "password" e a Wi-Fi pode citar senha).
+void TstSearch::productionAccountEntriesAreFoundInPortugueseAndEnglish_data()
+{
+    QTest::addColumn<QString>("query");
+    QTest::addColumn<QString>("entry");
+    const auto row = [](const char *name, const char *query, const char *entry) {
+        QTest::newRow(name) << QString::fromUtf8(query) << QString::fromUtf8(entry);
+    };
+    row("pt usuarios", "usuários", "users");
+    row("en users", "users", "users");
+    row("pt minha conta", "minha conta", "users");
+    row("en account", "account", "users");
+    row("pt nome de exibicao", "nome de exibição", "users/display-name");
+    row("en display name", "display name", "users/display-name");
+    row("pt foto de perfil", "foto de perfil", "users/profile-photo");
+    row("en profile picture", "profile picture", "users/profile-photo");
+    row("pt trocar a senha", "trocar a senha", "users/change-password");
+    row("en change password", "change password", "users/change-password");
+    row("pt adicionar usuario", "adicionar usuário", "users/add-user");
+    row("en add user", "add user", "users/add-user");
+    row("pt remover usuario", "remover usuário", "users/remove-user");
+    row("en delete user", "delete user", "users/remove-user");
+    row("pt tipo de conta", "tipo de conta", "users/account-type");
+    row("en administrator", "administrator", "users/account-type");
+    row("pt tela de login", "tela de login", "login-screen");
+    row("en login screen", "login screen", "login-screen");
+    row("pt login automatico", "login automático", "login-screen/automatic-login");
+    row("pt entrar sem senha", "entrar sem senha", "login-screen/automatic-login");
+    row("en automatic login", "automatic login", "login-screen/automatic-login");
+    row("en autologin", "autologin", "login-screen/automatic-login");
+    row("pt contas online", "contas online", "online-accounts");
+    row("en online accounts", "online accounts", "online-accounts");
+    row("pt conta do google", "conta do google", "online-accounts/add-online-account");
+    row("en nextcloud", "nextcloud", "online-accounts/add-online-account");
+    row("pt remover conta online", "remover conta online", "online-accounts/remove-online-account");
+}
+
+void TstSearch::productionAccountEntriesAreFoundInPortugueseAndEnglish()
+{
+    QFETCH(QString, query);
+    QFETCH(QString, entry);
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const SearchIndex index = buildIndex(c);
+    QVERIFY2(index.entry(entry), qPrintable(entry));
+    QVERIFY2(ids(index.search(query)).contains(entry), qPrintable(query));
+    if (entry.contains(QLatin1Char('/'))) {
+        const SearchEntry *e = index.entry(entry);
+        QVERIFY2(e->toConfirm, qPrintable(entry));
+        QVERIFY2(e->anchor.isEmpty(), qPrintable(entry));
+    }
 }
 
 void TstSearch::productionSynonymsAreValid()

@@ -131,6 +131,46 @@
           ]
         },
         {
+          "id": "users",
+          "title": "Users",
+          "icon": "preferences-system-users",
+          "description": "Your name and photo, password, other users and account type",
+          "keywords": ["usuarios", "usuario", "conta", "contas", "minha conta", "perfil", "senha", "users", "user", "account", "accounts", "profile", "password"],
+          "source": { "type": "kcm", "id": "kcm_users" },
+          "needs": ["accountsservice"],
+          "options": [
+            { "id": "display-name", "title": "Display name", "toConfirm": true, "keywords": ["nome de exibição", "meu nome", "nome completo", "display name", "real name", "full name"] },
+            { "id": "profile-photo", "title": "Profile photo", "toConfirm": true, "keywords": ["foto de perfil", "foto do usuário", "avatar", "imagem do usuário", "profile picture", "profile photo", "user photo"] },
+            { "id": "change-password", "title": "Change password", "toConfirm": true, "keywords": ["trocar a senha", "mudar a senha", "alterar a senha", "nova senha", "change password", "change my password", "new password", "reset password"] },
+            { "id": "add-user", "title": "Add a user", "toConfirm": true, "keywords": ["adicionar usuário", "novo usuário", "criar usuário", "nova conta", "add user", "new user", "create user", "add a user"] },
+            { "id": "remove-user", "title": "Remove a user", "toConfirm": true, "keywords": ["remover usuário", "excluir usuário", "apagar usuário", "remove user", "delete user", "delete account"] },
+            { "id": "account-type", "title": "Account type", "toConfirm": true, "keywords": ["tipo de conta", "administrador", "conta padrão", "usuário padrão", "account type", "administrator", "standard user", "admin"] }
+          ]
+        },
+        {
+          "id": "login-screen",
+          "title": "Login screen",
+          "icon": "preferences-system-login",
+          "description": "Log in automatically and choose how the login screen behaves",
+          "keywords": ["tela de login", "entrada", "opcoes de entrada", "entrar", "login automatico", "login screen", "sign in", "sign-in options", "login", "sddm", "automatic login"],
+          "source": { "type": "kcm", "id": "kcm_sddm" },
+          "options": [
+            { "id": "automatic-login", "title": "Log in automatically", "toConfirm": true, "keywords": ["login automático", "entrada automática", "entrar automaticamente", "entrar sem senha", "pular a senha", "automatic login", "auto login", "autologin", "log in automatically", "skip password"] }
+          ]
+        },
+        {
+          "id": "online-accounts",
+          "title": "Online accounts",
+          "icon": "preferences-online-accounts",
+          "description": "Add or remove accounts such as Nextcloud or Google",
+          "keywords": ["contas online", "conta online", "e-mail", "email", "nuvem", "online accounts", "online account", "cloud", "email accounts"],
+          "source": { "type": "kcm", "id": "kcm_kaccounts" },
+          "options": [
+            { "id": "add-online-account", "title": "Add an online account", "toConfirm": true, "keywords": ["adicionar conta online", "conta do google", "conta de e-mail", "nextcloud", "add online account", "add account", "google account", "email account"] },
+            { "id": "remove-online-account", "title": "Remove an online account", "toConfirm": true, "keywords": ["remover conta online", "sair da conta", "remove online account", "remove account", "sign out of account"] }
+          ]
+        },
+        {
           "id": "date-time",
           "title": "Date and time",
           "icon": "preferences-system-time",

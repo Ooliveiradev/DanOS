@@ -112,6 +112,10 @@ void TstTimeHost::catalogRegistersTimeAndLanguageInPersonalBeforeAccessibility()
     for (const CatalogPage &p : personal->pages) {
         ids << p.id;
     }
+    // As paginas de Contas (CF31) entram logo depois da Aparencia; o resto da ordem do mapa continua.
+    ids.removeAll(QStringLiteral("users"));
+    ids.removeAll(QStringLiteral("login-screen"));
+    ids.removeAll(QStringLiteral("online-accounts"));
     QCOMPARE(ids.mid(0, 4), (QStringList{"appearance", "date-time", "language-region", "accessibility"}));
 
     const CatalogPage *clock = m_catalog.page(QStringLiteral("date-time"));

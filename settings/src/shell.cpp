@@ -97,6 +97,9 @@ QString serviceReason(const QString &service)
     if (service == QLatin1String("powerdevil")) {
         return i18n("The power management service (PowerDevil) is not running.");
     }
+    if (service == QLatin1String("accountsservice")) {
+        return i18n("The accounts service (AccountsService) is not running.");
+    }
     return i18n("A service this page needs is not running.");
 }
 } // namespace

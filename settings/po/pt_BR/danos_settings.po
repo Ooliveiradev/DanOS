@@ -634,3 +634,68 @@ msgstr "Adicionar um layout de teclado"
 #: data/catalog.json
 msgid "Shortcut to switch the layout"
 msgstr "Atalho para trocar o layout"
+
+#: src/shell.cpp
+#, kde-format
+msgid "The accounts service (AccountsService) is not running."
+msgstr "O serviço de contas (AccountsService) não está em execução."
+
+#: data/catalog.json
+msgid "Users"
+msgstr "Usuários"
+
+#: data/catalog.json
+msgid "Your name and photo, password, other users and account type"
+msgstr "Seu nome e foto, senha, outros usuários e tipo de conta"
+
+#: data/catalog.json
+msgid "Display name"
+msgstr "Nome de exibição"
+
+#: data/catalog.json
+msgid "Profile photo"
+msgstr "Foto de perfil"
+
+#: data/catalog.json
+msgid "Change password"
+msgstr "Trocar a senha"
+
+#: data/catalog.json
+msgid "Add a user"
+msgstr "Adicionar um usuário"
+
+#: data/catalog.json
+msgid "Remove a user"
+msgstr "Remover um usuário"
+
+#: data/catalog.json
+msgid "Account type"
+msgstr "Tipo de conta"
+
+#: data/catalog.json
+msgid "Login screen"
+msgstr "Tela de login"
+
+#: data/catalog.json
+msgid "Log in automatically and choose how the login screen behaves"
+msgstr "Entrar automaticamente e escolher como a tela de login se comporta"
+
+#: data/catalog.json
+msgid "Log in automatically"
+msgstr "Entrar automaticamente"
+
+#: data/catalog.json
+msgid "Online accounts"
+msgstr "Contas online"
+
+#: data/catalog.json
+msgid "Add or remove accounts such as Nextcloud or Google"
+msgstr "Adicionar ou remover contas, como Nextcloud ou Google"
+
+#: data/catalog.json
+msgid "Add an online account"
+msgstr "Adicionar uma conta online"
+
+#: data/catalog.json
+msgid "Remove an online account"
+msgstr "Remover uma conta online"

@@ -31,3 +31,10 @@ fonts-inter
 # mostra "Orca nao instalado" e o usuario ficaria sem como instalar sem terminal. A base ja o traz (medido: 2293 pacotes e 3,27 GiB antes e depois); puxa o speech-dispatcher (fala por
 # soquete Unix, sem porta de rede: hook 0150-speechd-so-local).
 orca
+# Paginas de Contas das Configuracoes (CF31, #158, RF26-23 e RF26-24): accountsservice e o motor de usuarios do kcm_users
+# (criar, remover, trocar senha e tipo de conta, com polkit); kde-config-sddm traz o kcm_sddm (login automatico, gravado por um
+# helper do KAuth em /etc/sddm.conf.d); kaccounts-integration traz o kcm_kaccounts (contas online, so quando o usuario
+# adiciona uma). Medicao do tamanho e das portas de rede: docs/configuracoes-paginas.md.
+accountsservice
+kde-config-sddm
+kaccounts-integration
