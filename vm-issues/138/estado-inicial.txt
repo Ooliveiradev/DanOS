@@ -1,0 +1,137 @@
+﻿SEQ=926 RC=0
+---STDOUT---
+== data
+2026-12-20T15:19:42+00:00
+7.0.0-30-generic
+Mem:            3904        1050         123         128        3086        2853
+== danos pkgs (#138)
+danos-appearance-kcm 0.1.0-1
+danos-settings 0.1.0-1
+danos-theme 0.1.0-1
+== kcmshell6 --list | grep danos
+kcm_danos_appearance         - Switch between light and dark and turn the frosted glass effect on or off
+== ss -tulpn
+Netid State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+udp   UNCONN 0      0         127.0.0.54:53        0.0.0.0:*          
+udp   UNCONN 0      0      127.0.0.53%lo:53        0.0.0.0:*          
+udp   UNCONN 0      0          127.0.0.1:323       0.0.0.0:*          
+udp   UNCONN 0      0            0.0.0.0:5353      0.0.0.0:*          
+udp   UNCONN 0      0              [::1]:323          [::]:*          
+udp   UNCONN 0      0               [::]:5353         [::]:*          
+tcp   LISTEN 0      4096       127.0.0.1:631       0.0.0.0:*          
+tcp   LISTEN 0      4096   127.0.0.53%lo:53        0.0.0.0:*          
+tcp   LISTEN 0      4096      127.0.0.54:53        0.0.0.0:*          
+tcp   LISTEN 0      4096           [::1]:631          [::]:*          
+== menu entry
+/usr/share/applications/kcm_danos_appearance.desktop
+/usr/share/applications/org.danos.settings.desktop
+Name=Configura├º├Áes do DanOS
+Exec=danos-settings
+Icon=adjustlevels
+== zram (#27)
+NAME       TYPE      SIZE USED PRIO
+/dev/zram0 partition 1.9G 4.5M  100
+NAME       ALGORITHM DISKSIZE  DATA  COMPR TOTAL STREAMS MOUNTPOINT
+/dev/zram0 zstd          1.9G  632K 189.3K  1.1M         [SWAP]
+vm.swappiness = 100
+vm.page-cluster = 0
+# zram como unico swap padrao do DanOS (#27, RNF01). Lido pelo systemd-zram-generator no boot.
+# VALORES PROVISORIOS: a medicao em VM de 2 GiB esta em docs/zram.md e ainda nao foi feita.
+[zram0]
+# Metade da RAM, no maximo 4096 MiB (com 2 GiB: 1 GiB; com 16 GiB: 4 GiB).
+zram-size = min(ram / 2, 4096)
+compression-algorithm = zstd
+swap-priority = 100
+ÔùÅ systemd-zram-setup@zram0.service - Create swap on /dev/zram0
+     Loaded: loaded (/usr/lib/systemd/system/systemd-zram-setup@.service; static)
+    Drop-In: /run/systemd/generator/systemd-zram-setup@zram0.service.d
+             ÔööÔöÇbindings.conf
+     Active: active (exited) since Sun 2026-12-20 15:16:03 UTC; 3min 40s ago
+== plasma leve (#23)
+/etc/xdg/baloofilerc
+# SPDX-License-Identifier: MIT
+# Baloo (indexador de arquivos) desligado por padrao (RNF01, #23). Reativar: Configuracoes > Pesquisa > Pesquisa de arquivos,
+# ou `balooctl6 enable`. O valor do usuario (gravado pelas Configuracoes) vale sobre este.
+[Basic Settings]
+Indexing-Enabled=false
+# SPDX-License-Identifier: MIT
+# Baloo (indexador de arquivos) desligado por padrao (RNF01, #23). Reativar: Configuracoes > Pesquisa > Pesquisa de arquivos,
+# ou `balooctl6 enable`. O valor do usuario (gravado pelas Configuracoes) vale sobre este.
+[Basic Settings]
+Indexing-Enabled=false
+Baloo is currently disabled. To enable, please run balooctl enable
+NENHUM_PROCESSO
+== flathub (#57)
+flathub
+ÔùÅ danos-flathub.service - Registra o Flathub como remoto Flatpak do sistema (RF24)
+     Loaded: loaded (/usr/lib/systemd/system/danos-flathub.service; enabled; preset: enabled)
+     Active: active (exited) since Sun 2026-12-20 15:16:25 UTC; 3min 17s ago
+ Invocation: c2099f848d37495789826d1cca0f2b20
+flathub-registrado
+== git/ssh (#60)
+SSH_AUTH_SOCK=/run/user/1000/danos-ssh-agent.socket
+ÔùÅ danos-ssh-agent.service - Agente SSH da sessao (DanOS)
+     Loaded: loaded (/usr/lib/systemd/user/danos-ssh-agent.service; enabled; preset: enabled)
+     Active: active (running) since Sun 2026-12-20 15:16:26 UTC; 3min 16s ago
+ Invocation: 505e36f98c114efabfe73c94af2d7ee2
+The agent has no identities.
+/usr/bin/danos-git-setup
+/usr/bin/pinentry-qt
+/usr/bin/ksshaskpass
+/usr/bin/gpg
+/usr/bin/pinentry-qt
+== danos-appearance status
+Tema: dark
+Vidro fosco: on
+CLASS=hardware
+AUTO_DISABLED=false
+cat: /home/danos/.config/danos/appearance.conf: No such file or directory
+== lookandfeel
+org.danos.dark
+org.danos.light
+
+
+---STDERR---
+pgrep: invalid option -- 'E'
+
+Usage:
+ pgrep [options] <pattern>
+
+Options:
+ -d, --delimiter <string>  specify output delimiter
+ -l, --list-name           list PID and process name
+ -a, --list-full           list PID and full command line
+ -v, --inverse             negates the matching
+ -w, --lightweight         list all TID
+ -c, --count               count of matching processes
+ -f, --full                use full process name to match
+ -g, --pgroup <PGID,...>   match listed process group IDs
+ -G, --group <GID,...>     match real group IDs
+ -i, --ignore-case         match case insensitively
+ -n, --newest              select most recently started
+ -o, --oldest              select least recently started
+ -O, --older <seconds>     select where older than seconds
+ -P, --parent <PPID,...>   match only child processes of the given parent
+ -s, --session <SID,...>   match session IDs
+     --signal <sig>        signal to send (either number or name)
+ -t, --terminal <tty,...>  match by controlling terminal
+ -u, --euid <ID,...>       match by effective IDs
+ -U, --uid <ID,...>        match by real IDs
+ -x, --exact               match exactly with the command name
+ -F, --pidfile <file>      read PIDs from file
+ -L, --logpidfile          fail if PID file is not locked
+ -r, --runstates <state>   match runstates [D,S,Z,...]
+ -A, --ignore-ancestors    exclude our ancestors from results
+ --cgroup <grp,...>        match by cgroup v2 names
+ --ns <PID>                match the processes that belong to the same
+                           namespace as <pid>
+ --nslist <ns,...>         list which namespaces will be considered for
+                           the --ns option.
+                           Available namespaces: ipc, mnt, net, pid, user, uts
+
+ -h, --help     display this help and exit
+ -V, --version  output version information and exit
+
+For more details see pgrep(1).
+
+

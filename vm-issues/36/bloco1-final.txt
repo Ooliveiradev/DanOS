@@ -1,0 +1,27 @@
+﻿SEQ=1178 RC=0
+---STDOUT---
+== data
+2026-12-20T16:29:17+00:00
+== glxinfo
+    Device: virgl (NVIDIA GeForce RTX 5060/PCIe/SSE2) (0x1010)
+    Accelerated: yes
+== versoes
+QThreadStorage: entry 7 destroyed before end of thread 0x5db90e337080
+QThreadStorage: entry 2 destroyed before end of thread 0x5db90e337080
+QThreadStorage: entry 1 destroyed before end of thread 0x5db90e337080
+plasmashell 6.6.6
+QThreadStorage: entry 1 destroyed before end of thread 0x566f3b591dc0
+QThreadStorage: entry 0 destroyed before end of thread 0x566f3b591dc0
+kwin 6.6.6
+Flatpak 1.16.6
+== free
+               total        used        free      shared  buff/cache   available
+Mem:            3904        2209         280         681        2380        1694
+Swap:           1951         339        1612
+== zram
+NAME       TYPE      SIZE   USED PRIO
+/dev/zram0 partition 1.9G 339.6M  100
+
+---STDERR---
+
+

@@ -1,0 +1,16 @@
+﻿SEQ=1191 RC=0
+---STDOUT---
+data: 2026-12-20T16:42:17+00:00
+iso: danos-ci-199 (main 14ebc6b), VM sem 3D, 4096 MiB
+    Device: llvmpipe (LLVM 21.1.8, 256 bits) (0xffffffff)
+    Accelerated: no
+               total        used        free      shared  buff/cache   available
+Mem:            3903        1168         235         124        2852        2735
+Swap:           1951           0        1951
+
+soma RSS (MiB): 2396.98
+
+---STDERR---
+df: /cow: No such file or directory
+
+
