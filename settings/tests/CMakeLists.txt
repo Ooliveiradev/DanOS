@@ -102,7 +102,8 @@ if(DANOS_SETTINGS_DEVICE_KCMS)
     # Hora e idioma (CF32, #159): kcm_clock e kcm_keyboard (plasma-desktop) e kcm_regionandlang (plasma-workspace), os
     # mesmos pacotes do conteiner do CI.
     add_executable(tst_timehost tst_timehost.cpp)
-    target_compile_definitions(tst_timehost PRIVATE UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui"`n        CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
+    target_compile_definitions(tst_timehost PRIVATE UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui"
+        CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
     target_link_libraries(tst_timehost PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami)
     add_test(NAME timehost COMMAND tst_timehost)
     set_tests_properties(timehost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
