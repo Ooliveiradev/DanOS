@@ -10,7 +10,10 @@ set -euo pipefail
 
 MODO="${1:-}"
 LISTA="${2:-}"
-[ -n "$MODO" ] && [ -n "$LISTA" ] || { echo "uso: gate-debs-proprios.sh antes|conferir <arquivo>" >&2; exit 2; }
+if [ -z "$MODO" ] || [ -z "$LISTA" ]; then
+  echo "uso: gate-debs-proprios.sh antes|conferir <arquivo>" >&2
+  exit 2
+fi
 
 # Pacotes com estado de instalacao (i*), um por linha, ordenados.
 # shellcheck disable=SC2016  # ${db:Status-Abbrev} e ${Package} sao campos do dpkg-query, nao do shell.
