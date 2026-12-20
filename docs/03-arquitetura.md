@@ -99,6 +99,7 @@ Pelas Configurações do Plasma: **Pesquisa > Pesquisa de arquivos** (módulo `k
 ### Pendente (precisa de máquina real)
 
 Confirmar com `balooctl6 status` que a chave desliga o indexador, medir a RAM em repouso antes e depois (método do #75) e registrar na issue #23. Roteiro: `docs/testes/plasma-leve.md`.
+
 ## Aparência: como funciona `danos-appearance`
 - `dark` / `light`: `plasma-apply-colorscheme` (cores) e `plasma-apply-desktoptheme` (shell). Usa variantes `DanOSDark` e `DanOSLight` do tema.
 - `blur on` / `blur off`: grava `blurEnabled` em `kwinrc`, `kwriteconfig6`, e chama `org.kde.KWin /KWin reconfigure` por D-Bus. Também alterna o tema do Plasma entre a variante translúcida e a opaca.

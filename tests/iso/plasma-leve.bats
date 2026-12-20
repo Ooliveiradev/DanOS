@@ -8,13 +8,14 @@ HOOK="$RAIZ/iso/config/hooks/normal/0180-plasma-leve.hook.chroot"
 
 setup() {
   RF="$BATS_TEST_TMPDIR/rootfs"
-  mkdir -p "$RF/etc/xdg" "$RF/etc/skel/.config" "$BATS_TEST_TMPDIR/bin"
-  # dpkg-query de mentira: lista como instalado ("ii") cada nome de FAKE_PKGS que casa com o padrao pedido (ultimo argumento).
+  mkdir -p "$RF/etc/xdg" "$RF/etc/skel/.config" "$RF/var/lib/dpkg" "$BATS_TEST_TMPDIR/bin"
+  : > "$RF/var/lib/dpkg/status"
+  # dpkg-query de mentira: lista com o estado de FAKE_ESTADO (padrao "ii") cada nome de FAKE_PKGS que casa com o padrao pedido (ultimo argumento).
   cat > "$BATS_TEST_TMPDIR/bin/dpkg-query" << 'EOF'
 #!/bin/sh
 for a; do p="$a"; done
 for n in ${FAKE_PKGS:-}; do
-  case "$n" in $p) printf 'ii  %s\n' "$n" ;; esac
+  case "$n" in $p) printf '%s  %s\n' "${FAKE_ESTADO:-ii}" "$n" ;; esac
 done
 EOF
   chmod +x "$BATS_TEST_TMPDIR/bin/dpkg-query"
@@ -120,4 +121,20 @@ aplicar() { DANOS_LEVE_ROOT="$RF" sh "$HOOK"; }
 @test "T-LEVE-14: o Baloo nao sai da ISO (Dolphin e a busca usam as bibliotecas)" {
   run grep -Eq '^[[:space:]]*(baloo|libkf6baloo)' "$RAIZ/iso/config/purge.list"
   [ "$status" -eq 1 ]
+}
+
+@test "T-LEVE-15: sem o banco do dpkg a conferencia reprova em vez de passar em branco" {
+  rm "$RF/var/lib/dpkg/status"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"banco do dpkg"* ]]
+}
+
+@test "T-LEVE-16: pacote instalado com hold (hi) reprova; so desejado e nao instalado (in) e removido com config (rc) passam" {
+  FAKE_ESTADO=hi FAKE_PKGS="kdeconnect" run aplicar
+  [ "$status" -eq 1 ]
+  FAKE_ESTADO=in FAKE_PKGS="kdeconnect" run aplicar
+  [ "$status" -eq 0 ]
+  FAKE_ESTADO=rc FAKE_PKGS="kdeconnect" run aplicar
+  [ "$status" -eq 0 ]
 }

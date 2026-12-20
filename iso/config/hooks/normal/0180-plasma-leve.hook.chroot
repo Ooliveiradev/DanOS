@@ -13,12 +13,16 @@ ADMIN="${R:-}/var/lib/dpkg"
 falhas=0
 falha() { echo "plasma-leve: $*" >&2; falhas=$((falhas + 1)); }
 
+# Sem o banco do dpkg a conferencia dos pacotes passaria em branco (o dpkg-query falha e o erro e descartado): reprova.
+if [ ! -r "$ADMIN/status" ]; then falha "banco do dpkg ilegivel em $ADMIN/status: nao da para conferir os pacotes"; fi
+
 # Nomes ou padroes (glob) de pacotes que nao podem estar instalados.
 PROIBIDOS="kdeconnect akonadi* kmail korganizer kaddressbook kontact"
 
 instalados() {
   # shellcheck disable=SC2016  # ${db:Status-Abbrev} e ${Package} sao campos do dpkg-query.
-  dpkg-query --admindir="$ADMIN" -W -f='${db:Status-Abbrev} ${Package}\n' "$1" 2> /dev/null | awk '$1 ~ /^i/ {print $2}' || true
+  # Estado do dpkg: 2o caractere i (instalado), U, F, H, W ou t (meio instalado/configurado). Vale com "hold" (hi); "in" e "rc" nao.
+  dpkg-query --admindir="$ADMIN" -W -f='${db:Status-Abbrev} ${Package}\n' "$1" 2> /dev/null | awk '$1 ~ /^.[iUFHWt]/ {print $2}' || true
 }
 
 for padrao in $PROIBIDOS; do
