@@ -253,6 +253,7 @@ PY
   [[ "$stderr" != *"52.9.9.9"* ]]
   [[ "$output" == *"Destinos distintos: 2"* ]]
 }
+
 @test "T-REDE-17: a checagem de conectividade esta na lista com o motivo (portal cativo, decisao do dono), sem pendencia" {
   linha="$(grep -E '^connectivity-check\.ubuntu\.com \|' "$CONF_REAL")"
   [[ "$linha" == *"NetworkManager"* ]]
