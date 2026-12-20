@@ -25,7 +25,7 @@ Pacotes: `ufw` (0.36.2) e `plasma-firewall` (6.6.4) já vêm na ISO base do Kubu
 ## Decisões do dono (#63)
 
 - **Descoberta de rede (mDNS e SSDP).** O `before.rules` padrão do ufw aceita o **multicast** `224.0.0.251:5353` (mDNS) e `239.255.255.250:1900` (SSDP); não abre unicast. O DanOS mantém o arquivo do ufw intacto: o nome `.local` e a descoberta continuam. O `cups-browsed` segue mascarado (hook 0140).
-- **KDE Connect.** A ISO base traz o `kdeconnect`, mas a remoção é da issue #23 (B3), não deste PR. Com o firewall ligado o KDE Connect **não pareia** até a porta ser liberada: abra `1714:1764` em TCP e UDP (veja abaixo). Se o usuário instalar o KDE Connect, precisa liberar essas portas pelo `plasma-firewall`.
+- **KDE Connect.** A ISO nao traz mais o `kdeconnect` (removido na #202, R22-3), entao nenhuma porta 1714:1764 e aberta. Se o usuario instalar o KDE Connect, ele **nao pareia** ate liberar `1714:1764` em TCP e UDP pelo `plasma-firewall` (veja abaixo).
 
 ## Como liberar uma porta
 
