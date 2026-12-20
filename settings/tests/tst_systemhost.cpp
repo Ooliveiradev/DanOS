@@ -11,6 +11,7 @@
 
 #include <KLocalizedContext>
 #include <KPluginMetaData>
+#include <KQuickConfigModule>
 #include <QAbstractProxyModel>
 
 #include <QQmlApplicationEngine>
