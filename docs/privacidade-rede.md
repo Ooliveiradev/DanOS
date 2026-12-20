@@ -23,14 +23,23 @@ Decisão do dono (#62): **por padrão só avisa.** O `boot-test` escreve uma ano
 |---|---|---|---|
 | `archive.ubuntu.com`, `security.ubuntu.com`, `*.archive.ubuntu.com` | `apt` | pacotes e atualizações de segurança | trocar o espelho em Fontes de software |
 | `packages.mozilla.org` | `apt` | repositório APT do Firefox (#22) | remover o repositório (o Firefox deixa de atualizar) |
-| `*.mozilla.org`, `*.mozilla.com`, `*.mozilla.net`, `detectportal.firefox.com` | Firefox | listas de segurança, certificados, configuração remota, portal cativo; a telemetria fica desligada por política (`DisableTelemetry`, `DisableFirefoxStudies`) | não abrir o Firefox |
+| `*.mozilla.org`, `*.mozilla.com`, `*.mozilla.net`, `detectportal.firefox.com`, `mozilla.map.fastly.net` | Firefox | listas de segurança, certificados, configuração remota, portal cativo; a telemetria fica desligada por política (`DisableTelemetry`, `DisableFirefoxStudies`) | não abrir o Firefox |
 | `connectivity-check.ubuntu.com` | NetworkManager | teste de conectividade e detecção de portal cativo | ver "Decisão em aberto" |
-| `ntp.ubuntu.com` | systemd-timesyncd | acerto do relógio | `timedatectl set-ntp false` |
+| `ntp.ubuntu.com`, `*.ntp.ubuntu.com`, `ntp-bootstrap.ubuntu.com` | systemd-timesyncd | acerto do relógio | `timedatectl set-ntp false` |
 | `fwupd.org`, `*.fwupd.org` | fwupd | metadados de firmware do LVFS | `systemctl disable --now fwupd-refresh.timer` |
 | `dl.flathub.org`, `flathub.org` | Flatpak | repositório Flathub (hook 0100) | `flatpak remote-delete flathub` |
 | `*.arpa` | resolvedor | consultas reversas e de descoberta do resolvedor; sem contato com terceiros | não se aplica |
 
-A lista é um ponto de partida. Ela **não foi conferida num sistema real**: a primeira rodada do CI mostra o que o live contata de fato, e cada destino que aparecer como **NOVO** vira uma de duas ações: desligar o componente, ou acrescentar a linha em `rede-destinos.conf` com o motivo (e uma linha nesta tabela).
+A lista é um ponto de partida: cada destino que aparecer como **NOVO** vira uma de duas ações, desligar o componente ou acrescentar a linha em `rede-destinos.conf` com o motivo (e uma linha nesta tabela).
+
+## Primeira medição (CI, boot BIOS, 529 pacotes capturados)
+
+O live contatou 12 destinos. Entraram na lista: o Firefox (`*.mozilla.org`, `*.mozilla.com`, `*.mozilla.net`, `mozilla.map.fastly.net`) e o acerto do relógio do systemd-timesyncd (`*.ntp.ubuntu.com` por NTS na tcp 4460 e udp 123, `ntp-bootstrap.ubuntu.com`). **Ficaram como NOVO, em aberto para o dono**, porque não é possível decidir só pelo log:
+
+| Destino | Contato | Origem provável | Opções |
+|---|---|---|---|
+| `api.beacondb.net` | tcp 443 | geolocalização do Firefox (serviço de localização por Wi-Fi; `location.services.mozilla.com` também foi consultado) | A) documentar e manter; B) desligar a geolocalização por política do Firefox (`geo.enabled=false` em `policies.json`); recomendação: B, é o contato que mais se parece com telemetria de localização |
+| `changelogs.ubuntu.com` | tcp 443 | ainda não identificado (candidatos: Discover/PackageKit ou `update-notifier`) | rastrear o processo numa VM; depois desligar ou documentar |
 
 ## Decisão em aberto (dono): checagem de conectividade
 
