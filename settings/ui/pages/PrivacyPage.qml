@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Pagina Privacidade (CF18, #142, RF18, RNF06): lista cada coletor de dados conhecido, o que ele envia, o padrao da imagem e o
 // estado REAL agora, e tem o "Desligar tudo". Backend C++ (PrivacyBackend, contrato do ADR 0006, adendo CF33): a lista vem do
-// coletores.json lido por ele (sem XMLHttpRequest), o estado vem da leitura de cada coletor e o que nao foi lido aparece como
+// coletores.json lido por ele (a pagina nao le arquivo), o estado vem da leitura de cada coletor e o que nao foi lido aparece como
 // "Unknown", nunca como desligado. "Desligar tudo" avisa antes; o que exige administrador passa por uma acao polkit separada,
 // com senha, e o resultado aparece por coletor. Sem rede: nenhum endereco da lista vira link. Textos e icone provisorios.
 import QtQuick

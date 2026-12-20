@@ -105,7 +105,18 @@ QString argvProblem(const QStringList &argv, const QString &sedDir)
     return QStringLiteral("programa fora da lista permitida: ") + program;
 }
 
+static bool parseActions(const Options &options, QList<Action> *actions, QString *error);
+
 bool loadActions(const Options &options, QList<Action> *actions, QString *error)
+{
+    if (!parseActions(options, actions, error)) {
+        actions->clear(); // falha fechada: nada parcial sai daqui
+        return false;
+    }
+    return true;
+}
+
+static bool parseActions(const Options &options, QList<Action> *actions, QString *error)
 {
     actions->clear();
     const QFileInfo info(options.collectorsFile);
