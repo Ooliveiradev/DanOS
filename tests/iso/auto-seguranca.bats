@@ -105,9 +105,9 @@ setup() {
   p="$INC/usr/share/polkit-1/actions/org.danos.autoseguranca.policy"
   grep -q '<action id="org.danos.autoseguranca.alterar">' "$p"
   grep -q 'key="org.freedesktop.policykit.exec.path">/usr/bin/danos-auto-seguranca<' "$p"
-  # auth_admin_keep nos tres contextos, como a acao da Privacidade (R24-1): um mecanismo so (pkexec + exec.path)
-  grep -q '<allow_any>auth_admin_keep</allow_any>' "$p"
-  grep -q '<allow_inactive>auth_admin_keep</allow_inactive>' "$p"
+  # Senha de administrador so na sessao ativa e local, como a acao da Privacidade (R24-1): um mecanismo so (pkexec + exec.path)
+  grep -q '<allow_any>no</allow_any>' "$p"
+  grep -q '<allow_inactive>no</allow_inactive>' "$p"
   grep -q '<allow_active>auth_admin_keep</allow_active>' "$p"
   if grep -q 'yes</allow' "$p"; then false; fi
 }

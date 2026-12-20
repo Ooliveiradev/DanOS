@@ -253,6 +253,18 @@ trocar() { sed -i "s|$2|$3|" "$RF/$1"; }
   run aplicar
   [ "$status" -eq 1 ]
   [[ "$output" == *"polkit"* ]]
+  # Acao que pede senha fora da sessao ativa (allow_any ou allow_inactive diferente de no) reprova a build.
+  cp "$INC/usr/share/polkit-1/actions/org.danos.autoseguranca.policy" "$RF/usr/share/polkit-1/actions/"
+  sed -i "s|<allow_any>no</allow_any>|<allow_any>auth_admin_keep</allow_any>|" "$RF/usr/share/polkit-1/actions/org.danos.autoseguranca.policy"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"allow_any"* ]]
+  cp "$INC/usr/share/polkit-1/actions/org.danos.autoseguranca.policy" "$RF/usr/share/polkit-1/actions/"
+  sed -i "s|<allow_inactive>no</allow_inactive>|<allow_inactive>auth_admin_keep</allow_inactive>|" "$RF/usr/share/polkit-1/actions/org.danos.autoseguranca.policy"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"allow_inactive"* ]]
+  cp "$INC/usr/share/polkit-1/actions/org.danos.autoseguranca.policy" "$RF/usr/share/polkit-1/actions/"
 }
 
 @test "T-SYS-03z: o apt le os arquivos do repositorio: verificacao diaria, seguranca desligada, uma origem so (apt-config real)" {

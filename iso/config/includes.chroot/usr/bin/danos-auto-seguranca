@@ -14,7 +14,9 @@
 set -eu
 # Roda como root pelo pkexec (fronteira de privilegio): PATH fixo e umask conhecida, nao as do chamador.
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
-export PATH
+LC_ALL=C
+export PATH LC_ALL
+unset ENV BASH_ENV CDPATH
 umask 022
 
 DIR="${DANOS_APT_CONF_DIR:-/etc/apt/apt.conf.d}"
