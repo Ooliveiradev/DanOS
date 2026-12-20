@@ -297,7 +297,8 @@ void TstAccountsHost::usersObjectProbe()
     QVERIFY(host.open(QStringLiteral("kcm_users")));
     auto *model = host.module()->property("userModel").value<QAbstractItemModel *>();
     QVERIFY(model);
-    for (QObject *o : {host.module(), static_cast<QObject *>(model)}) {
+    QObject *const objects[] = {host.module(), model};
+    for (QObject *o : objects) {
         const QMetaObject *mo = o->metaObject();
         QStringList m;
         for (int i = mo->methodOffset(); i < mo->methodCount(); ++i) {
