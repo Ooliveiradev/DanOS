@@ -30,6 +30,7 @@
 | [configuracoes-paginas.md](configuracoes-paginas.md) | App de Configurações: o que cada página cobre, como cumpre sem terminal e as 35 tarefas do RF26. |
 | [firefox.md](firefox.md) | Firefox sem Snap: repositório da Mozilla, chave por impressão digital, navegador padrão, telemetria, Flatpak e roteiro de teste. |
 | [firewall.md](firewall.md) | Firewall ativo por padrão (ufw): política, hook, testes, como liberar porta, Docker e roteiro de teste. |
+| [privacidade-rede.md](privacidade-rede.md) | Auditoria de rede do boot: destinos esperados, aviso ou reprovação, roteiro de captura longa. |
 
 | [medicao.md](medicao.md) | Medição de RAM em repouso, boot e tamanho da ISO no CI: limites, linha de base da `main` e diferenças para hardware real. |
 

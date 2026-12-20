@@ -17,6 +17,7 @@ on:
       - "scripts/build-debs.sh"
       - "scripts/measure.sh"
       - "tests/limits.json"
+      - "scripts/audit-rede.sh"
       - "packages/danos-theme/**"
       - "scripts/brand-tree.sh"
       - "scripts/check-brand.sh"
@@ -43,6 +44,7 @@ on:
       - "scripts/build-debs.sh"
       - "scripts/measure.sh"
       - "tests/limits.json"
+      - "scripts/audit-rede.sh"
       - "packages/danos-theme/**"
       - "scripts/brand-tree.sh"
       - "scripts/check-brand.sh"
@@ -215,7 +217,7 @@ jobs:
         env:
           MODE: ${{ matrix.mode }}
         run: scripts/boot-test.sh iso-test/danos-boot-test.iso "$MODE" 900
-      - name: Guardar captura de tela e log serial (14 dias)
+      - name: Guardar captura de tela, log serial e relatorio de rede (14 dias)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -225,6 +227,7 @@ jobs:
             .build/boot-${{ matrix.mode }}/serial.log
             .build/boot-${{ matrix.mode }}/qemu.out
             .build/boot-${{ matrix.mode }}/medicao.json
+            .build/boot-${{ matrix.mode }}/rede.md
           retention-days: 14
           include-hidden-files: true
           if-no-files-found: warn

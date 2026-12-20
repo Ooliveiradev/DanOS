@@ -55,6 +55,10 @@ fi
 ARGS=(-m 4096 -smp 2 -display none -vga std -no-reboot
       -serial "file:$SERIAL" -cdrom "$ISO" -boot d "${ACCEL[@]}"
       -qmp "unix:$DIR/qmp.sock,server=on,wait=off")
+# Rede (F1, #62): mesmo NIC padrao do QEMU (e1000, modo usuario), agora com captura pcap do que a VM manda e recebe,
+# para a auditoria de destinos no fim do teste. O pcap fica em DANOS_BOOT_DIR e nao vai ao artefato do CI (so o rede.md).
+ARGS+=(-netdev user,id=rede0 -device e1000,netdev=rede0
+       -object "filter-dump,id=cap0,netdev=rede0,file=$DIR/rede.pcap")
 
 case "$MODE" in
   bios)
@@ -279,6 +283,33 @@ fi
 kill "$QPID" 2>/dev/null || true
 wait "$QPID" 2>/dev/null || true
 trap - EXIT
+
+# Auditoria de rede (F1, #62, RNF06): destinos contatados pelo live (captura rede.pcap) contra iso/config/rede-destinos.conf
+# (scripts/audit-rede.sh). Destino novo AVISA (::warning:: e resumo do job) e so reprova com DANOS_REDE_ESTRITO=1
+# (rede-destino-novo; sem captura valida, rede-sem-captura). O relatorio vai a $DIR/rede.md.
+AUDITORIA=2
+if [ -s "$DIR/rede.pcap" ]; then
+  AUDITORIA=0
+  "$ROOT/scripts/audit-rede.sh" "$DIR/rede.pcap" > "$DIR/rede.md" 2> "$DIR/rede-novos.txt" || AUDITORIA=$?
+fi
+log "Auditoria de rede (destinos contatados pelo live)"
+case "$AUDITORIA" in
+  0) echo "rede: todos os destinos estao em iso/config/rede-destinos.conf" ;;
+  10)
+    echo "rede: destino(s) novo(s): $(tr '\n' ' ' < "$DIR/rede-novos.txt")"
+    echo "::warning title=Destino de rede novo::$(tr '\n' ' ' < "$DIR/rede-novos.txt")"
+    if [ "${DANOS_REDE_ESTRITO:-0}" = 1 ] && [ "$RESULT" = ok ]; then RESULT="rede-destino-novo"; fi
+    ;;
+  *)
+    echo "rede: sem captura valida para auditar"
+    echo "::warning title=Auditoria de rede indisponivel::sem captura valida do QEMU"
+    if [ "${DANOS_REDE_ESTRITO:-0}" = 1 ] && [ "$RESULT" = ok ]; then RESULT="rede-sem-captura"; fi
+    ;;
+esac
+if [ -s "$DIR/rede.md" ]; then
+  cat "$DIR/rede.md"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then { echo; echo "Modo: $MODE"; cat "$DIR/rede.md"; } >> "$GITHUB_STEP_SUMMARY"; fi
+fi
 
 # O kernel do Ubuntu registra o lockdown quando inicia sob Secure Boot.
 if grep -q 'locked down from EFI Secure Boot mode' "$SERIAL"; then SB="ativo"; else SB="inativo"; fi
