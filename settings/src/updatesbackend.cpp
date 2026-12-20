@@ -23,6 +23,37 @@ QString resolveProgram(const QString &program)
 }
 } // namespace
 
+namespace
+{
+// Os padroes da maquina; so os testes de janela os trocam (useForTesting).
+QString &defaultProgram()
+{
+    static QString value = QString::fromLatin1(UpdatesBackend::kDefaultProgram);
+    return value;
+}
+QString &defaultRebootFile()
+{
+    static QString value = QString::fromLatin1(UpdatesBackend::kDefaultRebootFile);
+    return value;
+}
+} // namespace
+
+void UpdatesBackend::useForTesting(const QString &program, const QString &rebootFile)
+{
+    defaultProgram() = program;
+    defaultRebootFile() = rebootFile;
+}
+
+void UpdatesBackend::resetForTesting()
+{
+    useForTesting(QString::fromLatin1(kDefaultProgram), QString::fromLatin1(kDefaultRebootFile));
+}
+
+UpdatesBackend::UpdatesBackend(QObject *parent)
+    : UpdatesBackend(defaultProgram(), defaultRebootFile(), parent)
+{
+}
+
 UpdatesBackend::UpdatesBackend(const QString &program, const QString &rebootFile, QObject *parent)
     : QObject(parent)
     , m_program(program)

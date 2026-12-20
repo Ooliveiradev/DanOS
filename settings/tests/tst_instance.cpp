@@ -373,6 +373,7 @@ void TstInstance::updatesPageLoadsFromTheAppResources()
     waitForRegistration(false);
     const QString err = QString::fromUtf8(m_first->readAllStandardError());
     QVERIFY2(!err.contains(QStringLiteral("failed to load")), qPrintable(err));
+    QVERIFY2(!err.contains(QStringLiteral("has no backend")), qPrintable(err));
     QVERIFY2(!err.contains(QStringLiteral("updatesBackend")), qPrintable(err));
     QVERIFY2(!err.contains(QStringLiteral("ReferenceError")), qPrintable(err));
 }

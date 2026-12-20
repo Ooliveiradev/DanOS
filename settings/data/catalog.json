@@ -388,7 +388,7 @@
           "icon": "system-software-update",
           "description": "Open Discover to check and install updates and see if a restart is needed",
           "keywords": ["atualizacao", "atualizacoes", "atualizar", "verificar atualizacoes", "instalar atualizacoes", "reinicio necessario", "reiniciar", "discover", "update", "updates", "upgrade", "check for updates", "install updates", "restart required", "reboot"],
-          "source": { "type": "qml", "url": "qrc:/qt/qml/Danos/Settings/ui/UpdatesPage.qml" },
+          "source": { "type": "qml", "url": "qrc:/qt/qml/Danos/Settings/ui/UpdatesPage.qml", "backend": "updates" },
           "options": [
             { "id": "check-updates", "title": "Check for updates", "keywords": ["verificar atualizacoes", "buscar atualizacoes", "procurar atualizacoes", "ha atualizacao", "check for updates", "search for updates", "look for updates"], "anchor": "openDiscoverButton" },
             { "id": "install-updates", "title": "Install updates", "keywords": ["instalar atualizacoes", "atualizar o sistema", "atualizar os programas", "install updates", "update the system", "update apps"], "anchor": "openDiscoverButton" },

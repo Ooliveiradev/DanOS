@@ -74,6 +74,8 @@ private:
     void start(bool withDiscover, const QString &pageId, bool probe = true);
     // Procura um objeto pelo objectName na arvore de objetos e na de itens visuais da pagina aberta.
     QObject *child(const char *name) const;
+    // O backend que o Shell criou para a pagina aberta (nulo em pagina sem backend).
+    UpdatesBackend *backend() const { return qobject_cast<UpdatesBackend *>(m_shell->backend()); }
     QQuickItem *page() const { return m_win->property("qmlPage").value<QQuickItem *>(); }
     void saveShot(const char *name);
     QString rebootFile() const { return m_dir->filePath(QStringLiteral("reboot-required")); }
@@ -82,7 +84,6 @@ private:
     QTemporaryDir m_config; // HOME e XDG_*: o que o modulo do KDE grava nunca vai para a conta real
     std::unique_ptr<QTemporaryDir> m_dir;
     std::unique_ptr<QTemporaryDir> m_state;
-    std::unique_ptr<UpdatesBackend> m_backend;
     std::unique_ptr<QQmlApplicationEngine> m_engine;
     std::unique_ptr<Shell> m_shell;
     Catalog m_catalog;
@@ -109,7 +110,8 @@ void TstUpdates::start(bool withDiscover, const QString &pageId, bool probe)
     qputenv("DANOS_TEST_ARGS", argsFile().toLocal8Bit());
     const QString exe = withDiscover ? writeFakeDiscover(m_dir->path()) : m_dir->filePath(QStringLiteral("nao-existe"));
     QVERIFY(!exe.isEmpty());
-    m_backend = std::make_unique<UpdatesBackend>(exe, rebootFile());
+    // O Shell cria o backend pela fabrica (catalogo: source.backend); o Discover e o arquivo de reinicio de teste entram aqui.
+    UpdatesBackend::useForTesting(exe, rebootFile());
 
     // O catalogo de producao, so com o endereco da pagina QML trocado pelo arquivo (o qrc so existe no app instalado).
     QByteArray json = readAll(QStringLiteral(CATALOG_FILE));
@@ -123,7 +125,6 @@ void TstUpdates::start(bool withDiscover, const QString &pageId, bool probe)
     auto *i18nContext = new KLocalizedContext(m_engine.get());
     i18nContext->setTranslationDomain(QStringLiteral("danos_settings"));
     m_engine->rootContext()->setContextObject(i18nContext);
-    m_engine->rootContext()->setContextProperty(QStringLiteral("updatesBackend"), m_backend.get());
     m_shell = std::make_unique<Shell>(m_catalog, QString(), m_engine.get(), m_state->filePath(QStringLiteral("recentes.json")));
     m_shell->setServiceProbe([probe](const QString &) { return probe; });
     m_shell->setInitialPageId(pageId);
@@ -170,7 +171,7 @@ void TstUpdates::cleanup()
     // Como nos outros testes de janela: o motor sai antes do Shell (que ele ainda le) e antes do backend.
     m_engine.reset();
     m_shell.reset();
-    m_backend.reset();
+    UpdatesBackend::resetForTesting();
     m_state.reset();
     m_dir.reset();
     if (m_savedArgs.isEmpty()) {
@@ -220,9 +221,15 @@ void TstUpdates::pageIsListedInTheQmlModuleOfTheApp()
     QVERIFY2(!cmake.isEmpty(), CMAKE_FILE);
     QVERIFY(cmake.contains("ui/UpdatesPage.qml"));
     QVERIFY(QFile::exists(QStringLiteral(UI_DIR "/UpdatesPage.qml")));
-    // O app poe o UpdatesBackend no contexto do motor com este nome (main.cpp), e a pagina o usa.
-    QVERIFY(readAll(QStringLiteral(MAIN_CPP)).contains("\"updatesBackend\""));
-    QVERIFY(readAll(QStringLiteral(UI_DIR "/UpdatesPage.qml")).contains("updatesBackend"));
+    // Um caminho so (ADR 0006, adendo CF33): o catalogo pede o backend, a fabrica o conhece e a pagina o recebe na propriedade
+    // "backend"; nada de propriedade de contexto no main.cpp.
+    const Catalog catalog = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const CatalogPage *page = catalog.page(QStringLiteral("updates"));
+    QVERIFY(page);
+    QCOMPARE(page->source.backend, QStringLiteral("updates"));
+    QVERIFY(Catalog::knownBackends().contains(QStringLiteral("updates")));
+    QVERIFY(readAll(QStringLiteral(UI_DIR "/UpdatesPage.qml")).contains("property var backend"));
+    QVERIFY(!readAll(QStringLiteral(MAIN_CPP)).contains("updatesBackend"));
 }
 
 // A busca leva a pagina e foca o botao: a ancora existe na pagina real.
@@ -277,7 +284,7 @@ void TstUpdates::restartMessageFollowsTheFileAndNothingRestarts()
     QVERIFY(f.open(QIODevice::WriteOnly));
     f.write("*** System restart required ***\n");
     f.close();
-    m_backend->refresh();
+    backend()->refresh();
     QTRY_VERIFY(message->property("visible").toBool());
     QVERIFY(message->property("text").toString().contains(QStringLiteral("nothing restarts on its own")));
     saveShot("atualizacoes-reinicio");
@@ -291,24 +298,24 @@ void TstUpdates::restartMessageFollowsTheFileAndNothingRestarts()
     QVERIFY(!QFile::exists(argsFile()));
     // Sem o arquivo, o aviso some.
     QVERIFY(QFile::remove(rebootFile()));
-    m_backend->refresh();
+    backend()->refresh();
     QTRY_VERIFY(!message->property("visible").toBool());
 }
 
-// O backend vive o tempo do app: o pedido de reinicio que o sistema fez com outra pagina aberta aparece ao abrir esta,
-// sem depender de a janela ter perdido e recuperado o foco.
+// O backend nasce a cada abertura da pagina: o pedido de reinicio que o sistema fez com outra pagina aberta aparece ao abrir
+// esta, sem depender de a janela ter perdido e recuperado o foco.
 void TstUpdates::pageReadsTheSystemAgainWhenOpened()
 {
     start(true, QStringLiteral("update-options"), false);
     QVERIFY(!QTest::currentTestFailed());
-    QVERIFY(!m_backend->rebootRequired());
+    QVERIFY(!backend()); // a pagina das opcoes nao tem backend
     QFile f(rebootFile());
     QVERIFY(f.open(QIODevice::WriteOnly));
     f.write("*** System restart required ***\n");
     f.close();
-    QVERIFY(!m_backend->rebootRequired()); // ninguem leu de novo ainda
     QVERIFY(m_shell->openPage(QStringLiteral("updates")));
-    QTRY_VERIFY(m_backend->rebootRequired());
+    QVERIFY(backend());
+    QVERIFY(backend()->rebootRequired());
     QTRY_VERIFY(child("restartMessage"));
     QObject *message = child("restartMessage");
     QTRY_VERIFY(message->property("visible").toBool());

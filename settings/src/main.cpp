@@ -6,7 +6,6 @@
 #include "catalog.h"
 #include "launch.h"
 #include "shell.h"
-#include "updatesbackend.h"
 
 #include <KDBusService>
 #include <KLocalizedContext>
@@ -71,15 +70,10 @@ int main(int argc, char **argv)
     // do KDE.
     KDBusService service(KDBusService::Unique);
 
-    // Pagina Atualizacoes (CF35): vive mais que o motor, que guarda so o ponteiro dele no contexto. Ligacao provisoria ate o
-    // contrato de pagina com backend do #192 (ver o fim do comentario de updatesbackend.h): depois dele sai daqui.
-    UpdatesBackend updates;
-
     auto engine = std::make_unique<QQmlApplicationEngine>();
     auto *i18nContext = new KLocalizedContext(engine.get());
     i18nContext->setTranslationDomain(QStringLiteral("danos_settings"));
     engine->rootContext()->setContextObject(i18nContext);
-    engine->rootContext()->setContextProperty(QStringLiteral("updatesBackend"), &updates);
 
     Shell shell(catalog, catalogError, engine.get());
     shell.setInitialPageId(initialPage);

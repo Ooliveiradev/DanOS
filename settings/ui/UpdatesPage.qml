@@ -11,25 +11,21 @@ import org.kde.kirigami as Kirigami
 Kirigami.ScrollablePage {
     id: root
 
-    // O UpdatesBackend, que o app poe no contexto raiz do motor (main.cpp; os testes fazem o mesmo).
-    // qmllint disable unqualified
-    readonly property var backend: updatesBackend
+    // UpdatesBackend, criado pelo Shell (catalogo: source.backend; ADR 0006, adendo CF33). Nulo enquanto a pagina e solta.
+    property var backend: null
+    readonly property bool hasBackend: backend !== null
 
     // Contrato das paginas QML do app (ui/Main.qml): sem o Discover a pagina fica indisponivel, com o motivo.
-    readonly property string pageState: backend.discoverAvailable ? "ready" : "unavailable"
-    readonly property string pageReason: backend.discoverAvailable ? "" : i18n("Discover is not installed.")
+    readonly property string pageState: hasBackend && backend.discoverAvailable ? "ready" : "unavailable"
+    readonly property string pageReason: hasBackend && backend.discoverAvailable ? "" : i18n("Discover is not installed.")
 
     title: i18n("Updates")
-
-    // O backend vive o tempo do app: ao abrir a pagina le o estado de novo (o sistema pode ter pedido reinicio ou o Discover
-    // ter sido instalado ou removido desde a ultima leitura).
-    Component.onCompleted: root.backend.refresh()
 
     // De volta a esta janela (por exemplo depois de atualizar no Discover): le o aviso de reinicio de novo.
     Connections {
         target: Qt.application
         function onStateChanged() {
-            if (Qt.application.state === Qt.ApplicationActive) {
+            if (Qt.application.state === Qt.ApplicationActive && root.hasBackend) {
                 root.backend.refresh()
             }
         }
@@ -41,7 +37,7 @@ Kirigami.ScrollablePage {
         Kirigami.InlineMessage {
             objectName: "restartMessage"
             Layout.fillWidth: true
-            visible: root.backend.rebootRequired
+            visible: root.hasBackend && root.backend.rebootRequired
             type: Kirigami.MessageType.Information
             text: i18n("A restart is needed to finish installing updates. Restart when it suits you: nothing restarts on its own.")
         }
@@ -56,13 +52,14 @@ Kirigami.ScrollablePage {
             objectName: "openDiscoverButton"
             icon.name: "system-software-update"
             text: i18n("Open Discover to check and install updates")
+            enabled: root.hasBackend
             onClicked: root.backend.openDiscoverUpdates()
         }
 
         Kirigami.InlineMessage {
             objectName: "launchErrorMessage"
             Layout.fillWidth: true
-            visible: root.backend.launchFailed
+            visible: root.hasBackend && root.backend.launchFailed
             type: Kirigami.MessageType.Error
             text: i18n("Discover could not be opened.")
         }
