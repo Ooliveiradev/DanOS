@@ -141,6 +141,8 @@ mkdir -p "$ROOT/.build/settings"
     depends=$(dpkg-deb -f "$deb" Depends)
     echo "Depends: $depends"
     grep -q "libkf6kcmutilsquick6 (>= 6.0" <<<"$depends"
+    # D5 (R17-2): a ativacao por token usa o KWindowSystem; o dpkg-shlibdeps tem de pedir a biblioteca.
+    grep -q "libkf6windowsystem6 (>= 6.0" <<<"$depends"
     grep -q "qml6-module-org-kde-kirigami" <<<"$depends"
     # As paginas hospedadas vem dos pacotes dos KCMs: Aparencia (CF24, #151), Tela, Som e Notificacoes (CF25,
     # #152), dispositivos (CF29, #156: bluedevil, print-manager e plasma-desktop, com bluez e cups como motores)
