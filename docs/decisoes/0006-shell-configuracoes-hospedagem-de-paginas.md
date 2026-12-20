@@ -110,7 +110,7 @@ Critério da issue: **L vence** se o `kcm_danos_appearance` carregar com os bot�
 4. O `danos-appearance` real mudando o tema do Plasma pela página hospedada.
 5. Paleta e fonte do tema DanOS herdadas no Plasma real.
 6. Módulos que pedem autorização (`needsAuthorization`, KAuth): nenhum dos testados pediu; o comportamento do host com eles fica para o #149.
-7. Subpáginas (`push`, `columnWidth`) de KCMs com mais de um nível, como `kcm_users`: o protótipo só empilha o `mainUi()`.
+7. Subpáginas (`push`, `columnWidth`) de KCMs com mais de um nível, como `kcm_users`: o protótipo só empilha o `mainUi()`. **CF31 (#158):** `push` e `pop` resolvidos (o `ModuleHost` repassa `pagePushed` e `pageRemoved`); `columnWidth` e `currentIndex` ainda não.
 
 ## Roteiro para o dono (Plasma real)
 1. Baixe o artefato `settings-spike-resultados` do workflow `settings-spike` só para conferir os números do CI.
