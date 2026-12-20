@@ -54,7 +54,7 @@ arquivos_sysctl() {
       [ -e "$f" ] || [ -L "$f" ] || continue
       printf '%s\t%s\n' "$(basename "$f")" "$f"
     done
-  done | awk -F'\t' '!visto[$1]++ { print }' | sort -t "$(printf '\t')" -k1,1 | while IFS="$(printf '\t')" read -r _ caminho; do
+  done | awk -F'\t' '!visto[$1]++ { print }' | LC_ALL=C sort -t "$(printf '\t')" -k1,1 | while IFS="$(printf '\t')" read -r _ caminho; do
     [ -L "$caminho" ] && [ "$(readlink "$caminho")" = /dev/null ] && continue
     printf '%s\n' "$caminho"
   done

@@ -11,7 +11,7 @@
 # Saida em Markdown, para colar na issue #64. Roteiro completo em docs/hardening.md.
 set -euo pipefail
 
-uso() { sed -n '2,12p' "$0" >&2; exit 2; }
+uso() { sed -n '3,12p' "$0" >&2; exit 2; }
 
 # Arquivo do relatorio: a pasta de uma coleta ou o proprio report.dat.
 relatorio() {
@@ -51,7 +51,7 @@ comparar() {
   ler "$b"
   ia="$(campo "$a" hardening_index)"
   ib="$(campo "$b" hardening_index)"
-  [ -n "$ia" ] && [ -n "$ib" ] || { echo "ERRO: falta hardening_index em uma das medicoes" >&2; exit 1; }
+  if [ -z "$ia" ] || [ -z "$ib" ]; then echo "ERRO: falta hardening_index em uma das medicoes" >&2; exit 1; fi
   echo "| | Antes | Depois |"
   echo "|---|---|---|"
   echo "| Indice de hardening | $ia | $ib |"
@@ -77,8 +77,8 @@ coletar() {
   local pasta="${1:?informe a pasta de saida}"
   command -v lynis > /dev/null 2>&1 || { echo "ERRO: lynis nao instalado (sudo apt install lynis)" >&2; exit 1; }
   mkdir -p "$pasta"
-  sudo lynis audit system --quick --no-colors --report-file "$pasta/lynis-report.dat" --logfile "$pasta/lynis.log" \
-    > "$pasta/lynis-saida.txt" 2>&1 || true
+  sudo lynis audit system --quick --no-colors --report-file "$pasta/lynis-report.dat" --logfile "$pasta/lynis.log" 2>&1 \
+    | tee "$pasta/lynis-saida.txt" > /dev/null || true
   ss -tulnH > "$pasta/portas-ouvindo.txt" 2>&1 || true
   systemctl list-units --type=service --state=running --no-legend --plain > "$pasta/servicos-ativos.txt" 2>&1 || true
   sysctl kernel.yama.ptrace_scope kernel.apparmor_restrict_unprivileged_userns kernel.kexec_load_disabled \
