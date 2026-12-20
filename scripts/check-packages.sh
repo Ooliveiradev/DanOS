@@ -16,7 +16,7 @@ LISTS_DIR="${DANOS_LISTS_DIR:-$ROOT/iso/config/package-lists}"
 
 # Pacotes que existem no arquivo, mas nao servem (nome=motivo). Nao dependem do indice.
 declare -A PROIBIDOS=(
-  [firefox]="instala o Snap (RF32). O navegador volta na #22"
+  [firefox]="o do Ubuntu instala o Snap (RF32). O Firefox vem do repositorio da Mozilla (hook 0105-firefox-mozilla, #22)"
   [snapd]="Snap e proibido (RF32)"
   [discover]="e outro pacote (deteccao de hardware). O Discover do KDE e plasma-discover"
   [calamares-settings-ubuntu]="nao existe na base. Use a configuracao propria do Calamares (#45, #46)"

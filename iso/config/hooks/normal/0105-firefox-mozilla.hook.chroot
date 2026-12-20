@@ -26,8 +26,8 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends firefo
 # `apt-cache madison` lista "pacote | versao | origem" de cada versao conhecida.
 instalada="$(apt-cache policy firefox | awk '$1 == "Installed:" {print $2}')"
 candidata="$(apt-cache policy firefox | awk '$1 == "Candidate:" {print $2}')"
-[ -n "$instalada" ] && [ "$instalada" != "(none)" ] || erro "o firefox nao ficou instalado"
-[ "$instalada" = "$candidata" ] || erro "o apt prefere $candidata ao firefox instalado ($instalada): confira o mozilla.pref"
+if [ -z "$instalada" ] || [ "$instalada" = "(none)" ]; then erro "o firefox nao ficou instalado"; fi
+if [ "$instalada" != "$candidata" ]; then erro "o apt prefere $candidata ao firefox instalado ($instalada): confira o mozilla.pref"; fi
 if ! apt-cache madison firefox | awk -F'|' -v v="$instalada" \
   '{ gsub(/^ +| +$/, "", $2) } $2 == v && $3 ~ /packages\.mozilla\.org/ { ok = 1 } END { exit !ok }'; then
   erro "o firefox $instalada nao vem de packages.mozilla.org"
