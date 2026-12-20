@@ -1,0 +1,10 @@
+# Firefox so do repositorio da Mozilla (RF31, RF32, #22).
+# O pacote firefox do Ubuntu e so um instalador do Snap: o primeiro bloco da prioridade 1000 ao da Mozilla e o
+# segundo nega (-1) qualquer firefox* vindo do Ubuntu, mesmo que o repositorio da Mozilla fique fora do ar.
+Package: firefox*
+Pin: origin packages.mozilla.org
+Pin-Priority: 1000
+
+Package: firefox*
+Pin: release o=Ubuntu
+Pin-Priority: -1
