@@ -29,7 +29,11 @@ erros="$(jq -r '
       (if (.[0] | IN("sh", "bash", "dash", "zsh", "ksh", "fish", "csh", "tcsh", "busybox", "env", "eval", "exec", "xargs", "nohup", "sudo", "su", "pkexec", "doas")) then
          "\($onde): argv[0] nao pode ser shell nem lancador (\(.[0]))" else empty end),
       (if any(.[]; test("[\n\r\u0000]")) then "\($onde): argumento com quebra de linha ou NUL" else empty end),
-      (if any(.[]; test("^[a-z]+://")) then "\($onde): argumento com endereco de rede" else empty end)
+      (if any(.[]; test("^[a-z][a-z0-9+.-]*://|^//"; "i")) then "\($onde): argumento com endereco de rede" else empty end),
+      (if (.[0] | IN("kreadconfig6", "kwriteconfig6", "sed", "systemctl", "ubuntu-report", "pro")) | not then
+         "\($onde): argv[0] fora da lista de programas permitidos (\(.[0])); incluir um programa novo exige revisao deste validador" else empty end),
+      (if .[0] == "sed" and ((length == 5 and .[1] == "-i" and .[2] == "-e" and (.[3] | test("^s/[^/]+/[^/]*/$")) and (.[4] | startswith("/") and (contains("..") | not))) | not) then
+         "\($onde): sed so no formato -i -e s/<padrao>/<troca>/ <caminho absoluto> (sem flags, que permitiriam executar comando ou gravar em outro arquivo)" else empty end)
     end;
 
   def locales($onde):

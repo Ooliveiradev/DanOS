@@ -170,3 +170,33 @@ com_defeito() { # filtro-jq
   run sh -n "$CHECK"
   [ "$status" -eq 0 ]
 }
+
+@test "T-COLJSON-22: so os programas da lista permitida valem (interpretador, curl e afins reprovam, mesmo sem ser shell)" {
+  for prog in python3 perl awk find curl wget nc ssh timeout setsid busybox-x; do
+    com_defeito ".collectors[0].disable.argv = [\"$prog\", \"x\"]"
+    [ "$status" -eq 1 ] || { echo "$prog passou"; return 1; }
+    [[ "$output" == *"fora da lista de programas permitidos ($prog)"* ]]
+  done
+}
+
+@test "T-COLJSON-23: sed so no formato fixo (flag e, comando w ou outro formato reprovam)" {
+  for script in 's/a/b/e' 's/a/b/w /tmp/x' 'e id' 's/a/b/g'; do
+    jq --arg s "$script" '.collectors[1].disable.argv[3] = $s' "$REAL" > "$BATS_TEST_TMPDIR/c.json"
+    run sh "$CHECK" "$BATS_TEST_TMPDIR/c.json"
+    [ "$status" -eq 1 ] || { echo "$script passou"; return 1; }
+    [[ "$output" == *"sed so no formato"* ]]
+  done
+  com_defeito '.collectors[1].disable.argv[4] = "etc/default/apport"'
+  [ "$status" -eq 1 ]
+  com_defeito '.collectors[1].disable.argv |= . + ["-n"]'
+  [ "$status" -eq 1 ]
+}
+
+@test "T-COLJSON-24: endereco de rede em qualquer caixa reprova" {
+  com_defeito '.collectors[0].disable.argv += ["HTTPS://example.org/x"]'
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"endereco de rede"* ]]
+  com_defeito '.collectors[0].disable.argv += ["//example.org/x"]'
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"endereco de rede"* ]]
+}
