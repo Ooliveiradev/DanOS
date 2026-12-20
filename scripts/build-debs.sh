@@ -4,14 +4,14 @@
 # temporaria e construido com `dpkg-buildpackage -us -uc -b`, para a arvore do repositorio nao
 # receber arquivos de build. Os .deb ficam em DANOS_DEBS_DIR (padrao .build/debs).
 # Uso: scripts/build-debs.sh [pacote...]   (sem argumentos: todos os que tem debian/)
-# Precisa de debhelper e dpkg-dev (sudo apt-get install debhelper dpkg-dev).
+# Precisa de build-essential, debhelper e dpkg-dev (sudo apt-get install build-essential debhelper dpkg-dev).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${DANOS_DEBS_DIR:-$ROOT/.build/debs}"
 
 command -v dpkg-buildpackage > /dev/null 2>&1 || {
-  echo "build-debs: faltam dpkg-dev e debhelper (sudo apt-get install dpkg-dev debhelper)" >&2
+  echo "build-debs: faltam dpkg-dev e debhelper (sudo apt-get install build-essential dpkg-dev debhelper)" >&2
   exit 1
 }
 
