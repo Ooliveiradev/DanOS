@@ -165,7 +165,7 @@ Ficam fora desta entrega, com issue própria: o Touchpad (CF37), as Ações dos 
 | Página (id) | Módulo (pacote) | O que cobre | Serviço (`needs`) |
 |---|---|---|---|
 | Acessibilidade (`accessibility`) | `kcm_access` (`plasma-desktop`) | Zoom e lupa, aviso do sistema e alerta visual, teclas de aderência, lentas e filtro, mouse pelo teclado, leitor de tela (Orca), correção para daltonismo, inverter cores, achar o ponteiro | nenhum |
-| Tamanho do texto (`text-size`) | **própria** (QML com backend C++ `text-scale`, ADR 0006 adendo CF33) | Escala do texto em % (100 a 225%, provisório), prévia, Aplicar e Manter/Reverter; grava o tamanho das fontes por papel no `kdeglobals` | nenhum |
+| Tamanho do texto (`text-size`) | **própria** (QML com backend C++ `text-scale`, ADR 0006 adendo CF33) | Escala do texto em % (100 a 225% em passos de 25%, decisão do dono), prévia, Aplicar e Manter/Reverter; grava o tamanho das fontes por papel no `kdeglobals` | nenhum |
 | Tamanho do cursor (`cursor-size`) | `kcm_cursortheme` (`plasma-workspace`) | Tema e tamanho do cursor | nenhum |
 | Contraste e cores (`contrast`) | `kcm_colors` (`plasma-workspace`) | Esquema de cores (claro, escuro e os do sistema) | nenhum |
 | Animações (`reduce-motion`) | `kcm_animations` (`kwin-common`) | Velocidade das animações e desligá-las | `compositor` (KWin) |

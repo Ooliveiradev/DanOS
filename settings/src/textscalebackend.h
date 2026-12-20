@@ -23,7 +23,7 @@ class TextScaleBackend : public QObject
     // Escala atual em %. 0 quando as fontes foram ajustadas uma a uma fora desta pagina: ai o tamanho de cada uma agora
     // e o 100% (o primeiro Aplicar o guarda como base).
     Q_PROPERTY(int percent READ percent NOTIFY percentChanged)
-    // Valores PROVISORIOS (referencia: app Configuracoes do Windows, 100 a 225% em passos de 25%); o dono decide.
+    // Decisao do dono (2026-12-20): de 100% a 225% em passos de 25%, como o app Configuracoes do Windows.
     Q_PROPERTY(int minPercent READ minPercent CONSTANT)
     Q_PROPERTY(int maxPercent READ maxPercent CONSTANT)
     Q_PROPERTY(int stepPercent READ stepPercent CONSTANT)

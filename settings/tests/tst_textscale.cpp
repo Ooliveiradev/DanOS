@@ -112,7 +112,7 @@ private Q_SLOTS:
     void shellCreatesAndDestroysTheBackendWithThePage();
 
     // Backend.
-    void valuesAreTheProvisionalWindowsReference();
+    void valuesAreTheOwnersDecision();
     void withoutSettingsTheScaleIs100();
     void readsTheScaleFromTheFile();
     void fontsSetOneByOneReadAsNoScale();
@@ -296,7 +296,7 @@ void TstTextScale::shellCreatesAndDestroysTheBackendWithThePage()
 
 // ---- backend ----
 
-void TstTextScale::valuesAreTheProvisionalWindowsReference()
+void TstTextScale::valuesAreTheOwnersDecision()
 {
     TextScaleBackend b;
     QCOMPARE(b.minPercent(), 100);
@@ -753,7 +753,7 @@ void TstTextScale::pageShowsSliderPreviewAndApply()
     auto *preview = p->findChild<QQuickItem *>(QStringLiteral("previewText"));
     auto *apply = p->findChild<QQuickItem *>(QStringLiteral("applyButton"));
     QVERIFY(slider && label && preview && apply);
-    // Barra: 100 a 225 em passos de 25 (provisorio), aberta no valor gravado (100, sem arquivo).
+    // Barra: 100 a 225 em passos de 25 (decisao do dono), aberta no valor gravado (100, sem arquivo).
     QCOMPARE(slider->property("from").toInt(), 100);
     QCOMPARE(slider->property("to").toInt(), 225);
     QCOMPARE(slider->property("stepSize").toInt(), 25);

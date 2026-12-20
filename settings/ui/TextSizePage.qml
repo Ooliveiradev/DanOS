@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Tamanho do texto (RF26-28, CF33, #160): barra deslizante de porcentagem, previa do texto, Aplicar e o dialogo
 // Manter/Reverter (o mesmo da Aparencia). Pagina QML propria com backend C++ (TextScaleBackend): o shell o entrega
-// na propriedade `backend` (ADR 0006, adendo CF33). Valores e textos PROVISORIOS: o dono decide os passos e a previa.
+// na propriedade `backend` (ADR 0006, adendo CF33). Passos decididos pelo dono (100 a 225%, de 25 em 25); a previa (aparencia e texto) segue PROVISORIA.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
