@@ -4,8 +4,14 @@
 kde-plasma-desktop
 sddm
 plasma-nm
+# Plugin de VPN VPNC do NetworkManager (#24, RF30): a base do Kubuntu traz os de OpenVPN e OpenConnect (e o PPTP), nao o de VPNC. Do universe;
+# puxa o vpnc (sem daemon e sem porta de rede; o vpnc-scripts ja vem na base). ~0,94 MiB instalados, ~210 kB de download: docs/rede-audio-bluetooth.md.
+network-manager-vpnc
+network-manager-openvpn
+network-manager-openconnect
 plasma-pa
 pipewire
+pipewire-audio
 pipewire-pulse
 wireplumber
 bluez
