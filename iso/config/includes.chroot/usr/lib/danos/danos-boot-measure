@@ -23,7 +23,8 @@ ram_used="$(printf '%s\n' "$lista" | sort -n | awk '{v[NR] = $1} END {print v[in
 ram_total="$(free -m | awk '/^Mem:/ {print $2}')"
 ram_amostras="$(printf '%s\n' "$lista" | paste -sd, -)"
 
-# Tempo ate graphical.target (RNF03), em ms desde o inicio do kernel, e as 5 unidades mais lentas do boot\n# (`systemd-analyze blame`; `systemd-analyze time` nao serve aqui: o boot so "termina" quando esta propria unidade acaba).
+# Tempo ate graphical.target (RNF03), em ms desde o inicio do kernel, e as 5 unidades mais lentas do boot
+# (`systemd-analyze blame`; `systemd-analyze time` nao serve aqui: o boot so "termina" quando esta propria unidade acaba).
 ativou="$(systemctl show graphical.target -p ActiveEnterTimestampMonotonic --value 2> /dev/null || true)"
 case "$ativou" in
   '' | *[!0-9]*) boot_ms=null ;;

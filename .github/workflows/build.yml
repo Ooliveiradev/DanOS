@@ -3,7 +3,8 @@ name: build-iso
 # Remasteriza a ISO oficial do Kubuntu (ADR 0002, O3), inicia no QEMU em BIOS e UEFI
 # e guarda a ISO como artefato por 14 dias. Builds pesadas so rodam aqui, nunca na
 # maquina de quem contribui.
-# O job measure (#17) usa a medicao do boot-test e o tamanho da ISO do job build; falha se a ISO passar do limite\n# ou se a RAM em repouso subir mais de 5% sobre a ultima medicao da main (limites em tests/limits.json).
+# O job measure (#17) usa a medicao do boot-test e o tamanho da ISO do job build; falha se a ISO passar do limite
+# ou se a RAM em repouso subir mais de 5% sobre a ultima medicao da main (limites em tests/limits.json).
 on:
   workflow_dispatch:
   pull_request:
