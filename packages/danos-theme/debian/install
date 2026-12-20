@@ -1,0 +1,8 @@
+danos-glass-dark usr/share/plasma/desktoptheme
+danos-glass-light usr/share/plasma/desktoptheme
+danos-solid-dark usr/share/plasma/desktoptheme
+danos-solid-light usr/share/plasma/desktoptheme
+look-and-feel/org.danos.dark usr/share/plasma/look-and-feel
+look-and-feel/org.danos.light usr/share/plasma/look-and-feel
+color-schemes/DanOSDark.colors usr/share/color-schemes
+color-schemes/DanOSLight.colors usr/share/color-schemes
