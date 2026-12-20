@@ -107,6 +107,10 @@ PrivacyBackend::Config PrivacyBackend::defaultConfig()
     // O recurso do modulo QML: data/coletores.json (CMakeLists.txt, RESOURCES).
     c.collectorsFile = QStringLiteral(":/qt/qml/Danos/Settings/data/coletores.json");
     c.dpkgStatus = QStringLiteral("/var/lib/dpkg/status");
+    c.pkexec = QStringLiteral("/usr/bin/pkexec");
+#ifdef DANOS_PRIVACY_HELPER_PATH
+    c.helper = QStringLiteral(DANOS_PRIVACY_HELPER_PATH);
+#endif
     return c;
 }
 
@@ -137,7 +141,7 @@ PrivacyBackend::PrivacyBackend(const Config &config, QObject *parent)
 
 PrivacyBackend::~PrivacyBackend()
 {
-    // Os processos de leitura morrem com a pagina.
+    // Os processos de leitura e de desligamento morrem com a pagina. O auxiliar (pkexec) nao e filho daqui: segue ate o fim.
     const auto processes = findChildren<QProcess *>();
     for (QProcess *p : processes) {
         p->disconnect();
@@ -222,9 +226,23 @@ QVariantList PrivacyBackend::collectors() const
         m.insert(QStringLiteral("isoDefault"), c.isoDefault);
         m.insert(QStringLiteral("needsAdmin"), c.needsAdmin);
         m.insert(QStringLiteral("state"), c.state);
+        m.insert(QStringLiteral("result"), c.result);
         out << m;
     }
     return out;
+}
+
+bool PrivacyBackend::canDisableAll() const
+{
+    if (!m_available || m_reading || m_busy) {
+        return false;
+    }
+    for (const Collector &c : m_items) {
+        if (c.state == QLatin1String("on") || c.state == QLatin1String("unknown")) {
+            return true;
+        }
+    }
+    return false;
 }
 
 QProcess *PrivacyBackend::makeProcess(const QString &program, const QStringList &args)
@@ -243,7 +261,7 @@ QProcess *PrivacyBackend::makeProcess(const QString &program, const QStringList 
 
 void PrivacyBackend::refresh()
 {
-    if (!m_available || m_reading) {
+    if (!m_available || m_reading || m_busy) {
         return;
     }
     startRead();
@@ -270,6 +288,10 @@ void PrivacyBackend::startRead()
 void PrivacyBackend::finishRead()
 {
     m_reading = false;
+    if (m_busy) {
+        computeResults();
+        m_busy = false;
+    }
     Q_EMIT changed();
 }
 
@@ -358,4 +380,167 @@ QString PrivacyBackend::fileState(const Collector &c) const
     }
     // Sem a chave (ou sem o arquivo de um pacote instalado): vale o padrao que o coletores.json declara para o pacote.
     return c.missing.isEmpty() ? QStringLiteral("unknown") : c.missing;
+}
+
+bool PrivacyBackend::disableAll()
+{
+    if (!canDisableAll()) {
+        return false;
+    }
+    m_busy = true;
+    m_outcome.clear();
+    m_userQueue.clear();
+    m_needHelper = false;
+    for (int i = 0; i < m_items.size(); ++i) {
+        Collector &c = m_items[i];
+        c.before = c.state;
+        c.result.clear();
+        c.attempted = false;
+        c.attemptOk = false;
+        if (c.state == QLatin1String("on") || c.state == QLatin1String("unknown")) {
+            if (c.needsAdmin) {
+                m_needHelper = true;
+            } else {
+                m_userQueue << i;
+            }
+        }
+    }
+    Q_EMIT changed();
+    nextUserDisable();
+    return true;
+}
+
+// Um coletor sem administrador por vez, com a conta do usuario: o comando e o do coletores.json, em lista de argumentos.
+void PrivacyBackend::nextUserDisable()
+{
+    while (!m_userQueue.isEmpty()) {
+        const int index = m_userQueue.takeFirst();
+        Collector &c = m_items[index];
+        c.attempted = true;
+        const QString program = QStandardPaths::findExecutable(c.disableArgv.first());
+        if (program.isEmpty()) {
+            continue;
+        }
+        QProcess *p = makeProcess(program, c.disableArgv.mid(1));
+        auto done = [this, index, p](bool ok) {
+            if (p->property("done").toBool()) {
+                return;
+            }
+            p->setProperty("done", true);
+            p->deleteLater();
+            m_items[index].attemptOk = ok;
+            nextUserDisable();
+        };
+        connect(p, &QProcess::finished, this, [done](int code, QProcess::ExitStatus status) { done(status == QProcess::NormalExit && code == 0); });
+        connect(p, &QProcess::errorOccurred, this, [done](QProcess::ProcessError error) {
+            if (error == QProcess::FailedToStart) {
+                done(false);
+            }
+        });
+        QTimer::singleShot(m_config.disableTimeoutMs, p, [p]() {
+            if (p->state() != QProcess::NotRunning) {
+                p->kill();
+            }
+        });
+        p->start();
+        return;
+    }
+    startHelper();
+}
+
+// A acao de administrador: pkexec com UM argumento, o caminho do auxiliar. Nada do que o usuario ve ou digita vai para o auxiliar.
+void PrivacyBackend::startHelper()
+{
+    if (!m_needHelper) {
+        startRead();
+        return;
+    }
+    if (m_config.pkexec.isEmpty() || m_config.helper.isEmpty() || !QFileInfo(m_config.pkexec).isExecutable() || !QFileInfo(m_config.helper).isExecutable()) {
+        m_outcome = QStringLiteral("helperMissing");
+        startRead();
+        return;
+    }
+    // Sem pai: se a pagina fechar no meio (o Shell destroi o backend ao trocar de pagina), o auxiliar termina o que comecou.
+    auto *p = new QProcess;
+    p->setProgram(m_config.pkexec);
+    p->setArguments({m_config.helper});
+    p->setStandardInputFile(QProcess::nullDevice());
+    p->setStandardErrorFile(QProcess::nullDevice());
+    auto done = [this, p](int code, bool normal) {
+        if (p->property("done").toBool()) {
+            return;
+        }
+        p->setProperty("done", true);
+        helperDone(code, normal, p->readAllStandardOutput());
+    };
+    connect(p, &QProcess::finished, this, [done](int code, QProcess::ExitStatus status) { done(code, status == QProcess::NormalExit); });
+    connect(p, &QProcess::errorOccurred, this, [done](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            done(-1, false);
+        }
+    });
+    connect(p, &QProcess::finished, p, &QObject::deleteLater);
+    connect(p, &QProcess::errorOccurred, p, [p](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            p->deleteLater();
+        }
+    });
+    QTimer::singleShot(m_config.helperTimeoutMs, p, [p]() {
+        if (p->state() != QProcess::NotRunning) {
+            p->kill();
+        }
+    });
+    p->start();
+}
+
+void PrivacyBackend::helperDone(int exitCode, bool normalExit, const QByteArray &output)
+{
+    // O auxiliar sai com 0 (tudo certo) ou 1 (algum coletor falhou) e imprime "<id>=<ok|absent|failed>" por coletor. O pkexec
+    // sai com 126 (sem autorizacao: senha recusada ou janela fechada) ou 127 (nao pode pedir a senha ou executar).
+    if (!normalExit) {
+        m_outcome = QStringLiteral("failed");
+    } else if (exitCode == 126 || exitCode == 127) {
+        m_outcome = QStringLiteral("denied");
+    } else if (exitCode == 0 || exitCode == 1) {
+        m_outcome = QStringLiteral("done");
+        QHash<QString, QString> reported;
+        for (const QString &line : QString::fromUtf8(output).split(QLatin1Char('\n'))) {
+            const int eq = line.indexOf(QLatin1Char('='));
+            if (eq > 0) {
+                reported.insert(line.left(eq).trimmed(), line.mid(eq + 1).trimmed());
+            }
+        }
+        for (Collector &c : m_items) {
+            if (c.needsAdmin && (c.before == QLatin1String("on") || c.before == QLatin1String("unknown"))) {
+                const QString status = reported.value(c.id);
+                c.attempted = true;
+                c.attemptOk = status == QLatin1String("ok") || status == QLatin1String("absent");
+            }
+        }
+    } else {
+        m_outcome = QStringLiteral("failed");
+    }
+    startRead();
+}
+
+// Resultado por coletor, depois de ler o estado de novo. Nunca afirma "desligado" sem ter lido "off".
+void PrivacyBackend::computeResults()
+{
+    for (Collector &c : m_items) {
+        if (c.before == QLatin1String("off")) {
+            c.result = QStringLiteral("unchanged");
+        } else if (c.state == QLatin1String("absent") || c.before == QLatin1String("absent")) {
+            c.result = QStringLiteral("absent");
+        } else if (c.state == QLatin1String("off")) {
+            c.result = QStringLiteral("disabled");
+        } else if (!c.attempted) {
+            // So "cancelado" se a senha foi mesmo negada; auxiliar ausente ou com falha nao e cancelamento.
+            c.result = m_outcome == QLatin1String("denied") ? QStringLiteral("cancelled") : QStringLiteral("failed");
+        } else {
+            c.result = c.attemptOk ? QStringLiteral("unverified") : QStringLiteral("failed");
+        }
+    }
+    if (m_outcome.isEmpty()) {
+        m_outcome = QStringLiteral("done");
+    }
 }

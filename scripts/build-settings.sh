@@ -162,6 +162,15 @@ EOF
     test -x "/tmp/stage/usr/bin/${exe_name}"
     test -f "/tmp/stage/usr/share/applications/${app_id}.desktop"
     test -f /tmp/stage/usr/share/locale/pt_BR/LC_MESSAGES/danos_settings.mo
+    # Desligar tudo (CF18, #142): o auxiliar privilegiado, a copia da lista que so ele le e a acao polkit que aponta para ele.
+    test -x "/tmp/stage/usr/libexec/${exe_name}/danos-privacy-disable"
+    test -f "/tmp/stage/usr/share/${exe_name}/coletores.json"
+    policy=/tmp/stage/usr/share/polkit-1/actions/org.danos.settings.privacy.disable-collectors.policy
+    test -f "$policy"
+    grep -q "exec.path\">/usr/libexec/${exe_name}/danos-privacy-disable<" "$policy"
+    grep -q "<allow_active>auth_admin_keep</allow_active>" "$policy"
+    grep -q "<allow_any>no</allow_any>" "$policy"
+    grep -q "<allow_inactive>no</allow_inactive>" "$policy"
 
     # O nome do app vem de um so lugar: trocar a constante muda janela, .desktop, cabecalho e
     # pacote (nome e resumo do .deb saem do mesmo CMakeLists.txt).
@@ -202,6 +211,8 @@ EOF
     grep -q "usr/share/doc/${exe_name}/copyright$" <<<"$listing"
     grep -q "usr/share/doc/${exe_name}/changelog.Debian.gz$" <<<"$listing"
     grep -q "usr/share/man/man1/${exe_name}.1.gz$" <<<"$listing"
+    grep -q "usr/libexec/${exe_name}/danos-privacy-disable$" <<<"$listing"
+    grep -q "usr/share/polkit-1/actions/org.danos.settings.privacy.disable-collectors.policy$" <<<"$listing"
     if grep -q "spike_probe" <<<"$listing"; then
       echo "o KCM de teste entrou no pacote" >&2
       exit 1
@@ -219,8 +230,8 @@ EOF
     # Recomendados, nunca exigidos: sem o modulo a pagina fica indisponivel.
     recommends=$(dpkg-deb -f "$deb" Recommends)
     echo "Recommends: $recommends"
-      test "$recommends" = "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca, accountsservice, kde-config-sddm, kaccounts-integration, plasma-discover, kde-config-updates, packagekit"
-      for pkg in kscreen plasma-pa plasma-workspace bluedevil bluez print-manager cups plasma-desktop powerdevil upower kinfocenter kwin-common orca accountsservice kde-config-sddm kaccounts-integration plasma-discover kde-config-updates packagekit; do
+      test "$recommends" = "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca, accountsservice, kde-config-sddm, kaccounts-integration, plasma-discover, kde-config-updates, packagekit, pkexec"
+      for pkg in kscreen plasma-pa plasma-workspace bluedevil bluez print-manager cups plasma-desktop powerdevil upower kinfocenter kwin-common orca accountsservice kde-config-sddm kaccounts-integration plasma-discover kde-config-updates packagekit pkexec; do
       if grep -Eq "(^|, )${pkg}( |,|$)" <<<"$depends"; then
         echo "${pkg} nao deve estar em Depends (so Recommends): $depends" >&2
         exit 1
@@ -278,6 +289,21 @@ test -n "$DEB_FILE"
       echo "a instalacao do .deb puxou um pacote -dev" >&2
       exit 1
     fi
+    # O auxiliar instalado (CF18, #142): de root, 755, recusa argumento sem sair nada; sem argumento (aqui somos root, no conteiner
+    # limpo) trata os seis coletores de administrador e imprime uma linha por coletor. O dpkg do conteiner e o de verdade.
+    helper="/usr/libexec/${EXE_NAME}/danos-privacy-disable"
+    test "$(stat -c "%U:%a" "$helper")" = "root:755"
+    test "$(stat -c "%U:%a" "/usr/share/${EXE_NAME}/coletores.json")" = "root:644"
+    grep -q "exec.path\">${helper}<" /usr/share/polkit-1/actions/org.danos.settings.privacy.disable-collectors.policy
+    rc=0; "$helper" --qualquer-coisa > /tmp/helper.out 2> /tmp/helper.err || rc=$?
+    test "$rc" = 2
+    test ! -s /tmp/helper.out
+    rc=0; "$helper" > /tmp/helper.out 2> /tmp/helper.err || rc=$?
+    cat /tmp/helper.out /tmp/helper.err
+    test "$rc" -le 1
+    test "$(wc -l < /tmp/helper.out)" = 6
+    grep -Eq "^apport=(ok|absent|failed)$" /tmp/helper.out
+    cp /tmp/helper.out /out/auxiliar-privacidade.txt
     locale-gen pt_BR.UTF-8
     dbus-run-session -- bash /check-installed.sh "/usr/bin/${EXE_NAME}" "$APP_ID"
     # Documentacao instalada: copyright DEP-5, changelog.Debian.gz e a pagina de manual.

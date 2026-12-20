@@ -176,8 +176,8 @@ if(DANOS_SETTINGS_ACCOUNTS_KCMS)
     add_test(NAME accountshost COMMAND tst_accountshost)
     set_tests_properties(accountshost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
 endif()
-# Pagina Privacidade (CF18, #142): o leitor de estado (tst_privacybackend: coletores falsos, sem janela) e a pagina na janela real
-# (tst_privacy).
+# Pagina Privacidade (CF18, #142): o leitor de estado (tst_privacybackend: coletores falsos, sem janela), o auxiliar privilegiado
+# e a acao polkit dele (tst_privacyhelper: executor falso, nada roda como root) e a pagina na janela real (tst_privacy).
 add_executable(tst_privacybackend tst_privacybackend.cpp)
 target_compile_definitions(tst_privacybackend PRIVATE
     COLLECTORS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/coletores.json"
@@ -185,6 +185,17 @@ target_compile_definitions(tst_privacybackend PRIVATE
 target_link_libraries(tst_privacybackend PRIVATE danos_settings_privacy Qt6::Test)
 add_test(NAME privacybackend COMMAND tst_privacybackend)
 set_tests_properties(privacybackend PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
+
+add_executable(tst_privacyhelper tst_privacyhelper.cpp)
+target_compile_definitions(tst_privacyhelper PRIVATE
+    COLLECTORS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/coletores.json"
+    POLICY_FILE="${DANOS_PRIVACY_POLICY_FILE}"
+    HELPER_PATH="${DANOS_PRIVACY_HELPER_PATH}"
+    HELPER_EXE="$<TARGET_FILE:${DANOS_PRIVACY_HELPER_NAME}>")
+target_link_libraries(tst_privacyhelper PRIVATE danos_settings_privacy_helper danos_settings_privacy Qt6::Test)
+add_dependencies(tst_privacyhelper ${DANOS_PRIVACY_HELPER_NAME})
+add_test(NAME privacyhelper COMMAND tst_privacyhelper)
+set_tests_properties(privacyhelper PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 120)
 
 add_executable(tst_privacy tst_privacy.cpp)
 target_compile_definitions(tst_privacy PRIVATE
