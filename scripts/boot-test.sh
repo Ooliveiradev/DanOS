@@ -189,6 +189,19 @@ if [ "$RESULT" = ok ]; then
     *) RESULT="flathub-ausente" ;;
   esac
 fi
+# Atualizacoes (#26, RF35): a sonda escreve DANOS-ATUALIZACOES antes de DANOS-SESSION. Aprovado = no boot real o apt enxerga a
+# verificacao diaria ligada, a seguranca automatica DESLIGADA, uma unica origem do unattended-upgrades (a de seguranca, com o
+# Origin "Ubuntu" por extenso), sem reinicio automatico, o Discover sem atualizacao offline e sem aplicar sozinho, e o notificador
+# no autostart. Os timers ficam so no log (o live pode desabilitar timers).
+if [ "$RESULT" = ok ]; then
+  ATUALIZACOES="$(grep -a -o 'DANOS-ATUALIZACOES [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  echo "atualizacoes: ${ATUALIZACOES:-sem resposta da sonda}"
+  case "$ATUALIZACOES" in
+    "") RESULT="atualizacoes-sem-sonda" ;;
+    *"periodico=1 auto=0 origens=1 seguranca=1 reboot=false offline=false unattended=false notificador=ok "*) ;;
+    *) RESULT="atualizacoes-incompleto" ;;
+  esac
+fi
 # Navegador sem Snap (#22): a sonda escreve DANOS-NAVEGADOR depois de DANOS-SESSION (abrir o Firefox leva
 # tempo). Aprovado = Firefox instalado, do repositorio da Mozilla (mantenedor), sem o comando snap nem o
 # pacote snapd, padrao para https, politicas sem telemetria e o Firefox abre (captura em modo headless).
