@@ -29,6 +29,7 @@
 | [hardware.md](hardware.md) | Matriz de hardware testado e guia de relato. |
 | [configuracoes-paginas.md](configuracoes-paginas.md) | App de Configurações: o que cada página cobre, como cumpre sem terminal e as 35 tarefas do RF26. |
 | [firefox.md](firefox.md) | Firefox sem Snap: repositório da Mozilla, chave por impressão digital, navegador padrão, telemetria, Flatpak e roteiro de teste. |
+| [flathub.md](flathub.md) | Flatpak e Flathub: remoto no primeiro boot (unit), origem e hash do `.flatpakrepo`, backend do Discover, tamanho, outros remotos e roteiro de teste na VM. |
 | [firewall.md](firewall.md) | Firewall ativo por padrão (ufw): política, hook, testes, como liberar porta, Docker e roteiro de teste. |
 
 ## Decisões e issues
