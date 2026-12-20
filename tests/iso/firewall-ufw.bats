@@ -134,4 +134,5 @@ aplicar() { DANOS_UFW_ROOT="$RF" sh "$HOOK"; }
 @test "T-UFW-13: a sonda do boot-test confere o firewall e o boot-test reprova se nao estiver ativo" {
   grep -q 'DANOS-FIREWALL' "$BATS_TEST_DIRNAME/../../iso/config/includes.chroot/usr/lib/danos/danos-boot-session-probe"
   grep -q 'firewall-desligado' "$BATS_TEST_DIRNAME/../../scripts/boot-test.sh"
+  grep -q 'porta-aberta' "$BATS_TEST_DIRNAME/../../scripts/boot-test.sh"
 }

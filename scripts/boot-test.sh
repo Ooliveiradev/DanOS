@@ -147,7 +147,7 @@ if [ "$RESULT" = ok ]; then
   esac
 fi
 # Firewall (F2, #63): a sonda escreve DANOS-FIREWALL antes de DANOS-SESSION. Aprovado = ufw instalado e ativo, entrada negada
-# (deny ou reject) e saida liberada, com o servico habilitado. A lista `escutando` (fora de localhost) vai ao log e ao resumo.
+# (deny ou reject) e saida liberada, com o servico habilitado. Reprova com `porta-aberta` se algo escutar fora de localhost alem do mDNS do avahi (udp 5353); a lista vai ao log e ao resumo.
 FIREWALL_ESCUTANDO="n/d"
 if [ "$RESULT" = ok ]; then
   FIREWALL="$(grep -a -o 'DANOS-FIREWALL [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
@@ -159,6 +159,14 @@ if [ "$RESULT" = ok ]; then
   esac
   FIREWALL_ESCUTANDO="$(printf '%s' "$FIREWALL" | sed -n 's/.*escutando=\(.*\)$/\1/p')"
   echo "escutando fora de localhost: ${FIREWALL_ESCUTANDO:-n/d}"
+  # Nenhuma porta fora de localhost, exceto o documentado: mDNS do avahi (udp 5353, em IPv4 e IPv6; docs/firewall.md).
+  if [ "$RESULT" = ok ]; then
+    INESPERADAS="$(printf '%s\n' "$FIREWALL_ESCUTANDO" | tr ',' '\n' | grep -Ev '^(udp:0\.0\.0\.0:5353|udp:\[::\]:5353|nenhuma|n/d)?$' || true)"
+    if [ -n "$INESPERADAS" ]; then
+      echo "porta escutando fora de localhost e nao documentada:"; echo "$INESPERADAS"
+      RESULT="porta-aberta"
+    fi
+  fi
 fi
 # Navegador sem Snap (#22): a sonda escreve DANOS-NAVEGADOR depois de DANOS-SESSION (abrir o Firefox leva
 # tempo). Aprovado = Firefox instalado, do repositorio da Mozilla (mantenedor), sem o comando snap nem o
