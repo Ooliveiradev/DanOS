@@ -66,9 +66,6 @@ else()
     message(STATUS "DANOS_SETTINGS_APPEARANCE_KCM vazio: testes da Aparencia hospedada pulados")
 endif()
 
-# Servicos de que as paginas dependem (CF25, #152): sondas do PipeWire e do KWin, `needs` do catalogo e a
-# pagina indisponivel com o motivo. Nao carrega KCM do KDE. A sonda do compositor usa o barramento de
-# sessao (o CI roda dentro do dbus-run-session; sem ele esse caso e pulado).
 # Pagina Licencas e marca (CF20, #144): pagina QML propria do app, aberta pela janela real em offscreen. Nao carrega KCM do KDE.
 # O TRADEMARKS.md fica fora de settings/ (o conteiner do CI o monta a parte, build-settings.sh).
 set(DANOS_SETTINGS_TRADEMARKS_FILE "${CMAKE_CURRENT_SOURCE_DIR}/../../TRADEMARKS.md" CACHE FILEPATH "TRADEMARKS.md do repositorio (confere a nota da pagina)")
@@ -82,6 +79,9 @@ target_link_libraries(tst_legalpage PRIVATE danos_settings_core Qt6::Test Qt6::Q
 add_test(NAME legalpage COMMAND tst_legalpage)
 set_tests_properties(legalpage PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 120)
 
+# Servicos de que as paginas dependem (CF25, #152): sondas do PipeWire e do KWin, `needs` do catalogo e a
+# pagina indisponivel com o motivo. Nao carrega KCM do KDE. A sonda do compositor usa o barramento de
+# sessao (o CI roda dentro do dbus-run-session; sem ele esse caso e pulado).
 add_executable(tst_services tst_services.cpp)
 target_compile_definitions(tst_services PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
 target_link_libraries(tst_services PRIVATE danos_settings_core Qt6::Test)

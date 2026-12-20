@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Licencas e marca (CF20, #144): so QML, sem backend proprio. Mostra a nota de nao afiliacao (a mesma frase do
-// TRADEMARKS.md; o tst_about confere) e tres botoes que abrem, por clique, os textos instalados em
+// TRADEMARKS.md; o tst_legalpage confere) e tres botoes que abrem, por clique, os textos instalados em
 // /usr/share/doc/danos: LICENSE, THIRD-PARTY.md e TRADEMARKS.md. Os textos completos nao sao copiados para a pagina: o
 // aplicativo de texto do usuario abre o arquivo empacotado. Nenhum acesso a rede; nenhum link abre sozinho.
 // Layout e textos provisorios: decisao de design e de produto do dono (docs/configuracoes-paginas.md).
