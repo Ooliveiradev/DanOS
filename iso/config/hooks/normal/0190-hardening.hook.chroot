@@ -2,7 +2,7 @@
 # Hardening basico (#64, F3): CONFERE, sem alterar nada, que a imagem nao enfraquece os padroes de seguranca do Ubuntu e
 # traz os ajustes do DanOS. A build falha se algo faltar. O que o DanOS muda esta em includes.chroot/etc/sysctl.d/99-danos-seguranca.conf.
 #  1. sysctl: o valor EFETIVO (ordem do systemd-sysctl) de cada ajuste do DanOS e o esperado, e nenhum arquivo do
-#     sistema enfraquece um padrao do Ubuntu (ptrace, kptr, dmesg, bpf, userns, ASLR, protecoes de link, syncookies).
+#     sistema enfraquece um padrao do Ubuntu (ptrace, kptr, dmesg, bpf, ASLR, protecoes de link, syncookies).
 #  2. servicos: nenhum servidor de rede instalado (sshd, ftp, web, samba, nfs, correio...) e nenhuma unidade .socket
 #     habilitada que abra porta de rede.
 #  3. contas e permissoes: root sem senha de login, sem login automatico no SDDM, sem NOPASSWD nem !authenticate no sudo, grupo sudo
@@ -19,9 +19,9 @@ falha() { echo "hardening: $*" >&2; falhas=$((falhas + 1)); }
 # ---------------------------------------------------------------------------------------------------------
 # 1. sysctl
 # ---------------------------------------------------------------------------------------------------------
-# Ajustes do DanOS (chave=valor): o valor efetivo tem de ser exatamente este. A chave de userns vem do 10-apparmor.conf do pacote\n# apparmor (1); o DanOS nao a fixa no 99-danos-seguranca.conf porque forcar 1 no live, sem perfis carregados, quebra bwrap e podman.
+# Ajustes do DanOS (chave=valor): o valor efetivo tem de ser exatamente este. kernel.apparmor_restrict_unprivileged_userns NAO entra:
+# a base (Kubuntu) a deixa em 0 em /etc/sysctl.d/20-apparmor.conf e forcar 1 sem os perfis carregados quebra bwrap e podman (docs/hardening.md).
 REQUERIDOS="
-kernel.apparmor_restrict_unprivileged_userns=1
 net.ipv4.conf.all.accept_redirects=0
 net.ipv4.conf.default.accept_redirects=0
 net.ipv6.conf.all.accept_redirects=0
@@ -37,7 +37,6 @@ kernel.yama.ptrace_scope|0|[2-9]
 kernel.kptr_restrict|0
 kernel.dmesg_restrict|0
 kernel.unprivileged_bpf_disabled|0
-kernel.apparmor_restrict_unprivileged_userns|0
 kernel.randomize_va_space|0|1
 fs.protected_hardlinks|0
 fs.protected_symlinks|0

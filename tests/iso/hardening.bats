@@ -31,7 +31,6 @@ kernel.yama.ptrace_scope = 1
 kernel.kptr_restrict = 1
 kernel.dmesg_restrict = 1
 kernel.unprivileged_bpf_disabled = 2
-kernel.apparmor_restrict_unprivileged_userns = 1
 kernel.randomize_va_space = 2
 fs.protected_hardlinks = 1
 net.ipv4.tcp_syncookies = 1
@@ -79,21 +78,18 @@ aplicar() { DANOS_HARDENING_ROOT="$RF" sh "$HOOK"; }
   [ "$status" -eq 0 ]
 }
 
-@test "T-HARD-06: a restricao de user namespaces nao pode ser desligada" {
-  printf 'kernel.apparmor_restrict_unprivileged_userns = 0\n' > "$RF/etc/sysctl.d/99-zz-userns.conf"
+@test "T-HARD-06: userns em 0 (como a base do Kubuntu deixa no live, 20-apparmor.conf) nao reprova: a chave nao e do DanOS" {
+  printf 'kernel.apparmor_restrict_unprivileged_userns = 0\n' > "$RF/etc/sysctl.d/20-apparmor.conf"
   run aplicar
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"kernel.apparmor_restrict_unprivileged_userns deveria ser 1, mas vale '0'"* ]]
-  [[ "$output" == *"enfraquece o padrao do Ubuntu"* ]]
+  [ "$status" -eq 0 ]
 }
 
-@test "T-HARD-07: userns com a chave escrita com barra e prefixo - tambem e pego" {
-  printf -- '-kernel/apparmor_restrict_unprivileged_userns=0\n' > "$RF/etc/sysctl.d/99-zz-userns.conf"
+@test "T-HARD-07: chave escrita com barra e prefixo - tambem e lida (ptrace_scope)" {
+  printf -- '-kernel/yama/ptrace_scope=0\n' > "$RF/etc/sysctl.d/99-zz-ptrace.conf"
   run aplicar
   [ "$status" -eq 1 ]
-  [[ "$output" == *"apparmor_restrict_unprivileged_userns"* ]]
+  [[ "$output" == *"kernel.yama.ptrace_scope=0 enfraquece"* ]]
 }
-
 @test "T-HARD-08: ptrace_scope 0 (solto) e 2 (quebra depurador) reprovam; 1 passa" {
   printf 'kernel.yama.ptrace_scope = 0\n' > "$RF/etc/sysctl.d/99-zz-ptrace.conf"
   run aplicar
@@ -316,13 +312,6 @@ sonda() {
 @test "T-HARD-42: o 99-danos-seguranca.conf nao fixa a chave de user namespaces (o live a deixa em 0 na base)" {
   run grep -E '^[[:space:]]*-?kernel\.apparmor_restrict_unprivileged_userns' "$SYSCTL"
   [ "$status" -eq 1 ]
-}
-
-@test "T-HARD-43: imagem sem a restricao de user namespaces nos arquivos reprova (valor efetivo ausente)" {
-  rm "$RF/usr/lib/sysctl.d/10-ubuntu.conf"
-  run aplicar
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"kernel.apparmor_restrict_unprivileged_userns deveria ser 1"* ]]
 }
 
 @test "T-HARD-32: sonda sem a chave do kernel (sem AppArmor ou sem IPv6) nao inventa diferenca" {

@@ -30,42 +30,39 @@ Arquivo comentado, linha a linha, em [`iso/config/includes.chroot/etc/sysctl.d/9
 O hook [`0190-hardening`](../iso/config/hooks/normal/0190-hardening.hook.chroot) calcula o valor **efetivo** de cada chave na ordem do `systemd-sysctl` (por nome de arquivo, `/etc` antes de `/usr/lib` para o mesmo nome, link para `/dev/null` mascara, `/etc/sysctl.conf` por último) e reprova a build se:
 
 - um ajuste do DanOS faltar ou tiver outro valor (inclusive por um arquivo posterior que o desfaça);
-- um padrão do Ubuntu for enfraquecido: `ptrace_scope` em `0` (solto) ou em `2` ou mais (quebra depurador), `kptr_restrict`, `dmesg_restrict`, `unprivileged_bpf_disabled`, `apparmor_restrict_unprivileged_userns` em `0` nos arquivos da imagem (o valor `1` vem do pacote `apparmor`, `10-apparmor.conf`), ASLR abaixo de `2`, `fs.protected_hardlinks` e `fs.protected_symlinks` em `0`, `tcp_syncookies` em `0` e `mmap_min_addr` abaixo de 65536 (mínimo do Ubuntu no x86).
+- um padrão do Ubuntu for enfraquecido: `ptrace_scope` em `0` (solto) ou em `2` ou mais (quebra depurador), `kptr_restrict`, `dmesg_restrict`, `unprivileged_bpf_disabled`, ASLR abaixo de `2`, `fs.protected_hardlinks` e `fs.protected_symlinks` em `0`, `tcp_syncookies` em `0` e `mmap_min_addr` abaixo de 65536 (mínimo do Ubuntu no x86).
 
 No teste de boot, a sonda `DANOS-HARDENING` confere o valor **no kernel em execução** (`/proc/sys`) e reprova com `hardening-sysctl` ou `hardening-padrao-fraco`.
 
 ## Política de user namespaces
 
-O Ubuntu restringe a criação de user namespaces por processos sem privilégio, via AppArmor (`kernel.apparmor_restrict_unprivileged_userns=1`, em `/usr/lib/sysctl.d/10-apparmor.conf`, do pacote `apparmor`). O processo só cria user namespace se tiver perfil do AppArmor com a regra `userns`. Isso protege contra uma classe de escalonamento local, mas quebra o que não tem perfil: Podman, Distrobox, o `bwrap` do Flatpak e navegadores em sandbox.
+O pacote `apparmor` do Ubuntu restringe a criação de user namespaces por processos sem privilégio (`kernel.apparmor_restrict_unprivileged_userns=1`, em `/usr/lib/sysctl.d/10-apparmor.conf`): só cria user namespace o processo com perfil do AppArmor com a regra `userns`. Isso protege contra uma classe de escalonamento local, mas quebra o que não tem perfil: Podman, Distrobox, o `bwrap` do Flatpak e navegadores em sandbox.
 
-**Decisão da spec, mantida:** a restrição fica **ativa** no sistema instalado e a permissão vem do **perfil do AppArmor de cada binário**, nunca desligando a chave para o sistema todo. Este PR **não altera a chave**: o `99-danos-seguranca.conf` não a fixa (veja abaixo por quê) e o hook `0190` reprova a build se algum arquivo da imagem a deixar em `0`.
+**Situação da base (medida):** a imagem traz `/etc/sysctl.d/20-apparmor.conf` com `kernel.apparmor_restrict_unprivileged_userns = 0` (o `20` vence o `10`), então a restrição **já vem desligada** na base, no live e, se o instalador não o remover (**não verificado**: o instalador é a #28), no sistema instalado. O hook `0190` mostrou o arquivo ao ler o chroot da build. Além disso, no live o `apparmor.service` **não roda** (`ConditionPathExists=!/rofs/etc/apparmor.d`, "não iniciar no Ubuntu Live CD"; o live do DanOS usa o `casper`): o kernel tem 0 perfis carregados. Os perfis existem em `/etc/apparmor.d/` (`bwrap-userns-restrict`, `flatpak`, `podman`), vindos do pacote `apparmor`.
+
+**Este PR não mexe nessa chave.** O primeiro rascunho fixava `1` em `99-danos-seguranca.conf`, o que vence o `20-apparmor.conf` e **piorava a base**: `bwrap` e `podman` passavam de `ok` para `negado` no live (achado **Alto** da revisão; a #206 já tinha medido a base: `bwrap=ok userns_restrito=0`). A linha saiu do arquivo, e o hook `0190` e a sonda deixam de exigir `1`.
 
 ### O que o CI mediu (job `boot-test`, BIOS e UEFI, uid 1000)
 
 | Situação | `unshare --user` | `bwrap --unshare-user` | `podman info` |
 |---|---|---|---|
-| Sessão live como a base a entrega (chave em `0`, sem perfis carregados) | ok | ok | ok |
-| Chave em `1` e **nenhum perfil carregado** (o que a primeira versão deste PR forçava no live) | negado | negado | negado |
-| Chave em `1` com os perfis `bwrap-userns-restrict`, `flatpak` e `podman` do pacote `apparmor` carregados | negado (sem perfil: igual ao Ubuntu) | **ok** | **ok** |
+| Base do live (chave em `0`, sem perfis carregados) | ok | ok | ok |
+| Chave em `1` e nenhum perfil carregado (o que o primeiro rascunho forçava) | negado | negado | negado |
+| Chave em `1` com os perfis `bwrap-userns-restrict`, `flatpak` e `podman` do pacote carregados na mão | negado (sem perfil, como em qualquer Ubuntu: o do `unshare` fica em `extra-profiles`) | **ok** | **ok** |
 
-Causa de cada linha (sonda `DANOS-USERNS-DIAG`, só no log do CI):
+A sonda `DANOS-USERNS-DIAG` (só no log do CI) registra o estado do AppArmor, o arquivo que define a chave, o pacote dono de `20-apparmor.conf` e as três medições. Ela liga e desliga a chave por instantes e carrega e descarrega os perfis só no `boot-test` (`danos.boot-test` no kernel); a linha `DANOS-USERNS` que vale é medida **antes** disso.
 
-- O pacote `apparmor` está instalado e os arquivos dos perfis existem (`/etc/apparmor.d/bwrap-userns-restrict`, `flatpak`, `podman`). Mas na sessão live o `apparmor.service` **não roda**: ele tem `ConditionPathExists=!/rofs/etc/apparmor.d` ("não iniciar no Ubuntu Live CD"), e o live do DanOS usa o `casper`, que monta `/rofs`. Resultado: o kernel tem **0 perfis** carregados no live.
-- Por isso a base **desliga a chave no live** (`0`): sem perfis, a restrição negaria tudo. O primeiro rascunho deste PR fixava `1` em `99-danos-seguranca.conf`, o que vale também no live e **piorava** a base: `bwrap` e `podman` passavam de `ok` para `negado` (achado Alto da revisão do PR; a #206 já tinha medido a base: `bwrap=ok userns_restrito=0`). Corrigido: a linha saiu do arquivo.
-- No sistema **instalado** não existe `/rofs`, o `apparmor.service` carrega os perfis do pacote e a chave fica em `1` (arquivo do Ubuntu). A terceira linha da tabela prova que, com os perfis carregados e a chave em `1`, o `bwrap` (binário `/usr/bin/bwrap`, perfil `bwrap-userns-restrict`) e o `podman` funcionam. O `unshare` solto continua negado, como em qualquer Ubuntu (o perfil dele está em `extra-profiles` e não é carregado): quem precisa dele para `unshare -U` na linha de comando deve usar o `podman`/`bwrap` ou pedir o perfil na #54.
-- A sonda não substitui o teste de uso real: o perfil `flatpak` foi carregado, mas nenhum app Flatpak rodou no CI (sem rede nem app na ISO).
+**Risco para a #54, a #57 (Flathub) e o Distrobox:** ligar a restrição (valor `1`) só é seguro se os perfis estiverem carregados. A terceira linha mostra que os perfis do pacote bastam para `bwrap` e `podman`, mas faltam: a prova com um app Flatpak de verdade (sem rede nem app na ISO do CI), o Buildah e o `crun`, e saber se o `apparmor.service` sobe no sistema instalado e se o instalador remove o `20-apparmor.conf`. Até a #54 decidir isso, a política do DanOS é **a da base** (restrição desligada), e a promessa de "restrição ativa com perfis por binário" da spec do F3 fica **aberta**, não cumprida. Recomendação: a #54 liga a restrição **só no sistema instalado** (removendo ou sobrepondo o `20-apparmor.conf` no instalador), depois de confirmar na VM `aa-status` com `bwrap`, `flatpak` e `podman` em `enforce` e um app Flatpak abrindo.
 
 | Parte | Onde | Estado |
 |---|---|---|
-| Restrição ativa no instalado | `10-apparmor.conf` do Ubuntu + hook `0190` (reprova `0`) | Neste PR (verificação) |
-| Perfis por binário (Podman, Buildah, crun, `bwrap`) | pacote `apparmor` já traz `bwrap-userns-restrict`, `flatpak` e `podman`; faltam Buildah e crun: [#54](https://github.com/Ooliveiradev/DanOS/issues/54) | Parcial na base; resto pendente |
-| Medição informativa como usuário comum | sondas `DANOS-USERNS` e `DANOS-USERNS-DIAG`, só no log do CI | Neste PR |
-
-**Risco para a #54 e a #57 (Flathub):** no **live** a restrição não protege e nada quebra (como na base). No **instalado**, Flatpak e Podman dependem de o `apparmor.service` subir e carregar os perfis do pacote. Confirmar na VM com a ISO instalada: `aa-status` com `bwrap`, `flatpak` e `podman` em `enforce`, `cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns` igual a `1` e um app Flatpak abrindo. Se o `apparmor.service` não subir no instalado, o Flatpak para de abrir com a chave em `1` (e o Podman rootless e o Distrobox junto): vale então fixar `0` só no live ou entregar os perfis na #54. A sonda `DANOS-USERNS` **não reprova** a build.
+| Restrição de user namespaces ativa | decisão da #54 (instalado, com perfis) | **Aberta**: a base vem em `0` |
+| Perfis por binário | pacote `apparmor` traz `bwrap-userns-restrict`, `flatpak` e `podman`; faltam Buildah e `crun` ([#54](https://github.com/Ooliveiradev/DanOS/issues/54)) | Parcial na base |
+| Medição como usuário comum | sondas `DANOS-USERNS` e `DANOS-USERNS-DIAG`, só no log do CI (não reprovam a build) | Neste PR |
 ### Roteiro de teste do dono (VM com a ISO instalada, usuário comum)
 
 ```sh
-cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns     # esperado: 1
+cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns     # base: 0 (restrição desligada); aa-status mostra os perfis carregados
 podman run --rm docker.io/library/alpine echo ok               # esperado: ok (depende dos perfis do #54)
 distrobox create --yes -n teste-hard -i docker.io/library/alpine && distrobox enter teste-hard -- echo ok
 flatpak install -y flathub org.gnome.Calculator && flatpak run org.gnome.Calculator   # abre a janela
@@ -129,7 +126,7 @@ scripts/lynis-relatorio.sh comparar ~/lynis-antes ~/lynis-depois
 
 | O que | Teste |
 |---|---|
-| Hook `0190` (sysctl efetivo, padrões não enfraquecidos, servidores, contas, modos) | `tests/iso/hardening.bats` (T-HARD-01 a T-HARD-28, T-HARD-38 a T-HARD-40, T-HARD-42 e T-HARD-43), no job `tests` |
+| Hook `0190` (sysctl efetivo, padrões não enfraquecidos, servidores, contas, modos) | `tests/iso/hardening.bats` (T-HARD-01 a T-HARD-28, T-HARD-38 a T-HARD-40 e T-HARD-42), no job `tests` |
 | Sonda `DANOS-HARDENING` e `DANOS-USERNS` | `tests/iso/hardening.bats` (T-HARD-29 a T-HARD-37 e T-HARD-41) |
 | Kernel em execução com os valores certos | `scripts/boot-test.sh` (BIOS e UEFI), job `boot-test` |
 | Hook roda de verdade na imagem | job `build-iso` (o hook roda no chroot e derruba a build) |

@@ -83,7 +83,8 @@ aa_total="$(grep -c . /sys/kernel/security/apparmor/profiles 2> /dev/null || tru
 aa_motivo="$(systemctl status apparmor.service --no-pager 2> /dev/null | grep -i -E 'condition|skipped|failed' | head -n 2 | tr -c '[:alnum:] :._/=()-' '_' | cut -c1-200)"
 aa_cmdline="$({ cat /proc/cmdline 2> /dev/null || true; } | tr ' ' '\n' | grep -E '^(apparmor|security|lsm)=' | tr '\n' ',')"
 origem="$(grep -rsH apparmor_restrict_unprivileged_userns /etc/sysctl.d /run/sysctl.d /usr/lib/sysctl.d /etc/sysctl.conf 2> /dev/null | tr -c '[:alnum:] :._/=-' '_' | tr '\n' ';' | cut -c1-300)"
-echo "DANOS-USERNS-DIAG origem_sysctl=${origem:-nenhuma}"
+dono="$(dpkg -S /etc/sysctl.d/20-apparmor.conf 2> /dev/null | tr -c '[:alnum:] :._/=-' '_' | cut -c1-80)"
+echo "DANOS-USERNS-DIAG origem_sysctl=${origem:-nenhuma} dono_20=${dono:-sem_pacote}"
 echo "DANOS-USERNS-DIAG apparmor: pacote=${aa_pacote:-n/d} perfil_bwrap=$aa_arquivo unidade=$aa_unidade perfis_carregados=${aa_total:-n/d} cmdline=${aa_cmdline:-nenhum} motivo=${aa_motivo:-n/d}"
 CHAVE_USERNS="$PROC/kernel/apparmor_restrict_unprivileged_userns"
 if [ -w "$CHAVE_USERNS" ]; then
