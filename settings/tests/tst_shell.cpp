@@ -383,7 +383,13 @@ void TstShell::ctrlFOnTheSidebarFocusesTheSearchBox()
     sidebar()->forceActiveFocus();
     QTRY_VERIFY(sidebar()->hasActiveFocus());
     QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
-    QTRY_VERIFY(searchField()->hasActiveFocus());
+    QTest::qWait(200);
+    QQuickItem *focused = m_win->activeFocusItem();
+    QVERIFY2(searchField()->hasActiveFocus(),
+             qPrintable(QStringLiteral("foco em %1 (%2); lateral visivel: %3")
+                            .arg(focused ? focused->objectName() : QStringLiteral("nenhum"),
+                                 focused ? QString::fromLatin1(focused->metaObject()->className()) : QString(),
+                                 sidebar()->isVisible() ? QStringLiteral("sim") : QStringLiteral("nao"))));
     typeText(QStringLiteral("a"));
     QCOMPARE(searchField()->property("text").toString(), QStringLiteral("a"));
 }
