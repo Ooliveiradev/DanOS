@@ -1,0 +1,90 @@
+#!/bin/sh
+# Sonda de rede, audio e Bluetooth do teste de boot do CI (scripts/boot-test.sh, #24, RF30, RF34): escreve no console serial
+# uma linha DANOS-REDE-AUDIO com o estado dos servicos que a ISO promete ligados. Cada campo e chave=valor, sem espacos,
+# e o boot-test reprova se algum nao tiver o valor esperado. So roda com danos.boot-test no kernel (veja a .service).
+# Fica separada da danos-boot-session-probe de proposito: as duas rodam em paralelo e esta espera a rede conectar.
+# Os servicos de audio sao do USUARIO do live (uid 1000), por isso os comandos de audio rodam como ele, na sessao dele.
+# DANOS_PROBE_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+LIMITE="${DANOS_PROBE_LIMIT:-1200}"
+NM_LIMITE="${DANOS_NM_LIMIT:-180}"
+R="${DANOS_PROBE_ROOT:-}"
+
+# Espera a sessao grafica (o PipeWire do usuario sobe junto com ela).
+i=0
+while [ "$i" -lt "$LIMITE" ]; do
+  if pgrep -x plasmashell > /dev/null 2>&1; then break; fi
+  sleep 2
+  i=$((i + 2))
+done
+
+existe() { [ -n "$(find "$@" -print -quit 2> /dev/null)" ]; }
+# Applet do painel: no Plasma 6 e um plugin (/usr/lib/<triplet>/qt6/plugins/plasma/applets/<id>.so); aceita tambem o pacote QML antigo.
+applet() {
+  existe "$R/usr/lib" -path "*/plasma/applets/*" -name "$1.so" || existe "$R/usr/share/plasma/plasmoids" -maxdepth 1 -name "$1"
+}
+ok_se() { if "$@"; then echo ok; else echo ausente; fi; }
+
+# Comando como o usuario do live, com o ambiente da sessao dele: o dono do plasmashell (uid 1000 se o processo nao for achado).
+uid="$(ps -o uid= -C plasmashell 2> /dev/null | head -n 1 | tr -d " ")"
+uid="${uid:-1000}"
+usuario="$(getent passwd "$uid" | cut -d: -f1)"
+uso() {
+  runuser -u "$usuario" -- env "XDG_RUNTIME_DIR=/run/user/$uid" "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" "$@"
+}
+
+# Rede: NetworkManager ativo e conectado (a VM do teste tem uma placa Ethernet com DHCP), applet no painel, plugins de VPN
+# e WireGuard (nativo do NetworkManager; o modulo vem no kernel).
+nm=inativo
+if [ "$(systemctl is-active NetworkManager.service 2> /dev/null)" = active ]; then nm=ativo; fi
+conexao=falta
+j=0
+while :; do
+  estado="$(nmcli -t -g STATE general 2> /dev/null || true)"
+  case "$estado" in connected*) conexao=ok; break ;; esac
+  if [ "$j" -ge "$NM_LIMITE" ]; then break; fi
+  sleep 3
+  j=$((j + 3))
+done
+plasmanm="$(ok_se applet org.kde.plasma.networkmanagement)"
+vpn=ok
+for p in openvpn vpnc openconnect; do
+  if ! existe "$R/usr/lib/NetworkManager" "$R/etc/NetworkManager" -name "nm-$p-service.name"; then vpn="falta-$p"; break; fi
+done
+wireguard=ausente
+if modinfo wireguard > /dev/null 2>&1 || [ -d "$R/sys/module/wireguard" ]; then wireguard=ok; fi
+
+# Audio: servidor PulseAudio respondendo e sendo o PipeWire, WirePlumber ativo, uma saida real (nao o auto_null) e o widget do painel.
+servidor="$(uso timeout 30 pactl info 2> /dev/null | sed -n 's/^Server Name: //p')"
+case "$servidor" in
+  *"on PipeWire"*) pipewire=ok ;;
+  "") pipewire=sem-resposta ;;
+  *) pipewire=outro-servidor ;;
+esac
+saida="$(uso timeout 30 pactl get-default-sink 2> /dev/null || true)"
+case "$saida" in
+  "" | auto_null) saida=falta ;;
+  *) saida=ok ;;
+esac
+wireplumber=inativo
+if [ "$(uso systemctl --user is-active wireplumber.service 2> /dev/null)" = active ]; then wireplumber=ativo; fi
+pulseaudio=ausente
+if [ -e "$R/usr/bin/pulseaudio" ] || pgrep -x pulseaudio > /dev/null 2>&1; then pulseaudio=presente; fi
+plasmapa="$(ok_se applet org.kde.plasma.volume)"
+
+# Bluetooth: bluetooth.service habilitado e, se a VM tiver adaptador (a do CI nao tem), ativo; applet do bluedevil;
+# AutoEnable nao pode ser false (adaptador ligado no boot).
+adaptadores="$(find "$R/sys/class/bluetooth" -maxdepth 1 -name 'hci*' 2> /dev/null | wc -l | tr -d ' ')"
+bluez=ok
+if [ ! -x "$R/usr/libexec/bluetooth/bluetoothd" ] && [ ! -x "$R/usr/lib/bluetooth/bluetoothd" ]; then bluez=sem-bluetoothd
+elif [ "$(systemctl is-enabled bluetooth.service 2> /dev/null)" != enabled ]; then bluez=desabilitado
+elif [ "${adaptadores:-0}" -gt 0 ] && [ "$(systemctl is-active bluetooth.service 2> /dev/null)" != active ]; then bluez=inativo
+fi
+bluedevil="$(ok_se applet org.kde.plasma.bluetooth)"
+auto="$( { cat "$R/etc/bluetooth/main.conf" "$R/etc/bluetooth/main.conf.d/"*.conf 2> /dev/null || true; } \
+  | sed -n -E 's/^[[:space:]]*AutoEnable[[:space:]]*=[[:space:]]*([A-Za-z0-9]+).*$/\1/p' | tail -n 1)"
+case "$auto" in
+  false | False | FALSE | 0 | no | off) autoenable=desligado ;;
+  *) autoenable=ok ;;
+esac
+
+echo "DANOS-REDE-AUDIO nm=$nm conexao=$conexao plasma-nm=$plasmanm vpn=$vpn wireguard=$wireguard pipewire=$pipewire saida=$saida wireplumber=$wireplumber pulseaudio=$pulseaudio plasma-pa=$plasmapa bluez=$bluez bluedevil=$bluedevil autoenable=$autoenable adaptadores=$adaptadores"

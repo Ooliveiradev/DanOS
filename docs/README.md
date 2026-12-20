@@ -32,6 +32,7 @@
 | [atualizacoes.md](atualizacoes.md) | Atualizações pelo Discover sem reinício forçado (RF35): padrões, segurança automática opcional (desligada de fábrica), fwupd, medição e roteiro T-SYS-03 na VM. |
 | [flathub.md](flathub.md) | Flatpak e Flathub: remoto no primeiro boot (unit), origem e hash do `.flatpakrepo`, backend do Discover, tamanho, outros remotos e roteiro de teste na VM. |
 | [firewall.md](firewall.md) | Firewall ativo por padrão (ufw): política, hook, testes, como liberar porta, Docker e roteiro de teste. |
+| [rede-audio-bluetooth.md](rede-audio-bluetooth.md) | Rede, áudio e Bluetooth por padrão: pacotes (e o único novo, VPNC), hook, sonda do boot-test, Bluetooth ligado no boot, WireGuard e roteiro de teste em hardware. |
 | [privacidade-rede.md](privacidade-rede.md) | Auditoria de rede do boot: destinos esperados, aviso ou reprovação, roteiro de captura longa. |
 | [hardening.md](hardening.md) | Hardening básico (#64): ajustes de sysctl e por que, política de user namespaces, serviços, contas, medição com o lynis e roteiro de teste. |
 
