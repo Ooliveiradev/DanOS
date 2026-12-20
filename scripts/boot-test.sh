@@ -9,7 +9,8 @@
 # (marca em texto, sem Ubuntu/Kubuntu; #11), a sonda DANOS-SESSION com o Plasma no ar e sem a
 # tela Try/Install do Kubuntu, a sonda DANOS-NAVEGADOR (#22: Firefox da Mozilla abre e e o padrao, sem o comando snap nem o
 # snapd, politicas sem telemetria; a versao do Firefox vai para o log), a sonda DANOS-HARDENING (#64: ajustes de sysctl do
-# DanOS aplicados, ptrace no padrao, sem sshd; user namespaces so no log), sem falha de sistema,
+# DanOS aplicados, ptrace no padrao, sem sshd; user namespaces so no log), a sonda DANOS-SEGREDOS (#60: o org.freedesktop.secrets e ativavel e
+# responde na sessao do usuario), sem falha de sistema,
 # e a captura de tela depois de DANOS_SETTLE segundos mostra imagem (nao esta preta).
 #
 # Saida em DANOS_BOOT_DIR (padrao .build/boot-<modo>): serial.log, qemu.out, screen.png, rede.pcap (captura do QEMU) e rede.md
