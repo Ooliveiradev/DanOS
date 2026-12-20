@@ -185,6 +185,8 @@ Ficam fora desta entrega, com issue própria: o Touchpad (CF37), as Ações dos 
 | Histórico de atividades e arquivos recentes | Ligar e apagar o histórico | `kcm_recentFiles` (QtWidgets **[V]**), `kcm_activities` **[V]** | própria |
 | Segurança: firewall, criptografia de dispositivo, tela de bloqueio | Firewall liga e desliga; estado do LUKS somente leitura; bloqueio de tela | `plasma-firewall` (`kcm_firewall`) **[V]**; `cryptsetup` só leitura **[NV]** | KCM ou própria |
 
+**Estado (CF18, #142, [R21-2]):** o grupo **Privacidade e segurança** do app (`privacy`) tem duas páginas: **Privacidade** (própria, só QML, `ui/pages/PrivacyPage.qml`) e **Feedback de uso** (`feedback`, o `kcm_feedback` do KUserFeedback hospedado pelo `ModuleHost`; decisão do dono: mostrar a coleta desligada, não esconder). A Privacidade lista os oito coletores de `settings/data/coletores.json`, o padrão da imagem e "Estado agora", que é **Desconhecido** para todos até existir o leitor de estado (backend, depois do contrato do PR #192); "Desligar tudo" fica desabilitado até lá. Na ISO, o hook `0170-coletores-desligados` desliga cada coletor e reprova a build se algum ficar ligado. O `kcm_whoopsie` é Qt 5 e não carrega: sem página. Firewall, bloqueio de tela, permissões e criptografia (#161) entram neste mesmo grupo. Verificação, padrões, pendências e roteiro: `docs/privacidade-coletores.md`.
+
 ## Sistema
 
 ### Sistema: Tela, Som, Notificações (CF25)
