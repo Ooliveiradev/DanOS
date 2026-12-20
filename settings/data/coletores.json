@@ -75,7 +75,7 @@
         "en-US": "Fetches messages from motd.ubuntu.com, which reveals your network address."
       },
       "package": "motd-news-config",
-      "isoDefault": "absent",
+      "isoDefault": "off",
       "needsAdmin": true,
       "read": { "file": "/etc/default/motd-news", "key": "ENABLED", "on": ["1"], "off": ["0"], "missing": "off" },
       "disable": { "argv": ["sed", "-i", "-e", "s/^ENABLED=.*/ENABLED=0/", "/etc/default/motd-news"] }

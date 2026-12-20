@@ -3,7 +3,7 @@
 # Hook 0170-coletores-desligados (CF18, #142, RNF06): a ISO nasce com todos os coletores de dados desligados,
 # e a build reprova se algum ficar ligado. Roda sobre um rootfs de mentira, sem root. O rootfs imita o padrao
 # de fabrica da base (Kubuntu 26.04.1): apport, whoopsie, ubuntu-pro-client, update-notifier e o kcm_feedback
-# instalados e ligados; popularity-contest, ubuntu-report e motd-news-config fora (nao estao na imagem).
+# instalados e ligados; popularity-contest e ubuntu-report fora (nao estao na imagem). O motd-news tem teste proprio: a ISO real\n# o traz (/etc/default/motd-news existe) e o hook o desligou na build do CI.
 
 HOOK="$BATS_TEST_DIRNAME/../../iso/config/hooks/normal/0170-coletores-desligados.hook.chroot"
 COLETORES="$BATS_TEST_DIRNAME/../../settings/data/coletores.json"
@@ -247,7 +247,7 @@ estado() { printf '%s\n' "$output" | sed -n "s/^coletor $1 *//p"; }
     [ "$(estado "$id")" = "desligado" ]
   done
   # E os que a base nao traz: "absent".
-  for id in popularity-contest ubuntu-report motd-news; do
+  for id in popularity-contest ubuntu-report; do
     [ "$(jq -r --arg id "$id" '.collectors[] | select(.id == $id) | .isoDefault' "$COLETORES")" = "absent" ]
     [ "$(estado "$id")" = "ausente" ]
   done

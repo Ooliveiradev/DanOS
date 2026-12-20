@@ -11,6 +11,8 @@ Fontes (consultadas em 2026-12-20, `resolute` = Ubuntu 26.04):
 - **Padrão do KDE:** `kcms/feedback/feedbacksettings.kcfg` no ramo `Plasma/6.6` do `plasma-workspace`.
 - **No contêiner do CI** (Ubuntu 26.04, os mesmos pacotes): `scripts/build-settings.sh` lista os `kcm_*.so` de coleta em `.build/settings/kcms-coleta.txt`, exige o `kcm_feedback.so` na pasta dos módulos QML e reprova se aparecer um `kcm_whoopsie.so`. O teste `systemhost` abre o `kcm_feedback` real pelo `ModuleHost`.
 
+**Confirmado na build real do CI (ISO de 3,27 GiB, a mesma de antes):** o hook rodou no chroot e imprimiu `user-feedback`, `apport`, `whoopsie`, `motd-news`, `apt-news` e `release-check` desligados, `popularity-contest` e `ubuntu-report` ausentes, "nenhum coletor ligado".
+
 Nada disto foi medido em Plasma real nem em VM: a leitura do estado vivo e o tráfego de rede (critério de aceite da #142) ficam no roteiro do fim deste documento.
 
 ## Módulos de coleta do KDE (a pergunta 9 e o contêiner)
@@ -32,7 +34,7 @@ O hook `iso/config/hooks/normal/0170-coletores-desligados.hook.chroot` **desliga
 | `whoopsie` | envio ao Error Tracker (`whoopsie` 0.2.82) | `whoopsie.path` habilitada pelo `postinst`; envia o que cair em `/var/crash` para `daisy.ubuntu.com` (**ligado**). Não há arquivo de configuração: o `postinst` apaga `/etc/whoopsie` ("neither report_crashes nor report_metrics is used") | sim | mascara `whoopsie.path` e `whoopsie.service` (`/etc/systemd/system/<unidade>` → `/dev/null`) | desligado |
 | `popularity-contest` | estatística de pacotes | `PARTICIPATE="no"` | **não** | só age se o pacote aparecer: força `PARTICIPATE="no"` em `/etc/popularity-contest.conf` | ausente |
 | `ubuntu-report` | relatório de hardware | duas unidades de usuário (`ubuntu-report.path`, autostart `send upgrade`); só envia depois que o usuário consente | **não** | só age se o pacote aparecer: mascara a unidade de usuário e esconde o autostart no `/etc/skel` | ausente |
-| `motd-news` | notícias do `motd.ubuntu.com` | o `motd-news.timer` vem no `base-files`, mas o script sai se `ENABLED` não for 1; o `motd-news-config` traz `ENABLED=1` | **não** (o pacote) | só age se `/etc/default/motd-news` existir: `ENABLED=0` | ausente |
+| `motd-news` | notícias do `motd.ubuntu.com` | o `motd-news.timer` vem no `base-files`, mas o script sai se `ENABLED` não for 1; `/etc/default/motd-news` traz `ENABLED=1` | **sim** (o manifesto não lista o `motd-news-config`, mas o arquivo existe na imagem: a build do CI mostrou `motd-news desligado`, isto é, o hook achou o arquivo e o desligou) | `ENABLED=0` | desligado |
 | `apt-news` | notícias do Ubuntu Pro no `apt update` (`ubuntu-pro-client`) | `UAConfig.apt_news` devolve **True** sem valor; no máximo uma busca por dia | sim | grava `ua_config:` / `apt_news: false` em `/etc/ubuntu-advantage/uaclient.conf` (o cliente aplica o `ua_config` por cima do `user-config.json`, `uaclient/config.py`) | desligado |
 | `release-check` | verificação de nova versão (`update-notifier-common`) | `update-notifier-motd.timer` semanal, consulta o servidor de versões da Canonical | sim | mascara `update-notifier-motd.timer` e `.service` | desligado |
 
