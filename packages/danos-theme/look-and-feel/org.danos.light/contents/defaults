@@ -14,6 +14,11 @@ font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 menuFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 toolBarFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 fixed=JetBrains Mono,11,-1,5,400,0,0,0,1,0,0,0,0,0,0,1
+# Contorno de um defeito do plasma-workspace 6.6 (KLookAndFeelManager::packageContents): a flag de
+# fontes so liga se achar uma chave de fonte em [WM] ou activeFont em [General], grupos trocados em
+# relacao aos que a aplicacao le. Sem esta linha o plasma-apply-lookandfeel nao aplica as fontes.
+# O Plasma ignora activeFont em [General]; o titulo vale em [WM].
+activeFont=Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1,SemiBold
 
 [kdeglobals][WM]
 # Titulos de janela: Inter Semibold 10 pt (docs/05).

@@ -142,6 +142,8 @@ def test_defaults_fonts_follow_docs_05(mode):
     wm = read_defaults(LNF / IDS[mode] / "contents" / "defaults")[("kdeglobals", "WM")]
     assert font_family_and_size(wm["activeFont"]) == ("Inter", 10.0)
     assert wm["activeFont"].split(",")[4] == "600" and wm["activeFont"].endswith(",SemiBold")
+    # Contorno do defeito do plasma-workspace 6.6: a flag de fontes olha activeFont em [General].
+    assert general["activeFont"] == wm["activeFont"]
 
 
 def test_defaults_only_pending_item_names_the_base_distribution():
@@ -224,7 +226,9 @@ def test_skel_kdedefaults_match_the_dark_defaults():
     defaults_dir = SKEL / "kdedefaults"
     assert (defaults_dir / "package").read_bytes() == IDS["dark"].encode()
     kdeglobals = read_ini(defaults_dir / "kdeglobals")
-    assert kdeglobals["General"] == d[("kdeglobals", "General")]
+    # activeFont em [General] so existe em defaults (contorno do Plasma); o Plasma nao o grava.
+    expected_general = {k: v for k, v in d[("kdeglobals", "General")].items() if k != "activeFont"}
+    assert kdeglobals["General"] == expected_general
     assert kdeglobals["Icons"] == d[("kdeglobals", "Icons")]
     assert kdeglobals["KDE"] == d[("kdeglobals", "KDE")]
     assert kdeglobals["WM"] == d[("kdeglobals", "WM")]
@@ -234,6 +238,8 @@ def test_skel_kdedefaults_match_the_dark_defaults():
     assert kwinrc["TabBox"]["LayoutName"] == d[("kwinrc", "WindowSwitcher")]["LayoutName"]
     deco = d[("kwinrc", "org.kde.kdecoration2")]
     assert {k: kwinrc["org.kde.kdecoration2"][k] for k in deco} == deco
+    # O Plasma 6.6 grava Engine=KSplashQML ao aplicar um tema (nao ha como pedir "nenhuma" no Look and
+    # Feel); para usuario novo, antes da primeira troca, a pasta traz Engine=none.
     splash = read_ini(defaults_dir / "ksplashrc")["KSplash"]
     assert splash == {"Engine": "none", "Theme": d[("ksplashrc", "KSplash")]["Theme"]}
 

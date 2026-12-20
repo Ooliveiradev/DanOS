@@ -73,7 +73,7 @@ for modo in dark light; do
   confere "kdedefaults [General] font ($modo)" "Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1" "$(ler "$KD/kdeglobals" General font)"
   confere "kdedefaults [General] fixed ($modo)" "JetBrains Mono,11,-1,5,400,0,0,0,1,0,0,0,0,0,0,1" "$(ler "$KD/kdeglobals" General fixed)"
   confere "kdedefaults [WM] activeFont ($modo)" "Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1,SemiBold" "$(ler "$KD/kdeglobals" WM activeFont)"
-  confere "kdedefaults ksplashrc [KSplash] Engine ($modo)" none "$(ler "$KD/ksplashrc" KSplash Engine)"
+  # O Plasma 6.6 sempre grava Engine=KSplashQML (sem opcao "nenhuma" no Look and Feel); o tema "None"\n  # nao existe, entao nenhuma tela de abertura aparece (a conferir em tela: docs/testes/look-and-feel.md).\n  confere "kdedefaults ksplashrc [KSplash] Theme ($modo)" None "$(ler "$KD/ksplashrc" KSplash Theme)"
   # O esquema foi aplicado de verdade: as cores entram no kdeglobals do usuario.
   confere "[Colors:Window] BackgroundNormal ($modo)" "$(python3 - "$DANOS_TOKENS" surface-base "$modo" <<'PY'
 import json, sys

@@ -17,6 +17,9 @@ Exige a VM com 3D (`start-com3d.cmd`) e a ISO deste PR (artefato `danos-iso`). O
 5. Repita pelo `danos-appearance light` e `danos-appearance dark` e depois `danos-appearance blur off`: o painel fica opaco (`danos-solid-*`) e o resto do tema não muda.
 6. `danos-appearance accent pink` e depois `light`: a cor de destaque continua rosa.
 
+## Tela de abertura
+Faça logout e login depois de trocar o tema com `plasma-apply-lookandfeel`. Nenhuma tela de abertura deve aparecer (o Plasma 6.6 grava `Engine=KSplashQML` com `Theme=None`). Se aparecer alguma, anote qual.
+
 ## Fontes
 Em **Configurações do Sistema > Fontes**: Geral, Menu e Barra de ferramentas em Inter 10; Largura fixa em JetBrains Mono 11; Título da janela em Inter Semibold 10.
 
