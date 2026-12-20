@@ -68,15 +68,36 @@ add_library(danos_settings_updates STATIC
 target_include_directories(danos_settings_updates PUBLIC src)
 target_link_libraries(danos_settings_updates PUBLIC Qt6::Core)
 
-# Pagina Privacidade (CF18, #142, RNF06): leitor de estado dos coletores de dados. So Qt Core (o teste tst_privacybackend
-# confere que Qt Network nao e carregada). Le a lista (data/coletores.json, do recurso do app) e o estado de cada coletor.
+# Pagina Privacidade (CF18, #142, RNF06): leitor de estado dos coletores de dados e "Desligar tudo". So Qt Core (o teste
+# tst_privacybackend confere que Qt Network nao e carregada). O desligamento de quem exige administrador passa pela acao polkit
+# org.danos.settings.privacy.disable-collectors: o pkexec executa o auxiliar privilegiado abaixo, sem argumentos.
+set(DANOS_PRIVACY_HELPER_NAME danos-privacy-disable)
+set(DANOS_PRIVACY_HELPER_PATH "${CMAKE_INSTALL_PREFIX}/libexec/${DANOS_SETTINGS_EXE_NAME}/${DANOS_PRIVACY_HELPER_NAME}")
+# Lista de coletores que o auxiliar le: a copia INSTALADA (pasta de root), nunca a do usuario.
+set(DANOS_PRIVACY_COLLECTORS_FILE "${CMAKE_INSTALL_PREFIX}/share/${DANOS_SETTINGS_EXE_NAME}/coletores.json")
+set(DANOS_PRIVACY_POLICY_FILE "${CMAKE_CURRENT_BINARY_DIR}/org.danos.settings.privacy.disable-collectors.policy")
+configure_file(data/org.danos.settings.privacy.disable-collectors.policy.in ${DANOS_PRIVACY_POLICY_FILE} @ONLY)
+
 add_library(danos_settings_privacy STATIC
     src/dpkgstatus.h
     src/privacybackend.cpp
     src/privacybackend.h
 )
 target_include_directories(danos_settings_privacy PUBLIC src)
+target_compile_definitions(danos_settings_privacy PRIVATE DANOS_PRIVACY_HELPER_PATH="${DANOS_PRIVACY_HELPER_PATH}")
 target_link_libraries(danos_settings_privacy PUBLIC Qt6::Core)
+
+add_library(danos_settings_privacy_helper STATIC
+    src/dpkgstatus.h
+    src/privacyhelper.cpp
+    src/privacyhelper.h
+)
+target_include_directories(danos_settings_privacy_helper PUBLIC src)
+target_link_libraries(danos_settings_privacy_helper PUBLIC Qt6::Core)
+
+add_executable(${DANOS_PRIVACY_HELPER_NAME} src/privacyhelper_main.cpp)
+target_compile_definitions(${DANOS_PRIVACY_HELPER_NAME} PRIVATE DANOS_PRIVACY_COLLECTORS_FILE="${DANOS_PRIVACY_COLLECTORS_FILE}")
+target_link_libraries(${DANOS_PRIVACY_HELPER_NAME} PRIVATE danos_settings_privacy_helper)
 
 # Nucleo sem QML da janela: linha de comando, modelo da barra lateral, shell e hospedagem de KCM.
 add_library(danos_settings_core STATIC
@@ -141,6 +162,10 @@ target_link_libraries(danos-settings PRIVATE
 
 install(TARGETS danos-settings RUNTIME DESTINATION ${KDE_INSTALL_BINDIR})
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${DANOS_SETTINGS_APP_ID}.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+# Desligar tudo (CF18, #142): o auxiliar privilegiado, a copia da lista que so ele le e a acao polkit que o autoriza.
+install(TARGETS ${DANOS_PRIVACY_HELPER_NAME} RUNTIME DESTINATION libexec/${DANOS_SETTINGS_EXE_NAME})
+install(FILES data/coletores.json DESTINATION share/${DANOS_SETTINGS_EXE_NAME})
+install(FILES ${DANOS_PRIVACY_POLICY_FILE} DESTINATION share/polkit-1/actions)
 # Traducoes: po/<idioma>/danos_settings.po -> .mo (en-US e o texto de origem).
 ki18n_install(po)
 
@@ -195,7 +220,9 @@ set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-org-kde-kirigami, qml6-module-qtqu
 # propria do app e abre os textos de /usr/share/doc/danos, que a ISO instala.
 # As paginas Atualizacoes e Opcoes de atualizacao (CF35, #162) vem de plasma-discover (a pagina o abre na secao de
 # atualizacoes) e kde-config-updates (kcm_updates); o packagekit e o motor de ambos (o Discover o usa). So recomendados.
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca, accountsservice, kde-config-sddm, kaccounts-integration, plasma-discover, kde-config-updates, packagekit")
+# A pagina Privacidade (CF18, #142) usa o pkexec (polkit) so para o Desligar tudo dos coletores que exigem administrador; sem ele
+# o botao avisa que falta o programa e a leitura do estado segue funcionando.
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca, accountsservice, kde-config-sddm, kaccounts-integration, plasma-discover, kde-config-updates, packagekit, pkexec")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)
 
