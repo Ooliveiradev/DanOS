@@ -1,24 +1,42 @@
 #!/bin/sh
 # Atalho do app de Configuracoes no painel padrao (#138, RF13). O app entra no menu sozinho pelo
-# .desktop do pacote danos-settings (Categories=Settings). Aqui ele e fixado no gerenciador de tarefas
-# do painel padrao: acrescenta, ao fim dos layouts do Plasma do Kubuntu (e do DanOS, se existirem),
-# um trecho que junta o lancador a lista `launchers` do widget de tarefas, sem trocar o resto do layout.
-# O trecho e inerte se o widget nao existir ou se a lista vier vazia (nao sobrescreve os padroes).
-# Depois que o Look and Feel do DanOS (#32) estiver na main, o layout dele ja traz o atalho e este hook
-# deixa de ser necessario.
+# .desktop do pacote danos-settings (Categories=Settings). Este hook so confere o .desktop e, SE o painel
+# padrao ainda for o do Kubuntu, fixa o app no gerenciador de tarefas dele.
+#
+# Seguro para os dois estados da main:
+#  - Look and Feel do DanOS (#189, org.danos.dark e org.danos.light) AINDA NAO na main: acrescenta, ao fim
+#    dos layouts do Plasma do Kubuntu, um trecho que junta o lancador a lista `launchers` do widget de
+#    tarefas, sem trocar o resto do layout. O trecho e inerte se o widget nao existir ou se a lista vier vazia.
+#  - Look and Feel do DanOS presente (algum org.danos.*/contents/layouts/*.js): o painel padrao e o do DanOS.
+#    Nao toca em nenhum layout (nem no do Kubuntu, que deixa de valer, nem no do DanOS, que pertence ao
+#    pacote danos-theme). O atalho passa a ser uma linha da lista `launchers` do layout do #189,
+#    'applications:org.danos.settings.desktop', a acrescentar la.
+# DANOS_PAINEL_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
 set -e
 
+R="${DANOS_PAINEL_ROOT:-}"
 APP=org.danos.settings.desktop
-[ -f "/usr/share/applications/$APP" ] || { echo "ERRO: $APP nao esta instalado" >&2; exit 1; }
+[ -f "$R/usr/share/applications/$APP" ] || { echo "ERRO: $APP nao esta instalado" >&2; exit 1; }
 # O .desktop precisa apontar para um executavel que existe (nenhuma entrada de menu quebrada).
-exe="$(sed -n 's/^Exec=//p' "/usr/share/applications/$APP" | head -n 1 | cut -d' ' -f1)"
+exe="$(sed -n 's/^Exec=//p' "$R/usr/share/applications/$APP" | head -n 1 | cut -d' ' -f1)"
 command -v "$exe" > /dev/null || { echo "ERRO: $APP aponta para $exe, que nao existe" >&2; exit 1; }
 
+LAF="$R/usr/share/plasma/look-and-feel"
+for layout in "$LAF"/org.danos.*/contents/layouts/*.js; do
+  if [ -f "$layout" ]; then
+    echo "Look and Feel do DanOS presente ($layout): painel padrao do DanOS, nenhum layout alterado (o atalho vai no layout dele)"
+    exit 0
+  fi
+done
+
 n=0
-for dir in /usr/share/plasma/look-and-feel/org.kubuntu*.desktop /usr/share/plasma/look-and-feel/org.danos.*; do
+for dir in "$LAF"/org.kubuntu*.desktop; do
   layout="$dir/contents/layouts/org.kde.plasma.desktop-layout.js"
   [ -f "$layout" ] || continue
-  grep -q 'DANOS-CF14' "$layout" && continue
+  if grep -q 'DANOS-CF14' "$layout"; then
+    n=$((n + 1))
+    continue
+  fi
   cat >> "$layout" << 'JS'
 
 // DANOS-CF14 (#138): atalho do app de Configuracoes do DanOS no gerenciador de tarefas.
@@ -45,4 +63,4 @@ JS
   n=$((n + 1))
   echo "atalho de Configuracoes acrescentado em $layout"
 done
-[ "$n" -gt 0 ] || { echo "ERRO: nenhum layout do Plasma encontrado para o atalho do painel" >&2; exit 1; }
+[ "$n" -gt 0 ] || { echo "ERRO: nenhum layout do Plasma do Kubuntu encontrado para o atalho do painel" >&2; exit 1; }
