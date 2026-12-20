@@ -24,6 +24,7 @@
 #include <QQmlContext>
 #include <QQuickWindow>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <QSysInfo>
 #include <QTemporaryDir>
 #include <QTest>
@@ -262,7 +263,10 @@ void TstAboutHost::plasmaVersionIsTheOneOfPlasmashell()
 {
     QProcess shellVersion;
     shellVersion.start(QStringLiteral("plasmashell"), {QStringLiteral("--version")});
-    if (!shellVersion.waitForStarted(10000) || !shellVersion.waitForFinished(60000) || shellVersion.exitCode() != 0) {
+    const bool ran = shellVersion.waitForStarted(10000) && shellVersion.waitForFinished(60000) && shellVersion.exitCode() == 0;
+    if (!ran) {
+        qInfo() << "plasmashell --version:" << shellVersion.error() << shellVersion.exitStatus() << shellVersion.exitCode() << shellVersion.errorString()
+                << shellVersion.readAllStandardOutput() << shellVersion.readAllStandardError() << QStandardPaths::findExecutable(QStringLiteral("plasmashell"));
         QSKIP("plasmashell --version nao rodou neste ambiente");
     }
     const QString output = QString::fromUtf8(shellVersion.readAllStandardOutput());
