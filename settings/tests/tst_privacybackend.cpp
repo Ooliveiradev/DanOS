@@ -27,6 +27,7 @@ private Q_SLOTS:
 
     void realListLoadsAndNeverClaimsOffWithoutReading();
     void readsEachKindOfState();
+    void fileReadingHandlesQuotesFallbackAndLastValue();
     void readingAgainFollowsTheSystem();
     void failedReadsAreUnknownNeverOff();
     void unreadableStateOfThePackageIsNotAbsent();
@@ -111,6 +112,33 @@ void TstPrivacyBackend::readsEachKindOfState()
     QCOMPARE(stateOf(b, QStringLiteral("fake-weird")), QStringLiteral("unknown"));
 }
 
+// Leitura por arquivo como o popularity-contest de verdade: valor entre aspas, o arquivo de padroes quando o principal nao tem a
+// chave (ou nao existe), o ultimo valor da chave e o `missing` quando nenhum arquivo existe.
+void TstPrivacyBackend::fileReadingHandlesQuotesFallbackAndLastValue()
+{
+    const auto file = [this](const QString &name) { return m_env->path(name); };
+    const QString disable = QStringLiteral(R"(["sed", "-i", "-e", "s/^PARTICIPATE=.*/PARTICIPATE=\"no\"/", "/etc/popularity-contest.conf"])");
+    const auto entryFor = [&](const QString &id, const QString &main, const QString &fallback) {
+        const QString read = QStringLiteral(R"({"file": "%1", "key": "PARTICIPATE", "fallbackFile": "%2", "on": ["yes"], "off": ["no"], "missing": "off"})")
+                                 .arg(file(main), file(fallback));
+        return collector(id, true, QStringLiteral("fakepkg"), read, disable);
+    };
+    QVERIFY(writeFile(file(QStringLiteral("aspas.conf")), "# popularity-contest\nPARTICIPATE=\"yes\" # sim\n"));
+    QVERIFY(writeFile(file(QStringLiteral("semchave.conf")), "MY_HOSTID=\"abc\"\n"));
+    QVERIFY(writeFile(file(QStringLiteral("padroes.conf")), "PARTICIPATE=\"no\"\n"));
+    QVERIFY(writeFile(file(QStringLiteral("ultimo.conf")), "PARTICIPATE=\"no\"\nPARTICIPATE='yes'\n"));
+    PrivacyBackend b(config({entryFor(QStringLiteral("aspas"), QStringLiteral("aspas.conf"), QStringLiteral("padroes.conf")),
+                             entryFor(QStringLiteral("via-fallback"), QStringLiteral("semchave.conf"), QStringLiteral("padroes.conf")),
+                             entryFor(QStringLiteral("sem-principal"), QStringLiteral("nao-existe.conf"), QStringLiteral("padroes.conf")),
+                             entryFor(QStringLiteral("ultimo"), QStringLiteral("ultimo.conf"), QStringLiteral("padroes.conf")),
+                             entryFor(QStringLiteral("nenhum"), QStringLiteral("nao-existe.conf"), QStringLiteral("tambem-nao.conf"))}));
+    waitIdle(b);
+    QCOMPARE(stateOf(b, QStringLiteral("aspas")), QStringLiteral("on"));
+    QCOMPARE(stateOf(b, QStringLiteral("via-fallback")), QStringLiteral("off"));
+    QCOMPARE(stateOf(b, QStringLiteral("sem-principal")), QStringLiteral("off"));
+    QCOMPARE(stateOf(b, QStringLiteral("ultimo")), QStringLiteral("on"));
+    QCOMPARE(stateOf(b, QStringLiteral("nenhum")), QStringLiteral("off"));
+}
 void TstPrivacyBackend::readingAgainFollowsTheSystem()
 {
     fakeState(QStringLiteral("kc-UserKey"), "1");
