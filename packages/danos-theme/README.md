@@ -1,4 +1,14 @@
-# Temas do Plasma do DanOS
+# Tema do DanOS para o Plasma (`danos-theme`)
+
+Pacote `.deb` `danos-theme` (início da #19). Instala:
+
+| Item | Destino | Origem |
+|---|---|---|
+| Plasma Styles `danos-glass-dark`, `danos-glass-light`, `danos-solid-dark`, `danos-solid-light` | `/usr/share/plasma/desktoptheme/` | **gerados** por `tools/gen-plasma-theme.py` |
+| Esquemas de cores `DanOSDark` e `DanOSLight` | `/usr/share/color-schemes/` | **gerados** por `tools/gen-colorscheme.py` (`color-schemes/`) |
+| Look and Feel `org.danos.dark` e `org.danos.light` | `/usr/share/plasma/look-and-feel/` | à mão, em `look-and-feel/` |
+
+## Plasma Styles
 
 `danos-glass-dark`, `danos-glass-light` (vidro) e `danos-solid-dark`, `danos-solid-light` (opaco) são **gerados** por `tools/gen-plasma-theme.py` a partir de `design/tokens.json`. Não edite os arquivos à mão.
 
@@ -9,4 +19,66 @@ tools/gen-plasma-theme.py            # regenera
 tools/gen-plasma-theme.py --check    # o CI falha se algo estiver desatualizado
 ```
 
-A ISO instala as pastas em `/usr/share/plasma/desktoptheme/`. Capturas reais: `docs/testes/capturas-tema.md`.
+Capturas reais: `docs/testes/capturas-tema.md`.
+
+## Look and Feel `org.danos.dark` e `org.danos.light` (C4, #32)
+
+Cada pacote tem `metadata.json` (`KPlugin.Id` igual ao nome da pasta, que o `plasma-apply-lookandfeel` exige), `contents/defaults` e `contents/layouts/org.kde.plasma.desktop-layout.js`. O formato de `defaults` foi copiado do Look and Feel do Breeze (`org.kde.breezedark`, plasma-workspace 6.6): grupos `[arquivo][Grupo]`.
+
+| | `org.danos.dark` | `org.danos.light` |
+|---|---|---|
+| Esquema de cores | `DanOSDark` | `DanOSLight` |
+| Plasma Style (vidro ligado) | `danos-glass-dark` | `danos-glass-light` |
+| Ícones | `breeze-dark` | `breeze` |
+| Estilo dos widgets, decoração, cursor, alternador de janelas | Breeze (`Breeze`, `org.kde.breeze`, `breeze_cursors`) | igual |
+| Fonte da interface | Inter 10 pt (`docs/05-design-visual.md`) | igual |
+| Títulos de janela | Inter Semibold 10 pt | igual |
+| Fonte do terminal e do código | JetBrains Mono 11 pt | igual |
+| Tela de abertura | nenhuma, como antes | igual |
+
+```bash
+plasma-apply-lookandfeel --apply org.danos.light   # cores, ícones, Plasma Style, fontes e cursor de uma vez
+plasma-apply-lookandfeel --list                    # lista os pacotes Look and Feel
+```
+
+O comando **não reinicia a sessão** e **não muda o painel** (o layout só é aplicado com `--resetLayout`). O Plasma grava os valores do Look and Feel em `~/.config/kdedefaults/` e remove do `kdeglobals` do usuário as chaves que o tema controla; por isso voltar a `org.danos.dark` devolve o estado do tema (provado no CI em `tests/lookandfeel/plasma-real.sh`). Mudanças que o usuário fez à mão nessas chaves (por exemplo, uma fonte) se perdem ao trocar de tema.
+
+O `danos-appearance dark` e `light` chamam o `plasma-apply-lookandfeel` quando ele e o pacote existem, e depois aplicam o esquema, a cor de destaque e o Plasma Style do vidro (`blur on`) ou do opaco (`blur off`). Sem o Look and Feel, o caminho antigo segue sozinho. `apply` (login), `blur`, `accent` e `blur-strength` não reaplicam o Look and Feel.
+
+### Usuário novo
+
+A ISO leva em `/etc/skel/.config/` o `kdeglobals` (`LookAndFeelPackage=org.danos.dark`, `DefaultLightLookAndFeel`, `DefaultDarkLookAndFeel`), o `plasmarc` (`danos-glass-dark`) e `kdedefaults/` (o que o Plasma grava ao aplicar o tema escuro). Isso substitui o tema padrão da base: o do Kubuntu vem de `/usr/share/kubuntu-default-settings/kf5-settings` (via `XDG_CONFIG_DIRS`, prioridade menor que a pasta do usuário). Esses arquivos moram em `iso/config/includes.chroot` até o pacote `danos-defaults` existir (#19). Um teste confere que `kdedefaults/` bate com `contents/defaults`.
+
+### Layout padrão do painel
+
+`org.kde.plasma.desktop-layout.js` cria uma barra **flutuante e translúcida** (`floating`, `opacity = translucent`), com 44 px de altura (`design/tokens.json`, `panel.height`, conferido por teste), na parte de baixo: espaçador, lançador, tarefas só com ícones, espaçador, bandeja do sistema e relógio. É o layout "padrão" da CF17 (nome provisório); os outros 2 layouts ficam para a CF16 e a CF17. O Plasma aplica o layout só quando o usuário ainda não tem painel (primeira entrada).
+
+### Limites conhecidos
+
+- O cursor e a fonte mudam na hora nos aplicativos do Plasma, mas aplicativos já abertos de outros kits (GTK, Electron) só pegam a mudança ao serem reabertos.
+- Os ícones centralizados ficam no centro do **espaço livre** entre os dois espaçadores, não da tela: a bandeja e o relógio à direita deslocam o grupo por metade da largura deles.
+- A margem de 8 px de `design/tokens.json` (`panel.margin`) é a que o Plasma usa em painéis flutuantes; o layout não a define.
+
+### Pendências do dono (fora do que `docs/05-design-visual.md` define)
+
+| Item | Estado hoje | Issue |
+|---|---|---|
+| Ícones | Breeze (`breeze`, `breeze-dark`), como diz `docs/05` até os ícones próprios (v0.2) | #39 |
+| Cursor | Breeze (`breeze_cursors`) | sem issue |
+| Papel de parede | o atual (`/usr/share/wallpapers/Kubuntu`), escrito em `defaults` e no layout | #38 |
+| Ícone do menu de aplicativos | `start-here-kde-symbolic`, ícone genérico do Breeze (antes era o do Kubuntu) | #40 |
+| Estilo dos widgets e decoração de janela | Breeze; os raios de 12 px e 8 px de `docs/05` não se aplicam a eles | sem issue |
+| Tela de abertura | nenhuma, como antes | #14 |
+| Fonte "pequena legível" (`smallestReadableFont`) | padrão do sistema; `docs/05` não define | #34 |
+| Lançadores da barra de tarefas | Configurações, Discover, Dolphin, Konsole e navegador padrão | CF17 |
+| Nome "DanOS Escuro" e "DanOS Claro" | provisório, em pt-BR com `Name[en]` | — |
+
+## Teste
+
+```bash
+python3 -m pytest -q tests/lookandfeel    # metadata.json, defaults, layout, /etc/skel, debian/
+bats tests/appearance                     # danos-appearance com os comandos do Plasma trocados por stubs
+scripts/build-debs.sh danos-theme         # gera .build/debs/danos-theme_0.1.0-1_all.deb
+```
+
+O workflow `danos-theme` roda isso, passa o `lintian` (`scripts/lintian-gate.sh`) e instala o `.deb` em um contêiner Ubuntu 26.04 com o Plasma 6.6 real para trocar de tema, rodar o `danos-appearance` e remover o pacote sem resíduos. Roteiro manual do dono (VM com 3D): `docs/testes/look-and-feel.md`.
