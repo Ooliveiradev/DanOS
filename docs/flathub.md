@@ -20,7 +20,7 @@ O hook `0100-flathub` foi removido. Ele rodava `flatpak remote-add ... || true` 
 
 A spec dava duas opções: arquivo em `/etc/flatpak/remotes.d/` ou unit de primeira execução. Ficou a **unit**, porque funciona em qualquer versão do Flatpak e eu não consegui confirmar o suporte a `.flatpakrepo` em `remotes.d` na 1.16.6 do Ubuntu 26.04.
 
-- A unit roda no **live** e no **sistema instalado** (o Calamares copia o `multi-user.target.wants` do squashfs). `--if-not-exists` deixa repetir a cada boot sem efeito.
+- A unit roda no **live** e no **sistema instalado** (o Calamares copia o `multi-user.target.wants` do squashfs). Roda uma vez por sistema: o `ExecStartPost` grava `/var/lib/danos/flathub-registrado` só se o `remote-add` deu certo (a marca não está no squashfs, então o sistema instalado registra o remoto no próprio primeiro boot). Se falhar, a unit fica `failed` (o boot segue; `journalctl -u danos-flathub.service` mostra o motivo), não há marca e o boot seguinte tenta de novo; para tentar na hora: `sudo systemctl restart danos-flathub.service`. Quem remove o Flathub com `flatpak remote-delete` não o vê voltar. `--if-not-exists` só protege o caso de o remoto já existir.
 - **Não depende de rede**: o `flatpak remote-add` lê o arquivo local, que já traz a URL (`https://dl.flathub.org/repo/`) e a chave GPG. A rede só é usada quando o Discover ou o `flatpak` listam ou baixam apps. A unit não tem `After=network-online.target`. O boot-test (QEMU) confere no boot real que o remoto existe e que a unit terminou com `Result=success`.
 - Escopo `--system`, para o Discover e todos os usuários enxergarem.
 
@@ -46,6 +46,11 @@ Estas escolhas foram feitas na pergunta ao DanOSeiro e podem ser revistas:
 - **Telemetria**: nenhuma adicionada. O Flatpak e o Discover só falam com `dl.flathub.org` quando o usuário (ou a checagem de atualizações do Discover) pede.
 - **Versões**: o `plasma-discover-backend-flatpak` do `resolute-updates` (6.6.7) exige o `plasma-discover` da mesma versão; o `apt` da build já escolhe o conjunto 6.6.7 (o `plasma-discover` está na `desktop.list.chroot`).
 
+## Apps em sandbox como usuário comum (bwrap e AppArmor)
+
+O Flatpak roda cada app dentro do `bwrap`, que cria um user namespace. A base restringe isso (`kernel.apparmor_restrict_unprivileged_userns=1`) a quem tem perfil do AppArmor com a regra `userns`. O `boot-test` da #204 (job do CI, BIOS e UEFI, mesma base e mesmo kernel) mediu como usuário comum: `bwrap: Creating new namespace failed: Permission denied`, `perfis=bwrap-userns-restrict:nao flatpak:nao` e, com a restrição desligada só no teste, `bwrap=ok`. Portanto **na base atual um app Flatpak instalado não abre para o usuário comum** até a #54 entregar o perfil do AppArmor do `bwrap` (decisão já registrada na issue de hardening: perfil por binário, sem desligar a restrição global). Este PR não cria o perfil, para não decidir a política de segurança aqui. A sonda `DANOS-FLATPAK` ganhou o campo `bwrap=` (mesma medição, uid 1000, só no log) para o CI deste PR e dos seguintes mostrar quando o perfil passar a valer; depois da #54 o campo deve virar `ok` e pode virar critério do `boot-test`.
+
+Efeito no critério de aceite "o app respeita o tema" (#57): só dá para testar depois do perfil. O roteiro abaixo registra o resultado como pendente se o app não abrir.
 ## Como adicionar outros remotos
 
 Para todo o sistema (precisa de administrador, aparece no Discover):
@@ -61,7 +66,7 @@ Só para o seu usuário: `flatpak remote-add --user --if-not-exists <nome> <url>
 
 - `tests/iso/flathub.bats` (job `tests`): o hook sobre um rootfs de mentira (passa e é idempotente; reprova sem `flatpak`, sem o backend Flatpak, com o backend Snap, sem o portal do KDE, sem o `.flatpakrepo`, com o `.flatpakrepo` alterado, sem a unit ou sem `--system`) e confere os arquivos reais: hash, impressão digital, unit sem rede, nenhum `remote-add` nem `|| true` nos hooks, listas e `purge.list`.
 - Na build (`build-iso`): o hook `0200-flathub` roda no chroot e reprova a ISO se faltar o remoto (arquivo, hash, unit) ou o backend. O `check-packages.sh` confere que `xdg-desktop-portal-kde` existe no índice da base.
-- No `boot-test` (BIOS e UEFI): a sonda escreve `DANOS-FLATPAK remoto=ok unit=success backend=ok portal=ok`. O teste reprova com `flatpak-sem-sonda`, `flatpak-incompleto` ou `flathub-ausente`.
+- No `boot-test` (BIOS e UEFI): a sonda escreve `DANOS-FLATPAK remoto=ok unit=success backend=ok portal=ok bwrap=<ok|negado|ausente|sem-usuario>`. O campo `bwrap` só vai para o log (ver "Apps em sandbox como usuário comum"). O teste reprova com `flatpak-sem-sonda`, `flatpak-incompleto` ou `flathub-ausente`.
 
 ## Roteiro de teste na VM (T-DEV-04 e critérios de aceite)
 
@@ -70,7 +75,7 @@ Não faz parte do CI, porque precisa de rede e de uma sessão real:
 1. Boot do live e do sistema instalado: `flatpak remotes --system` lista `flathub`; `systemctl status danos-flathub.service` mostra `active (exited)`.
 2. Discover: abra o Discover, busque um app pequeno (ex.: `org.gnome.Calculator`) e instale. O Discover deve oferecer a instalação do runtime junto. Depois, em "Atualizações", confira que o Flathub aparece como fonte.
 3. Atualização: `flatpak update` (ou o Discover) conclui sem erro.
-4. Tema: com o app aberto, troque o tema claro/escuro (`danos-appearance` ou Configurações). O app deve seguir (portal `org.freedesktop.appearance`). Se não seguir, abra uma issue com a captura; a integração depende do portal do KDE e do `xdg-desktop-portal` da base.
+4. Tema (depende do perfil do AppArmor do `bwrap`, #54: se o app não abrir com `bwrap: Creating new namespace failed`, registre como pendente): com o app aberto, troque o tema claro/escuro (`danos-appearance` ou Configurações). O app deve seguir (portal `org.freedesktop.appearance`). Se não seguir, abra uma issue com a captura; a integração depende do portal do KDE e do `xdg-desktop-portal` da base.
 5. Sem rede: boot sem rede, `flatpak remotes --system` ainda lista `flathub`.
 6. Sem Snap: nenhuma fonte "Snap" no Discover.
 
