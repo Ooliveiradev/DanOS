@@ -91,7 +91,7 @@ is_accent() {
 
 # Lê appearance.conf sem executá-lo: linha a linha, só chaves conhecidas,
 # só valores válidos. O resto é ignorado.
-load_state() {
+read_conf() {
   local line key val
   [ -f "$CONF" ] || return 0
   while IFS= read -r line || [ -n "$line" ]; do
@@ -116,6 +116,33 @@ load_state() {
     esac
   done < "$CONF"
 }
+
+# O Look and Feel que o usuario escolheu fora do danos-appearance (KCM Tema global, plasma-apply-
+# lookandfeel) fica em kdeglobals, [KDE] LookAndFeelPackage. Se for um dos org.danos.* instalados e
+# diferir do THEME salvo, o THEME segue a escolha (LNF_MUDOU=1): sem isso o "apply" do login
+# desfaria a troca. So le o arquivo (bash puro); outro Look and Feel ou nenhum nao muda nada.
+LNF_MUDOU=0
+sync_lookandfeel() {
+  local file="${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals" line group='' pkg=''
+  [ -r "$file" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    case "$line" in
+      '['*']') group=$line ;;
+      LookAndFeelPackage=*) [ "$group" = '[KDE]' ] && pkg=${line#*=} ;;
+    esac
+  done < "$file"
+  case "$pkg" in
+    org.danos.dark) [ "$THEME" != dark ] || return 0 ;;
+    org.danos.light) [ "$THEME" != light ] || return 0 ;;
+    *) return 0 ;;
+  esac
+  has_lookandfeel "$pkg" || return 0
+  THEME=${pkg#org.danos.}
+  LNF_MUDOU=1
+}
+
+load_state() { read_conf; sync_lookandfeel; }
 
 save() {
   mkdir -p "$CONF_DIR"
@@ -266,7 +293,7 @@ kwin_efeito() {
 }
 
 case "${1:-}" in
-  dark|light) load_state; THEME=$1; check_deps; save; apply full ;;
+  dark|light) read_conf; THEME=$1; check_deps; save; apply full ;;
   blur)
     case "${2:-}" in
       on|off) load_state; BLUR=$2; check_deps; save; apply ;;
@@ -313,7 +340,7 @@ case "${1:-}" in
         fi ;;
     esac
     load_state; BLUR_STRENGTH=$valor; check_deps; save; apply ;;
-  apply) load_state; check_deps; apply ;;
+  apply) load_state; check_deps; [ "$LNF_MUDOU" -eq 0 ] || save; apply ;;
   -h|--help) usage ;;
   *) usage; exit 2 ;;
 esac

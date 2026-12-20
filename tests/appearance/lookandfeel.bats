@@ -142,3 +142,88 @@ linha_da_chamada() { grep -nF -- "$1" "$STUB_LOG" | head -n 1 | cut -d: -f1; }
   chamou 'plasma-apply-lookandfeel --apply org.danos.light'
   chamou 'plasma-apply-lookandfeel --apply org.danos.dark'
 }
+
+# Escolha feita fora do danos-appearance (KCM Tema global, plasma-apply-lookandfeel): fica em
+# kdeglobals [KDE] LookAndFeelPackage. O apply do login nao pode desfazer.
+escolher_fora() { # $1 = id do Look and Feel
+  mkdir -p "$XDG_CONFIG_HOME"
+  printf '[General]\nColorScheme=X\n\n[KDE]\nLookAndFeelPackage=%s\nwidgetStyle=Breeze\n' "$1" > "$XDG_CONFIG_HOME/kdeglobals"
+}
+
+@test "T-LNF-12: apply depois de trocar o tema fora do danos-appearance segue a escolha" {
+  export STUB_AVAILABLE='org.danos.dark org.danos.light DanOSDark DanOSLight danos-glass-dark danos-glass-light'
+  run danos light
+  [ "$status" -eq 0 ]
+  escolher_fora org.danos.dark
+  : > "$STUB_LOG"
+  run danos apply
+  [ "$status" -eq 0 ]
+  chamou 'plasma-apply-colorscheme DanOSDark'
+  chamou 'plasma-apply-desktoptheme danos-glass-dark'
+  nao_chamou 'plasma-apply-colorscheme DanOSLight'
+  nao_chamou '--apply'
+  grep -qx 'THEME=dark' "$CONF"
+  run danos status --json
+  [ "$output" = '{"version":1,"theme":"dark","blur":"on","accent":"blue","blur_strength":8,"auto_blur_disabled":false}' ]
+}
+
+@test "T-LNF-13: a escolha de fora tambem vale no sentido escuro para claro e preserva o resto do estado" {
+  export STUB_AVAILABLE='org.danos.dark org.danos.light DanOSDark DanOSLight danos-glass-dark danos-solid-dark danos-glass-light danos-solid-light'
+  run danos accent pink
+  [ "$status" -eq 0 ]
+  run danos blur off
+  [ "$status" -eq 0 ]
+  escolher_fora org.danos.light
+  : > "$STUB_LOG"
+  run danos apply
+  [ "$status" -eq 0 ]
+  chamou 'plasma-apply-colorscheme DanOSLight'
+  chamou 'plasma-apply-desktoptheme danos-solid-light'
+  grep -qx 'THEME=light' "$CONF"
+  grep -qx 'BLUR=off' "$CONF"
+  grep -qx 'ACCENT=pink' "$CONF"
+}
+
+@test "T-LNF-14: status e blur seguem a escolha de fora (nada reverte o tema)" {
+  export STUB_AVAILABLE='org.danos.dark org.danos.light DanOSDark DanOSLight danos-glass-dark danos-glass-light danos-solid-light'
+  run danos dark
+  [ "$status" -eq 0 ]
+  escolher_fora org.danos.light
+  run danos status --json
+  [[ "$output" == *'"theme":"light"'* ]]
+  run danos blur off
+  [ "$status" -eq 0 ]
+  chamou 'plasma-apply-colorscheme DanOSLight'
+  grep -qx 'THEME=light' "$CONF"
+}
+
+@test "T-LNF-15: outro Look and Feel, sem arquivo ou pacote ausente nao mudam o tema salvo" {
+  export STUB_AVAILABLE='org.danos.dark org.danos.light DanOSDark DanOSLight danos-glass-dark danos-glass-light'
+  run danos light
+  [ "$status" -eq 0 ]
+  # Sem kdeglobals
+  rm -f "$XDG_CONFIG_HOME/kdeglobals"
+  run danos status --json
+  [[ "$output" == *'"theme":"light"'* ]]
+  # Look and Feel que nao e do DanOS
+  escolher_fora org.kde.breezedark.desktop
+  run danos status --json
+  [[ "$output" == *'"theme":"light"'* ]]
+  # org.danos.dark escolhido, mas o pacote nao esta instalado (fallback antigo): nao muda.
+  escolher_fora org.danos.dark
+  export STUB_AVAILABLE='DanOSDark DanOSLight danos-glass-dark danos-glass-light'
+  run danos status --json
+  [[ "$output" == *'"theme":"light"'* ]]
+  grep -qx 'THEME=light' "$CONF"
+}
+
+@test "T-LNF-16: o status --json nao grava nada ao seguir a escolha de fora" {
+  export STUB_AVAILABLE='org.danos.dark org.danos.light DanOSDark DanOSLight danos-glass-dark danos-glass-light'
+  run danos light
+  [ "$status" -eq 0 ]
+  escolher_fora org.danos.dark
+  run danos status
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Tema: dark"* ]]
+  grep -qx 'THEME=light' "$CONF"
+}
