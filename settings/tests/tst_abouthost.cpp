@@ -24,7 +24,6 @@
 #include <QQmlContext>
 #include <QQuickWindow>
 #include <QRegularExpression>
-#include <QStandardPaths>
 #include <QSysInfo>
 #include <QTemporaryDir>
 #include <QTest>
@@ -104,7 +103,7 @@ private Q_SLOTS:
     void moduleIsFoundAndTheIconIsTheOneItDeclares();
     void moduleLoadsThroughTheModuleHostAndOnlyLoads();
     void moduleShowsNameVersionBaseAndSiteOfTheSystem();
-    void plasmaVersionIsTheOneOfPlasmashell();
+    void plasmaVersionIsTheOneOfThePlasmaPackage();
     void kernelEntryIsTheRunningKernel();
     void copiedInformationHasNoUniqueIdentifiers();
     void shellOpensThePageTwiceAndSavesAScreenshot();
@@ -257,28 +256,25 @@ void TstAboutHost::moduleShowsNameVersionBaseAndSiteOfTheSystem()
     qInfo() << "icone ao lado do nome (modulo do KDE, sem LogoPath):" << module->property("distroLogo").toString();
 }
 
-// RF19: a versao do Plasma mostrada e a de `plasmashell --version`. O modulo usa a versao do proprio kinfocenter (do mesmo
-// lancamento do Plasma no Ubuntu); este teste confere que as duas coincidem no conteiner.
-void TstAboutHost::plasmaVersionIsTheOneOfPlasmashell()
+// RF19: a versao do Plasma mostrada e a do Plasma instalado. O modulo usa a versao do proprio kinfocenter; o teste a compara
+// com a do pacote plasma-workspace (dono do plasmashell). O `plasmashell --version` nao serve no conteiner: o processo
+// cai (SIGSEGV, sem sessao grafica), como o CI registrou na primeira execucao; a conferencia com o binario fica no roteiro da VM.
+void TstAboutHost::plasmaVersionIsTheOneOfThePlasmaPackage()
 {
-    QProcess shellVersion;
-    shellVersion.start(QStringLiteral("plasmashell"), {QStringLiteral("--version")});
-    const bool ran = shellVersion.waitForStarted(10000) && shellVersion.waitForFinished(60000) && shellVersion.exitCode() == 0;
-    if (!ran) {
-        qInfo() << "plasmashell --version:" << shellVersion.error() << shellVersion.exitStatus() << shellVersion.exitCode() << shellVersion.errorString()
-                << shellVersion.readAllStandardOutput() << shellVersion.readAllStandardError() << QStandardPaths::findExecutable(QStringLiteral("plasmashell"));
-        QSKIP("plasmashell --version nao rodou neste ambiente");
+    QProcess dpkg;
+    dpkg.start(QStringLiteral("dpkg-query"), {QStringLiteral("-W"), QStringLiteral("-f=${Version}"), QStringLiteral("plasma-workspace")});
+    if (!dpkg.waitForStarted(10000) || !dpkg.waitForFinished(30000) || dpkg.exitCode() != 0) {
+        QSKIP("dpkg-query do plasma-workspace nao rodou neste ambiente");
     }
-    const QString output = QString::fromUtf8(shellVersion.readAllStandardOutput());
-    const auto m = QRegularExpression(QStringLiteral("(\\d+\\.\\d+\\.\\d+)")).match(output);
-    QVERIFY2(m.hasMatch(), qPrintable(output));
+    const QString packageVersion = QString::fromUtf8(dpkg.readAllStandardOutput());
+    const auto m = QRegularExpression(QStringLiteral("^(?:\\d+:)?(\\d+\\.\\d+\\.\\d+)")).match(packageVersion);
+    QVERIFY2(m.hasMatch(), qPrintable(packageVersion));
     ModuleHost host(m_engine.get());
     QVERIFY2(host.open(QStringLiteral("kcm_about-distro")), qPrintable(host.error()));
     const auto software = entriesOf(host.module(), "softwareEntries");
     QVERIFY(!software.isEmpty());
     QCOMPARE(valueOf(software, QStringLiteral("Plasma")), m.captured(1));
 }
-
 void TstAboutHost::kernelEntryIsTheRunningKernel()
 {
     ModuleHost host(m_engine.get());

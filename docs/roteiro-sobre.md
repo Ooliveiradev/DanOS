@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Roteiro manual: Sobre e Licenças e marcas (CF20, #144)
 
-Para a **VM com 3D** (ou máquina real) com a ISO do DanOS instalada. O CI prova só o que roda em contêiner, em `offscreen` e sem Plasma real: o `kcm_about-distro` carrega no app, mostra o que o hook `0130-marca` grava no `kcm-about-distrorc`, a versão do Plasma é a de `plasmashell --version`, o kernel é o em execução e o texto copiado não tem MAC, UUID, "serial" nem o usuário; a página "Licenças e marcas" mostra a nota e cada botão pede o arquivo certo. O resto está **a confirmar** e é o que este roteiro cobre. Nenhum passo exige terminal: abra o app pelo menu e use a barra lateral ou a busca.
+Para a **VM com 3D** (ou máquina real) com a ISO do DanOS instalada. O CI prova só o que roda em contêiner, em `offscreen` e sem Plasma real: o `kcm_about-distro` carrega no app, mostra o que o hook `0130-marca` grava no `kcm-about-distrorc`, a versão do Plasma é a do pacote `plasma-workspace` (o `plasmashell --version` cai no contêiner; o CI não o confere), o kernel é o em execução e o texto copiado não tem MAC, UUID, "serial" nem o usuário; a página "Licenças e marcas" mostra a nota e cada botão pede o arquivo certo. O resto está **a confirmar** e é o que este roteiro cobre. Nenhum passo exige terminal: abra o app pelo menu e use a barra lateral ou a busca.
 
 | # | Passo | Resultado esperado |
 |---|---|---|
