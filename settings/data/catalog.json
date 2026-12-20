@@ -219,12 +219,12 @@
           "id": "text-size",
           "title": "Text size",
           "icon": "preferences-desktop-font",
-          "description": "Fonts and the size of the text on the screen",
-          "keywords": ["texto", "tamanho do texto", "letra", "fonte", "fontes", "aumentar texto", "letras grandes", "text size", "font", "fonts", "bigger text", "big text", "dpi"],
-          "source": { "type": "kcm", "id": "kcm_fonts" },
+          "description": "The size of the text on the screen, in percent",
+          "keywords": ["texto", "tamanho do texto", "letra", "fonte", "fontes", "aumentar texto", "letras grandes", "porcentagem", "text size", "font", "fonts", "bigger text", "big text", "percent", "dpi"],
+          "source": { "type": "qml", "url": "qrc:/qt/qml/Danos/Settings/ui/TextSizePage.qml", "backend": "text-scale" },
           "options": [
-            { "id": "font-size", "title": "Change the font size", "toConfirm": true, "keywords": ["tamanho da fonte", "tamanho da letra", "aumentar a letra", "font size", "make text bigger", "text size"] },
-            { "id": "font-dpi", "title": "Force font DPI", "toConfirm": true, "keywords": ["dpi", "forcar dpi", "escala do texto", "force dpi", "text scale", "font scaling"] }
+            { "id": "font-size", "title": "Change the font size", "anchor": "textScaleSlider", "keywords": ["tamanho da fonte", "tamanho da letra", "aumentar a letra", "font size", "make text bigger", "text size"] },
+            { "id": "text-scale", "title": "Text size in percent", "anchor": "textScaleSlider", "keywords": ["escala do texto", "porcentagem do texto", "percentual", "dpi", "text scale", "text percent", "font scaling"] }
           ]
         },
         {

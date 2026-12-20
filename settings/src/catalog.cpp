@@ -139,6 +139,10 @@ bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *s
         if (type == QLatin1String("none")) {
             page->source = {PageSource::None, QString()};
         } else if (type == QLatin1String("kcm")) {
+            if (so.contains(QStringLiteral("backend"))) {
+                *error = pageWhere + QStringLiteral(": \"backend\" only applies to \"qml\" pages");
+                return false;
+            }
             page->source.type = PageSource::Kcm;
             if (!requiredString(so, QStringLiteral("id"), pageWhere + QStringLiteral(" source"), &page->source.value, error)) {
                 return false;
@@ -153,6 +157,14 @@ bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *s
             if (scheme != QLatin1String("qrc") && scheme != QLatin1String("file")) {
                 *error = pageWhere + QStringLiteral(": \"url\" must use qrc: or file:");
                 return false;
+            }
+            const QJsonValue backend = so.value(QStringLiteral("backend"));
+            if (!backend.isUndefined()) {
+                if (!backend.isString() || !Catalog::knownBackends().contains(backend.toString())) {
+                    *error = pageWhere + QStringLiteral(": unknown \"backend\" (use %1)").arg(Catalog::knownBackends().join(QStringLiteral(", ")));
+                    return false;
+                }
+                page->source.backend = backend.toString();
             }
         } else {
             *error = pageWhere + QStringLiteral(": unknown source type \"%1\"").arg(type);
@@ -171,6 +183,11 @@ bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *s
     return true;
 }
 } // namespace
+
+QStringList Catalog::knownBackends()
+{
+    return {QStringLiteral("text-scale")};
+}
 
 QStringList Catalog::knownServices()
 {

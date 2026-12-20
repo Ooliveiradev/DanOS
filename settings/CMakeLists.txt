@@ -28,7 +28,7 @@ include(KDEInstallDirs)
 include(KDECMakeSettings)
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core DBus Gui Qml Quick QuickControls2)
-find_package(KF6 REQUIRED COMPONENTS CoreAddons DBusAddons I18n KCMUtils Kirigami WindowSystem)
+find_package(KF6 REQUIRED COMPONENTS Config CoreAddons DBusAddons I18n KCMUtils Kirigami WindowSystem)
 
 # KDBusService (modo Unique) registra "<dominio invertido>.<nome do app>". Para o servico ser
 # exatamente DANOS_SETTINGS_APP_ID, o dominio da organizacao e o id sem o ultimo componente,
@@ -67,19 +67,23 @@ add_library(danos_settings_core STATIC
     src/launch.h
     src/modulehost.cpp
     src/modulehost.h
+    src/pagebackend.cpp
+    src/pagebackend.h
     src/servicecheck.cpp
     src/servicecheck.h
     src/shell.cpp
     src/shell.h
     src/sidebarmodel.cpp
     src/sidebarmodel.h
+    src/textscalebackend.cpp
+    src/textscalebackend.h
 )
 target_include_directories(danos_settings_core PUBLIC src ${CMAKE_CURRENT_BINARY_DIR})
 target_compile_definitions(danos_settings_core PRIVATE TRANSLATION_DOMAIN="danos_settings")
 target_link_libraries(danos_settings_core PUBLIC
     danos_settings_search
     Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
-    KF6::CoreAddons KF6::I18n KF6::KCMUtils KF6::KCMUtilsQuick KF6::WindowSystem
+    KF6::ConfigCore KF6::CoreAddons KF6::I18n KF6::KCMUtils KF6::KCMUtilsQuick KF6::WindowSystem
 )
 
 qt_add_executable(danos-settings src/main.cpp)
@@ -90,11 +94,13 @@ qt_add_qml_module(danos-settings
     # Prefixo padrao do Qt 6.5+; o motor QML procura os modulos em qrc:/qt/qml.
     RESOURCE_PREFIX /qt/qml
     QML_FILES
+        ui/KeepRevertDialog.qml
         ui/LegalPage.qml
         ui/Main.qml
         ui/PageMessage.qml
         ui/SearchBox.qml
         ui/Sidebar.qml
+        ui/TextSizePage.qml
         # Paginas QML proprias (so QML; backend so pelo contrato do ADR 0006). Privacidade (CF18, #142): a lista
         # de coletores vem de data/coletores.json, no mesmo recurso do modulo (a pagina le "../../data/coletores.json").
         ui/pages/PrivacyPage.qml

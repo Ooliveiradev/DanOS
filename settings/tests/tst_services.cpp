@@ -442,7 +442,6 @@ void TstServices::productionPagesDeclareWhatTheyNeed()
         {"date-time", "personal", "kcm_clock", {}},
         {"language-region", "personal", "kcm_regionandlang", {}},
         {"accessibility", "personal", "kcm_access", {}},
-        {"text-size", "personal", "kcm_fonts", {}},
         {"cursor-size", "personal", "kcm_cursortheme", {}},
         {"contrast", "personal", "kcm_colors", {}},
         {"reduce-motion", "personal", "kcm_animations", {"compositor"}},

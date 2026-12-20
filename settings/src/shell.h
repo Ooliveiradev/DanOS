@@ -30,6 +30,9 @@ class Shell : public QObject
     // "kcm", "qml" ou "none".
     Q_PROPERTY(QString pageKind READ pageKind NOTIFY pageChanged)
     Q_PROPERTY(QString qmlSource READ qmlSource NOTIFY pageChanged)
+    // Backend C++ da pagina QML aberta (catalogo: source.backend), ou nulo. Nasce ao abrir a pagina e morre ao trocar
+    // de pagina ou no shutdown, como o modulo do ModuleHost (ADR 0006, adendo CF33).
+    Q_PROPERTY(QObject *backend READ backend NOTIFY pageChanged)
     // "ready", "unavailable", "noPermission" ou "error".
     Q_PROPERTY(QString pageState READ pageState NOTIFY stateChanged)
     // Texto para a area da pagina quando ela nao esta pronta (ja traduzido).
@@ -56,6 +59,7 @@ public:
     QString currentTitle() const { return m_page.title; }
     QString pageKind() const;
     QString qmlSource() const { return m_page.source.type == PageSource::Qml ? m_page.source.value : QString(); }
+    QObject *backend() const { return m_backend; }
     QString pageState() const { return m_state; }
     QString pageMessage() const;
 
@@ -94,12 +98,14 @@ protected:
 
 private:
     void setState(const QString &state, const QString &reason);
+    void closeBackend();
     QString firstMissingService(const CatalogPage &page) const;
 
     Catalog m_catalog;
     QString m_catalogError;
     SidebarModel *m_sidebar;
     ModuleHost *m_host;
+    QObject *m_backend = nullptr; // filho do Shell; destruido por closeBackend()
     SearchIndex m_index;
     RecentStore m_recents;
     SearchModel *m_search;

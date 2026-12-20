@@ -187,6 +187,20 @@ target_link_libraries(tst_privacy PRIVATE danos_settings_core Qt6::Test Qt6::Qui
 add_test(NAME privacy COMMAND tst_privacy)
 set_tests_properties(privacy PROPERTIES ENVIRONMENT "${_offscreen};QML_XHR_ALLOW_FILE_READ=1" TIMEOUT 120)
 
+# Pagina Tamanho do texto (RF26-28, CF33, #160): backend (kdeglobals), contrato de pagina com backend, pagina QML em
+# offscreen e Manter/Reverter. Nao carrega KCM do KDE: roda em qualquer maquina com Qt e Kirigami.
+# O dialogo Manter/Reverter da pagina e copia do da Aparencia; o teste confere que sao identicos (a pasta ui da Aparencia
+# vem do mesmo caminho da pagina dela, que o CI monta).
+get_filename_component(_appearance_ui "${DANOS_SETTINGS_APPEARANCE_PAGE}" DIRECTORY)
+add_executable(tst_textscale tst_textscale.cpp)
+target_compile_definitions(tst_textscale PRIVATE
+    UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui"
+    APPEARANCE_DIALOG="${_appearance_ui}/KeepRevertDialog.qml"
+    CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
+target_link_libraries(tst_textscale PRIVATE danos_settings_core Qt6::Test Qt6::DBus Qt6::QuickControls2 KF6::Kirigami KF6::ConfigCore)
+add_test(NAME textscale COMMAND tst_textscale)
+set_tests_properties(textscale PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
+
 add_executable(tst_launch tst_launch.cpp)
 target_compile_definitions(tst_launch PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
 target_link_libraries(tst_launch PRIVATE danos_settings_core Qt6::Test)
