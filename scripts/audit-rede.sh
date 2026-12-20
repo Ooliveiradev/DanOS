@@ -112,7 +112,7 @@ pacotes = 0
 def publico(ip):
     a = ipaddress.ip_address(ip)
     # O Python trata multicast IPv4 (224.0.0.0/4) e o site-local do QEMU (fec0::/10) como globais.
-    return a.is_global and not a.is_multicast and not a.is_site_local
+    return a.is_global and not a.is_multicast and not getattr(a, "is_site_local", False)
 
 
 def dns(msg):
