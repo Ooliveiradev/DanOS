@@ -31,6 +31,7 @@
 | [firefox.md](firefox.md) | Firefox sem Snap: repositório da Mozilla, chave por impressão digital, navegador padrão, telemetria, Flatpak e roteiro de teste. |
 | [flathub.md](flathub.md) | Flatpak e Flathub: remoto no primeiro boot (unit), origem e hash do `.flatpakrepo`, backend do Discover, tamanho, outros remotos e roteiro de teste na VM. |
 | [firewall.md](firewall.md) | Firewall ativo por padrão (ufw): política, hook, testes, como liberar porta, Docker e roteiro de teste. |
+| [rede-audio-bluetooth.md](rede-audio-bluetooth.md) | Rede, áudio e Bluetooth por padrão: pacotes (e o único novo, VPNC), hook, sonda do boot-test, Bluetooth ligado no boot, WireGuard e roteiro de teste em hardware. |
 | [privacidade-rede.md](privacidade-rede.md) | Auditoria de rede do boot: destinos esperados, aviso ou reprovação, roteiro de captura longa. |
 
 | [medicao.md](medicao.md) | Medição de RAM em repouso, boot e tamanho da ISO no CI: limites, linha de base da `main` e diferenças para hardware real. |
