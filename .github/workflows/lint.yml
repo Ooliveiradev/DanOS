@@ -37,6 +37,7 @@ jobs:
             iso/config/includes.chroot/usr/bin/danos-detect-3d \
             tests/sem3d/stubs/* \
             iso/config/includes.chroot/usr/bin/danos-git-setup \
+            iso/config/includes.chroot/usr/bin/danos-auto-seguranca \
             tests/gitsetup/stubs/* tests/gitsetup/helpers.bash \
             kcm/appearance/tests/fake-danos-appearance \
             iso/config/hooks/normal/*.hook.chroot \

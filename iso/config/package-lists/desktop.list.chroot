@@ -60,3 +60,11 @@ plasma-firewall
 # portal do KDE da o tema claro/escuro e os seletores de arquivo aos apps em sandbox. A base ja o traz; a lista so o declara
 # (tamanho e numero de pacotes iguais aos da main; conferir no relatorio do build-iso). O hook 0200-flathub confere tudo.
 xdg-desktop-portal-kde
+# Atualizacoes pelo Discover, sem reinicio forcado (#26, RF35): notificador do Discover, backend de firmware, fwupd (metadados do
+# LVFS, decisao do dono) e unattended-upgrades (opcao "seguranca automatica", DESLIGADA de fabrica em
+# iso/config/includes.chroot/etc/apt/apt.conf.d/21danos-atualizacoes). Declarados porque o build usa --no-install-recommends e
+# o hook 0220-atualizacoes reprova a build se algum faltar. Quanto cada um acrescenta a base: docs/atualizacoes.md.
+plasma-discover-notifier
+plasma-discover-backend-fwupd
+fwupd
+unattended-upgrades

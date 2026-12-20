@@ -1,0 +1,85 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# danos-auto-seguranca: liga, desliga e mostra a opcao "instalar sozinho as atualizacoes de seguranca" (#26, RF35).
+#
+# A opcao e o unattended-upgrades do Ubuntu configurado SO para o canal de seguranca (52danos-unattended-upgrades),
+# desligado de fabrica. O programa troca uma linha, APT::Periodic::Unattended-Upgrade, no arquivo de estado
+# /etc/apt/apt.conf.d/21danos-atualizacoes. Nao reinicia o computador (Automatic-Reboot "false"), nao fala com a rede,
+# nao envia nada. O app de Configuracoes o chama com `pkexec` (acao do polkit org.danos.autoseguranca.alterar).
+#
+# Uso: danos-auto-seguranca estado       imprime "ligado" ou "desligado" (nao precisa de administrador)
+#      danos-auto-seguranca ligar        liga (precisa de administrador)
+#      danos-auto-seguranca desligar     desliga (precisa de administrador)
+# DANOS_APT_CONF_DIR (so nos testes) troca /etc/apt/apt.conf.d e dispensa o administrador.
+set -eu
+
+DIR="${DANOS_APT_CONF_DIR:-/etc/apt/apt.conf.d}"
+ESTADO="$DIR/21danos-atualizacoes"
+ORIGENS="$DIR/52danos-unattended-upgrades"
+
+uso() {
+  echo "uso: danos-auto-seguranca estado|ligar|desligar" >&2
+  exit 2
+}
+
+erro() {
+  echo "danos-auto-seguranca: $*" >&2
+  exit 1
+}
+
+# Valor (0 ou 1) da ultima linha APT::Periodic::Unattended-Upgrade do arquivo de estado; vazio se nao houver.
+valor_atual() {
+  [ -r "$ESTADO" ] || return 0
+  sed -n 's/^[[:space:]]*APT::Periodic::Unattended-Upgrade[[:space:]]*"\([^"]*\)"[[:space:]]*;.*$/\1/p' "$ESTADO" | tail -n 1
+}
+
+mostrar_estado() {
+  [ -f "$ESTADO" ] || erro "falta $ESTADO (o DanOS instalado deveria trazer este arquivo)"
+  case "$(valor_atual)" in
+    1) echo ligado ;;
+    0) echo desligado ;;
+    *) erro "estado desconhecido em $ESTADO (esperado APT::Periodic::Unattended-Upgrade \"0\" ou \"1\")" ;;
+  esac
+}
+
+# Ligar so vale com a lista de origens do DanOS: sem ela o unattended-upgrades usaria a do pacote, que inclui o pocket da
+# versao e as origens ESM, e a opcao deixaria de ser "so seguranca".
+conferir_origens() {
+  [ -f "$ORIGENS" ] || erro "falta $ORIGENS: sem ele a opcao instalaria mais do que seguranca. Nada foi alterado."
+  if grep -Eq '^#clear Unattended-Upgrade::Allowed-Origins;$' "$ORIGENS" \
+    && grep -Eq '^[[:space:]]*"Ubuntu:\$\{distro_codename\}-security";$' "$ORIGENS" \
+    && grep -Eq '^Unattended-Upgrade::Automatic-Reboot "false";$' "$ORIGENS"; then
+    return 0
+  fi
+  erro "$ORIGENS nao esta como o DanOS o entrega (so o canal de seguranca, sem reinicio). Nada foi alterado."
+}
+
+gravar_estado() { # 0|1
+  [ -n "${DANOS_APT_CONF_DIR:-}" ] || [ "$(id -u)" -eq 0 ] || erro "precisa de administrador (use o app de Configuracoes ou pkexec)"
+  tmp="$(mktemp "$DIR/.21danos-atualizacoes.XXXXXX")"
+  # sed troca so a linha da opcao e preserva o resto (comentarios e Update-Package-Lists).
+  if grep -Eq '^[[:space:]]*APT::Periodic::Unattended-Upgrade[[:space:]]' "$ESTADO"; then
+    sed "s/^[[:space:]]*APT::Periodic::Unattended-Upgrade[[:space:]].*\$/APT::Periodic::Unattended-Upgrade \"$1\";/" "$ESTADO" > "$tmp"
+  else
+    { cat "$ESTADO"; printf 'APT::Periodic::Unattended-Upgrade "%s";\n' "$1"; } > "$tmp"
+  fi
+  chmod 0644 "$tmp"
+  mv -f "$tmp" "$ESTADO"
+}
+
+[ $# -eq 1 ] || uso
+case "$1" in
+  estado) mostrar_estado ;;
+  ligar)
+    [ -f "$ESTADO" ] || erro "falta $ESTADO (o DanOS instalado deveria trazer este arquivo)"
+    conferir_origens
+    gravar_estado 1
+    echo "Atualizacoes de seguranca automaticas: ligadas. O computador nao reinicia sozinho."
+    ;;
+  desligar)
+    [ -f "$ESTADO" ] || erro "falta $ESTADO (o DanOS instalado deveria trazer este arquivo)"
+    gravar_estado 0
+    echo "Atualizacoes de seguranca automaticas: desligadas."
+    ;;
+  *) uso ;;
+esac
