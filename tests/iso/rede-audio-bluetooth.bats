@@ -16,8 +16,9 @@ setup() {
   BIN="$BATS_TEST_TMPDIR/bin"
   mkdir -p "$BIN" "$RF/usr/sbin" "$RF/usr/bin" "$RF/usr/lib/systemd/system" "$RF/usr/lib/systemd/user" \
     "$RF/usr/lib/NetworkManager/VPN" "$RF/usr/libexec/bluetooth" "$RF/etc/bluetooth" \
-    "$RF/usr/share/plasma/plasmoids/org.kde.plasma.networkmanagement" "$RF/usr/share/plasma/plasmoids/org.kde.plasma.volume" \
-    "$RF/usr/share/plasma/plasmoids/org.kde.plasma.bluetooth"
+    "$RF/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/applets"
+  # Os applets do Plasma 6 sao plugins .so (conferido no Contents do resolute: plasma-nm, plasma-pa e bluedevil).
+  for a in networkmanagement volume bluetooth; do : > "$RF/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/applets/org.kde.plasma.$a.so"; done
   for x in usr/sbin/NetworkManager usr/bin/pipewire usr/bin/pipewire-pulse usr/bin/wireplumber usr/libexec/bluetooth/bluetoothd; do
     printf '#!/bin/sh\n' > "$RF/$x"; chmod 0755 "$RF/$x"
   done
@@ -77,7 +78,7 @@ aplicar() { PATH="$BIN:$PATH" DANOS_REDE_ROOT="$RF" sh "$HOOK"; }
 }
 
 @test "T-RAB-05: sem o applet de rede reprova" {
-  rmdir "$RF/usr/share/plasma/plasmoids/org.kde.plasma.networkmanagement"
+  rm "$RF/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/applets/org.kde.plasma.networkmanagement.so"
   run aplicar
   [ "$status" -eq 1 ]
   [[ "$output" == *"plasma-nm"* ]]
@@ -105,7 +106,7 @@ aplicar() { PATH="$BIN:$PATH" DANOS_REDE_ROOT="$RF" sh "$HOOK"; }
 }
 
 @test "T-RAB-09: sem o widget de volume reprova" {
-  rmdir "$RF/usr/share/plasma/plasmoids/org.kde.plasma.volume"
+  rm "$RF/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/applets/org.kde.plasma.volume.so"
   run aplicar
   [ "$status" -eq 1 ]
   [[ "$output" == *"plasma-pa"* ]]
@@ -119,10 +120,17 @@ aplicar() { PATH="$BIN:$PATH" DANOS_REDE_ROOT="$RF" sh "$HOOK"; }
 }
 
 @test "T-RAB-11: sem o applet de Bluetooth reprova" {
-  rmdir "$RF/usr/share/plasma/plasmoids/org.kde.plasma.bluetooth"
+  rm "$RF/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/applets/org.kde.plasma.bluetooth.so"
   run aplicar
   [ "$status" -eq 1 ]
   [[ "$output" == *"bluedevil"* ]]
+}
+
+@test "T-RAB-11b: o applet como pacote QML antigo tambem vale" {
+  rm "$RF/usr/lib/x86_64-linux-gnu/qt6/plugins/plasma/applets/org.kde.plasma.bluetooth.so"
+  mkdir -p "$RF/usr/share/plasma/plasmoids/org.kde.plasma.bluetooth"
+  run aplicar
+  [ "$status" -eq 0 ]
 }
 
 @test "T-RAB-12: AutoEnable=false no main.conf reprova" {

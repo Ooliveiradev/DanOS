@@ -23,11 +23,15 @@ erro() { echo "rede-audio-bluetooth: ERRO: $*" >&2; exit 1; }
 sctl() { if [ -n "$R" ]; then systemctl --root="$R" "$@"; else systemctl "$@"; fi; }
 
 existe() { [ -n "$(find "$@" -print -quit 2> /dev/null)" ]; }
+# Applet do painel: no Plasma 6 e um plugin (/usr/lib/<triplet>/qt6/plugins/plasma/applets/<id>.so); aceita tambem o pacote QML antigo.
+applet() {
+  existe "$R/usr/lib" -path "*/plasma/applets/*" -name "$1.so" || existe "$R/usr/share/plasma/plasmoids" -maxdepth 1 -name "$1"
+}
 
 # --- Rede ---
 { [ -x "$R/usr/sbin/NetworkManager" ] || [ -x "$R/usr/bin/NetworkManager" ]; } || erro "falta o NetworkManager (pacote network-manager, desktop.list.chroot)"
 [ -f "$R/usr/lib/systemd/system/NetworkManager.service" ] || erro "falta NetworkManager.service"
-existe "$R/usr/share/plasma/plasmoids" -maxdepth 1 -name org.kde.plasma.networkmanagement \
+applet org.kde.plasma.networkmanagement \
   || erro "falta o applet de rede do painel (pacote plasma-nm)"
 for vpn in openvpn vpnc openconnect; do
   existe "$R/usr/lib/NetworkManager" "$R/etc/NetworkManager" -name "nm-$vpn-service.name" \
@@ -42,13 +46,13 @@ for u in pipewire.socket pipewire-pulse.socket wireplumber.service; do
   [ -f "$R/usr/lib/systemd/user/$u" ] || erro "falta a unit de usuario $u"
 done
 [ ! -e "$R/usr/bin/pulseaudio" ] || erro "o daemon do PulseAudio esta instalado: ele brigaria com o pipewire-pulse (o servidor de audio e o PipeWire)"
-existe "$R/usr/share/plasma/plasmoids" -maxdepth 1 -name org.kde.plasma.volume \
+applet org.kde.plasma.volume \
   || erro "falta o widget de volume do painel (pacote plasma-pa)"
 
 # --- Bluetooth ---
 { [ -x "$R/usr/libexec/bluetooth/bluetoothd" ] || [ -x "$R/usr/lib/bluetooth/bluetoothd" ]; } || erro "falta o bluetoothd (pacote bluez)"
 [ -f "$R/usr/lib/systemd/system/bluetooth.service" ] || erro "falta bluetooth.service"
-existe "$R/usr/share/plasma/plasmoids" -maxdepth 1 -name org.kde.plasma.bluetooth \
+applet org.kde.plasma.bluetooth \
   || erro "falta o applet de Bluetooth do painel (pacote bluedevil)"
 # Valor ativo de AutoEnable: a ultima linha vale (main.conf e depois main.conf.d). Sem linha, vale o padrao do BlueZ (true).
 auto="$( { cat "$R/etc/bluetooth/main.conf" "$R/etc/bluetooth/main.conf.d/"*.conf 2> /dev/null || true; } \

@@ -18,6 +18,10 @@ while [ "$i" -lt "$LIMITE" ]; do
 done
 
 existe() { [ -n "$(find "$@" -print -quit 2> /dev/null)" ]; }
+# Applet do painel: no Plasma 6 e um plugin (/usr/lib/<triplet>/qt6/plugins/plasma/applets/<id>.so); aceita tambem o pacote QML antigo.
+applet() {
+  existe "$R/usr/lib" -path "*/plasma/applets/*" -name "$1.so" || existe "$R/usr/share/plasma/plasmoids" -maxdepth 1 -name "$1"
+}
 ok_se() { if "$@"; then echo ok; else echo ausente; fi; }
 
 # Comando como o usuario do live, com o ambiente da sessao dele: o dono do plasmashell (uid 1000 se o processo nao for achado).
@@ -41,7 +45,7 @@ while :; do
   sleep 3
   j=$((j + 3))
 done
-plasmanm="$(ok_se existe "$R/usr/share/plasma/plasmoids" -maxdepth 1 -name org.kde.plasma.networkmanagement)"
+plasmanm="$(ok_se applet org.kde.plasma.networkmanagement)"
 vpn=ok
 for p in openvpn vpnc openconnect; do
   if ! existe "$R/usr/lib/NetworkManager" "$R/etc/NetworkManager" -name "nm-$p-service.name"; then vpn="falta-$p"; break; fi
@@ -65,7 +69,7 @@ wireplumber=inativo
 if [ "$(uso systemctl --user is-active wireplumber.service 2> /dev/null)" = active ]; then wireplumber=ativo; fi
 pulseaudio=ausente
 if [ -e "$R/usr/bin/pulseaudio" ] || pgrep -x pulseaudio > /dev/null 2>&1; then pulseaudio=presente; fi
-plasmapa="$(ok_se existe "$R/usr/share/plasma/plasmoids" -maxdepth 1 -name org.kde.plasma.volume)"
+plasmapa="$(ok_se applet org.kde.plasma.volume)"
 
 # Bluetooth: bluetooth.service habilitado e, se a VM tiver adaptador (a do CI nao tem), ativo; applet do bluedevil;
 # AutoEnable nao pode ser false (adaptador ligado no boot).
@@ -75,7 +79,7 @@ if [ ! -x "$R/usr/libexec/bluetooth/bluetoothd" ] && [ ! -x "$R/usr/lib/bluetoot
 elif [ "$(systemctl is-enabled bluetooth.service 2> /dev/null)" != enabled ]; then bluez=desabilitado
 elif [ "${adaptadores:-0}" -gt 0 ] && [ "$(systemctl is-active bluetooth.service 2> /dev/null)" != active ]; then bluez=inativo
 fi
-bluedevil="$(ok_se existe "$R/usr/share/plasma/plasmoids" -maxdepth 1 -name org.kde.plasma.bluetooth)"
+bluedevil="$(ok_se applet org.kde.plasma.bluetooth)"
 auto="$( { cat "$R/etc/bluetooth/main.conf" "$R/etc/bluetooth/main.conf.d/"*.conf 2> /dev/null || true; } \
   | sed -n -E 's/^[[:space:]]*AutoEnable[[:space:]]*=[[:space:]]*([A-Za-z0-9]+).*$/\1/p' | tail -n 1)"
 case "$auto" in
