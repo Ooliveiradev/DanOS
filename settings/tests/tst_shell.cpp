@@ -12,6 +12,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
+#include <QKeyEvent>
 #include <QKeySequence>
 #include <QLocale>
 #include <QMetaObject>
@@ -382,7 +383,9 @@ void TstShell::ctrlFOnTheSidebarFocusesTheSearchBox()
     QVERIFY(QTest::qWaitForWindowActive(m_win));
     sidebar()->forceActiveFocus();
     QTRY_VERIFY(sidebar()->hasActiveFocus());
-    QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
+    // Entrega a tecla direto a janela (sem o mapa de atalhos): e o caminho do Keys.onPressed da lateral.
+    QKeyEvent press(QEvent::KeyPress, Qt::Key_F, Qt::ControlModifier, QStringLiteral("\x06"));
+    QVERIFY(QCoreApplication::sendEvent(m_win, &press));
     QTest::qWait(200);
     QQuickItem *focused = m_win->activeFocusItem();
     QVERIFY2(searchField()->hasActiveFocus(),
