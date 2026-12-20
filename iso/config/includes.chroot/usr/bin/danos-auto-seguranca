@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # danos-auto-seguranca: liga, desliga e mostra a opcao "instalar sozinho as atualizacoes de seguranca" (#26, RF35).
 #
-# A opcao e o unattended-upgrades do Ubuntu configurado SO para o canal de seguranca (52danos-unattended-upgrades),
+# A opcao e o unattended-upgrades da base configurado SO para o canal de seguranca (52danos-unattended-upgrades),
 # desligado de fabrica. O programa troca uma linha, APT::Periodic::Unattended-Upgrade, no arquivo de estado
 # /etc/apt/apt.conf.d/21danos-atualizacoes. Nao reinicia o computador (Automatic-Reboot "false"), nao fala com a rede,
 # nao envia nada. O app de Configuracoes o chama com `pkexec` (acao do polkit org.danos.autoseguranca.alterar).
@@ -42,12 +42,12 @@ mostrar_estado() {
   esac
 }
 
-# Ligar so vale com a lista de origens do DanOS: sem ela o unattended-upgrades usaria a do pacote, que inclui o pocket da
+# Ligar so vale com a lista de origens do DanOS (o texto exato da origem e conferido pelo hook 0220 e pelos testes): sem ela o unattended-upgrades usaria a do pacote, que inclui o pocket da
 # versao e as origens ESM, e a opcao deixaria de ser "so seguranca".
 conferir_origens() {
   [ -f "$ORIGENS" ] || erro "falta $ORIGENS: sem ele a opcao instalaria mais do que seguranca. Nada foi alterado."
   if grep -Eq '^#clear Unattended-Upgrade::Allowed-Origins;$' "$ORIGENS" \
-    && grep -Eq '^[[:space:]]*"Ubuntu:\$\{distro_codename\}-security";$' "$ORIGENS" \
+    && grep -Eq '^[[:space:]]*"[A-Za-z]+:\$\{distro_codename\}-security";$' "$ORIGENS" \
     && grep -Eq '^Unattended-Upgrade::Automatic-Reboot "false";$' "$ORIGENS"; then
     return 0
   fi

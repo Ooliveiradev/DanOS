@@ -4,7 +4,7 @@
 //   enxergam as atualizacoes novas; a unidade so roda na tomada: ConditionACPower=true no apt-daily.service).
 // - Unattended-Upgrade "0": seguranca automatica DESLIGADA de fabrica. O usuario liga e desliga com
 //   `danos-auto-seguranca ligar|desligar` (o app de Configuracoes chama este programa pelo polkit); ele troca so esta linha.
-//   O que a opcao ligada instala fica em 52danos-unattended-upgrades (so o canal de seguranca do Ubuntu).
+//   O que a opcao ligada instala fica em 52danos-unattended-upgrades (so o canal de seguranca da base).
 //
 // O pacote unattended-upgrades traz o 20auto-upgrades com "1" nas duas linhas; este arquivo vem depois dele e vale por ultimo.
 // Nao crie outro arquivo com numero maior que 21 que mude estas chaves: o hook 0220-atualizacoes reprova a build.
