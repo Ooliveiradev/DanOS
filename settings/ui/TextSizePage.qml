@@ -55,7 +55,7 @@ Kirigami.ScrollablePage {
         QQC2.Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: i18n("Make the text on the screen bigger or smaller. Changes reach new windows at once; some programs only change when they are opened again.")
+            text: i18n("Make the text on the screen bigger or smaller. Some programs may only change when they are opened again.")
         }
 
         RowLayout {

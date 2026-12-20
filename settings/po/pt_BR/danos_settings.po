@@ -774,8 +774,8 @@ msgid "The text sizes are not set to one of these values. Applying a size here s
 msgstr "Os tamanhos do texto não estão em um destes valores. Aplicar um tamanho aqui ajusta todos eles."
 
 #: ui/TextSizePage.qml
-msgid "Make the text on the screen bigger or smaller. Changes reach new windows at once; some programs only change when they are opened again."
-msgstr "Deixe o texto da tela maior ou menor. As mudanças chegam às janelas novas na hora; alguns programas só mudam quando são abertos de novo."
+msgid "Make the text on the screen bigger or smaller. Some programs may only change when they are opened again."
+msgstr "Deixe o texto da tela maior ou menor. Alguns programas podem só mudar quando forem abertos de novo."
 
 #: ui/TextSizePage.qml
 msgid "Preview of the text size"

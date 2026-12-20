@@ -118,6 +118,7 @@ private Q_SLOTS:
     void fontsSetOneByOneReadAsNoScale();
     void apply125WritesEveryFontAndTheFileAgrees();
     void applyKeepsFamilyAndOtherFields();
+    void taskbarFontIsScaledOnlyWhenPresent();
     void invalidPercentsAreRefusedWithoutWriting_data();
     void invalidPercentsAreRefusedWithoutWriting();
     void applyingTheCurrentScaleDoesNothing();
@@ -360,6 +361,22 @@ void TstTextScale::applyKeepsFamilyAndOtherFields()
     // O que nao e fonte fica como estava.
     QCOMPARE(iniValue(kdeglobals(), QStringLiteral("General"), QStringLiteral("unrelated")).value(), QStringLiteral("keep me"));
     QCOMPARE(iniValue(kdeglobals(), QStringLiteral("Other"), QStringLiteral("x")).value(), QStringLiteral("1"));
+}
+
+// `taskbarFont` so e escalada se o tema a define; sem ela, nao e criada (e some de novo ao reverter).
+void TstTextScale::taskbarFontIsScaledOnlyWhenPresent()
+{
+    {
+        TextScaleBackend b;
+        QVERIFY(b.apply(150));
+        QVERIFY(!iniValue(kdeglobals(), QStringLiteral("General"), QStringLiteral("taskbarFont")).has_value());
+        b.revert();
+    }
+    writeGlobals(QStringLiteral("[General]\ntaskbarFont=Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n"));
+    TextScaleBackend b;
+    QCOMPARE(b.percent(), 100);
+    QVERIFY(b.apply(200));
+    QCOMPARE(iniValue(kdeglobals(), QStringLiteral("General"), QStringLiteral("taskbarFont")).value(), QStringLiteral("Noto Sans,20,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"));
 }
 
 void TstTextScale::invalidPercentsAreRefusedWithoutWriting_data()
