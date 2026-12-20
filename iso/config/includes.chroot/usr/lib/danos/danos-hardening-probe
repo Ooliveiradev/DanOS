@@ -93,7 +93,8 @@ CHAVE_USERNS="$PROC/kernel/apparmor_restrict_unprivileged_userns"
 if [ -w "$CHAVE_USERNS" ]; then
   anterior="$(tr -d '[:space:]' < "$CHAVE_USERNS")"
   echo 1 > "$CHAVE_USERNS" 2> /dev/null || true
-  medir() { echo "unshare=$(tentar unshare --user true) bwrap=$(tentar_se_existe bwrap --unshare-user --ro-bind / / true) podman=$(tentar_se_existe podman info)"; }
+  # HOME novo a cada medicao: o podman guarda estado no HOME na primeira vez e uma segunda medicao herdaria isso.
+  medir() { casa="$(mktemp -d)"; [ -z "$usuario" ] || chown "$usuario" "$casa" 2> /dev/null || true; echo "unshare=$(tentar unshare --user true) bwrap=$(tentar_se_existe bwrap --unshare-user --ro-bind / / true) podman=$(tentar_se_existe podman info)"; rm -rf "$casa"; }
   echo "DANOS-USERNS-DIAG restricao1_sem_perfis: $(medir)"
   if command -v apparmor_parser > /dev/null 2>&1 && [ -w /sys/kernel/security/apparmor/.replace ]; then
     carregados=""
