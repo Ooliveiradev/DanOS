@@ -1,0 +1,15 @@
+[Unit]
+Description=Sonda de Podman rootless e Distrobox do teste de boot do DanOS
+# Depois da sonda da sessao: ela (e a de hardening, que roda dentro dela) liga a restricao de user namespaces por instantes.
+After=graphical.target danos-boot-session-probe.service
+# So roda quando o teste de CI (scripts/boot-test.sh) liga o parametro no kernel.
+ConditionKernelCommandLine=danos.boot-test
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/danos/danos-boot-containers-probe
+StandardOutput=journal+console
+TimeoutStartSec=900
+
+[Install]
+WantedBy=graphical.target

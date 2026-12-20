@@ -1,0 +1,84 @@
+#!/bin/sh
+# Podman rootless e Distrobox prontos para uso (#54, RF21, T-DEV-02 e T-DEV-03), sem rede e sem baixar imagem na build.
+#
+# O build instala com --no-install-recommends, e o Podman so funciona de verdade com o que o Ubuntu marca como RECOMENDADO
+# (uidmap, rede rootless, init do conteiner). Por isso dev.list.chroot lista tudo por nome. Este hook nao escreve
+# configuracao (o padrao dos pacotes ja serve: storage em ~/.local/share/containers, rede rootless por pasta, nomes curtos
+# como `alpine` e `ubuntu` resolvidos por /etc/containers/registries.conf.d/shortnames.conf); ele CONFERE que nada falta e
+# reprova a build se:
+#  - faltar um binario que o Podman rootless usa: podman, crun, conmon, netavark, aardvark-dns (DNS entre conteineres),
+#    pasta (do passt; rede rootless padrao do Podman 5), slirp4netns, catatonit (`--init`), distrobox;
+#  - newuidmap ou newgidmap (pacote uidmap) nao forem setuid root: sem isso o Podman rootless so mapeia um uid;
+#  - /etc/login.defs nao der a cada usuario novo 65536 ids em /etc/subuid e /etc/subgid (o useradd do instalador le isso);
+#  - os nomes curtos alpine, debian e ubuntu deixarem de resolver para docker.io/library (shortnames.conf);
+#  - o buildah voltar (122 MiB; `podman build` funciona sem ele) ou o Podman virar servico (podman.socket e afins
+#    habilitados): a ISO nao abre porta nem soquete de conteiner por padrao;
+#  - a sonda do boot-test (danos-boot-containers-probe.service) nao existir ou nao ficar habilitada.
+# A restricao de user namespaces NAO e tratada aqui: ela fica como a base a entrega (docs/containers.md e docs/hardening.md).
+# DANOS_CONTAINERS_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_CONTAINERS_ROOT:-}"
+UNIT="$R/usr/lib/systemd/system/danos-boot-containers-probe.service"
+
+erro() { echo "containers-rootless: ERRO: $*" >&2; exit 1; }
+
+# Sucesso se algum dos caminhos (dentro do rootfs) for executavel.
+algum() { for p in "$@"; do [ -x "$R$p" ] && return 0; done; return 1; }
+exigir() { nome="$1"; pacote="$2"; shift 2; algum "$@" || erro "falta $nome (pacote $pacote, dev.list.chroot)"; }
+
+exigir podman podman /usr/bin/podman
+exigir crun crun /usr/bin/crun
+exigir conmon conmon /usr/bin/conmon /usr/libexec/podman/conmon /usr/lib/podman/conmon
+exigir netavark netavark /usr/lib/podman/netavark /usr/libexec/podman/netavark
+exigir aardvark-dns aardvark-dns /usr/lib/podman/aardvark-dns /usr/libexec/podman/aardvark-dns
+exigir pasta passt /usr/bin/pasta
+exigir slirp4netns slirp4netns /usr/bin/slirp4netns
+exigir catatonit catatonit /usr/bin/catatonit /usr/libexec/podman/catatonit
+exigir distrobox distrobox /usr/bin/distrobox
+
+for b in newuidmap newgidmap; do
+  [ -x "$R/usr/bin/$b" ] || erro "falta /usr/bin/$b (pacote uidmap, dev.list.chroot)"
+  [ -u "$R/usr/bin/$b" ] || erro "/usr/bin/$b nao e setuid root: o Podman rootless so conseguiria mapear um uid"
+done
+[ ! -e "$R/usr/bin/buildah" ] || erro "o buildah esta instalado (122 MiB): o podman build funciona sem ele; veja docs/containers.md"
+
+# Faixas de subuid e subgid de cada usuario novo: o useradd (que o instalador chama) le SUB_UID_* e SUB_GID_* do login.defs.
+LOGIN="$R/etc/login.defs"
+[ -f "$LOGIN" ] || erro "falta /etc/login.defs"
+for chave in SUB_UID_COUNT SUB_GID_COUNT; do
+  valor="$(sed -n -E "s/^[[:space:]]*$chave[[:space:]]+([0-9]+).*\$/\1/p" "$LOGIN" | tail -n 1)"
+  [ -n "$valor" ] || erro "/etc/login.defs nao define $chave: usuarios novos ficariam sem faixa em /etc/subuid e /etc/subgid"
+  [ "$valor" -ge 65536 ] || erro "$chave=$valor em /etc/login.defs: o Podman rootless precisa de 65536 ids por usuario"
+done
+
+# Nomes curtos: sem unqualified-search-registries (de proposito: buscar o nome em varios registros abre espaco para imagem falsa), o
+# `podman run alpine` depende destes aliases do pacote golang-github-containers-common.
+ALIAS="$R/etc/containers/registries.conf.d/shortnames.conf"
+[ -f "$ALIAS" ] || erro "falta /etc/containers/registries.conf.d/shortnames.conf (pacote golang-github-containers-common): sem ele \`podman run alpine\` pergunta o registro"
+for nome in alpine debian ubuntu; do
+  grep -Eq "^[[:space:]]*\"$nome\"[[:space:]]*=[[:space:]]*\"docker\\.io/library/$nome\"" "$ALIAS" \
+    || erro "o nome curto \"$nome\" nao resolve para docker.io/library/$nome em shortnames.conf"
+done
+[ -f "$R/etc/containers/policy.json" ] || erro "falta /etc/containers/policy.json (pacote golang-github-containers-common)"
+
+# Nada de servico de conteiner ligado por padrao (sem soquete da API, sem reinicio automatico de conteiner).
+for dir in "$R/etc/systemd/system" "$R/etc/systemd/user" "$R/usr/lib/systemd/user"; do
+  [ -d "$dir" ] || continue
+  achado="$(find "$dir" -path '*.wants/*' \( -name 'podman*.socket' -o -name 'podman*.service' -o -name 'podman*.timer' \) -print -quit)"
+  [ -z "$achado" ] || erro "servico do Podman habilitado por padrao: $achado"
+done
+
+[ -f "$UNIT" ] || erro "falta danos-boot-containers-probe.service"
+grep -Eq '^ExecStart=/usr/lib/danos/danos-boot-containers-probe$' "$UNIT" || erro "o ExecStart do danos-boot-containers-probe.service mudou"
+grep -Eq '^ConditionKernelCommandLine=danos\.boot-test$' "$UNIT" || erro "a sonda de conteineres precisa ficar inerte sem danos.boot-test no kernel"
+
+if [ -n "$R" ]; then
+  mkdir -p "$R/etc/systemd/system/graphical.target.wants"
+  ln -sf /usr/lib/systemd/system/danos-boot-containers-probe.service "$R/etc/systemd/system/graphical.target.wants/danos-boot-containers-probe.service"
+else
+  systemctl enable danos-boot-containers-probe.service
+  [ "$(systemctl is-enabled danos-boot-containers-probe.service)" = enabled ] || erro "danos-boot-containers-probe.service nao ficou habilitado"
+fi
+
+echo "containers-rootless: Podman $("$R/usr/bin/podman" --version 2> /dev/null | awk '{print $NF}') rootless com crun, netavark, aardvark-dns, pasta, slirp4netns, catatonit e uidmap setuid; Distrobox; subuid e subgid de 65536 por usuario novo; nomes curtos alpine, debian e ubuntu; sem buildah e sem servico de conteiner habilitado"

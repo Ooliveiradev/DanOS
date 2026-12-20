@@ -1,0 +1,138 @@
+#!/bin/sh
+# Sonda de Podman rootless e Distrobox do teste de boot do CI (scripts/boot-test.sh, #54, RF21): escreve no console serial
+# uma linha DANOS-CONTAINERS e linhas DANOS-CONTAINERS-DIAG. So roda com danos.boot-test no kernel (veja a .service) e
+# depois da sonda da sessao (que mexe na restricao de user namespaces por instantes). Sem rede e sem baixar imagem: o
+# "conteiner minimo" e um rootfs montado na hora com /usr/bin/true e as bibliotecas dele (`podman run --rootfs`).
+#
+# DANOS-CONTAINERS (o boot-test reprova se algum campo nao tiver o valor esperado):
+#   pacotes=ok | falta:<nomes>   binarios do Podman rootless e do Distrobox, uidmap setuid e `buildah` fora da ISO
+#   subid=ok                     o `useradd` (o mesmo do instalador) deu ao usuario novo uma faixa em /etc/subuid e /etc/subgid
+#   rodar=ok                     um usuario comum (uid 1000) roda `podman run --rootfs ... --network none` no padrao do Podman
+#   construir=ok                 `podman build` de um Containerfile `FROM scratch` e `podman run` da imagem local, sem buildah e sem rede
+# DANOS-CONTAINERS-DIAG (so no log do CI, nao reprova):
+#   rede: pasta (rede rootless padrao), ponte com netavark e DNS do aardvark-dns, `distrobox list`, `podman info`
+#   userns1_*: o mesmo `podman run` com a restricao de user namespaces em 1, sem e com os perfis do AppArmor do pacote
+#   (e a evidencia da segunda etapa do F3: docs/containers.md). A chave e os perfis voltam ao estado anterior.
+# Usuario do live (uid 1000): o mesmo da sonda de rede e audio, com HOME e a sessao dele.
+LIMITE="${DANOS_PROBE_LIMIT:-1200}"
+
+i=0
+while [ "$i" -lt "$LIMITE" ]; do
+  if pgrep -x plasmashell > /dev/null 2>&1; then break; fi
+  sleep 2
+  i=$((i + 2))
+done
+
+uid="$(ps -o uid= -C plasmashell 2> /dev/null | head -n 1 | tr -d " ")"
+uid="${uid:-1000}"
+usuario="$(getent passwd "$uid" | cut -d: -f1)"
+casa="$(getent passwd "$uid" | cut -d: -f6)"
+uso() {
+  runuser -u "$usuario" -- env "HOME=$casa" "XDG_RUNTIME_DIR=/run/user/$uid" "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" "$@"
+}
+# Ultima linha do erro (o Podman escreve "Error: ..." no fim), sem espaco nem caractere de controle, para caber em chave=valor.
+limpar() { tr -c '[:alnum:]:._/=-' '_' | cut -c1-110; }
+# ok, ou negado:<erro> (o comando falhou ou passou do tempo).
+tentar() {
+  if saida="$("$@" 2>&1 > /dev/null)"; then echo ok; else echo "negado:$(printf '%s' "$saida" | tail -n 1 | limpar)"; fi
+}
+
+# --- Pacotes ---
+falta=""
+conferir() { nome="$1"; shift; for p in "$@"; do [ -x "$p" ] && return 0; done; falta="$falta,$nome"; }
+conferir podman /usr/bin/podman
+conferir crun /usr/bin/crun
+conferir conmon /usr/bin/conmon /usr/libexec/podman/conmon /usr/lib/podman/conmon
+conferir netavark /usr/lib/podman/netavark /usr/libexec/podman/netavark
+conferir aardvark-dns /usr/lib/podman/aardvark-dns /usr/libexec/podman/aardvark-dns
+conferir pasta /usr/bin/pasta
+conferir slirp4netns /usr/bin/slirp4netns
+conferir catatonit /usr/bin/catatonit /usr/libexec/podman/catatonit
+conferir distrobox /usr/bin/distrobox
+if [ ! -u /usr/bin/newuidmap ] || [ ! -u /usr/bin/newgidmap ]; then falta="$falta,uidmap-setuid"; fi
+[ ! -e /usr/bin/buildah ] || falta="$falta,buildah-presente"
+if [ -n "$falta" ]; then pacotes="falta:${falta#,}"; else pacotes=ok; fi
+
+# --- Subuid e subgid de um usuario novo ---
+# Mesmo comando que o Calamares usa para criar o usuario (useradd -m -s /bin/bash -U -c ...); o usuario some no fim.
+novo="danossonda$$"
+if useradd -m -s /bin/bash -U -c "Sonda do DanOS" "$novo" > /dev/null 2>&1; then
+  if grep -q "^$novo:" /etc/subuid && grep -q "^$novo:" /etc/subgid; then subid=ok; else subid=sem-faixa; fi
+  userdel -r "$novo" > /dev/null 2>&1 || true
+else
+  subid=useradd-falhou
+fi
+# O usuario do live (criado pelo casper) pode nao ter faixa: so informa.
+if grep -q "^$usuario:" /etc/subuid 2> /dev/null; then live_subuid=sim; else live_subuid=nao; fi
+
+# --- Conteiner minimo, sem imagem ---
+mini="$(mktemp -d /tmp/danos-containers.XXXXXX)"
+mkdir -p "$mini/rootfs"
+cp --parents -L /usr/bin/true "$mini/rootfs" 2> /dev/null
+ldd /usr/bin/true 2> /dev/null | awk '{ for (k = 1; k <= NF; k++) if ($k ~ /^\//) print $k }' | while read -r lib; do
+  cp --parents -L "$lib" "$mini/rootfs" 2> /dev/null
+done
+chown -R "$usuario" "$mini" 2> /dev/null
+# $1 = rede (none, pasta ou nome de rede); o tempo maximo vale para o primeiro uso (cria o armazenamento) e fica em $TEMPO.
+podman_rodar() {
+  uso timeout "${TEMPO:-120}" podman run --rm --rootfs "$mini/rootfs" --network "$1" /usr/bin/true
+}
+# O estado de uma medicao anterior (processo `pause` do Podman, que guarda o user namespace) nao pode valer para a seguinte.
+zerar() { uso podman system migrate > /dev/null 2>&1; }
+
+if [ -z "$usuario" ]; then
+  rodar=sem-usuario
+else
+  rodar="$(TEMPO=180 tentar podman_rodar none)"
+fi
+# `podman build` sem buildah e sem rede: Containerfile `FROM scratch` com o mesmo rootfs, depois roda a imagem local e a remove.
+construir=sem-usuario
+if [ -n "$usuario" ]; then
+  printf 'FROM scratch\nCOPY rootfs/ /\nCMD ["/usr/bin/true"]\n' > "$mini/Containerfile"
+  chown "$usuario" "$mini/Containerfile" 2> /dev/null
+  construir="$(tentar uso timeout 180 podman build --no-cache -q -t localhost/danos-sonda -f "$mini/Containerfile" "$mini")"
+  if [ "$construir" = ok ]; then construir="$(tentar uso timeout 120 podman run --rm --network none localhost/danos-sonda)"; fi
+  uso podman rmi -f localhost/danos-sonda > /dev/null 2>&1
+fi
+echo "DANOS-CONTAINERS pacotes=$pacotes subid=$subid rodar=$rodar construir=$construir"
+
+# --- Diagnostico (nao reprova) ---
+if [ -n "$usuario" ]; then
+  d_pasta="$(TEMPO=90 tentar podman_rodar pasta)"
+  rede_nome="danos-sonda$$"
+  d_ponte=sem-rede
+  if uso podman network create "$rede_nome" > /dev/null 2>&1; then
+    d_ponte="$(TEMPO=90 tentar podman_rodar "$rede_nome")"
+    uso podman network rm -f "$rede_nome" > /dev/null 2>&1
+  fi
+  d_distrobox="$(tentar uso timeout 60 distrobox list)"
+  d_info="$(tentar uso timeout 60 podman info)"
+  armazenamento="$(uso podman info --format '{{.Store.GraphDriverName}}' 2> /dev/null | head -n 1 | limpar)"
+  rede_padrao="$(uso podman info --format '{{.Host.NetworkBackend}}' 2> /dev/null | head -n 1 | limpar)"
+  firewall="$(for c in nft iptables; do command -v "$c" > /dev/null 2>&1 && printf '%s,' "$c"; done)"
+  echo "DANOS-CONTAINERS-DIAG live_subuid=$live_subuid info=$d_info driver=${armazenamento:-n/d} rede_backend=${rede_padrao:-n/d} firewall=${firewall:-nenhum} pasta=$d_pasta ponte=$d_ponte distrobox=$d_distrobox"
+fi
+
+# --- Segunda etapa do F3: restricao de user namespaces em 1, sem e com os perfis do AppArmor do pacote ---
+CHAVE=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
+if [ -n "$usuario" ] && [ -w "$CHAVE" ]; then
+  anterior="$(tr -d '[:space:]' < "$CHAVE")"
+  echo 1 > "$CHAVE" 2> /dev/null
+  zerar
+  echo "DANOS-CONTAINERS-DIAG userns1_sem_perfis: rodar=$(TEMPO=120 tentar podman_rodar none)"
+  if command -v apparmor_parser > /dev/null 2>&1 && [ -w /sys/kernel/security/apparmor/.replace ]; then
+    carregados=""
+    for perfil in bwrap-userns-restrict flatpak podman usr.bin.pasta usr.bin.passt; do
+      if [ -r "/etc/apparmor.d/$perfil" ] && apparmor_parser -r "/etc/apparmor.d/$perfil" > /dev/null 2>&1; then carregados="$carregados $perfil"; fi
+    done
+    zerar
+    r1="$(TEMPO=120 tentar podman_rodar none)"
+    r2="$(TEMPO=90 tentar podman_rodar pasta)"
+    for perfil in $carregados; do apparmor_parser -R "/etc/apparmor.d/$perfil" > /dev/null 2>&1 || true; done
+    echo "DANOS-CONTAINERS-DIAG userns1_com_perfis:${carregados:- nenhum} rodar=$r1 pasta=$r2"
+  fi
+  echo "$anterior" > "$CHAVE" 2> /dev/null
+  zerar
+  echo "DANOS-CONTAINERS-DIAG chave_restaurada=$(tr -d '[:space:]' < "$CHAVE" 2> /dev/null || echo n/d)"
+fi
+rm -rf "$mini"
