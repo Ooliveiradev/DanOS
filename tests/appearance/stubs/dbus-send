@@ -4,3 +4,5 @@
 printf '%s' "${0##*/}" >> "${STUB_LOG:?}"
 printf ' %s' "$@" >> "$STUB_LOG"
 printf '\n' >> "$STUB_LOG"
+# STUB_DBUS_FALHA=<texto> simula KWin ausente: falha a chamada cujos argumentos contem o texto.
+[ -z "${STUB_DBUS_FALHA:-}" ] || [[ " $* " != *"$STUB_DBUS_FALHA"* ]] || exit 1

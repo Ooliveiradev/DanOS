@@ -171,6 +171,7 @@ apply() {
   # com a cor nova (Plasma 6.6, kcms/colors/plasma-apply-colorscheme.cpp). Por isso
   # primeiro troca o esquema e depois aplica o destaque, o que lê o esquema recém-
   # trocado. Provado no Plasma 6.6.7 pelo job appearance-plasma do CI.
+  # (R17-1) Esta ordem de 3 chamadas não muda; a notificação de paleta vem depois delas.
   plasma-apply-colorscheme "$scheme" >/dev/null
   if [ -n "$hex" ]; then
     # O plasma-apply-colorscheme --accent-color não grava [General] AccentColor (lido em
@@ -185,6 +186,18 @@ apply() {
     # e só o aviso aparece, em vez de quebrar claro/escuro e o apply do login.
     plasma-apply-colorscheme --accent-color "$hex" >/dev/null \
       || erro "não foi possível aplicar a cor de destaque (exige o Plasma 6.1 ou mais novo); o tema foi aplicado sem ela."
+    # (R17-1) Janelas já abertas ficavam com a cor anterior. Causa (código do Plasma 6.6):
+    # no ramo --accent-color, o plasma-apply-colorscheme chama applyScheme() e logo
+    # notifyKcmChange(PaletteChanged) SEM settings->save() (plasma-apply-colorscheme.cpp:148-149);
+    # o kdeglobals só vai ao disco quando o processo encerra. Os apps (plasma-integration,
+    # KHintsSettings::slotNotifyChange, khintssettings.cpp:232-254) fazem reparseConfiguration()
+    # ao receber o sinal e releem o kdeglobals ainda velho. Reemitir o mesmo sinal depois que o
+    # processo saiu (kdeglobals já gravado) corrige. Sinal: kcms-common.cpp:9-15, interface
+    # org.kde.KGlobalSettings, membro notifyChange(int, int) em /KGlobalSettings; PaletteChanged = 0
+    # (kcms-common_p.h). Os apps o ouvem em khintssettings.cpp:193-199. Falha vira aviso.
+    dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange \
+      int32:0 int32:0 \
+      || erro "não foi possível avisar os aplicativos abertos da nova cor; eles a mostram ao serem reabertos."
   fi
 
   # Tema do shell: vidro com blur ligado, opaco com blur desligado (inclusive o desligado
@@ -200,13 +213,32 @@ apply() {
     erro "não foi possível aplicar o tema $shell; o tema do shell não mudou."
   fi
 
-  # Efeito de blur do KWin. NÃO VERIFICADO no Plasma real: a chave [Effect-blur]
-  # BlurStrength (Plasma 6.6) ainda não foi confirmada em hardware ou VM.
+  # Efeito de blur do KWin. A chave [Effect-blur] BlurStrength foi confirmada no Plasma 6.6.6
+  # da VM com 3D (R17-1), mas o KWin só a aplica depois de reconfigurar o efeito (abaixo).
   if [ "$BLUR" = on ]; then "$KWRITE" --file kwinrc --group Plugins --key blurEnabled true
   else "$KWRITE" --file kwinrc --group Plugins --key blurEnabled false; fi
   "$KWRITE" --file kwinrc --group Effect-blur --key BlurStrength "$BLUR_STRENGTH"
   dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure \
     || erro "não foi possível recarregar o KWin; a mudança vale no próximo login."
+  # (R17-1) O KWin 6.6.6 não relê o kwinrc sozinho para o blur: a intensidade e o liga/desliga
+  # só valem depois de chamar a interface de efeitos (org.kde.kwin.Effects em /Effects,
+  # kwin src/effect/effecthandler.h: reconfigureEffect, loadEffect, unloadEffect; todas
+  # recebem o nome do efeito). Ligado: loadEffect (não faz nada se já carregado) e depois
+  # reconfigureEffect para ler a intensidade. Desligado: unloadEffect.
+  if [ "$BLUR" = on ]; then
+    kwin_efeito loadEffect "ligar o vidro fosco"
+    kwin_efeito reconfigureEffect "aplicar a intensidade do blur"
+  else
+    kwin_efeito unloadEffect "desligar o vidro fosco"
+  fi
+}
+
+# $1 = método de org.kde.kwin.Effects, $2 = o que se queria fazer (para o aviso).
+# Sem KWin (sessão sem o serviço) ou com erro, só avisa; o kwinrc já está gravado.
+kwin_efeito() {
+  dbus-send --session --dest=org.kde.KWin --type=method_call --print-reply /Effects \
+    "org.kde.kwin.Effects.$1" string:blur >/dev/null 2>&1 \
+    || erro "não foi possível $2 agora (o KWin não respondeu); a mudança vale no próximo login."
 }
 
 case "${1:-}" in
