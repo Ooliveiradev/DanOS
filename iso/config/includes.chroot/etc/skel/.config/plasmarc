@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DanOS contributors
+# SPDX-License-Identifier: MIT
+# Usuario novo: Plasma Style de vidro fosco, modo escuro (C4, #32; danos-appearance alterna).
+[Theme]
+name=danos-glass-dark
