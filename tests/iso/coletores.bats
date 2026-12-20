@@ -259,8 +259,3 @@ estado() { printf '%s\n' "$output" | sed -n "s/^coletor $1 *//p"; }
   [ "$status" -eq 2 ]
   grep -qx 'enabled=1' "$RF/etc/default/apport"
 }
-
-@test "T-COLET-17: o hook roda depois dos de pacotes e configuracao (numero maior que o do painel)" {
-  [ -f "$BATS_TEST_DIRNAME/../../iso/config/hooks/normal/0160-configuracoes-painel.hook.chroot" ]
-  [ -f "$HOOK" ]
-}

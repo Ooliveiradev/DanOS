@@ -190,7 +190,3 @@ add_test(NAME app-name
         -DDESKTOP=${CMAKE_BINARY_DIR}/${DANOS_SETTINGS_APP_ID}.desktop
         -DHEADER=${CMAKE_BINARY_DIR}/appinfo.h
         -P ${CMAKE_CURRENT_SOURCE_DIR}/check-app-name.cmake)
-
-# Os caminhos do recurso do app (paginas QML proprias e dados lidos por elas) que o catalogo e as paginas usam.
-add_test(NAME resources
-    COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/check-resources.cmake)

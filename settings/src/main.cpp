@@ -24,6 +24,12 @@
 
 int main(int argc, char **argv)
 {
+    // A pagina Privacidade (CF18, #142) le o data/coletores.json do recurso do app (qrc:) por XMLHttpRequest, e o Qt trata
+    // qrc: como arquivo local, que o XMLHttpRequest nega por padrao. Ligar a leitura vale so para este processo, que ja
+    // carrega plugins de KCM como codigo nativo (nada novo ganha acesso); nao abre rede. Tem de vir antes do primeiro uso.
+    if (!qEnvironmentVariableIsSet("QML_XHR_ALLOW_FILE_READ")) {
+        qputenv("QML_XHR_ALLOW_FILE_READ", "1");
+    }
     QGuiApplication app(argc, argv);
     // --version imprime "<nome do app> <versao>": ate o parser, o nome e o do executavel.
     app.setApplicationName(QStringLiteral(DANOS_SETTINGS_EXE_NAME));
