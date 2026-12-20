@@ -58,7 +58,7 @@ public:
     static constexpr int kSupportedVersion = 1;
     // Nomes validos em `needs` de uma pagina.
     static QStringList knownServices();
-    // Nomes validos em ackend de uma pagina qml (a fabrica esta em pagebackend.cpp).
+    // Nomes validos em "backend" de uma pagina qml (a fabrica esta em pagebackend.cpp).
     static QStringList knownBackends();
 
     // Em caso de erro devolve um catalogo vazio e preenche `error` (texto tecnico, em ingles).

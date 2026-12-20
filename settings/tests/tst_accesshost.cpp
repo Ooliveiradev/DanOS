@@ -33,7 +33,7 @@ struct AccessPage {
     bool needsKwin;
 };
 
-// Resultado esperado no conteiner ubuntu:26.04: os cinco modulos sao KCM QML. O Tamanho do texto (	ext-size) nao e KCM:
+// Resultado esperado no conteiner ubuntu:26.04: os cinco modulos sao KCM QML. O Tamanho do texto (`text-size`) nao e KCM:
 // e pagina propria com backend (RF26-28), testada no tst_textscale.
 const AccessPage kPages[] = {
     {"accessibility", "kcm_access", false},
