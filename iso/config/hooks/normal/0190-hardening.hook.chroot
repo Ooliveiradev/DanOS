@@ -90,7 +90,9 @@ for par in $REQUERIDOS; do
   esperado="${par#*=}"
   atual="$(efetivo "$chave")"
   if [ "$atual" != "$esperado" ]; then
-    falha "sysctl $chave deveria ser $esperado, mas vale '${atual:-nao definido}' (veja etc/sysctl.d/99-danos-seguranca.conf)"
+    # Quem define a chave (ajuda a achar o arquivo que a deixa com outro valor).
+    quem="$(grep -rsH -E "^[[:space:]]*-?$(printf '%s' "$chave" | sed 's/\./[.\/]/g')[[:space:]]*=" "$R"/etc/sysctl.d "$R"/run/sysctl.d "$R"/usr/lib/sysctl.d "$R"/lib/sysctl.d "$R"/etc/sysctl.conf 2> /dev/null | tr '\n' ';' || true)"
+    falha "sysctl $chave deveria ser $esperado, mas vale '${atual:-nao definido}' (veja etc/sysctl.d/99-danos-seguranca.conf; definido em: ${quem:-nenhum arquivo})"
   fi
 done
 
