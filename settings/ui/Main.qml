@@ -223,7 +223,9 @@ Kirigami.ApplicationWindow {
         // da barra lateral e um popup. ApplicationShortcut nao passa por esse bloqueio; findIsFree()
         // devolve o bloqueio so para os popups e dialogos de verdade.
         context: Qt.ApplicationShortcut
-        enabled: win.findIsFree()
+        // win.active: o atalho da aplicacao tambem dispararia com o foco em outra janela do app (um
+        // dialogo de arquivo aberto por um KCM), e a busca abriria atras dela.
+        enabled: win.active && win.findIsFree()
         onActivated: searchBox.focusField()
     }
 

@@ -120,6 +120,7 @@ private Q_SLOTS:
     void hostCallsLoadOnTheModule();
     void ctrlFOnTheSidebarFocusesTheSearchBox();
     void ctrlFIsOffInsideAPopup();
+    void ctrlFIsOffWhileAnotherWindowIsActive();
     void secondRunWithoutPageOnlyBringsTheWindowBack();
     void secondRunWithInvalidArgumentsStillBringsTheWindowBack();
     void kcmButtonsFollowTheModule();
@@ -330,6 +331,8 @@ void TstShell::secondRunOpensTheRequestedPageInTheSameWindow()
 // XDG_ACTIVATION_TOKEN durante o tratamento). Sem o token o KWin do Wayland so pisca o botao.
 void TstShell::secondRunPassesTheActivationTokenToTheWindow()
 {
+    // O teste nao depende do ambiente de quem o roda (um lancador do KDE deixa o token no ambiente).
+    qunsetenv("XDG_ACTIVATION_TOKEN");
     QWindow *seenWindow = nullptr;
     QString seenToken = QStringLiteral("nao chamado");
     int calls = 0;
@@ -372,6 +375,11 @@ void TstShell::hostCallsLoadOnTheModule()
     open(QStringLiteral("probe"));
     QVERIFY(m_shell->host()->module());
     QCOMPARE(m_shell->host()->module()->property("loadCount").toInt(), 1);
+    // Abrir so carrega: nao grava, nao restaura padroes e nao marca 'precisa salvar' (como o systemsettings).
+    QCOMPARE(m_shell->host()->module()->property("saveCount").toInt(), 0);
+    QCOMPARE(m_shell->host()->module()->property("defaultsCount").toInt(), 0);
+    QVERIFY(!m_shell->host()->needsSave());
+    QCOMPARE(m_shell->host()->module()->property("value").toInt(), m_shell->host()->module()->property("saved").toInt());
     // Restaurar (reset) recarrega pelo mesmo caminho.
     m_shell->host()->reset();
     QCOMPARE(m_shell->host()->module()->property("loadCount").toInt(), 2);
@@ -387,9 +395,8 @@ void TstShell::ctrlFOnTheSidebarFocusesTheSearchBox()
     // Entrega a tecla direto a janela (sem o mapa de atalhos): e o caminho do Keys.onPressed da lateral.
     QKeyEvent press(QEvent::KeyPress, Qt::Key_F, Qt::ControlModifier, QStringLiteral("\x06"));
     QVERIFY(QCoreApplication::sendEvent(m_win, &press));
-    QTest::qWait(200);
-    QQuickItem *focused = m_win->activeFocusItem();
-    QVERIFY2(searchField()->hasActiveFocus(),
+    QQuickItem *focused = nullptr;
+    QTRY_VERIFY2((focused = m_win->activeFocusItem()) && searchField()->hasActiveFocus(),
              qPrintable(QStringLiteral("foco em %1 (%2); lateral visivel: %3")
                             .arg(focused ? focused->objectName() : QStringLiteral("nenhum"),
                                  focused ? QString::fromLatin1(focused->metaObject()->className()) : QString(),
@@ -420,6 +427,29 @@ void TstShell::ctrlFIsOffInsideAPopup()
     QTest::keyClick(m_win, Qt::Key_Escape);
     QTRY_VERIFY(!page->property("popupOpen").toBool());
     sidebar()->forceActiveFocus();
+    QTRY_VERIFY(shortcut->property("enabled").toBool());
+}
+
+// D4: o atalho e da aplicacao, entao tambem valeria com outra janela do app ativa (um dialogo de
+// arquivo aberto por um KCM). Com a outra janela ativa ele fica desligado e volta ao devolver o foco.
+void TstShell::ctrlFIsOffWhileAnotherWindowIsActive()
+{
+    QVERIFY(QTest::qWaitForWindowActive(m_win));
+    auto *shortcut = m_win->findChild<QObject *>(QStringLiteral("findShortcut"));
+    QVERIFY(shortcut);
+    sidebar()->forceActiveFocus();
+    QTRY_VERIFY(shortcut->property("enabled").toBool());
+
+    QQuickWindow other;
+    other.resize(120, 80);
+    other.show();
+    other.requestActivate();
+    QVERIFY(QTest::qWaitForWindowActive(&other));
+    QTRY_VERIFY(!m_win->isActive());
+    QTRY_VERIFY(!shortcut->property("enabled").toBool());
+
+    m_win->requestActivate();
+    QVERIFY(QTest::qWaitForWindowActive(m_win));
     QTRY_VERIFY(shortcut->property("enabled").toBool());
 }
 
