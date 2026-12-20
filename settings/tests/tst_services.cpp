@@ -395,6 +395,10 @@ void TstServices::productionPagesDeclareWhatTheyNeed()
         // CF33 (#160): so Animacoes e Teclado de tela dependem de servico (KWin). A Acessibilidade nao declara o Orca:
         // a pagina tem outras secoes que valem sem ele, e o proprio modulo mostra "Orca nao instalado" na secao Leitor
         // de tela (conferido no tst_accesshost).
+        // CF32 (#159): Hora e idioma. kcm_clock e QtWidgets (indisponivel com a razao); kcm_regionandlang so le e grava
+        // configuracao (plasma-localerc). Nenhum dos dois declara servico.
+        {"date-time", "personal", "kcm_clock", {}},
+        {"language-region", "personal", "kcm_regionandlang", {}},
         {"accessibility", "personal", "kcm_access", {}},
         {"text-size", "personal", "kcm_fonts", {}},
         {"cursor-size", "personal", "kcm_cursortheme", {}},
@@ -534,7 +538,7 @@ void TstServices::noPageAsksTheUserForATerminal()
     const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
     for (const char *id : {"display", "sound", "notifications", "power", "battery", "bluetooth", "printers", "mouse", "touchpad", "keyboard",
                            "shortcuts", "tablet", "touchscreen", "game-controllers", "device-actions", "accessibility", "text-size", "cursor-size",
-                           "contrast", "reduce-motion", "on-screen-keyboard"}) {
+                           "contrast", "reduce-motion", "on-screen-keyboard", "date-time", "language-region"}) {
         const CatalogPage *page = c.page(QString::fromLatin1(id));
         QVERIFY2(page, id);
         QStringList texts{page->title, page->description};

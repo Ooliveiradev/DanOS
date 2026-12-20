@@ -91,6 +91,8 @@ private Q_SLOTS:
     void productionDeviceEntriesAreFoundInPortugueseAndEnglish();
     void productionAccessibilityEntriesAreFoundInPortugueseAndEnglish_data();
     void productionAccessibilityEntriesAreFoundInPortugueseAndEnglish();
+    void productionTimeAndLanguageEntriesAreFoundInPortugueseAndEnglish_data();
+    void productionTimeAndLanguageEntriesAreFoundInPortugueseAndEnglish();
     void productionSynonymsAreValid();
     void badSynonymsAreRejected();
     void performanceWith300Entries();
@@ -544,6 +546,56 @@ void TstSearch::productionAccessibilityEntriesAreFoundInPortugueseAndEnglish()
         const SearchEntry *e = index.entry(entry);
         QVERIFY2(e->toConfirm, qPrintable(entry));
         QVERIFY2(e->anchor.isEmpty(), qPrintable(entry)); // sem ancora conferida: leva so a pagina
+    }
+}
+
+// CF32 (#159): Data e hora, Idioma e regiao e as opcoes de layout do Teclado, por palavras em pt-BR e en-US. As
+// opcoes dos KCMs do KDE ficam "a confirmar" e levam so a pagina.
+void TstSearch::productionTimeAndLanguageEntriesAreFoundInPortugueseAndEnglish_data()
+{
+    QTest::addColumn<QString>("query");
+    QTest::addColumn<QString>("entry");
+    const auto row = [](const char *name, const char *query, const char *entry) {
+        QTest::newRow(name) << QString::fromUtf8(query) << QString::fromUtf8(entry);
+    };
+    row("pt data e hora", "data e hora", "date-time");
+    row("en date and time", "date and time", "date-time");
+    row("pt relogio", "relógio", "date-time");
+    row("en clock", "clock", "date-time");
+    row("pt fuso horario", "fuso horário", "date-time/time-zone");
+    row("en time zone", "time zone", "date-time/time-zone");
+    row("pt hora automatica", "hora automática", "date-time/automatic-time");
+    row("en ntp", "ntp", "date-time/automatic-time");
+    row("pt acertar o relogio", "acertar o relógio", "date-time/set-date-time");
+    row("en change the time", "change the time", "date-time/set-date-time");
+    row("pt 24 horas", "24 horas", "date-time/clock-format");
+    row("en 24 hour", "24 hour", "date-time/clock-format");
+    row("pt idioma", "idioma", "language-region");
+    row("en language", "language", "language-region");
+    row("pt regiao", "região", "language-region");
+    row("en region", "region", "language-region");
+    row("pt idioma do sistema", "idioma do sistema", "language-region/system-language");
+    row("en system language", "system language", "language-region/system-language");
+    row("pt formato de data", "formato de data", "language-region/regional-formats");
+    row("en currency", "currency", "language-region/regional-formats");
+    row("pt adicionar layout", "adicionar layout", "keyboard/add-keyboard-layout");
+    row("en add layout", "add layout", "keyboard/add-keyboard-layout");
+    row("pt trocar de teclado", "trocar de teclado", "keyboard/switch-layout-shortcut");
+    row("en switch layout", "switch layout", "keyboard/switch-layout-shortcut");
+}
+
+void TstSearch::productionTimeAndLanguageEntriesAreFoundInPortugueseAndEnglish()
+{
+    QFETCH(QString, query);
+    QFETCH(QString, entry);
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const SearchIndex index = buildIndex(c);
+    QVERIFY2(index.entry(entry), qPrintable(entry));
+    QVERIFY2(ids(index.search(query)).contains(entry), qPrintable(query));
+    if (entry.contains(QLatin1Char('/'))) {
+        const SearchEntry *e = index.entry(entry);
+        QVERIFY2(e->toConfirm, qPrintable(entry));
+        QVERIFY2(e->anchor.isEmpty(), qPrintable(entry));
     }
 }
 

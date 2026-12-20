@@ -110,10 +110,24 @@ Ficam fora desta entrega, com issue própria: o Touchpad (CF37), as Ações dos 
 ### Hora e idioma (CF32)
 | O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
 |---|---|---|---|
-| Data e hora: automática, fuso, formato | Hora por rede (NTP) ligada ou desligada, fuso, 12 ou 24 h | `timedated` (D-Bus) **[NV]**; `kcm_clock` é QtWidgets **[V]** | própria |
-| Idioma e região: idioma de exibição, idiomas preferidos, formatos regionais | Idioma do sistema (pt-BR, en-US), formatos | `localed` **[NV]**; `kcm_regionandlang` **[V]** | KCM ou própria |
-| Digitação: layouts, atalhos de troca | Adicionar e remover layouts de teclado | `kcm_keyboard` **[V]** | KCM |
+| Data e hora: automática, fuso, formato | Hora por rede (NTP) ligada ou desligada, fuso, 12 ou 24 h | `timedated` (D-Bus) **[NV]**; `kcm_clock` é QtWidgets **[V]** | própria (indisponível até o contrato de página com backend, #192) |
+| Idioma e região: idioma de exibição, idiomas preferidos, formatos regionais | Idioma do sistema (pt-BR, en-US), formatos | `kcm_regionandlang` (QML **[V]**, grava `plasma-localerc`) | KCM (hospedado) |
+| Digitação: layouts, atalhos de troca | Adicionar e remover layouts de teclado | `kcm_keyboard` (QML **[V]**) | KCM (hospedado, CF29) |
 
+**Estado após o CF32 (#159, R19-2).** Sonda nas fontes do Plasma/6.6 (`plasma-desktop` e `plasma-workspace`); o CI carrega os módulos no contêiner `ubuntu:26.04` (job `settings`, teste `timehost`). Pacotes: `plasma-desktop` e `plasma-workspace` vêm com o `kde-plasma-desktop` da lista `desktop.list.chroot` e já estão no `Recommends` do app; **este PR não acrescenta pacote nem porta de rede**, então o tamanho da ISO (limite 3,5 GiB) e a lista de portas não mudam.
+
+| Página (id) | Módulo (pacote) | Carrega no app? | Estado no app |
+|---|---|---|---|
+| Data e hora (`date-time`, grupo Pessoal) | `kcm_clock` (`plasma-desktop`, `systemsettings_qwidgets/`) | **não** (QtWidgets, `not-a-qml-kcm`) | indisponível, com a razão "Este módulo ainda usa uma interface antiga e não tem página neste app" |
+| Idioma e região (`language-region`, grupo Pessoal) | `kcm_regionandlang` (`plasma-workspace`, `KQuickManagedConfigModule`, QML) | sim | pronta |
+| Teclado (`keyboard`, grupo Conectividade, CF29) | `kcm_keyboard` (`plasma-desktop`, `KQuickManagedConfigModule`) | sim | pronta; ganha as opções de busca "Adicionar um layout de teclado" e "Atalho para trocar o layout" |
+
+- **Data, hora e fuso: indisponível por enquanto.** O `kcm_clock` não hospeda (ADR 0006). A página própria sobre `org.freedesktop.timedate1` (`SetTime`, `SetTimezone`, `SetNTP`, `polkit`, sem terminal) depende do **contrato de página com backend C++** que o PR #192 (CF33, escala de texto) introduz e que ainda não está na `main`. Quando ele entrar, a página própria vira a issue sugerida abaixo e a entrada `date-time` do catálogo troca `source` de `kcm` para `qml`. Até lá o app não muda fuso nem hora automática (RF26-25 fica aberto).
+- **Issue sugerida (a abrir pelo dono): "CF32b: página própria Data e hora sobre `timedated`".** Escopo: fuso (lista de fusos, `SetTimezone`), hora automática (`SetNTP(true)`, só chama o `timedated`; nenhum servidor é acessado pela página), hora manual (`SetTime`, só com a hora automática desligada), formato 12 ou 24 h, tudo com `polkit` e sem terminal (RF26-25). Testes no CI com um serviço `org.freedesktop.timedate1` simulado no barramento de sessão (o backend recebe o nome do barramento por injeção). Critérios: o fuso `America/Sao_Paulo` grava e é relido igual; ligar a hora automática chama `SetNTP(true)` e mostra o estado devolvido; busca pt-BR e en-US (as entradas já estão no catálogo). **Dependência: #192 na `main`.**
+- **Idioma: o módulo grava em `plasma-localerc`, não no `localed`.** A issue prevê "própria sobre `localed` e `KConfig`" só se o módulo não carregasse. Como o `kcm_regionandlang` carrega, ele é hospedado e grava na configuração do usuário (`KConfig`) e, quando o locale não existe, usa o `localegenhelper` do Plasma (`plasma-workspace`) **[NV]**. Quais idiomas ele lista e como mostra um idioma sem locale ou sem pacote (RF desta issue: desabilitado com a razão) é comportamento do módulo do KDE **[a confirmar]**. Também **[a confirmar]**: o texto exato do aviso, o botão de encerrar a sessão e o comportamento com pacote de idioma ausente são do módulo do KDE; o teste do CI só prova que ele carrega. Decisão do dono: manter o módulo do KDE (assumido) ou fazer uma página própria sobre o `localed`.
+- **Teclado:** o `kcm_keyboard` já é hospedado desde o CF29. Adicionar e remover layouts e trocar o atalho é feito no módulo; o teste do CI só prova que ele carrega.
+
+**Roteiro do dono (hardware e sessão reais, não executado).** Abrir `danos-settings --page language-region`: trocar o idioma para pt-BR ou en-US, aplicar, conferir o aviso de nova sessão, sair e entrar e ver o idioma mudar (RF26-26); abrir `--page keyboard`: adicionar o layout ABNT2, ver o layout na lista, removê-lo e ver sair (RF26-27); abrir `--page date-time` e conferir a mensagem de indisponível (RF26-25 fica para a issue sugerida).
 ### Acessibilidade (CF33)
 | O Windows mostra (funcional) | Como o DanOS cumpre sem terminal | Motor | Caminho |
 |---|---|---|---|
