@@ -265,6 +265,12 @@ trocar() { sed -i "s|$2|$3|" "$RF/$1"; }
   [ "$status" -eq 1 ]
   [[ "$output" == *"allow_inactive"* ]]
   cp "$INC/usr/share/polkit-1/actions/org.danos.autoseguranca.policy" "$RF/usr/share/polkit-1/actions/"
+  # O valor certo em comentario ou numa segunda acao nao basta: cada contexto aparece uma vez so.
+  echo '<!-- <allow_any>no</allow_any> -->' >> "$RF/usr/share/polkit-1/actions/org.danos.autoseguranca.policy"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"allow_any"* ]]
+  cp "$INC/usr/share/polkit-1/actions/org.danos.autoseguranca.policy" "$RF/usr/share/polkit-1/actions/"
 }
 
 @test "T-SYS-03z: o apt le os arquivos do repositorio: verificacao diaria, seguranca desligada, uma origem so (apt-config real)" {

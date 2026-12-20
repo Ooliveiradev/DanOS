@@ -133,6 +133,22 @@ setup() {
   [[ "$output" == *"DANOS_APT_CONF_DIR"* ]]
 }
 
+@test "T-SYS-03-opcao-n: ambiente do chamador nao vale (PATH, BASH_ENV, ENV, IFS, CDPATH, LC_ALL): nada do usuario e executado" {
+  mkdir "$BATS_TEST_TMPDIR/falso"
+  for p in sed grep tail mktemp chmod mv rm cat id; do
+    printf '#!/bin/sh\ntouch "%s/usado-%s"\nexit 1\n' "$BATS_TEST_TMPDIR" "$p" > "$BATS_TEST_TMPDIR/falso/$p"
+    chmod +x "$BATS_TEST_TMPDIR/falso/$p"
+  done
+  printf 'touch "%s/usado-env"\n' "$BATS_TEST_TMPDIR" > "$BATS_TEST_TMPDIR/env.sh"
+  hostil() { env PATH="$BATS_TEST_TMPDIR/falso:$PATH" BASH_ENV="$BATS_TEST_TMPDIR/env.sh" ENV="$BATS_TEST_TMPDIR/env.sh" IFS=x CDPATH="$BATS_TEST_TMPDIR" LC_ALL=xx_XX sh "$PROG" "$@"; }
+  run hostil ligar
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"ligadas"* ]]
+  run hostil estado
+  [ "$output" = ligado ]
+  [ -z "$(ls "$BATS_TEST_TMPDIR" | awk '/^usado-/')" ]
+}
+
 @test "T-SYS-03-opcao-k: o programa nao usa rede, systemctl, reboot nem apt" {
   if grep -Ev '^[[:space:]]*#' "$PROG" | grep -Eq '\b(curl|wget|systemctl|reboot|shutdown|apt-get|dpkg)\b'; then false; fi
 }
