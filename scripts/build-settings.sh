@@ -94,7 +94,7 @@ polkit.addRule(function(a, s) { if (s.user == "alice" && a.id.indexOf("org.kde.k
 EOF
     sleep 1
     mkdir -p /tmp/xdg-alice; chown alice /tmp/xdg-alice; chmod 700 /tmp/xdg-alice
-    runuser -u alice -- env HOME=/home/alice XDG_RUNTIME_DIR=/tmp/xdg-alice QT_QPA_PLATFORM=offscreen dbus-run-session -- /work/build/tests/tst_accountshost 2>&1 | tee /out/accounts-alice.log || true
+    runuser -u alice -- env HOME=/home/alice XDG_RUNTIME_DIR=/tmp/xdg-alice QT_QPA_PLATFORM=offscreen dbus-run-session -- /work/build/bin/tst_accountshost 2>&1 | tee /out/accounts-alice.log || true
     dbus-run-session -- ctest --test-dir build -R accountshost --output-on-failure -V 2>&1 | tee /out/ctest.log
 
     # Lint do QML e do lancador (o resultado do ctest acima ja cobre --page, a instancia unica

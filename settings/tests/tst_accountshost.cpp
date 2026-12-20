@@ -15,6 +15,7 @@
 #include <QMetaObject>
 #include <QMetaProperty>
 #include <QQmlEngine>
+#include <QSignalSpy>
 #include <QTest>
 #include <unistd.h>
 
@@ -65,11 +66,18 @@ private Q_SLOTS:
         QVERIFY(s);
         fprintf(stderr, "PROBE sddm user=[%s] session=[%s] relogin=%d\n", qPrintable(s->property("user").toString()),
                 qPrintable(s->property("session").toString()), s->property("relogin").toBool());
+        fprintf(stderr, "PROBE sddm before: exists=%d\n", int(QFile::exists(QStringLiteral("/etc/sddm.conf.d/kde_settings.conf"))));
+        QSignalSpy errors(host.module(), SIGNAL(errorOccured(QString)));
         s->setProperty("user", QStringLiteral("alice"));
         s->setProperty("session", QStringLiteral("plasma.desktop"));
         fprintf(stderr, "PROBE sddm needsSave after set=%d\n", host.needsSave());
+        QTest::qWait(300);
+        fprintf(stderr, "PROBE sddm needsSave after wait=%d\n", host.needsSave());
         host.apply();
-        QTest::qWait(4000);
+        QTest::qWait(6000);
+        for (const auto &e : errors) {
+            fprintf(stderr, "PROBE sddm error: %s\n", qPrintable(e.value(0).toString()));
+        }
         const QStringList files = QDir(QStringLiteral("/etc/sddm.conf.d")).entryList(QDir::Files);
         fprintf(stderr, "PROBE sddm files=%s needsSave=%d\n", qPrintable(files.join(QLatin1Char(','))), host.needsSave());
         for (const QString &n : files) {
