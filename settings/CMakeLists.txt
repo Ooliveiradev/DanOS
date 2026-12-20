@@ -68,6 +68,16 @@ add_library(danos_settings_updates STATIC
 target_include_directories(danos_settings_updates PUBLIC src)
 target_link_libraries(danos_settings_updates PUBLIC Qt6::Core)
 
+# Pagina Privacidade (CF18, #142, RNF06): leitor de estado dos coletores de dados. So Qt Core (o teste tst_privacybackend
+# confere que Qt Network nao e carregada). Le a lista (data/coletores.json, do recurso do app) e o estado de cada coletor.
+add_library(danos_settings_privacy STATIC
+    src/dpkgstatus.h
+    src/privacybackend.cpp
+    src/privacybackend.h
+)
+target_include_directories(danos_settings_privacy PUBLIC src)
+target_link_libraries(danos_settings_privacy PUBLIC Qt6::Core)
+
 # Nucleo sem QML da janela: linha de comando, modelo da barra lateral, shell e hospedagem de KCM.
 add_library(danos_settings_core STATIC
     src/findshortcut.cpp
@@ -92,6 +102,7 @@ target_compile_definitions(danos_settings_core PRIVATE TRANSLATION_DOMAIN="danos
 target_link_libraries(danos_settings_core PUBLIC
     danos_settings_search
     danos_settings_updates
+    danos_settings_privacy
     Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
     KF6::ConfigCore KF6::CoreAddons KF6::I18n KF6::KCMUtils KF6::KCMUtilsQuick KF6::WindowSystem
 )
@@ -112,8 +123,8 @@ qt_add_qml_module(danos-settings
         ui/Sidebar.qml
         ui/TextSizePage.qml
         ui/UpdatesPage.qml
-        # Paginas QML proprias (so QML; backend so pelo contrato do ADR 0006). Privacidade (CF18, #142): a lista
-        # de coletores vem de data/coletores.json, no mesmo recurso do modulo (a pagina le "../../data/coletores.json").
+        # Paginas QML proprias (backend so pelo contrato do ADR 0006). Privacidade (CF18, #142): o backend C++ le a lista de
+        # coletores do recurso do modulo (data/coletores.json, abaixo), sem XMLHttpRequest.
         ui/pages/PrivacyPage.qml
     RESOURCES
         data/coletores.json
