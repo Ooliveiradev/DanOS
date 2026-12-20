@@ -147,7 +147,7 @@ EOF
 
     # Lint do QML e do lancador (o resultado do ctest acima ja cobre --page, a instancia unica
     # e o encerramento sem processo residente: testes launch, shell e instance).
-    /usr/lib/qt6/bin/qmllint ui/*.qml
+    /usr/lib/qt6/bin/qmllint ui/*.qml ui/pages/*.qml
     desktop-file-validate "build/${app_id}.desktop"
 
     # Instalacao em area de teste: o app, o lancador e o catalogo pt-BR precisam existir.

@@ -103,6 +103,7 @@ private Q_SLOTS:
     void searchFindsThePagesInPortugueseAndEnglish_data();
     void searchFindsThePagesInPortugueseAndEnglish();
     void searchAnchorsExistInThePage();
+    void capturesThePage();
 
 private:
     QQuickItem *current() const
@@ -114,6 +115,16 @@ private:
         QVERIFY(m_shell->openPage(QStringLiteral("privacy")));
         QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
         QCOMPARE(m_win->property("shownKind").toString(), QStringLiteral("qml"));
+    }
+    // Com DANOS_SETTINGS_SHOT_DIR definida (o CI define), grava uma captura da janela (artefato do CI, so previa offscreen).
+    void shot(const QString &name)
+    {
+        const QString dir = qEnvironmentVariable("DANOS_SETTINGS_SHOT_DIR");
+        if (dir.isEmpty()) {
+            return;
+        }
+        QTest::qWait(300);
+        m_win->grabWindow().save(dir + QLatin1Char('/') + name + QStringLiteral(".png"));
     }
     QString textOf(const QString &name) const
     {
@@ -310,6 +321,18 @@ void TstPrivacy::searchAnchorsExistInThePage()
         QVERIFY2(!o.anchor.isEmpty(), qPrintable(o.id));
         QVERIFY2(findItem(current(), o.anchor), qPrintable(o.anchor));
     }
+}
+
+// Capturas offscreen (nao sao do Plasma real): o idioma da interface e o de origem (en-US) porque o teste nao instala o .mo;
+// em pt-BR so os textos que vem do coletores.json mudam.
+void TstPrivacy::capturesThePage()
+{
+    openPrivacy();
+    shot(QStringLiteral("privacidade-en-US"));
+    QLocale::setDefault(QLocale(QLocale::Portuguese, QLocale::Brazil));
+    QVERIFY(m_shell->openPage(QStringLiteral("ok")));
+    openPrivacy();
+    shot(QStringLiteral("privacidade-lista-pt-BR"));
 }
 
 QTEST_MAIN(TstPrivacy)
