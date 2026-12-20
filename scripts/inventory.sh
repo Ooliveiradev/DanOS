@@ -41,7 +41,7 @@ case "$MODO" in
     echo
     for f in "$R"/etc/xdg/autostart/*.desktop; do
       [ -e "$f" ] || continue
-      printf -- '- `%s`' "$(basename "$f")"
+      printf -- "- \`%s\`" "$(basename "$f")"
       if grep -qiE '^(Hidden|NoDisplay)=true' "$f"; then printf ' (oculto)'; fi
       printf '\n'
     done
@@ -52,7 +52,7 @@ case "$MODO" in
       [ -d "$d" ] || continue
       for u in "$d"/*; do
         [ -e "$u" ] || [ -L "$u" ] || continue
-        printf -- '- `%s` (em `%s`)\n' "$(basename "$u")" "$(basename "$d")"
+        printf -- "- \`%s\` (em \`%s\`)\n" "$(basename "$u")" "$(basename "$d")"
       done
     done
     ;;
@@ -74,7 +74,7 @@ case "$MODO" in
     echo "### Processos que nao podem estar rodando"
     echo
     # comm tem ate 15 caracteres; o grep cobre o prefixo akonadi*.
-    achados="$(ps -eo comm= | grep -E "^($PROIBIDOS_PROC)" | sort -u || true)"
+    achados="$(ps -eo comm= | awk -v re="^($PROIBIDOS_PROC)" '$0 ~ re' | sort -u || true)"
     if [ -n "$achados" ]; then
       echo "REPROVADO. Rodando:"
       echo
