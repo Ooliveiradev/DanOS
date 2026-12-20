@@ -37,7 +37,7 @@ A sonda `danos-boot-session-probe` escreve, depois de `DANOS-SESSION`, uma linha
 DANOS-NAVEGADOR firefox=162.0.1 mantenedor=Mozilla snap=ausente snapd=ausente padrao=firefox.desktop politicas=ok abre=ok
 ```
 
-O `boot-test.sh` reprova com `navegador-sem-sonda`, `snap-presente`, `firefox-ausente`, `firefox-fora-da-mozilla`, `navegador-nao-padrao`, `firefox-sem-politicas` ou `firefox-nao-abre`. `abre=ok` é o Firefox em modo headless gerando uma captura de `about:blank` com um `HOME` temporário. A versão aparece no log (`navegador: ...`) e na linha `RESULT ... firefox=<versão>` do resumo do job.
+O `boot-test.sh` reprova com `navegador-sem-sonda`, `snap-presente`, `firefox-ausente`, `firefox-fora-da-mozilla`, `navegador-nao-padrao`, `firefox-sem-politicas` ou `firefox-nao-abre`. `abre=ok` é o Firefox em modo headless gerando uma captura de `about:blank` com um `HOME` temporário, executado como o usuário do live (uid 1000, para exercitar o sandbox de conteúdo, que depende do perfil do AppArmor para `userns` do Ubuntu; como root isso não seria provado). A versão aparece no log (`navegador: ...`) e na linha `RESULT ... firefox=<versão>` do resumo do job.
 
 ## Atualizações
 

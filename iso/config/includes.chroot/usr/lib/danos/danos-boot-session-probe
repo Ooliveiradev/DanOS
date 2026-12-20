@@ -34,7 +34,9 @@ if pgrep -f installer-prompt > /dev/null 2>&1; then prompt=1; fi
 sessao="$(grep -hs '^Session=' /etc/sddm.conf /etc/sddm.conf.d/*.conf | tail -n 1)"
 echo "DANOS-SESSION plasmashell=$plasma prompt=$prompt sddm=${sessao:-nenhuma} espera=${i}s"
 # Navegador sem Snap (#22, RF31, RF32, T-BLD-04): depois do DANOS-SESSION, porque abrir o Firefox leva tempo
-# (o boot-test espera esta linha por conta propria). O Firefox so e iniciado em modo headless, com HOME temporario.
+# (o boot-test espera esta linha por conta propria). O Firefox so e iniciado em modo headless, com HOME temporario, como o
+# usuario do live (uid 1000) quando ele existe: o sandbox de conteudo usa namespaces de usuario, que o Ubuntu restringe
+# a quem nao e root (perfil do AppArmor); como root o teste nao provaria isso.
 # snap=presente se existe o comando snap; snapd=<versao> se o pacote esta instalado; mantenedor vem do dpkg
 # (o pacote da Mozilla diz Mozilla, o do Ubuntu diria Ubuntu); padrao e o aplicativo de x-scheme-handler/https;
 # politicas=ok com DisableTelemetry e DisableFirefoxStudies ligadas; abre=ok se o Firefox gerou uma captura.
@@ -45,18 +47,25 @@ ffmantenedor=n/d
 abre=nao
 if command -v firefox > /dev/null 2>&1; then
   casa="$(mktemp -d)"
-  ffversao="$(HOME="$casa" timeout 120 firefox --version 2> /dev/null | awk '{print $NF}')"
+  usuario="$(getent passwd 1000 | cut -d: -f1)"
+  if [ -n "$usuario" ] && command -v runuser > /dev/null 2>&1; then chown "$usuario" "$casa"; else usuario=""; fi
+  # Executa "$@" com HOME temporario, como o usuario do live quando houver.
+  executar() {
+    if [ -n "$usuario" ]; then runuser -u "$usuario" -- env HOME="$casa" "$@"; else env HOME="$casa" "$@"; fi
+  }
+  ffversao="$(executar timeout 120 firefox --version 2> /dev/null | awk '{print $NF}')"
   ffversao="${ffversao:-ausente}"
   # shellcheck disable=SC2016  # ${Maintainer} e campo do dpkg-query, nao do shell.
   ffmantenedor="$(dpkg-query -W -f='${Maintainer}' firefox 2> /dev/null | awk '{print $1}')"
   ffmantenedor="${ffmantenedor:-n/d}"
-  if HOME="$casa" MOZ_CRASHREPORTER_DISABLE=1 timeout 180 firefox --headless --screenshot "$casa/abrir.png" about:blank > /dev/null 2>&1 \
+  if executar env MOZ_CRASHREPORTER_DISABLE=1 timeout 180 firefox --headless --screenshot "$casa/abrir.png" about:blank > /dev/null 2>&1 \
      && [ -s "$casa/abrir.png" ]; then
     abre=ok
   fi
   rm -rf "$casa"
 fi
 padrao="$(xdg-mime query default x-scheme-handler/https 2> /dev/null || true)"
+if [ -z "$padrao" ]; then padrao="$(sed -n 's|^x-scheme-handler/https=||p' /etc/xdg/mimeapps.list 2> /dev/null | head -n 1)"; fi
 politicas=ausente
 pol=/etc/firefox/policies/policies.json
 if grep -Eq '"DisableTelemetry"[[:space:]]*:[[:space:]]*true' "$pol" 2> /dev/null \
