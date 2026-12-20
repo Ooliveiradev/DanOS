@@ -1,0 +1,228 @@
+#!/bin/sh
+# Hardening basico (#64, F3): CONFERE, sem alterar nada, que a imagem nao enfraquece os padroes de seguranca do Ubuntu e
+# traz os ajustes do DanOS. A build falha se algo faltar. O que o DanOS muda esta em includes.chroot/etc/sysctl.d/99-danos-seguranca.conf.
+#  1. sysctl: o valor EFETIVO (ordem do systemd-sysctl) de cada ajuste do DanOS e o esperado, e nenhum arquivo do
+#     sistema enfraquece um padrao do Ubuntu (ptrace, kptr, dmesg, bpf, ASLR, protecoes de link, syncookies).
+#  2. servicos: nenhum servidor de rede instalado (sshd, ftp, web, samba, nfs, correio...) e nenhuma unidade .socket
+#     habilitada que abra porta de rede.
+#  3. contas e permissoes: root sem senha de login, sem login automatico no SDDM, sem NOPASSWD nem !authenticate no sudo, grupo sudo
+#     com permissao, shadow e sudoers sem acesso a "outros".
+# Em tempo de execucao, o teste de boot confere o kernel (sonda DANOS-HARDENING) e, no #63, o que escuta fora de localhost (DANOS-FIREWALL).
+# DANOS_HARDENING_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_HARDENING_ROOT:-}"
+ADMIN="${R:-}/var/lib/dpkg"
+falhas=0
+falha() { echo "hardening: $*" >&2; falhas=$((falhas + 1)); }
+
+# ---------------------------------------------------------------------------------------------------------
+# 1. sysctl
+# ---------------------------------------------------------------------------------------------------------
+# Ajustes do DanOS (chave=valor): o valor efetivo tem de ser exatamente este. kernel.apparmor_restrict_unprivileged_userns NAO entra:
+# a base (Kubuntu) a deixa em 0 em /etc/sysctl.d/20-apparmor.conf e forcar 1 sem os perfis carregados quebra bwrap e podman (docs/hardening.md).
+REQUERIDOS="
+net.ipv4.conf.all.accept_redirects=0
+net.ipv4.conf.default.accept_redirects=0
+net.ipv6.conf.all.accept_redirects=0
+net.ipv6.conf.default.accept_redirects=0
+net.ipv4.conf.all.send_redirects=0
+net.ipv4.conf.default.send_redirects=0
+kernel.kexec_load_disabled=1
+"
+# Padroes do Ubuntu que ninguem pode enfraquecer: chave|valor proibido (expressao regular, valor inteiro).
+# ptrace_scope 0 abre o ptrace a qualquer processo do usuario; 2 ou mais quebra gdb/strace -p (o DanOS fica em 1).
+PROIBIDOS_SYSCTL="
+kernel.yama.ptrace_scope|0|[2-9]
+kernel.kptr_restrict|0
+kernel.dmesg_restrict|0
+kernel.unprivileged_bpf_disabled|0
+kernel.randomize_va_space|0|1
+fs.protected_hardlinks|0
+fs.protected_symlinks|0
+net.ipv4.tcp_syncookies|0
+"
+
+# Valores minimos do Ubuntu (chave|minimo, numerico): abaixo disso a protecao diminui. vm.mmap_min_addr: 64 KiB no x86
+# (a ISO e amd64); um valor baixo deixa um bug de ponteiro nulo no kernel virar escalonamento de privilegio.
+MINIMOS="
+vm.mmap_min_addr|65536
+"
+# Arquivos de sysctl na ordem em que o systemd-sysctl os le: pelo nome (basename); o mesmo nome em /etc tem
+# prioridade sobre /run e /usr/lib e um link para /dev/null o mascara; /etc/sysctl.conf vem por ultimo.
+arquivos_sysctl() {
+  for d in etc/sysctl.d run/sysctl.d usr/local/lib/sysctl.d usr/lib/sysctl.d lib/sysctl.d; do
+    [ -d "$R/$d" ] || continue
+    for f in "$R/$d"/*.conf; do
+      [ -e "$f" ] || [ -L "$f" ] || continue
+      printf '%s\t%s\n' "$(basename "$f")" "$f"
+    done
+  done | awk -F'\t' '!visto[$1]++ { print }' | LC_ALL=C sort -t "$(printf '\t')" -k1,1 | while IFS="$(printf '\t')" read -r _ caminho; do
+    [ -L "$caminho" ] && [ "$(readlink "$caminho")" = /dev/null ] && continue
+    printf '%s\n' "$caminho"
+  done
+  if [ -f "$R/etc/sysctl.conf" ]; then printf '%s\n' "$R/etc/sysctl.conf"; fi
+}
+
+# Valor efetivo de cada chave: "chave=valor", o ultimo vence. Ignora comentarios (# e ;) e o prefixo "-".
+valores_sysctl() {
+  arquivos_sysctl | while IFS= read -r arq; do
+    [ -r "$arq" ] || continue
+    cat "$arq"
+    echo
+  done | awk '
+    { sub(/^[[:space:]]+/, ""); if ($0 ~ /^[#;]/ || index($0, "=") == 0) next }
+    {
+      i = index($0, "="); k = substr($0, 1, i - 1); v = substr($0, i + 1)
+      sub(/^-/, "", k); gsub(/[[:space:]]+$/, "", k); gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+      gsub(/\//, ".", k)
+      m[k] = v
+    }
+    END { for (k in m) print k "=" m[k] }'
+}
+
+EFETIVOS="$(valores_sysctl)"
+efetivo() { printf '%s\n' "$EFETIVOS" | awk -F= -v k="$1" '$1 == k { print substr($0, length(k) + 2); exit }'; }
+
+for par in $REQUERIDOS; do
+  chave="${par%%=*}"
+  esperado="${par#*=}"
+  atual="$(efetivo "$chave")"
+  if [ "$atual" != "$esperado" ]; then
+    # Quem define a chave (ajuda a achar o arquivo que a deixa com outro valor).
+    quem="$(grep -rsH -E "^[[:space:]]*-?$(printf '%s' "$chave" | sed 's/\./[.\/]/g')[[:space:]]*=" "$R"/etc/sysctl.d "$R"/run/sysctl.d "$R"/usr/lib/sysctl.d "$R"/lib/sysctl.d "$R"/etc/sysctl.conf 2> /dev/null | tr '\n' ';' || true)"
+    falha "sysctl $chave deveria ser $esperado, mas vale '${atual:-nao definido}' (veja etc/sysctl.d/99-danos-seguranca.conf; definido em: ${quem:-nenhum arquivo})"
+  fi
+done
+
+# Cada linha: chave|valor proibido; o que vem depois do primeiro "|" e uma expressao regular com alternativas.
+# set -f: o [2-9] da expressao regular nao e glob do shell.
+set -f
+for linha in $PROIBIDOS_SYSCTL; do
+  chave="${linha%%|*}"
+  proibido="${linha#*|}"
+  atual="$(efetivo "$chave")"
+  [ -n "$atual" ] || continue
+  if printf '%s' "$atual" | grep -Eq "^($proibido)\$"; then
+    falha "sysctl $chave=$atual enfraquece o padrao do Ubuntu (valor proibido: $proibido)"
+  fi
+done
+set +f
+
+for linha in $MINIMOS; do
+  chave="${linha%%|*}"
+  minimo="${linha#*|}"
+  atual="$(efetivo "$chave")"
+  [ -n "$atual" ] || continue
+  case "$atual" in
+    *[!0-9]* | '') falha "sysctl $chave='$atual' nao e um numero (minimo $minimo)" ;;
+    *) if [ "$atual" -lt "$minimo" ]; then falha "sysctl $chave=$atual enfraquece o padrao do Ubuntu (minimo $minimo)"; fi ;;
+  esac
+done
+
+# ---------------------------------------------------------------------------------------------------------
+# 2. Servicos de rede
+# ---------------------------------------------------------------------------------------------------------
+# Sem o banco do dpkg a conferencia dos pacotes passaria em branco: reprova.
+if [ ! -r "$ADMIN/status" ]; then falha "banco do dpkg ilegivel em $ADMIN/status: nao da para conferir os pacotes"; fi
+
+# Servidores de rede que nao podem estar instalados (nomes ou padroes glob do dpkg-query). O desktop nao e servidor.
+SERVIDORES="openssh-server telnetd telnetd-ssl vsftpd proftpd-core pure-ftpd ftpd apache2 nginx nginx-core lighttpd
+samba smbd nfs-kernel-server rpcbind xinetd openbsd-inetd inetutils-inetd snmpd postfix exim4-daemon-light exim4-daemon-heavy
+bind9 isc-dhcp-server kea-dhcp4-server tftpd-hpa dnsmasq mariadb-server mysql-server postgresql redis-server mongodb-server
+vnc4server tigervnc-standalone-server x11vnc xrdp"
+for padrao in $SERVIDORES; do
+  # shellcheck disable=SC2016  # ${db:Status-Abbrev} e ${Package} sao campos do dpkg-query.
+  achados="$(dpkg-query --admindir="$ADMIN" -W -f='${db:Status-Abbrev} ${Package}\n' "$padrao" 2> /dev/null | awk '$1 ~ /^.[iUFHWt]/ {print $2}' || true)"
+  if [ -n "$achados" ]; then
+    falha "servidor de rede instalado ($padrao): $(echo "$achados" | tr '\n' ' ')(um desktop nao traz servidor por padrao; veja docs/hardening.md)"
+  fi
+done
+for f in usr/sbin/sshd usr/sbin/in.telnetd; do
+  if [ -e "$R/$f" ]; then falha "servidor de rede existe: /$f"; fi
+done
+
+# Unidades .socket habilitadas que abrem PORTA de rede (soquete Unix e caminho nao contam). Habilitada = link em algum
+# *.wants de /etc/systemd/system ou /usr/lib/systemd/system; mascarada = link para /dev/null em /etc/systemd/system.
+PORTA='^[[:space:]]*Listen(Stream|Datagram|SequentialPacket)[[:space:]]*=[[:space:]]*(\[[0-9a-fA-F:.]*\]:|[0-9.*]*:)?[0-9]+[[:space:]]*$'
+for d in usr/lib/systemd/system lib/systemd/system etc/systemd/system; do
+  for u in "$R/$d"/*.socket; do
+    [ -e "$u" ] || continue
+    nome="$(basename "$u")"
+    if [ -L "$R/etc/systemd/system/$nome" ] && [ "$(readlink "$R/etc/systemd/system/$nome")" = /dev/null ]; then continue; fi
+    # A unidade e os drop-ins (nome.socket.d/*.conf em /etc, /run e /usr/lib): o systemd junta tudo, e um drop-in pode
+    # acrescentar um ListenStream com porta a uma unidade que so tinha soquete Unix.
+    portas="$(cat "$u" "$R"/etc/systemd/system/"$nome".d/*.conf "$R"/run/systemd/system/"$nome".d/*.conf \
+      "$R"/usr/lib/systemd/system/"$nome".d/*.conf "$R"/lib/systemd/system/"$nome".d/*.conf 2> /dev/null | grep -E "$PORTA" || true)"
+    [ -n "$portas" ] || continue
+    for w in "$R"/etc/systemd/system/*.wants/"$nome" "$R"/usr/lib/systemd/system/*.wants/"$nome" "$R"/lib/systemd/system/*.wants/"$nome"; do
+      if [ -e "$w" ] || [ -L "$w" ]; then
+        falha "unidade $nome habilitada abre porta de rede: $(echo "$portas" | tr -s '[:space:]' ' ' | tr '\n' ';')"
+        break
+      fi
+    done
+  done
+done
+# ---------------------------------------------------------------------------------------------------------
+# 3. Contas e permissoes
+# ---------------------------------------------------------------------------------------------------------
+# root sem senha de login: o campo da senha no shadow comeca com ! ou * (travado). Vazio ou hash e reprovado.
+if [ -r "$R/etc/shadow" ]; then
+  campo="$(awk -F: '$1 == "root" { print $2; achou = 1 } END { if (!achou) print "SEM-ROOT" }' "$R/etc/shadow")"
+  case "$campo" in
+    '!'* | '*'*) ;;
+    SEM-ROOT) falha "/etc/shadow sem a conta root" ;;
+    '') falha "root sem senha em /etc/shadow (campo vazio: login sem senha)" ;;
+    *) falha "root tem senha de login em /etc/shadow (deve estar travado, ! ou *)" ;;
+  esac
+else
+  falha "/etc/shadow ilegivel: nao da para conferir a conta root"
+fi
+
+# Sem login automatico na imagem (o live liga o dele pelo casper em tempo de boot, fora do squashfs; o instalado nasce sem, #28).
+for f in "$R/etc/sddm.conf" "$R"/etc/sddm.conf.d/*.conf "$R"/usr/lib/sddm/sddm.conf.d/*.conf; do
+  [ -f "$f" ] || continue
+  if sed -e 's/[[:space:]]*#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$f" | awk '
+    /^\[.*\]$/ { sec = $0; next }
+    sec == "[Autologin]" && /^User[[:space:]]*=[[:space:]]*[^[:space:]]/ { achou = 1 }
+    END { exit !achou }'; then
+    falha "login automatico configurado em ${f#"$R"} ([Autologin] com User=)"
+  fi
+done
+
+# sudo: o grupo sudo tem permissao (o usuario do instalador entra nele) e nada entrega root sem senha.
+if [ -r "$R/etc/sudoers" ]; then
+  if ! sed -e 's/[[:space:]]*#.*$//' "$R/etc/sudoers" | grep -Eq '^[[:space:]]*%sudo[[:space:]]+ALL[[:space:]]*='; then
+    falha "/etc/sudoers nao da permissao ao grupo sudo (linha %sudo ALL=...)"
+  fi
+  for f in "$R/etc/sudoers" "$R"/etc/sudoers.d/*; do
+    [ -f "$f" ] || continue
+    if sed -e 's/[[:space:]]*#.*$//' "$f" | grep -Eq 'NOPASSWD'; then
+      falha "sudo sem senha (NOPASSWD) em ${f#"$R"}"
+    fi
+    # "Defaults !authenticate" (inclusive com escopo, Defaults:usuario) tambem tira a senha do sudo.
+    if sed -e 's/[[:space:]]*#.*$//' "$f" | grep -Eq '^[[:space:]]*Defaults[^!]*![[:space:]]*authenticate'; then
+      falha "sudo sem autenticacao (Defaults !authenticate) em ${f#"$R"}"
+    fi
+  done
+else
+  falha "/etc/sudoers ilegivel: nao da para conferir o grupo sudo"
+fi
+
+# Modos: shadow e sudoers sem leitura nem escrita para "outros" (o ultimo digito do modo octal tem de ser 0).
+for f in etc/shadow etc/gshadow etc/sudoers; do
+  [ -e "$R/$f" ] || continue
+  modo="$(stat -c %a "$R/$f")"
+  case "$modo" in
+    *0) ;;
+    *) falha "/$f com modo $modo: 'outros' nao podem ler nem escrever" ;;
+  esac
+done
+modo="$(stat -c %a "$R/etc/sudoers" 2> /dev/null || true)"
+case "$modo" in
+  '' | 440 | 400) ;;
+  *) falha "/etc/sudoers com modo $modo (esperado 440)" ;;
+esac
+
+if [ "$falhas" -gt 0 ]; then exit 1; fi
+echo "hardening: sysctl do DanOS aplicado e padroes do Ubuntu preservados; sem servidor de rede; root travado, sem login automatico nem sudo sem senha"
