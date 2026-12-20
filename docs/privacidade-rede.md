@@ -24,8 +24,8 @@ Decisão do dono (#62): **por padrão só avisa.** O `boot-test` escreve uma ano
 |---|---|---|---|
 | `archive.ubuntu.com`, `security.ubuntu.com`, `*.archive.ubuntu.com` | `apt` | pacotes e atualizações de segurança | trocar o espelho em Fontes de software |
 | `packages.mozilla.org` | `apt` | repositório APT do Firefox (#22) | remover o repositório (o Firefox deixa de atualizar) |
-| `*.mozilla.org`, `*.mozilla.com`, `*.mozilla.net`, `detectportal.firefox.com`, `mozilla.map.fastly.net` | Firefox | listas de segurança, certificados, configuração remota, portal cativo; a telemetria fica desligada por política (`DisableTelemetry`, `DisableFirefoxStudies`) | não abrir o Firefox |
-| `connectivity-check.ubuntu.com` | NetworkManager | teste de conectividade e detecção de portal cativo | ver "Decisão em aberto" |
+| `*.mozilla.org`, `*.mozilla.com`, `*.mozilla.net`, `detectportal.firefox.com`, `mozilla.map.fastly.net` | Firefox | listas de segurança, certificados, configuração remota, portal cativo; a telemetria fica desligada por política (`DisableTelemetry`, `DisableFirefoxStudies`) e a geolocalização também (`geo.enabled`, ver abaixo) | não abrir o Firefox |
+| `connectivity-check.ubuntu.com` | NetworkManager | teste de conectividade e detecção de portal cativo de Wi-Fi (decisão do dono: fica ligado) | ver "Checagem de conectividade" |
 | `ntp.ubuntu.com`, `*.ntp.ubuntu.com`, `ntp-bootstrap.ubuntu.com` | systemd-timesyncd | acerto do relógio | `timedatectl set-ntp false` |
 | `fwupd.org`, `*.fwupd.org` | fwupd | metadados de firmware do LVFS | `systemctl disable --now fwupd-refresh.timer` |
 | `dl.flathub.org`, `flathub.org` | Flatpak | repositório Flathub (hook 0100) | `flatpak remote-delete flathub` |
@@ -35,16 +35,28 @@ A lista é um ponto de partida: cada destino que aparecer como **NOVO** vira uma
 
 ## Primeira medição (CI, boot BIOS, 529 pacotes capturados)
 
-O live contatou 12 destinos. Entraram na lista: o Firefox (`*.mozilla.org`, `*.mozilla.com`, `*.mozilla.net`, `mozilla.map.fastly.net`) e o acerto do relógio do systemd-timesyncd (`*.ntp.ubuntu.com` por NTS na tcp 4460 e udp 123, `ntp-bootstrap.ubuntu.com`). **Ficaram como NOVO, em aberto para o dono**, porque não é possível decidir só pelo log:
+O live contatou 12 destinos. Entraram na lista: o Firefox (`*.mozilla.org`, `*.mozilla.com`, `*.mozilla.net`, `mozilla.map.fastly.net`) e o acerto do relógio do systemd-timesyncd (`*.ntp.ubuntu.com` por NTS na tcp 4460 e udp 123, `ntp-bootstrap.ubuntu.com`). **Ficaram como NOVO**, porque não era possível decidir só pelo log:
 
-| Destino | Contato | Origem provável | Opções |
+| Destino | Contato | Origem provável | Situação |
 |---|---|---|---|
-| `api.beacondb.net` | tcp 443 | geolocalização do Firefox (serviço de localização por Wi-Fi; `location.services.mozilla.com` também foi consultado) | A) documentar e manter; B) desligar a geolocalização por política do Firefox (`geo.enabled=false` em `policies.json`); recomendação: B, é o contato que mais se parece com telemetria de localização |
-| `changelogs.ubuntu.com` | tcp 443 | ainda não identificado (candidatos: Discover/PackageKit ou `update-notifier`) | rastrear o processo numa VM; depois desligar ou documentar |
+| `api.beacondb.net` | tcp 443 | geolocalização do Firefox (serviço de localização por Wi-Fi; `location.services.mozilla.com` também foi consultado e segue esperado, ver "Geolocalização do Firefox") | **Decidido pelo dono (R23-4): geolocalização desligada por padrão.** Ver "Geolocalização do Firefox" abaixo. O destino deve sumir da próxima medição do CI. |
+| `changelogs.ubuntu.com` | tcp 443 | verificação de nova versão do Ubuntu. Ver "changelogs.ubuntu.com: origem" abaixo | **Continua NOVO, de propósito**: origem rastreada e registrada, comportamento não mudado. |
 
-## Decisão em aberto (dono): checagem de conectividade
+## Geolocalização do Firefox: desligada por padrão
 
-O NetworkManager do Ubuntu consulta `connectivity-check.ubuntu.com` periodicamente. Isso é um contato com a Canonical. Estado atual: **mantida** (o portal cativo de hotel e aeroporto continua sendo detectado), documentada aqui e na lista de destinos esperados. A alternativa é desligar (`[connectivity] enabled=false` em `/etc/NetworkManager/conf.d/`), ao custo de perder a detecção de portal cativo. O dono decide; a auditoria passa a tratar o destino como novo se a linha sair da lista.
+Decisão do dono (R23-4, partes da #22 e da #62): o Firefox não faz mais geolocalização por padrão. A política do sistema `iso/config/includes.chroot/etc/firefox/policies/policies.json` fixa `Preferences` → `geo.enabled` = `false` com `Status` `locked` (o usuário não religa em `about:config` nem em `about:preferences`). O Firefox desativa a API `navigator.geolocation` e, com ela, as consultas ao serviço de localização por Wi-Fi (`api.beacondb.net`). O `location.services.mozilla.com` **continua aparecendo** no boot-test do CI (PR 211, run 50636971298): provavelmente a consulta de região do Firefox (origem não provada por captura de processo), que a `geo.enabled` não controla; está coberta pelo curinga `*.mozilla.com` (esperado). Os sites que pedem a localização recebem negação. As outras proteções não mudam (`DisableTelemetry`, `DisableFirefoxStudies`, `DisableAppUpdate`).
+
+Garantia na build: o hook `0105-firefox-mozilla` reprova a build se a entrada faltar, estiver ligada ou sem a trava; a sonda `danos-boot-session-probe` só escreve `politicas=ok` com ela, e o `boot-test` reprova com `firefox-sem-politicas`. Testes bats `T-FFMOZ-15` a `18` (job `tests`). Para religar numa máquina: apague a entrada de `/etc/firefox/policies/policies.json` (ou mude o valor) e reinicie o Firefox; a próxima build da ISO volta a reprovar enquanto o arquivo do repositório não mudar.
+
+## `changelogs.ubuntu.com`: origem
+
+O que está comprovado: `https://changelogs.ubuntu.com/meta-release-lts` é o arquivo de versões do `ubuntu-release-upgrader` (`/etc/update-manager/meta-release`), que informa se há versão nova do Ubuntu; o `do-release-upgrade` e os avisos de nova versão o leem. O Kubuntu avisa a nova versão pelo `plasma-distro-release-notifier` (o `update-notifier-common`, dependência dele, está declarado em `desktop.list.chroot`), e a frequência e o tipo de aviso (`Prompt=lts|normal|never`) vêm de `/etc/update-manager/release-upgrades`. Esse é o candidato principal e substitui os dois da primeira medição. O `apt changelog` e o painel de detalhes de atualização do Discover (PackageKit) também podem buscar listas de mudanças nesse servidor, mas só quando o usuário pede, não no boot, então não explicam o contato visto no live. **Não está provado por captura de processo**: não há VM com rede nesta rodada, e a captura do CI só vê nomes de destino, não o processo. Nada foi mudado: `/etc/update-manager/release-upgrades` fica como a base traz, a linha não entra em `rede-destinos.conf` (continua NOVO no aviso do `boot-test`, que só avisa) e `update-notifier-motd.timer` segue mascarado pelo hook 0170.
+
+Para fechar a origem numa VM com a ISO (dono ou testador): `sudo resolvectl flush-caches`, rode `sudo ss -tpn dport = :443` repetidamente durante a primeira meia hora e anote o processo dono da conexão para `changelogs.ubuntu.com` (confira o IP com `resolvectl query changelogs.ubuntu.com`). Com o processo conhecido, a escolha seria entre manter (documentar na tabela de destinos esperados) e `Prompt=never` em `/etc/update-manager/release-upgrades` (some o aviso de nova versão; produto, decisão do dono).
+
+## Checagem de conectividade do NetworkManager: fica ligada
+
+Decisão do dono (R23-4): a checagem **fica ligada**. O NetworkManager do Ubuntu consulta `connectivity-check.ubuntu.com` periodicamente, um contato com a Canonical, e é com ele que o sistema detecta o **portal cativo de Wi-Fi** (hotel, aeroporto, faculdade) e abre a página de login. O destino está em `iso/config/rede-destinos.conf` como esperado, com esse motivo (teste `T-REDE-17`). Quem quiser desligar: `[connectivity]` com `enabled=false` em `/etc/NetworkManager/conf.d/` (perde a detecção de portal cativo). A auditoria passa a tratar o destino como novo se a linha sair da lista.
 
 ## Limites desta auditoria
 

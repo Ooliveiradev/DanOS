@@ -53,6 +53,10 @@ POL="$R/etc/firefox/policies/policies.json"
 for politica in DisableTelemetry DisableFirefoxStudies DisableAppUpdate; do
   grep -Eq "\"$politica\"[[:space:]]*:[[:space:]]*true" "$POL" || erro "$politica nao esta ligada em $POL"
 done
+# Geolocalizacao desligada e travada (#22, #62: o Firefox contatava api.beacondb.net na auditoria de rede). A entrada fica
+# numa linha so em policies.json, para esta conferencia e a da sonda do boot lerem com grep.
+grep -Eq '"geo\.enabled"[[:space:]]*:[[:space:]]*\{[^}]*"Value"[[:space:]]*:[[:space:]]*false[^}]*"Status"[[:space:]]*:[[:space:]]*"locked"' "$POL" \
+  || erro "geo.enabled nao esta desligada e travada (Value false, Status locked) em $POL"
 
 # Navegador padrao do Plasma. No KF6 o `preferred://browser` e o `OpenUrlJob` usam o aplicativo associado a
 # x-scheme-handler/https (e http); o `BrowserApplication` do kdeglobals e o campo que o KDE antigo e alguns
