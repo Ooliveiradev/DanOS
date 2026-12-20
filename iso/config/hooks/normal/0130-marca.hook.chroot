@@ -33,8 +33,6 @@ if [ -r "$R/usr/share/danos/version" ]; then
   DANOS_VERSION="$(head -n 1 "$R/usr/share/danos/version" | tr -d '[:space:]')"
   case "$DANOS_VERSION" in '' | *[!A-Za-z0-9._+-]*) DANOS_VERSION="" ;; esac
 fi
-DANOS_VERSION_LINE=""
-[ -z "$DANOS_VERSION" ] || DANOS_VERSION_LINE="DANOS_VERSION=\"$DANOS_VERSION\""
 
 # Grava o conteudo de stdin em $1. Se o arquivo pertence a um pacote, desvia o original.
 gravar() {
@@ -58,8 +56,8 @@ HOME_URL="$DANOS_HOME_URL"
 SUPPORT_URL="$DANOS_HOME_URL"
 BUG_REPORT_URL="$DANOS_BUG_URL"
 UBUNTU_CODENAME=$UBUNTU_CN
-$DANOS_VERSION_LINE
 EOF
+[ -z "$DANOS_VERSION" ] || printf 'DANOS_VERSION="%s"\n' "$DANOS_VERSION" >> "$R/usr/lib/os-release"
 # /etc/os-release e um link para ../usr/lib/os-release; se a base trouxer arquivo, vira link.
 if [ ! -L "$R/etc/os-release" ]; then
   rm -f "$R/etc/os-release"
