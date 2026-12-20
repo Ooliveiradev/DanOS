@@ -4,7 +4,7 @@ Issue #63 (F2, RF34). A ISO e o sistema instalado nascem com o firewall ligado: 
 
 ## O que a build faz
 
-O hook `iso/config/hooks/normal/0170-firewall-ufw.hook.chroot` roda na construção da ISO e o Calamares copia o resultado para o sistema instalado.
+O hook `iso/config/hooks/normal/0175-firewall-ufw.hook.chroot` roda na construção da ISO e o Calamares copia o resultado para o sistema instalado.
 
 | Arquivo | Ajuste |
 |---|---|

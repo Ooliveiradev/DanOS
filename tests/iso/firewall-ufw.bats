@@ -1,9 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: MIT
-# Hook 0170-firewall-ufw (F2, #63): o firewall nasce ligado, entrada negada, saida liberada. Roda sobre um rootfs
+# Hook 0175-firewall-ufw (F2, #63): o firewall nasce ligado, entrada negada, saida liberada. Roda sobre um rootfs
 # de mentira, sem root. Reprova a build (e este teste) se o firewall nao nascer ligado.
 
-HOOK="$BATS_TEST_DIRNAME/../../iso/config/hooks/normal/0170-firewall-ufw.hook.chroot"
+HOOK="$BATS_TEST_DIRNAME/../../iso/config/hooks/normal/0175-firewall-ufw.hook.chroot"
 
 setup() {
   RF="$BATS_TEST_TMPDIR/rootfs"
