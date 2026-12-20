@@ -3,29 +3,15 @@
 #
 # Look and Feel org.danos.dark (C4, #32). As chaves e os grupos seguem o Look and Feel do Breeze
 # (org.kde.breezedark, plasma-workspace 6.6): "[arquivo][Grupo]" e o que o KLookAndFeelManager le.
-# Valores do DanOS: design/tokens.json e docs/05-design-visual.md. Icones, cursor e papel de
-# parede ainda nao tem decisao propria do dono e ficam como o padrao atual do sistema (ver
-# packages/danos-theme/README.md, "Pendencias do dono").
+# Valores do DanOS: esquema de cores e Plasma Style (design/tokens.json). Icones, cursor, fontes e
+# papel de parede ainda nao tem decisao do dono e ficam como o Breeze/padrao do sistema (ver
+# packages/danos-theme/README.md, "Pendencias do dono"). Nenhuma chave alem das do Breeze (resolute).
 
 [kdeglobals][KDE]
 widgetStyle=Breeze
 
 [kdeglobals][General]
 ColorScheme=DanOSDark
-# Interface: Inter 10 pt (docs/05, Tipografia). Terminal e codigo: JetBrains Mono 11 pt.
-font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
-menuFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
-toolBarFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
-fixed=JetBrains Mono,11,-1,5,400,0,0,0,1,0,0,0,0,0,0,1
-# Contorno de um defeito do plasma-workspace 6.6 (KLookAndFeelManager::packageContents): a flag de
-# fontes so liga se achar uma chave de fonte em [WM] ou activeFont em [General], grupos trocados em
-# relacao aos que a aplicacao le. Sem esta linha o plasma-apply-lookandfeel nao aplica as fontes.
-# O Plasma ignora activeFont em [General]; o titulo vale em [WM].
-activeFont=Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1,SemiBold
-
-[kdeglobals][WM]
-# Titulos de janela: Inter Semibold 10 pt (docs/05).
-activeFont=Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1,SemiBold
 
 [kdeglobals][Icons]
 Theme=breeze-dark
@@ -38,12 +24,6 @@ Image=Kubuntu
 
 [kcminputrc][Mouse]
 cursorTheme=breeze_cursors
-
-[kwinrc][WindowSwitcher]
-LayoutName=org.kde.breeze.desktop
-
-[kwinrc][DesktopSwitcher]
-LayoutName=org.kde.breeze.desktop
 
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.breeze

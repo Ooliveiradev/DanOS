@@ -6,6 +6,10 @@ Source: https://github.com/Ooliveiradev/DanOS
 Files: *
 Copyright: 2026 DanOS contributors
 License: Expat
+Comment: Os arquivos contents/defaults e metadata.json dos Look and Feel seguem o formato do
+ Look and Feel do Breeze (org.kde.breezedark.desktop, plasma-workspace 6.6.7, GPL-2.0+):
+ so os nomes de grupos e chaves que o KLookAndFeelManager le, sem texto, desenho nem
+ comentario copiados. Os valores sao os do DanOS (THIRD-PARTY.md).
 
 Files: danos-glass-dark/*.svg
        danos-glass-dark/*/*.svg

@@ -66,11 +66,6 @@ def read_ini(path: Path) -> dict:
     return result
 
 
-def font_family_and_size(value: str) -> tuple:
-    parts = value.split(",")
-    return parts[0], float(parts[1])
-
-
 @pytest.fixture(params=sorted(MODES))
 def mode(request):
     return request.param
@@ -115,7 +110,6 @@ def test_defaults_keys(mode):
     deco = d[("kwinrc", "org.kde.kdecoration2")]
     assert (deco["library"], deco["theme"]) == ("org.kde.breeze", "Breeze")
     assert d[("ksplashrc", "KSplash")]["Theme"] == "None"
-    assert d[("kwinrc", "WindowSwitcher")]["LayoutName"] == "org.kde.breeze.desktop"
 
 
 def test_defaults_color_scheme_exists(mode):
@@ -133,18 +127,31 @@ def test_defaults_plasma_style_is_glass_of_the_mode(mode):
     assert (THEME / style / "plasmarc").read_text(encoding="utf-8").count("enabled=true") == 1
 
 
-def test_defaults_fonts_follow_docs_05(mode):
-    """docs/05, Tipografia: Inter 10 pt na interface e JetBrains Mono 11 pt no terminal."""
-    general = read_defaults(LNF / IDS[mode] / "contents" / "defaults")[("kdeglobals", "General")]
-    for key in ("font", "menuFont", "toolBarFont"):
-        assert font_family_and_size(general[key]) == ("Inter", 10.0)
-    assert font_family_and_size(general["fixed"]) == ("JetBrains Mono", 11.0)
-    wm = read_defaults(LNF / IDS[mode] / "contents" / "defaults")[("kdeglobals", "WM")]
-    assert font_family_and_size(wm["activeFont"]) == ("Inter", 10.0)
-    assert wm["activeFont"].split(",")[4] == "600" and wm["activeFont"].endswith(",SemiBold")
-    # Contorno do defeito do plasma-workspace 6.6: a flag de fontes olha activeFont em [General].
-    assert general["activeFont"] == wm["activeFont"]
+# Chaves de contents/defaults do Look and Feel do Breeze (org.kde.breezedark.desktop, plasma-workspace
+# 6.6.7, Ubuntu resolute). O DanOS so muda valores; nao ha chave que o Breeze nao tenha.
+BREEZE_KEYS = {
+    ("kdeglobals", "KDE"): {"widgetStyle"},
+    ("kdeglobals", "General"): {"ColorScheme"},
+    ("kdeglobals", "Icons"): {"Theme"},
+    ("plasmarc", "Theme"): {"name"},
+    (None, "Wallpaper"): {"Image"},
+    ("kcminputrc", "Mouse"): {"cursorTheme"},
+    ("kwinrc", "org.kde.kdecoration2"): {"library", "theme"},
+    ("ksplashrc", "KSplash"): {"Theme"},
+}
 
+
+def test_defaults_has_no_key_that_breeze_lacks(mode):
+    d = read_defaults(LNF / IDS[mode] / "contents" / "defaults")
+    assert {group: set(keys) for group, keys in d.items()} == BREEZE_KEYS
+
+
+def test_defaults_leave_fonts_to_the_system_default(mode):
+    """Decisao do dono: fontes ficam como o padrao do sistema (pendencia, C6). Sem chave de fonte,
+    o plasma-workspace nao liga o contorno de fontes e o Look and Feel nao mexe nelas."""
+    text = (LNF / IDS[mode] / "contents" / "defaults").read_text(encoding="utf-8")
+    assert not re.search(r"^\s*(font|menuFont|toolBarFont|fixed|smallestReadableFont|activeFont)\s*=", text, re.M)
+    assert "[kdeglobals][WM]" not in text
 
 def test_defaults_only_pending_item_names_the_base_distribution():
     """So o papel de parede atual (pendente da #38) cita o nome da base; o resto fica limpo."""
@@ -226,16 +233,14 @@ def test_skel_kdedefaults_match_the_dark_defaults():
     defaults_dir = SKEL / "kdedefaults"
     assert (defaults_dir / "package").read_bytes() == IDS["dark"].encode()
     kdeglobals = read_ini(defaults_dir / "kdeglobals")
-    # activeFont em [General] so existe em defaults (contorno do Plasma); o Plasma nao o grava.
-    expected_general = {k: v for k, v in d[("kdeglobals", "General")].items() if k != "activeFont"}
-    assert kdeglobals["General"] == expected_general
+    assert kdeglobals["General"] == d[("kdeglobals", "General")]
     assert kdeglobals["Icons"] == d[("kdeglobals", "Icons")]
     assert kdeglobals["KDE"] == d[("kdeglobals", "KDE")]
-    assert kdeglobals["WM"] == d[("kdeglobals", "WM")]
+    assert "WM" not in kdeglobals
     assert read_ini(defaults_dir / "plasmarc")["Theme"] == d[("plasmarc", "Theme")]
     assert read_ini(defaults_dir / "kcminputrc")["Mouse"] == d[("kcminputrc", "Mouse")]
     kwinrc = read_ini(defaults_dir / "kwinrc")
-    assert kwinrc["TabBox"]["LayoutName"] == d[("kwinrc", "WindowSwitcher")]["LayoutName"]
+    assert "TabBox" not in kwinrc
     deco = d[("kwinrc", "org.kde.kdecoration2")]
     assert {k: kwinrc["org.kde.kdecoration2"][k] for k in deco} == deco
     # O Plasma 6.6 grava Engine=KSplashQML ao aplicar um tema (nao ha como pedir "nenhuma" no Look and
@@ -274,10 +279,13 @@ def test_debian_control():
     assert re.search(r"^Architecture: all$", control, re.M)
     assert "debhelper-compat (= 13)" in control
     depends = control.split("Depends:", 1)[1].split("Description:", 1)[0]
-    for package in ("plasma-workspace", "breeze", "breeze-cursor-theme", "breeze-icon-theme",
-                    "fonts-inter", "fonts-jetbrains-mono"):
+    for package in ("plasma-workspace", "breeze", "breeze-cursor-theme", "breeze-icon-theme"):
         assert re.search(rf"\b{re.escape(package)}\b", depends), package
-    assert "Recommends" not in control
+    # Fontes ficam como o padrao do sistema (decisao do dono): o tema nao depende delas.
+    assert "fonts-" not in control
+    # O layout usa o menu e a barra de tarefas do plasma-desktop (kickoff e icontasks).
+    recommends = control.split("Recommends:", 1)[1].split("Description:", 1)[0]
+    assert re.search(r"\bplasma-desktop\b", recommends)
 
 
 def test_debian_changelog_and_copyright():

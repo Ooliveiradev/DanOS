@@ -13,12 +13,11 @@ Depends: ${misc:Depends},
          breeze,
          breeze-cursor-theme,
          breeze-icon-theme,
-         fonts-inter,
-         fonts-jetbrains-mono,
          plasma-workspace
+Recommends: plasma-desktop
 Description: Tema visual do DanOS para o Plasma
  Esquemas de cores DanOSDark e DanOSLight, os Plasma Styles danos-glass-dark,
  danos-glass-light (vidro fosco), danos-solid-dark e danos-solid-light (opacos)
  e os pacotes Look and Feel org.danos.dark e org.danos.light, que trocam cores,
- Plasma Style, icones, cursor, fontes e estilo dos widgets com um comando:
+ Plasma Style, icones, cursor e estilo dos widgets com um comando:
  plasma-apply-lookandfeel -a org.danos.dark.

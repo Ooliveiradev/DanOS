@@ -70,10 +70,12 @@ for modo in dark light; do
   confere "kdedefaults [KDE] widgetStyle ($modo)" Breeze "$(ler "$KD/kdeglobals" KDE widgetStyle)"
   confere "kdedefaults plasmarc [Theme] name ($modo)" "danos-glass-$modo" "$(ler "$KD/plasmarc" Theme name)"
   confere "kdedefaults kcminputrc [Mouse] cursorTheme ($modo)" breeze_cursors "$(ler "$KD/kcminputrc" Mouse cursorTheme)"
-  confere "kdedefaults [General] font ($modo)" "Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1" "$(ler "$KD/kdeglobals" General font)"
-  confere "kdedefaults [General] fixed ($modo)" "JetBrains Mono,11,-1,5,400,0,0,0,1,0,0,0,0,0,0,1" "$(ler "$KD/kdeglobals" General fixed)"
-  confere "kdedefaults [WM] activeFont ($modo)" "Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1,SemiBold" "$(ler "$KD/kdeglobals" WM activeFont)"
-  # O Plasma 6.6 sempre grava Engine=KSplashQML (sem opcao "nenhuma" no Look and Feel); o tema "None"\n  # nao existe, entao nenhuma tela de abertura aparece (a conferir em tela: docs/testes/look-and-feel.md).\n  confere "kdedefaults ksplashrc [KSplash] Theme ($modo)" None "$(ler "$KD/ksplashrc" KSplash Theme)"
+  # Fontes e alternador de janelas ficam como o padrao do sistema (decisao do dono): o Look and Feel
+  # nao grava nenhuma chave de fonte em kdedefaults.
+  confere "kdedefaults sem fonte propria ($modo)" 0 "$(grep -cE '^(font|menuFont|toolBarFont|fixed|activeFont)=' "$KD/kdeglobals" 2> /dev/null)"
+  # O Plasma 6.6 grava Engine=KSplashQML em qualquer Look and Feel (sem opcao "nenhuma"); o tema "None"
+  # nao existe, entao nenhuma tela de abertura aparece (a conferir em tela: docs/testes/look-and-feel.md).
+  confere "kdedefaults ksplashrc [KSplash] Theme ($modo)" None "$(ler "$KD/ksplashrc" KSplash Theme)"
   # O esquema foi aplicado de verdade: as cores entram no kdeglobals do usuario.
   confere "[Colors:Window] BackgroundNormal ($modo)" "$(python3 - "$DANOS_TOKENS" surface-base "$modo" <<'PY'
 import json, sys

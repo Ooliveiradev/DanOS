@@ -167,6 +167,9 @@ has_lookandfeel() {
 # dark e light o chamam: o apply do login e os demais nao reaplicam icones nem fontes que o
 # usuario mudou. Sem o plasma-apply-lookandfeel ou sem o pacote danos-theme, nada acontece e
 # o caminho antigo (esquema, destaque e Plasma Style, abaixo) segue sozinho.
+# Sem --resetLayout o plasma-apply-lookandfeel aplica so o grupo Aparencia (lnftool.cpp, plasma-
+# workspace): o painel, os widgets e o papel de parede do usuario ficam como estao. Nunca passe
+# --resetLayout aqui (T-LNF-11), nem troque por lookandfeeltool, que recria o layout.
 apply_lookandfeel() {
   local id=org.danos.$THEME
   has_lookandfeel "$id" || return 0

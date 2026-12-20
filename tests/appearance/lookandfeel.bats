@@ -129,3 +129,16 @@ linha_da_chamada() { grep -nF -- "$1" "$STUB_LOG" | head -n 1 | cut -d: -f1; }
   chamou '--file kdeglobals --group General --key AccentColor'
   chamou 'plasma-apply-colorscheme --accent-color'
 }
+
+@test "T-LNF-11: dark e light nao resetam o layout do painel" {
+  export STUB_AVAILABLE='org.danos.dark org.danos.light DanOSDark DanOSLight danos-glass-dark danos-glass-light'
+  run danos light
+  [ "$status" -eq 0 ]
+  run danos dark
+  [ "$status" -eq 0 ]
+  # Sem --resetLayout o plasma-apply-lookandfeel nao recria o painel; o lookandfeeltool recriaria.
+  nao_chamou 'resetLayout'
+  nao_chamou 'lookandfeeltool'
+  chamou 'plasma-apply-lookandfeel --apply org.danos.light'
+  chamou 'plasma-apply-lookandfeel --apply org.danos.dark'
+}

@@ -30,18 +30,15 @@ Cada pacote tem `metadata.json` (`KPlugin.Id` igual ao nome da pasta, que o `pla
 | Esquema de cores | `DanOSDark` | `DanOSLight` |
 | Plasma Style (vidro ligado) | `danos-glass-dark` | `danos-glass-light` |
 | Ícones | `breeze-dark` | `breeze` |
-| Estilo dos widgets, decoração, cursor, alternador de janelas | Breeze (`Breeze`, `org.kde.breeze`, `breeze_cursors`) | igual |
-| Fonte da interface | Inter 10 pt (`docs/05-design-visual.md`) | igual |
-| Títulos de janela | Inter Semibold 10 pt | igual |
-| Fonte do terminal e do código | JetBrains Mono 11 pt | igual |
+| Estilo dos widgets, decoração, cursor | Breeze (`Breeze`, `org.kde.breeze`, `breeze_cursors`) | igual |
 | Tela de abertura | nenhuma (`Theme=None`) | igual |
 
 ```bash
-plasma-apply-lookandfeel --apply org.danos.light   # cores, ícones, Plasma Style, fontes e cursor de uma vez
+plasma-apply-lookandfeel --apply org.danos.light   # cores, ícones, Plasma Style e cursor de uma vez
 plasma-apply-lookandfeel --list                    # lista os pacotes Look and Feel
 ```
 
-O comando **não reinicia a sessão** e **não muda o painel** (o layout só é aplicado com `--resetLayout`). O Plasma grava os valores do Look and Feel em `~/.config/kdedefaults/` e remove do `kdeglobals` do usuário as chaves que o tema controla; por isso voltar a `org.danos.dark` devolve o estado do tema (provado no CI em `tests/lookandfeel/plasma-real.sh`). Mudanças que o usuário fez à mão nessas chaves (por exemplo, uma fonte) se perdem ao trocar de tema.
+O comando **não reinicia a sessão** e **não muda o painel** (o layout só é aplicado com `--resetLayout`). O Plasma grava os valores do Look and Feel em `~/.config/kdedefaults/` e remove do `kdeglobals` do usuário as chaves que o tema controla; por isso voltar a `org.danos.dark` devolve o estado do tema (provado no CI em `tests/lookandfeel/plasma-real.sh`). Mudanças que o usuário fez à mão nessas chaves (por exemplo, o tema de ícones) se perdem ao trocar de tema. O painel do usuário fica como está: o `danos-appearance` nunca passa `--resetLayout` (sem ele o `plasma-apply-lookandfeel` aplica só o grupo Aparência, sem o layout; fonte: `lnftool.cpp`, plasma-workspace) e não usa o `lookandfeeltool`, que também recria o layout.
 
 O `danos-appearance dark` e `light` chamam o `plasma-apply-lookandfeel` quando ele e o pacote existem, e depois aplicam o esquema, a cor de destaque e o Plasma Style do vidro (`blur on`) ou do opaco (`blur off`). Sem o Look and Feel, o caminho antigo segue sozinho. `apply` (login), `blur`, `accent` e `blur-strength` não reaplicam o Look and Feel.
 
@@ -55,9 +52,8 @@ A ISO leva em `/etc/skel/.config/` o `kdeglobals` (`LookAndFeelPackage=org.danos
 
 ### Limites conhecidos
 
-- **Fontes:** o `plasma-workspace` 6.6 só liga a aplicação das fontes se achar uma chave de fonte em `[WM]` ou `activeFont` em `[General]` (os grupos estão trocados em relação aos que ele lê ao aplicar; defeito do KDE, provado no CI). Por isso o `defaults` repete `activeFont` em `[General]`, sem efeito além de ligar a flag.
 - **Tela de abertura:** o Plasma 6.6 grava `Engine=KSplashQML` sempre que aplica um Look and Feel (há um `TODO` no código dele para "nenhuma"). Com `Theme=None` o `ksplashqml` não acha o tema e não mostra nada, mas isso **não foi visto em tela**: confirmar na VM (`docs/testes/look-and-feel.md`). Usuário novo começa com `Engine=none` em `kdedefaults/ksplashrc`.
-- O cursor e a fonte mudam na hora nos aplicativos do Plasma, mas aplicativos já abertos de outros kits (GTK, Electron) só pegam a mudança ao serem reabertos.
+- O cursor muda na hora nos aplicativos do Plasma, mas aplicativos já abertos de outros kits (GTK, Electron) só pegam a mudança ao serem reabertos.
 - Os ícones centralizados ficam no centro do **espaço livre** entre os dois espaçadores, não da tela: a bandeja e o relógio à direita deslocam o grupo por metade da largura deles.
 - A margem de 8 px de `design/tokens.json` (`panel.margin`) é a que o Plasma usa em painéis flutuantes; o layout não a define.
 
@@ -71,7 +67,7 @@ A ISO leva em `/etc/skel/.config/` o `kdeglobals` (`LookAndFeelPackage=org.danos
 | Ícone do menu de aplicativos | `start-here-kde-symbolic`, ícone genérico do Breeze (antes era o do Kubuntu) | #40 |
 | Estilo dos widgets e decoração de janela | Breeze; os raios de 12 px e 8 px de `docs/05` não se aplicam a eles | sem issue |
 | Tela de abertura | nenhuma (`Theme=None`), como antes; ver o limite abaixo | #14 |
-| Fonte "pequena legível" (`smallestReadableFont`) | padrão do sistema; `docs/05` não define | #34 |
+| Fontes (interface, menu, barra de ferramentas, largura fixa, títulos de janela e `smallestReadableFont`) | padrão do sistema. O Look and Feel não grava chave de fonte; `docs/05` define Inter e JetBrains Mono, que entram com a C6 | C6 |
 | Lançadores da barra de tarefas | Configurações, Discover, Dolphin, Konsole e navegador padrão | CF17 |
 | Nome "DanOS Escuro" e "DanOS Claro" | provisório, em pt-BR com `Name[en]` | — |
 

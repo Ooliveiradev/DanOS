@@ -4,16 +4,9 @@
 # Um teste (tests/lookandfeel) confere que bate com contents/defaults do Look and Feel.
 [General]
 ColorScheme=DanOSDark
-font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
-menuFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
-toolBarFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
-fixed=JetBrains Mono,11,-1,5,400,0,0,0,1,0,0,0,0,0,0,1
 
 [Icons]
 Theme=breeze-dark
 
 [KDE]
 widgetStyle=Breeze
-
-[WM]
-activeFont=Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1,SemiBold
