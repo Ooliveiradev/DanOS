@@ -20,7 +20,9 @@ EOF
 }
 
 # mkpcap <eventos...>: dns:nome:ip (consulta e resposta; ip "-" sem resposta), syn:ip:porta, sni:ip:nome (SYN e
-# ClientHello), v6syn:ip_v6:porta (SYN IPv6 e um mDNS IPv6 que deve ser ignorado), udp:ip:porta, dhcp e mdns (devem ser ignorados).
+# ClientHello), v6syn:ip_v6:porta (SYN IPv6 e um mDNS IPv6 que deve ser ignorado), v6ext:ip_v6:porta (SYN IPv6 depois de um
+# cabecalho de extensao), udp:ip:porta, dnspub:ip (consulta DNS direto a um resolvedor publico), dnstcp:nome (consulta DNS sobre
+# TCP), frag:ip (fragmento IPv4 que nao e o primeiro, deve ser ignorado), dhcp e mdns (devem ser ignorados), vazia (sem pacote).
 mkpcap() {
   python3 - "$PCAP" "$@" << 'PY'
 import ipaddress, struct, sys
@@ -43,8 +45,8 @@ def ipv6(src, dst, nxt, l4):
             + ipaddress.ip_address(dst).packed + l4)
 
 
-def ipv4(src, dst, proto, l4):
-    return struct.pack(">BBHHHBBH", 0x45, 0, 20 + len(l4), 0, 0, 64, proto, 0) + ip4(src) + ip4(dst) + l4
+def ipv4(src, dst, proto, l4, frag=0):
+    return struct.pack(">BBHHHBBH", 0x45, 0, 20 + len(l4), 0, frag, 64, proto, 0) + ip4(src) + ip4(dst) + l4
 
 
 def udp(sp, dp, p):
@@ -91,6 +93,16 @@ for ev in eventos:
     elif t == "v6syn":  # endereco IPv6 com _ no lugar de :
         pk.append(ipv6("fec0::15", a[0].replace("_", ":"), 6, tcp(40004, int(a[1]), 0x02)))
         pk.append(ipv6("fe80::1", "ff02::fb", 17, udp(5353, 5353, b"x" * 8)))
+    elif t == "v6ext":  # cabecalho de opcoes de destino (60) antes do TCP
+        pk.append(ipv6("fec0::15", a[0].replace("_", ":"), 60, bytes([6, 0, 1, 4, 0, 0, 0, 0])
+                       + tcp(40005, int(a[1]), 0x02)))
+    elif t == "dnspub":
+        pk.append(ipv4(GUEST, a[0], 17, udp(40006, 53, dnsq("exemplo.mozilla.org"))))
+    elif t == "dnstcp":
+        q = dnsq(a[0])
+        pk.append(ipv4(GUEST, RES, 6, tcp(40007, 53, 0x18, struct.pack(">H", len(q)) + q)))
+    elif t == "frag":
+        pk.append(ipv4(GUEST, a[0], 17, udp(40008, 9999, b"x" * 8), frag=185))
     elif t == "sni":
         pk.append(ipv4(GUEST, a[0], 6, tcp(40002, 443, 0x02)))
         pk.append(ipv4(GUEST, a[0], 6, tcp(40002, 443, 0x18, hello(a[1]))))
@@ -100,6 +112,8 @@ for ev in eventos:
         pk.append(ipv4("0.0.0.0", "255.255.255.255", 17, udp(68, 67, b"x" * 8)))
     elif t == "mdns":
         pk.append(ipv4(GUEST, "224.0.0.251", 17, udp(5353, 5353, b"x" * 8)))
+if "vazia" in eventos:
+    pk = []
 with open(out, "wb") as f:
     f.write(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1))
     for p in pk:
@@ -207,4 +221,35 @@ PY
   [ "$status" -eq 10 ]
   [[ "$stderr" == *"novo: 2606:4700::1111:443"* ]]
   [[ "$output" == *"Destinos distintos: 1"* ]]
+}
+
+@test "T-REDE-13: varios nomes (SNI) no mesmo IP aparecem todos, nao so o ultimo" {
+  mkpcap sni:34.1.2.3:ftp.mozilla.org sni:34.1.2.3:telemetria.exemplo.com
+  run --separate-stderr "$AUD" "$PCAP" "$CONF"
+  [ "$status" -eq 10 ]
+  [[ "$output" == *'| `ftp.mozilla.org` | tcp/443 | esperado |'* ]]
+  [[ "$output" == *'| `telemetria.exemplo.com` | tcp/443 | **NOVO** |'* ]]
+}
+
+@test "T-REDE-14: consulta DNS direto a resolvedor publico conta como contato com o resolvedor" {
+  mkpcap dnspub:8.8.8.8
+  run --separate-stderr "$AUD" "$PCAP" "$CONF"
+  [ "$status" -eq 10 ]
+  [[ "$stderr" == *"novo: 8.8.8.8:53"* ]]
+}
+
+@test "T-REDE-15: captura sem nenhum pacote e erro (filter-dump quebrado), nao aprovacao" {
+  mkpcap vazia
+  run "$AUD" "$PCAP" "$CONF"
+  [ "$status" -eq 2 ]
+}
+
+@test "T-REDE-16: IPv6 com cabecalho de extensao e DNS sobre TCP sao lidos; fragmento IPv4 nao vira destino" {
+  mkpcap v6ext:2606_4700__1111:443 dnstcp:telemetria.exemplo.com frag:52.9.9.9
+  run --separate-stderr "$AUD" "$PCAP" "$CONF"
+  [ "$status" -eq 10 ]
+  [[ "$stderr" == *"novo: 2606:4700::1111:443"* ]]
+  [[ "$stderr" == *"novo: telemetria.exemplo.com"* ]]
+  [[ "$stderr" != *"52.9.9.9"* ]]
+  [[ "$output" == *"Destinos distintos: 2"* ]]
 }

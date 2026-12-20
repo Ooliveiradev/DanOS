@@ -8,9 +8,9 @@
 #  - nomes consultados no DNS (porta 53);
 #  - conexoes de saida (TCP SYN e UDP a enderecos publicos), nomeadas pelo nome do TLS (SNI) ou pela resposta do DNS;
 #  - conexao sem nome entra como `ip:porta` e conta como novo.
-# Local, multicast, broadcast (DHCP, mDNS) e o resolvedor do QEMU nao contam.
+# Local, multicast, broadcast (DHCP, mDNS) e o resolvedor do QEMU nao contam; consulta DNS a resolvedor publico conta como `ip:53`.
 # Saida (stdout): tabela em markdown. Nomes novos tambem vao ao stderr, um por linha `novo: <destino>`.
-# Codigos de saida: 0 = todos esperados, 10 = ha destino novo, 2 = erro (arquivo ausente, invalido ou vazio).
+# Codigos de saida: 0 = todos esperados, 10 = ha destino novo, 2 = erro (arquivo ausente, invalido, vazio ou sem pacote).
 # Exige python3 (so a biblioteca padrao).
 set -euo pipefail
 
@@ -103,8 +103,8 @@ def le_sni(carga):
 
 
 consultas = set()   # nomes consultados no DNS
-nome_do_ip = {}     # ip -> nome (resposta do DNS)
-sni_do_ip = {}      # ip -> nome (TLS)
+nome_do_ip = {}     # ip -> nomes (resposta do DNS)
+sni_do_ip = {}      # ip -> nomes (TLS); um IP pode servir varios nomes, todos contam
 conexoes = set()    # (ip, proto, porta)
 pacotes = 0
 
@@ -131,7 +131,7 @@ def dns(msg):
         tipo, _, _, tam = struct.unpack(">HHIH", msg[i:i + 10])
         i += 10
         if tipo in (1, 28) and tam == (4 if tipo == 1 else 16):
-            nome_do_ip[str(ipaddress.ip_address(msg[i:i + tam]))] = nome
+            nome_do_ip.setdefault(str(ipaddress.ip_address(msg[i:i + tam])), set()).add(nome)
         i += tam
 
 
@@ -140,6 +140,8 @@ def analisa(pkt):
         return
     tipo = struct.unpack(">H", pkt[12:14])[0]
     if tipo == 0x0800:
+        if struct.unpack(">H", pkt[20:22])[0] & 0x1FFF:
+            return  # fragmento que nao e o primeiro: nao tem cabecalho TCP/UDP
         ihl = (pkt[14] & 15) * 4
         proto = pkt[23]
         orig = str(ipaddress.ip_address(pkt[26:30]))
@@ -150,6 +152,14 @@ def analisa(pkt):
         orig = str(ipaddress.ip_address(pkt[22:38]))
         dest = str(ipaddress.ip_address(pkt[38:54]))
         l4 = pkt[54:]
+        # Cabecalhos de extensao (opcoes, roteamento, fragmento) antes do TCP/UDP.
+        while proto in (0, 43, 44, 60):
+            if len(l4) < 8:
+                return
+            if proto == 44 and struct.unpack(">H", l4[2:4])[0] & 0xFFF8:
+                return
+            proto, tam = l4[0], (8 if proto == 44 else (l4[1] + 1) * 8)
+            l4 = l4[tam:]
     else:
         return
     if proto not in (6, 17) or len(l4) < 8:
@@ -162,13 +172,19 @@ def analisa(pkt):
                 dns(carga)
             except (ValueError, IndexError, struct.error):
                 pass
-        elif publico(dest) and not publico(orig):
+        # Consulta direto a um resolvedor publico (fora do resolvedor do QEMU) tambem e contato com esse servidor.
+        if publico(dest) and not publico(orig):
             conexoes.add((dest, "udp", dp))
         return
     if len(l4) < 20:
         return
     flags = l4[13]
     carga = l4[(l4[12] >> 4) * 4:]
+    if sp == 53 or dp == 53:  # DNS sobre TCP: prefixo de 2 bytes com o tamanho
+        try:
+            dns(carga[2:])
+        except (ValueError, IndexError, struct.error):
+            pass
     if not publico(dest) or publico(orig):
         return
     if flags & 0x02 and not flags & 0x10:
@@ -179,7 +195,7 @@ def analisa(pkt):
         except (IndexError, struct.error):
             sni = None
         if sni:
-            sni_do_ip[dest] = sni
+            sni_do_ip.setdefault(dest, set()).add(sni)
 
 
 pos = 24
@@ -193,14 +209,18 @@ while pos + 16 <= len(dados):
     except (ValueError, IndexError, struct.error):
         continue
 
+# O boot sempre gera trafego (DHCP, DNS): captura sem nenhum pacote e filter-dump quebrado, nao rede quieta.
+if pacotes == 0:
+    erro("captura sem nenhum pacote: " + pcap_path)
+
 # Destino -> tipos de contato.
 destinos = {}
 for nome in consultas:
     destinos.setdefault(nome, set()).add("dns")
 for ip, proto, porta in conexoes:
-    nome = sni_do_ip.get(ip) or nome_do_ip.get(ip)
-    chave = nome if nome else "%s:%d" % (ip, porta)
-    destinos.setdefault(chave, set()).add("%s/%d" % (proto, porta))
+    nomes = sni_do_ip.get(ip) or nome_do_ip.get(ip) or {"%s:%d" % (ip, porta)}
+    for chave in nomes:
+        destinos.setdefault(chave, set()).add("%s/%d" % (proto, porta))
 
 
 def limpa(txt):
