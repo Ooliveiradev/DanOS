@@ -306,9 +306,9 @@ void TstAccountsHost::creatingAUserListsItAndRemovingItTakesItOut()
     QVERIFY(model);
     const QHash<int, QByteArray> roles = model->roleNames();
     const int nameRole = roles.key("name", -1);
-    const int uidRole = roles.key("uid", -1);
+    const int objectRole = roles.key("userObject", -1);
     const int currentRole = roles.key("isCurrentUser", -1);
-    QVERIFY(nameRole >= 0 && uidRole >= 0 && currentRole >= 0);
+    QVERIFY(nameRole >= 0 && objectRole >= 0 && currentRole >= 0);
     const auto rowOf = [&](const QString &name) {
         for (int row = 0; row < model->rowCount(); ++row) {
             if (model->index(row, 0).data(nameRole).toString() == name) {
@@ -327,8 +327,14 @@ void TstAccountsHost::creatingAUserListsItAndRemovingItTakesItOut()
     QVERIFY(QMetaObject::invokeMethod(host.module(), "createUser", Q_ARG(QString, login), Q_ARG(QString, QStringLiteral("Usuario de Teste")),
                                       Q_ARG(QString, password), Q_ARG(bool, false)));
     QTRY_VERIFY_WITH_TIMEOUT(rowOf(login) >= 0, 20000);
-    const qlonglong uid = model->index(rowOf(login), 0).data(uidRole).toLongLong();
-    QVERIFY2(uid >= 1000, qPrintable(QString::number(uid)));
+    // O uid vem do objeto de usuario (o papel `uid` do modelo chega vazio), preenchido quando o AccountsService responde.
+    const auto uidOf = [&]() -> qlonglong {
+        const int row = rowOf(login);
+        QObject *user = row >= 0 ? model->index(row, 0).data(objectRole).value<QObject *>() : nullptr;
+        return user ? user->property("uid").toLongLong() : -1;
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(uidOf() >= 1000, 20000);
+    const qlonglong uid = uidOf();
 
     QVERIFY(QMetaObject::invokeMethod(host.module(), "deleteUser", Q_ARG(qlonglong, uid), Q_ARG(bool, true)));
     QTRY_COMPARE_WITH_TIMEOUT(rowOf(login), -1, 20000);
