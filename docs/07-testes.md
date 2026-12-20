@@ -65,7 +65,7 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 |---|---|---|---|
 | T-SYS-01 | Wi-Fi, Ethernet, VPN | RF30 | Conecta pelo applet de rede. |
 | T-SYS-02 | Áudio e Bluetooth | RF34 | Reproduz som, pareia um dispositivo. |
-| T-SYS-03 | Atualização | RF35 | Discover aplica sem reinício forçado. |
+| T-SYS-03 | Atualização | RF35 | Discover aplica sem reinício forçado. Configuração conferida no CI (`tests/iso/atualizacoes.bats`, sonda `DANOS-ATUALIZACOES` no boot-test); roteiro na VM em [atualizacoes.md](atualizacoes.md). |
 | T-SYS-04 | Rede sem telemetria | RNF06 | Em 10 min ocioso, tráfego só para repositórios apt e verificações de rede padrão. Capturar com `tcpdump`. |
 
 ## Medições de desempenho
