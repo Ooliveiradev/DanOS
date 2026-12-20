@@ -54,7 +54,7 @@ O firewall só filtra **entrada** e **encaminhamento**; a saída é livre, entã
 
 Não feito em máquina real neste PR (só CI e QEMU). Na ISO instalada:
 
-1. `sudo ufw status verbose` mostra `Status: active` e `Default: deny (incoming), allow (outgoing), disabled (routed)`.
+1. `sudo ufw status verbose` mostra `Status: active` e `Default: deny (incoming), allow (outgoing)` (a parte "routed" depende de o encaminhamento de IP estar ligado).
 2. `ss -tulpn`: nada escutando fora de `localhost`, exceto o `avahi-daemon` (udp 5353, mDNS).
 3. Conectar a uma rede Wi-Fi e a uma VPN (WireGuard ou OpenVPN pelo NetworkManager): conecta e navega.
 4. Imprimir em uma impressora de rede adicionada por endereço (IPP, saída).
