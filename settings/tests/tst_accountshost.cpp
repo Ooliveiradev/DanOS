@@ -6,14 +6,17 @@
 #include <KPluginMetaData>
 #include <KQuickConfigModule>
 
+#include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
+#include <QDir>
 #include <QFile>
 #include <QMetaObject>
 #include <QMetaProperty>
 #include <QQmlEngine>
 #include <QTest>
+#include <unistd.h>
 
 namespace
 {
@@ -36,31 +39,44 @@ private Q_SLOTS:
     void probe_data()
     {
         QTest::addColumn<QString>("kcm");
-        for (const char *k : {"kcm_users", "kcm_kaccounts", "kcm_sddm", "kcm_screenlocker"}) {
+        for (const char *k : {"kcm_users", "kcm_kaccounts", "kcm_sddm"}) {
             QTest::newRow(k) << QString::fromLatin1(k);
         }
     }
     void probe()
     {
         QFETCH(QString, kcm);
-        const KPluginMetaData meta = ModuleHost::findMetaData(kcm);
-        fprintf(stderr, "PROBE %s valid=%d file=%s icon=%s name=%s\n", qPrintable(kcm), meta.isValid(), qPrintable(meta.fileName()),
-                qPrintable(meta.iconName()), qPrintable(meta.name()));
+        fprintf(stderr, "PROBE euid=%d\n", int(geteuid()));
         QQmlEngine engine;
         g_messages = 0;
         g_prev = qInstallMessageHandler(counter);
         ModuleHost host(&engine);
         const bool ok = host.open(kcm);
         qInstallMessageHandler(g_prev);
-        fprintf(stderr, "PROBE %s open=%d notQml=%d error=[%s] mainUi=%d needsSave=%d showApply=%d showDefaults=%d messages=%d\n", qPrintable(kcm), ok,
-                host.notQml(), qPrintable(host.error()), host.mainUi() != nullptr, host.needsSave(), host.showApply(), host.showDefaults(), g_messages);
-        if (host.module()) {
-            const QMetaObject *mo = host.module()->metaObject();
-            QStringList props;
-            for (int i = 0; i < mo->propertyCount(); ++i) {
-                props << QString::fromLatin1(mo->property(i).name());
+        fprintf(stderr, "PROBE %s open=%d error=[%s] mainUi=%d needsSave=%d messages=%d\n", qPrintable(kcm), ok, qPrintable(host.error()),
+                host.mainUi() != nullptr, host.needsSave(), g_messages);
+    }
+    void sddmSave()
+    {
+        QQmlEngine engine;
+        ModuleHost host(&engine);
+        QVERIFY(host.open(QStringLiteral("kcm_sddm")));
+        QObject *s = host.module()->property("sddmSettings").value<QObject *>();
+        QVERIFY(s);
+        fprintf(stderr, "PROBE sddm user=[%s] session=[%s] relogin=%d\n", qPrintable(s->property("user").toString()),
+                qPrintable(s->property("session").toString()), s->property("relogin").toBool());
+        s->setProperty("user", QStringLiteral("alice"));
+        s->setProperty("session", QStringLiteral("plasma.desktop"));
+        fprintf(stderr, "PROBE sddm needsSave after set=%d\n", host.needsSave());
+        host.apply();
+        QTest::qWait(4000);
+        const QStringList files = QDir(QStringLiteral("/etc/sddm.conf.d")).entryList(QDir::Files);
+        fprintf(stderr, "PROBE sddm files=%s needsSave=%d\n", qPrintable(files.join(QLatin1Char(','))), host.needsSave());
+        for (const QString &n : files) {
+            QFile f(QStringLiteral("/etc/sddm.conf.d/") + n);
+            if (f.open(QIODevice::ReadOnly)) {
+                fprintf(stderr, "PROBE sddm %s:\n%s\n", qPrintable(n), f.readAll().constData());
             }
-            fprintf(stderr, "PROBE %s class=%s props=%s\n", qPrintable(kcm), mo->className(), qPrintable(props.join(QLatin1Char(','))));
         }
     }
     void accountsService()
@@ -68,9 +84,13 @@ private Q_SLOTS:
         QDBusMessage m = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.Accounts"), QStringLiteral("/org/freedesktop/Accounts"),
                                                         QStringLiteral("org.freedesktop.Accounts"), QStringLiteral("ListCachedUsers"));
         const QDBusMessage r = QDBusConnection::systemBus().call(m, QDBus::Block, 3000);
-        fprintf(stderr, "PROBE accounts reply type=%d error=[%s] args=%s\n", int(r.type()), qPrintable(r.errorMessage()), qPrintable(r.arguments().value(0).toString()));
-        for (const char *p : {"/usr/lib/x86_64-linux-gnu/libexec/kauth/kcmsddm_authhelper", "/usr/share/polkit-1/actions/org.kde.kcontrol.kcmsddm.policy",
-                              "/etc/sddm.conf.d", "/etc/sddm.conf"}) {
+        const QList<QDBusObjectPath> paths = qdbus_cast<QList<QDBusObjectPath>>(r.arguments().value(0));
+        QStringList names;
+        for (const auto &p : paths) {
+            names << p.path();
+        }
+        fprintf(stderr, "PROBE accounts type=%d error=[%s] users=%s\n", int(r.type()), qPrintable(r.errorMessage()), qPrintable(names.join(QLatin1Char(','))));
+        for (const char *p : {"/usr/share/dbus-1/system-services/org.kde.kcontrol.kcmsddm.service", "/etc/sddm.conf.d", "/etc/sddm.conf"}) {
             fprintf(stderr, "PROBE file %s exists=%d\n", p, QFile::exists(QString::fromLatin1(p)));
         }
     }

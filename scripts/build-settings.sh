@@ -52,7 +52,10 @@ mkdir -p "$ROOT/.build/settings"
       # e kcm_colors (plasma-workspace, acima), kcm_animations e kcm_virtualkeyboard (kwin-common). O Orca NAO e instalado:
       # o teste usa um orca falso no PATH.
       apt-get install -y --no-install-recommends kwin-common
-    apt-get install -y --no-install-recommends accountsservice kaccounts-integration kde-config-sddm
+    apt-get install -y --no-install-recommends accountsservice kaccounts-integration kde-config-sddm polkitd
+    apt-cache depends kde-plasma-desktop | grep -E "sddm|accounts|polkit" || true
+    apt-cache show accountsservice kde-config-sddm kaccounts-integration kaccounts-providers polkitd | grep -E "^(Package|Installed-Size|Depends|Recommends):" || true
+    dpkg -L kde-config-sddm kaccounts-integration | grep -iE "kauth|polkit|dbus|sddm.conf|helper" || true
     rm -rf /work && mkdir /work && cp -a /src/. /work/ && cd /work
 
     # Plugin REAL da Aparencia (CF24, #151): o mesmo codigo do .deb do KCM (kcm/appearance), so o alvo do
@@ -83,6 +86,15 @@ mkdir -p "$ROOT/.build/settings"
     export DANOS_SETTINGS_METRICS_FILE=/out/metricas.txt DANOS_SETTINGS_SHOT_DIR=/out/capturas
     : > /out/metricas.txt
     mkdir -p /run/dbus; dbus-daemon --system --fork; useradd -m -u 1001 alice; /usr/libexec/accounts-daemon & sleep 2
+    ls /usr/lib/polkit-1/ || true
+    /usr/lib/polkit-1/polkitd --no-debug & sleep 2
+    mkdir -p /etc/polkit-1/rules.d
+    cat > /etc/polkit-1/rules.d/49-teste.rules <<EOF
+polkit.addRule(function(a, s) { if (s.user == "alice" && a.id.indexOf("org.kde.kcontrol.kcmsddm.") == 0) { return polkit.Result.YES; } });
+EOF
+    sleep 1
+    mkdir -p /tmp/xdg-alice; chown alice /tmp/xdg-alice; chmod 700 /tmp/xdg-alice
+    runuser -u alice -- env HOME=/home/alice XDG_RUNTIME_DIR=/tmp/xdg-alice QT_QPA_PLATFORM=offscreen dbus-run-session -- /work/build/tests/tst_accountshost 2>&1 | tee /out/accounts-alice.log || true
     dbus-run-session -- ctest --test-dir build -R accountshost --output-on-failure -V 2>&1 | tee /out/ctest.log
 
     # Lint do QML e do lancador (o resultado do ctest acima ja cobre --page, a instancia unica
