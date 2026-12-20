@@ -20,6 +20,7 @@ mkdir -p "$ROOT/.build/settings"
 # As variaveis abaixo expandem dentro do conteiner, de proposito.
 # shellcheck disable=SC2016
 "$ENGINE" run --rm \
+  -e "DANOS_SETTINGS_SHOT_ACCESS=${DANOS_SETTINGS_SHOT_ACCESS:-}" \
   -v "$ROOT/cmake:/cmake:ro" \
   -v "$ROOT/settings:/src:ro" -v "$ROOT/kcm/appearance:/kcm-appearance:ro" -v "$ROOT/design:/design:ro" -v "$ROOT/.build/settings:/out" \
   -v "$ROOT/scripts/check-settings-installed.sh:/check-installed.sh:ro" \
@@ -44,9 +45,13 @@ mkdir -p "$ROOT/.build/settings"
     apt-get install -y --no-install-recommends kscreen plasma-pa plasma-workspace
     # Plugins reais dos KCMs de dispositivos (CF29, #156): o teste devicehost os carrega pelo ModuleHost.
     apt-get install -y --no-install-recommends bluedevil plasma-desktop print-manager
-    # Plugins reais dos KCMs de energia (CF27, #154): kcm_powerdevilprofilesconfig (powerdevil) e kcm_energyinfo
-    # (kinfocenter). O power-profiles-daemon e o python3-dbusmock ficam de fora: nenhum teste os usa.
-    apt-get install -y --no-install-recommends powerdevil kinfocenter upower
+      # Plugins reais dos KCMs de energia (CF27, #154): kcm_powerdevilprofilesconfig (powerdevil) e kcm_energyinfo
+      # (kinfocenter). O power-profiles-daemon e o python3-dbusmock ficam de fora: nenhum teste os usa.
+      apt-get install -y --no-install-recommends powerdevil kinfocenter upower
+      # Plugins reais dos KCMs de Acessibilidade (CF33, #160): kcm_access (plasma-desktop, acima), kcm_fonts, kcm_cursortheme
+      # e kcm_colors (plasma-workspace, acima), kcm_animations e kcm_virtualkeyboard (kwin-common). O Orca NAO e instalado:
+      # o teste usa um orca falso no PATH.
+      apt-get install -y --no-install-recommends kwin-common
     rm -rf /work && mkdir /work && cp -a /src/. /work/ && cd /work
 
     # Plugin REAL da Aparencia (CF24, #151): o mesmo codigo do .deb do KCM (kcm/appearance), so o alvo do
@@ -62,7 +67,7 @@ mkdir -p "$ROOT/.build/settings"
       -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
       -DDANOS_SETTINGS_APPEARANCE_PAGE=/kcm-appearance/ui/AppearancePage.qml \
       -DDANOS_SETTINGS_APPEARANCE_KCM="$kcm_so" -DDANOS_SETTINGS_APPEARANCE_TOKENS=/design/tokens.json \
-      -DDANOS_SETTINGS_SYSTEM_KCMS=ON -DDANOS_SETTINGS_DEVICE_KCMS=ON -DDANOS_SETTINGS_POWER_KCMS=ON
+        -DDANOS_SETTINGS_SYSTEM_KCMS=ON -DDANOS_SETTINGS_DEVICE_KCMS=ON -DDANOS_SETTINGS_POWER_KCMS=ON -DDANOS_SETTINGS_ACCESS_KCMS=ON
     cmake --build build
     # Id do app (servico D-Bus, .desktop) e executavel: vem do CMake, um lugar so.
     app_id=$(sed -n "s/^#define DANOS_SETTINGS_APP_ID \"\(.*\)\"$/\1/p" build/appinfo.h)
@@ -143,8 +148,8 @@ mkdir -p "$ROOT/.build/settings"
     # Recomendados, nunca exigidos: sem o modulo a pagina fica indisponivel.
     recommends=$(dpkg-deb -f "$deb" Recommends)
     echo "Recommends: $recommends"
-    test "$recommends" = "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter"
-    for pkg in kscreen plasma-pa plasma-workspace bluedevil bluez print-manager cups plasma-desktop powerdevil upower kinfocenter; do
+      test "$recommends" = "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca"
+      for pkg in kscreen plasma-pa plasma-workspace bluedevil bluez print-manager cups plasma-desktop powerdevil upower kinfocenter kwin-common orca; do
       if grep -Eq "(^|, )${pkg}( |,|$)" <<<"$depends"; then
         echo "${pkg} nao deve estar em Depends (so Recommends): $depends" >&2
         exit 1

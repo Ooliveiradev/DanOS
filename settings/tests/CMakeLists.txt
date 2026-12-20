@@ -112,6 +112,19 @@ if(DANOS_SETTINGS_POWER_KCMS)
     add_test(NAME powerhost COMMAND tst_powerhost)
     set_tests_properties(powerhost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
 endif()
+# KCMs de Acessibilidade (CF33, #160): so com plasma-desktop, plasma-workspace e kwin-common instalados (o conteiner
+# do CI os instala em build-settings.sh). Fora dele, o teste fica de fora.
+option(DANOS_SETTINGS_ACCESS_KCMS "Compila os testes com os plugins reais dos KCMs de Acessibilidade (exige os pacotes instalados)" OFF)
+if(DANOS_SETTINGS_ACCESS_KCMS)
+    add_executable(tst_accesshost tst_accesshost.cpp)
+    target_compile_definitions(tst_accesshost PRIVATE
+        UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui"
+        FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+        CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
+    target_link_libraries(tst_accesshost PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami)
+    add_test(NAME accesshost COMMAND tst_accesshost)
+    set_tests_properties(accesshost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
+endif()
 add_executable(tst_launch tst_launch.cpp)
 target_compile_definitions(tst_launch PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
 target_link_libraries(tst_launch PRIVATE danos_settings_core Qt6::Test)

@@ -273,6 +273,7 @@ Kirigami.ApplicationWindow {
             anchors.fill: parent
             QQC2.Button {
                 objectName: "btnDefaults"
+                Accessible.name: text
                 text: i18n("Defaults")
                 visible: win.shell.host.showDefaults
                 enabled: !win.shell.host.representsDefaults
@@ -283,6 +284,7 @@ Kirigami.ApplicationWindow {
             }
             QQC2.Button {
                 objectName: "btnReset"
+                Accessible.name: text
                 text: i18n("Reset")
                 visible: win.shell.host.showApply
                 enabled: win.shell.host.needsSave
@@ -290,6 +292,7 @@ Kirigami.ApplicationWindow {
             }
             QQC2.Button {
                 objectName: "btnApply"
+                Accessible.name: text
                 text: i18n("Apply")
                 visible: win.shell.host.showApply
                 enabled: win.shell.host.needsSave
