@@ -26,6 +26,7 @@ on:
       - "scripts/check-package-docs.sh"
       - "scripts/lintian-gate.sh"
       - "scripts/gate-debs-proprios.sh"
+      - "scripts/inventory.sh"
       - ".github/workflows/build.yml"
   push:
     branches: [main]
@@ -48,6 +49,7 @@ on:
       - "scripts/check-package-docs.sh"
       - "scripts/lintian-gate.sh"
       - "scripts/gate-debs-proprios.sh"
+      - "scripts/inventory.sh"
       - ".github/workflows/build.yml"
 
 permissions:
@@ -148,6 +150,7 @@ jobs:
             .build/danos-*-amd64.iso.sha256
             .build/danos-*-manifest.txt
             .build/build-report.md
+            .build/inventario-pacotes.md
           retention-days: 14
           compression-level: 0
           include-hidden-files: true

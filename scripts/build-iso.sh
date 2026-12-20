@@ -294,6 +294,11 @@ extrair_e_personalizar() {
     "${SUDO[@]}" mv rootfs/etc/resolv.conf.danos-bak rootfs/etc/resolv.conf
   fi
   "${SUDO[@]}" cp rootfs/tmp/manifest.txt "$WORK/manifest.txt"
+  # Plasma leve (#23, RNF01): confere o rootfs FINAL (o que vira squashfs), alem da conferencia do hook 0180 dentro do chroot.
+  # Baloo desligado e sem KDE Connect, Akonadi nem e-mail/agenda do KDE; a build falha se faltar algum padrao.
+  "${SUDO[@]}" env DANOS_LEVE_ROOT="$WORK/rootfs" sh "$CONFIG/hooks/normal/0180-plasma-leve.hook.chroot"
+  # Inventario dos 40 maiores pacotes e do que sobe no login, guardado junto da ISO.
+  "${SUDO[@]}" "$ROOT/scripts/inventory.sh" rootfs rootfs > "$OUT_DIR/inventario-pacotes.md"
   "${SUDO[@]}" rm -rf rootfs/tmp/danos rootfs/tmp/manifest.txt
   "$ROOT/scripts/check-brand.sh" rootfs rootfs
   "${SUDO[@]}" du -sh rootfs | tail -n 1
