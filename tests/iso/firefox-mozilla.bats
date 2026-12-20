@@ -63,7 +63,7 @@ firefox:
   Installed: 1:1snap1-0ubuntu1
   Candidate: 1:1snap1-0ubuntu1
 EOF
-  printf '   firefox | 1:1snap1-0ubuntu1 | http://archive.ubuntu.com/ubuntu resolute/main amd64 Packages\n' > "$BATS_TEST_TMPDIR/madison.txt"
+  printf '   firefox | 1:1snap1-0ubuntu1 | http://archive.ubuntu.com/ubuntu resolute/main amd64 Packages\n   firefox | 162.0.1~build1 | https://packages.mozilla.org/apt mozilla/main amd64 Packages\n' > "$BATS_TEST_TMPDIR/madison.txt"
   run sh "$HOOK"
   [ "$status" -eq 1 ]
   [[ "$output" == *"nao vem de packages.mozilla.org"* ]]
@@ -110,6 +110,15 @@ EOF
   run sh "$HOOK"
   [ "$status" -eq 1 ]
   [[ "$output" == *"DisableAppUpdate nao esta ligada"* ]]
+}
+
+@test "T-FFMOZ-14: sem o indice da Mozilla (rede ou chave falhou no apt-get update) reprova antes de instalar, com motivo" {
+  printf '   firefox | 1:1snap1-0ubuntu1 | http://archive.ubuntu.com/ubuntu resolute/main amd64 Packages\n' > "$BATS_TEST_TMPDIR/madison.txt"
+  run sh "$HOOK"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"indice de packages.mozilla.org nao foi carregado"* ]]
+  [[ "$output" == *"rede"* && "$output" == *"chave"* ]]
+  [ ! -e "$BATS_TEST_TMPDIR/apt-get.log" ]
 }
 
 @test "T-FFMOZ-08: comando snap no sistema reprova" {
