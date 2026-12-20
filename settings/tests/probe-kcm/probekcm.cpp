@@ -13,17 +13,19 @@ class ProbeKCM : public KQuickConfigModule
     Q_OBJECT
     Q_PROPERTY(int value READ value WRITE setValue NOTIFY valueChanged)
     Q_PROPERTY(int saved READ saved NOTIFY savedChanged)
+    Q_PROPERTY(int loadCount READ loadCount CONSTANT)
 
 public:
     ProbeKCM(QObject *parent, const KPluginMetaData &data)
         : KQuickConfigModule(parent, data)
     {
+        // Sem load() aqui, como o kcm_kscreen: quem hospeda chama load() (D3).
         setButtons(KAbstractConfigModule::Apply | KAbstractConfigModule::Default);
-        load();
     }
 
     int value() const { return m_value; }
     int saved() const { return m_saved; }
+    int loadCount() const { return m_loadCount; }
 
     void setValue(int v)
     {
@@ -41,6 +43,7 @@ public:
 
     void load() override
     {
+        ++m_loadCount;
         QFile f(path());
         m_saved = (f.open(QIODevice::ReadOnly) ? f.readAll().trimmed().toInt() : kDefault);
         m_value = m_saved;
@@ -77,6 +80,7 @@ private:
     }
     int m_value = kDefault;
     int m_saved = kDefault;
+    int m_loadCount = 0;
 };
 
 K_PLUGIN_CLASS_WITH_JSON(ProbeKCM, "kcm_danos_spike_probe.json")

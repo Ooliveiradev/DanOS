@@ -115,6 +115,9 @@ private Q_SLOTS:
     void unknownPageIsIgnored();
     void secondRunOpensTheRequestedPageInTheSameWindow();
     void secondRunWithUnknownPageOpensTheFirst();
+    void secondRunPassesTheActivationTokenToTheWindow();
+    void hostCallsLoadOnTheModule();
+    void ctrlFOnTheSidebarFocusesTheSearchBox();
     void secondRunWithoutPageOnlyBringsTheWindowBack();
     void secondRunWithInvalidArgumentsStillBringsTheWindowBack();
     void kcmButtonsFollowTheModule();
@@ -147,6 +150,8 @@ private:
         auto *shortcut = m_win->findChild<QObject *>(QStringLiteral("findShortcut"));
         QVERIFY(shortcut);
         QCOMPARE(shortcut->property("sequence").value<QKeySequence>(), QKeySequence(QStringLiteral("Ctrl+F")));
+        // Vale em qualquer controle da janela, nao so quando o foco esta dentro do item do atalho (D4).
+        QCOMPARE(shortcut->property("context").toInt(), int(Qt::ApplicationShortcut));
         QVERIFY(QMetaObject::invokeMethod(shortcut, "activated"));
     }
     // Digita no item com foco, tecla a tecla (QTest::keyClicks so existe para QWidget).
@@ -317,6 +322,70 @@ void TstShell::secondRunOpensTheRequestedPageInTheSameWindow()
     QCOMPARE(shown(), QStringLiteral("kcm"));
     QVERIFY(m_win->isVisible());
     QCOMPARE(QGuiApplication::allWindows().size(), windowsBefore);
+}
+
+// D5: a janela e ativada com o token xdg-activation da segunda execucao (o KDBusService o deixa em
+// XDG_ACTIVATION_TOKEN durante o tratamento). Sem o token o KWin do Wayland so pisca o botao.
+void TstShell::secondRunPassesTheActivationTokenToTheWindow()
+{
+    QWindow *seenWindow = nullptr;
+    QString seenToken = QStringLiteral("nao chamado");
+    int calls = 0;
+    const Launch::WindowActivator spy = [&](QWindow *w, const QString &t) {
+        seenWindow = w;
+        seenToken = t;
+        ++calls;
+    };
+    QString warning;
+
+    qputenv("XDG_ACTIVATION_TOKEN", "token-de-teste-123");
+    QVERIFY(Launch::handleActivation({QStringLiteral("danos-settings"), QStringLiteral("--page"), QStringLiteral("probe")}, m_catalog, m_shell.get(), m_win, &warning, spy));
+    qunsetenv("XDG_ACTIVATION_TOKEN");
+    QCOMPARE(calls, 1);
+    QCOMPARE(seenWindow, m_win);
+    QCOMPARE(seenToken, QStringLiteral("token-de-teste-123"));
+    QCOMPARE(m_shell->currentPageId(), QStringLiteral("probe"));
+
+    // Sem token (execucao a partir de um terminal): ativa mesmo assim, com token vazio.
+    QVERIFY(Launch::handleActivation({QStringLiteral("danos-settings")}, m_catalog, m_shell.get(), m_win, &warning, spy));
+    QCOMPARE(calls, 2);
+    QVERIFY(seenToken.isEmpty());
+
+    // Argumentos invalidos tambem trazem a janela (o usuario tentou abrir o app), com o token.
+    qputenv("XDG_ACTIVATION_TOKEN", "outro-token");
+    QVERIFY(!Launch::handleActivation({QStringLiteral("danos-settings"), QStringLiteral("--bogus")}, m_catalog, m_shell.get(), m_win, &warning, spy));
+    qunsetenv("XDG_ACTIVATION_TOKEN");
+    QCOMPARE(calls, 3);
+    QCOMPARE(seenToken, QStringLiteral("outro-token"));
+
+    // A ativacao real (KWindowSystem) nao quebra sem Wayland: na plataforma offscreen e nula.
+    Launch::activateWindowWithToken(m_win, QStringLiteral("t"));
+    Launch::activateWindowWithToken(nullptr, QStringLiteral("t"));
+}
+
+// D3: o KCM do KDE so monta o conteudo em load() (kcm_kscreen cria o modelo das saidas la); o host
+// tem de chama-lo, como o systemsettings. O KCM de teste nao carrega no construtor, como o kcm_kscreen.
+void TstShell::hostCallsLoadOnTheModule()
+{
+    open(QStringLiteral("probe"));
+    QVERIFY(m_shell->host()->module());
+    QCOMPARE(m_shell->host()->module()->property("loadCount").toInt(), 1);
+    // Restaurar (reset) recarrega pelo mesmo caminho.
+    m_shell->host()->reset();
+    QCOMPARE(m_shell->host()->module()->property("loadCount").toInt(), 2);
+}
+
+// D4: com o foco na barra lateral, a tecla Ctrl+F chega a lista e leva o foco a caixa de busca
+// (o atalho da janela nao dispara com Ctrl no QTest offscreen; esta e a rota pela tecla).
+void TstShell::ctrlFOnTheSidebarFocusesTheSearchBox()
+{
+    QVERIFY(QTest::qWaitForWindowActive(m_win));
+    sidebar()->forceActiveFocus();
+    QTRY_VERIFY(sidebar()->hasActiveFocus());
+    QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
+    QTRY_VERIFY(searchField()->hasActiveFocus());
+    typeText(QStringLiteral("a"));
+    QCOMPARE(searchField()->property("text").toString(), QStringLiteral("a"));
 }
 
 void TstShell::secondRunWithUnknownPageOpensTheFirst()

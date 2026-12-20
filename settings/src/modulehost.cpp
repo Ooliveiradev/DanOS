@@ -67,6 +67,11 @@ bool ModuleHost::open(const QString &idOrPath)
     connect(m_module, &KAbstractConfigModule::representsDefaultsChanged, this, &ModuleHost::stateChanged);
     connect(m_module, &KAbstractConfigModule::buttonsChanged, this, &ModuleHost::stateChanged);
 
+    // O host chama load(): o KQuickConfigModule do KDE nao carrega no construtor (o kcm_kscreen so cria o
+    // modelo das saidas em load(); sem a chamada a pagina Tela abria vazia na sessao real). E o que o
+    // systemsettings faz. Nos outros modulos load() e idempotente.
+    m_module->load();
+
     // mainUi() cria a pagina QML; se falhar, errorString() diz por que.
     if (!m_module->mainUi()) {
         // Nao deixa um modulo sem pagina carregado: botoes e estado do host seguiriam nele.

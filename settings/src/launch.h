@@ -8,6 +8,7 @@
 
 #include <QString>
 #include <QStringList>
+#include <functional>
 #include <optional>
 
 class QCommandLineParser;
@@ -41,5 +42,17 @@ QString resolvePage(const Catalog &catalog, const std::optional<QString> &reques
 // houver --page; id desconhecido abre a primeira e preenche `warning`), mostra e traz a janela
 // para a frente. Devolve false se os argumentos nao sao validos (`warning` tem o motivo); a
 // janela ainda vem para a frente, pois o usuario tentou abrir o app.
-bool handleActivation(const QStringList &arguments, const Catalog &catalog, Shell *shell, QWindow *window, QString *warning);
+//
+// A janela e ativada com o token xdg-activation da segunda execucao (`activationToken()`), sem o
+// qual o KWin do Wayland so pisca o botao no painel. `activator` troca a ativacao real (teste).
+using WindowActivator = std::function<void(QWindow *window, const QString &token)>;
+bool handleActivation(const QStringList &arguments, const Catalog &catalog, Shell *shell, QWindow *window, QString *warning, const WindowActivator &activator = {});
+
+// Token de ativacao (xdg-activation) que o KDBusService da primeira instancia deixa em
+// XDG_ACTIVATION_TOKEN enquanto trata a segunda execucao (o da execucao que veio de um lancador).
+// Vazio se nao veio nenhum.
+QString activationToken();
+
+// Ativacao real: repassa o token ao KWindowSystem e pede a ativacao da janela (Wayland e X11).
+void activateWindowWithToken(QWindow *window, const QString &token);
 } // namespace Launch

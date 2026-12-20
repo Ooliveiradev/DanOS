@@ -28,7 +28,7 @@ include(KDEInstallDirs)
 include(KDECMakeSettings)
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core DBus Gui Qml Quick QuickControls2)
-find_package(KF6 REQUIRED COMPONENTS CoreAddons DBusAddons I18n KCMUtils Kirigami)
+find_package(KF6 REQUIRED COMPONENTS CoreAddons DBusAddons I18n KCMUtils Kirigami WindowSystem)
 
 # KDBusService (modo Unique) registra "<dominio invertido>.<nome do app>". Para o servico ser
 # exatamente DANOS_SETTINGS_APP_ID, o dominio da organizacao e o id sem o ultimo componente,
@@ -77,7 +77,7 @@ target_compile_definitions(danos_settings_core PRIVATE TRANSLATION_DOMAIN="danos
 target_link_libraries(danos_settings_core PUBLIC
     danos_settings_search
     Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
-    KF6::CoreAddons KF6::I18n KF6::KCMUtils KF6::KCMUtilsQuick
+    KF6::CoreAddons KF6::I18n KF6::KCMUtils KF6::KCMUtilsQuick KF6::WindowSystem
 )
 
 qt_add_executable(danos-settings src/main.cpp)

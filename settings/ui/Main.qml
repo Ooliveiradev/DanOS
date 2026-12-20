@@ -203,6 +203,8 @@ Kirigami.ApplicationWindow {
     Shortcut {
         objectName: "findShortcut"
         sequence: "Ctrl+F"
+        // Vale com o foco em qualquer controle da janela, inclusive dentro de uma pagina hospedada.
+        context: Qt.ApplicationShortcut
         onActivated: searchBox.focusField()
     }
 
@@ -243,6 +245,7 @@ Kirigami.ApplicationWindow {
                                         titleProbe.implicitWidth + Kirigami.Units.iconSizes.medium
                                         + Kirigami.Units.gridUnit * 2)
                 onPageRequested: pageId => win.shell.openPage(pageId)
+                onFindRequested: searchBox.focusField()
             }
         ]
     }

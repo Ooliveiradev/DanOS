@@ -36,6 +36,13 @@ ColumnLayout {
         opened = true
         field.forceActiveFocus(Qt.ShortcutFocusReason)
         field.selectAll()
+        // A barra lateral some (visible) e o Kirigami pode devolver o foco no mesmo ciclo: repete uma vez.
+        Qt.callLater(function() {
+            if (root.opened && !field.activeFocus) {
+                field.forceActiveFocus(Qt.ShortcutFocusReason)
+                field.selectAll()
+            }
+        })
     }
 
     // Limpa o texto e fecha a lista, sem mexer no foco.
