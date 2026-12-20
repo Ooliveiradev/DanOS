@@ -143,6 +143,8 @@ private Q_SLOTS:
     void leavingThePageOrClosingTheWindowReverts();
     void customSizesShowTheNoticeAndPreviewTheUserFont();
     void searchFocusesTheSlider();
+    void ctrlFFromTheSliderFocusesTheSearchBox();
+    void ctrlFLeavesTheKeepRevertDialogAlone();
     void keyboardMovesTheSliderAndNamesAreSet();
     void dialogIsTheSameAsTheAppearanceOne();
     void savesScreenshots();
@@ -895,6 +897,51 @@ void TstTextScale::searchFocusesTheSlider()
     auto *slider = page()->findChild<QQuickItem *>(QStringLiteral("textScaleSlider"));
     QVERIFY(slider);
     QTRY_VERIFY(slider->hasActiveFocus());
+}
+
+// Ctrl+F (filtro C++ do app, D4 do #191) com o foco na barra da pagina propria: leva o foco a caixa de busca.
+void TstTextScale::ctrlFFromTheSliderFocusesTheSearchBox()
+{
+    QVERIFY(loadWindow());
+    QVERIFY(QTest::qWaitForWindowActive(m_win));
+    auto *slider = page()->findChild<QQuickItem *>(QStringLiteral("textScaleSlider"));
+    QVERIFY(slider);
+    slider->forceActiveFocus();
+    QTRY_VERIFY(slider->hasActiveFocus());
+    QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
+    auto *field = m_win->findChild<QQuickItem *>(QStringLiteral("searchField"));
+    QVERIFY(field);
+    QTRY_VERIFY(field->hasActiveFocus());
+    QTest::keyClick(m_win, Qt::Key_A);
+    QCOMPARE(field->property("text").toString(), QStringLiteral("a"));
+}
+
+// Com o Manter/Reverter aberto e com o foco, Ctrl+F nao o tira dele (o filtro devolve o atalho ao popup), a contagem
+// segue, e Esc reverte.
+void TstTextScale::ctrlFLeavesTheKeepRevertDialogAlone()
+{
+    QVERIFY(loadWindow());
+    QVERIFY(QTest::qWaitForWindowActive(m_win));
+    QObject *p = page();
+    auto *slider = p->findChild<QQuickItem *>(QStringLiteral("textScaleSlider"));
+    QObject *dialog = p->findChild<QObject *>(QStringLiteral("keepRevertDialog"));
+    QVERIFY(slider && dialog);
+    QVERIFY(slider->setProperty("value", 150));
+    QVERIFY(QMetaObject::invokeMethod(p->findChild<QQuickItem *>(QStringLiteral("applyButton")), "click"));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    auto *revertButton = dialog->findChild<QQuickItem *>(QStringLiteral("revertButton"));
+    QVERIFY(revertButton);
+    revertButton->forceActiveFocus();
+    QTRY_VERIFY(revertButton->hasActiveFocus());
+    QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier);
+    QTest::qWait(150);
+    auto *field = m_win->findChild<QQuickItem *>(QStringLiteral("searchField"));
+    QVERIFY(field && !field->hasActiveFocus());
+    QVERIFY(backend()->keepActive());
+    QVERIFY(dialog->property("visible").toBool());
+    QTest::keyClick(m_win, Qt::Key_Escape);
+    QTRY_VERIFY(!backend()->keepActive());
+    QCOMPARE(backend()->percent(), 100);
 }
 
 // Teclado: as setas movem a barra de passo em passo, e a barra e o botao tem nome acessivel (auditoria da heuristica).
