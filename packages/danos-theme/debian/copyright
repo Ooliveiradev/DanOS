@@ -11,6 +11,12 @@ Comment: Os arquivos contents/defaults e metadata.json dos Look and Feel seguem 
  so os nomes de grupos e chaves que o KLookAndFeelManager le, sem texto, desenho nem
  comentario copiados. Os valores sao os do DanOS (THIRD-PARTY.md).
 
+Files: look-and-feel/*/contents/previews/*
+Copyright: 2026 DanOS contributors
+License: CC-BY-SA-4.0
+Comment: Miniaturas provisorias (capturas da VM com 3D, PR #189). Mostram o papel de parede e os
+ icones atuais do Kubuntu e do Breeze, de terceiros; saem com a #38, a #39 e a #40.
+
 Files: danos-glass-dark/*.svg
        danos-glass-dark/*/*.svg
        danos-glass-dark/*/*/*.svg
@@ -56,3 +62,7 @@ License: LGPL-2.0+
  .
  On Debian systems, the complete text of the GNU Library General Public License
  version 2 can be found in "/usr/share/common-licenses/LGPL-2".
+
+License: CC-BY-SA-4.0
+ This work is licensed under the Creative Commons Attribution-ShareAlike 4.0
+ International License. See https://creativecommons.org/licenses/by-sa/4.0/legalcode

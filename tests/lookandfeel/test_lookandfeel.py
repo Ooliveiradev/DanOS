@@ -71,6 +71,48 @@ def mode(request):
     return request.param
 
 
+# ------------------------------------------------------------------- miniaturas
+
+def png_size(path: Path) -> tuple:
+    data = path.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", path
+    return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+
+
+def jpeg_size(path: Path) -> tuple:
+    data = path.read_bytes()
+    assert data[:2] == b"\xff\xd8", path
+    i = 2
+    while i < len(data):
+        assert data[i] == 0xFF, path
+        marker = data[i + 1]
+        length = int.from_bytes(data[i + 2:i + 4], "big")
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+            return int.from_bytes(data[i + 7:i + 9], "big"), int.from_bytes(data[i + 5:i + 7], "big")
+        i += 2 + length
+    pytest.fail(f"{path}: sem cabecalho de tamanho")
+
+
+def test_previews_follow_the_breeze_format(mode):
+    """Sem contents/previews o seletor de Tema global mostra a miniatura do Breeze. Formato do
+    Breeze (plasma-workspace 6.6.7): preview.png 600x337 e fullscreenpreview.jpg 1920x1080."""
+    previews = LNF / IDS[mode] / "contents" / "previews"
+    assert png_size(previews / "preview.png") == (600, 337)
+    assert jpeg_size(previews / "fullscreenpreview.jpg") == (1920, 1080)
+
+
+def test_previews_differ_between_dark_and_light():
+    for name in ("preview.png", "fullscreenpreview.jpg"):
+        dark = (LNF / IDS["dark"] / "contents" / "previews" / name).read_bytes()
+        light = (LNF / IDS["light"] / "contents" / "previews" / name).read_bytes()
+        assert dark != light
+
+
+def test_previews_are_marked_provisional_until_issue_40():
+    readme = (THEME / "README.md").read_text(encoding="utf-8")
+    assert "previews" in readme and "provis" in readme and "#40" in readme
+    assert "previews" in (ROOT / "THIRD-PARTY.md").read_text(encoding="utf-8")
+
 # ---------------------------------------------------------------- metadata.json
 
 def test_metadata_json(mode):

@@ -32,6 +32,7 @@ Cada pacote tem `metadata.json` (`KPlugin.Id` igual ao nome da pasta, que o `pla
 | Ícones | `breeze-dark` | `breeze` |
 | Estilo dos widgets, decoração, cursor | Breeze (`Breeze`, `org.kde.breeze`, `breeze_cursors`) | igual |
 | Tela de abertura | nenhuma (`Theme=None`) | igual |
+| Miniaturas do Tema global (contents/previews) | capturas da VM com 3D (**provisórias** até a #40) | igual, no modo claro |
 
 ```bash
 plasma-apply-lookandfeel --apply org.danos.light   # cores, ícones, Plasma Style e cursor de uma vez
@@ -41,6 +42,8 @@ plasma-apply-lookandfeel --list                    # lista os pacotes Look and F
 O comando **não reinicia a sessão** e **não muda o painel** (o layout só é aplicado com `--resetLayout`). O Plasma grava os valores do Look and Feel em `~/.config/kdedefaults/` e remove do `kdeglobals` do usuário as chaves que o tema controla; por isso voltar a `org.danos.dark` devolve o estado do tema (provado no CI em `tests/lookandfeel/plasma-real.sh`). Mudanças que o usuário fez à mão nessas chaves (por exemplo, o tema de ícones) se perdem ao trocar de tema. O painel do usuário fica como está: o `danos-appearance` nunca passa `--resetLayout` (sem ele o `plasma-apply-lookandfeel` aplica só o grupo Aparência, sem o layout; fonte: `lnftool.cpp`, plasma-workspace) e não usa o `lookandfeeltool`, que também recria o layout.
 
 O `danos-appearance dark` e `light` chamam o `plasma-apply-lookandfeel` quando ele e o pacote existem, e depois aplicam o esquema, a cor de destaque e o Plasma Style do vidro (`blur on`) ou do opaco (`blur off`). Sem o Look and Feel, o caminho antigo segue sozinho. `apply` (login), `blur`, `accent` e `blur-strength` não reaplicam o Look and Feel.
+
+**Troca feita fora do danos-appearance** (KCM Tema global, plasma-apply-lookandfeel): o Plasma grava o escolhido em kdeglobals, [KDE] LookAndFeelPackage. Antes de qualquer comando que leia o estado (pply do login, status, lur, ccent, lur-strength), o danos-appearance lê essa chave; se for org.danos.dark ou org.danos.light, instalado, e diferente do THEME salvo, o THEME passa a ser o escolhido (o pply também o grava em ppearance.conf). Sem isso o pply do login desfazia a escolha do usuário (defeito visto na VM com 3D). Outro Look and Feel, sem a chave ou sem o pacote instalado: nada muda. O formato do status --json não muda.
 
 ### Usuário novo
 
@@ -68,6 +71,10 @@ A ISO leva em `/etc/skel/.config/` o `kdeglobals` (`LookAndFeelPackage=org.danos
 | Estilo dos widgets e decoração de janela | Breeze; os raios de 12 px e 8 px de `docs/05` não se aplicam a eles | sem issue |
 | Tela de abertura | nenhuma (`Theme=None`), como antes; ver o limite abaixo | #14 |
 | Fontes (interface, menu, barra de ferramentas, largura fixa, títulos de janela e `smallestReadableFont`) | padrão do sistema. O Look and Feel não grava chave de fonte; `docs/05` define Inter e JetBrains Mono, que entram com a C6 | C6 |
+| Miniaturas do Tema global | provisórias: capturas da VM com 3D (`contents/previews`), com o papel de parede e os ícones atuais; arte própria depois da #38, #39 e #40 | #40 |
+| Tela de abertura durante o login | `Theme=None` configurado, mas **não foi vista** na tela (a captura da VM com 3D não pega o login) | #14 |
+| `danos-appearance-kcm` | não vem na ISO; o seletor Aparência do DanOS só existe depois do pacote | #138 |
+| Navegador padrão | a ISO não tem navegador; o lançador `preferred://browser` abre o Kate até o Firefox voltar | #22 |
 | Lançadores da barra de tarefas | Configurações, Discover, Dolphin, Konsole e navegador padrão | CF17 |
 | Nome "DanOS Escuro" e "DanOS Claro" | provisório, em pt-BR com `Name[en]` | — |
 

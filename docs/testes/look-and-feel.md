@@ -7,7 +7,8 @@ Exige a VM com 3D (`start-com3d.cmd`) e a ISO deste PR (artefato `danos-iso`). O
 2. O desktop abre no tema **escuro**, com vidro fosco no painel e nos menus (VM com 3D).
 3. O painel é uma barra **flutuante e translúcida** na parte de baixo, com o lançador e os ícones no centro e a bandeja e o relógio à direita.
 4. `plasma-apply-lookandfeel --list` mostra `org.danos.dark` e `org.danos.light`.
-5. Em **Configurações do Sistema > Aparência > Temas globais** (ou **Tema global**), os dois aparecem como "DanOS Escuro" e "DanOS Claro".
+5. Em **Configurações do Sistema > Aparência > Temas globais** (ou **Tema global**), os dois aparecem como "DanOS Escuro" e "DanOS Claro", cada um com a própria miniatura (provisória, até a #40).
+6. Troque o tema por esse seletor (ou por `plasma-apply-lookandfeel`) e rode `danos-appearance status`: deve mostrar o tema escolhido. Faça logout e login: o tema escolhido continua.
 
 ## Alternar com aplicativos abertos
 1. Abra Dolphin, Kate, Konsole e Configurações do Sistema. O Firefox não vem na ISO (volta na #22); se tiver um navegador, abra-o também.
