@@ -119,6 +119,7 @@ private Q_SLOTS:
     void secondRunPassesTheActivationTokenToTheWindow();
     void hostCallsLoadOnTheModule();
     void ctrlFOnTheSidebarFocusesTheSearchBox();
+    void ctrlFIsOffInsideAPopup();
     void secondRunWithoutPageOnlyBringsTheWindowBack();
     void secondRunWithInvalidArgumentsStillBringsTheWindowBack();
     void kcmButtonsFollowTheModule();
@@ -395,6 +396,31 @@ void TstShell::ctrlFOnTheSidebarFocusesTheSearchBox()
                                  sidebar()->isVisible() ? QStringLiteral("sim") : QStringLiteral("nao"))));
     typeText(QStringLiteral("a"));
     QCOMPARE(searchField()->property("text").toString(), QStringLiteral("a"));
+}
+
+// D4: com um dialogo ou popup aberto e com o foco, Ctrl+F nao tira o foco dele (ApplicationShortcut
+// passaria por cima do bloqueio do Qt Quick). Na pagina e na barra lateral o atalho vale.
+void TstShell::ctrlFIsOffInsideAPopup()
+{
+    QVERIFY(QTest::qWaitForWindowActive(m_win));
+    auto *shortcut = m_win->findChild<QObject *>(QStringLiteral("findShortcut"));
+    QVERIFY(shortcut);
+    open(QStringLiteral("fields"));
+    auto *page = m_win->property("pageStack").value<QObject *>()->property("currentItem").value<QQuickItem *>();
+    QVERIFY(page);
+
+    QMetaObject::invokeMethod(page, "focusField");
+    QTRY_VERIFY(page->property("fieldFocused").toBool());
+    QVERIFY(shortcut->property("enabled").toBool());
+
+    QMetaObject::invokeMethod(page, "openPopup");
+    QTRY_VERIFY(page->property("popupOpen").toBool());
+    QTRY_VERIFY(!shortcut->property("enabled").toBool());
+
+    QTest::keyClick(m_win, Qt::Key_Escape);
+    QTRY_VERIFY(!page->property("popupOpen").toBool());
+    sidebar()->forceActiveFocus();
+    QTRY_VERIFY(shortcut->property("enabled").toBool());
 }
 
 void TstShell::secondRunWithUnknownPageOpensTheFirst()

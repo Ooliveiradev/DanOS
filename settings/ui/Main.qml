@@ -199,12 +199,31 @@ Kirigami.ApplicationWindow {
         return true
     }
 
+    // Ctrl+F so e nosso fora de popups e dialogos (um Manter/Reverter aberto fica com o foco). A
+    // barra lateral e a caixa moram no drawer, que tambem esta no overlay: ali o atalho vale.
+    function findIsFree() {
+        const f = win.activeFocusItem
+        for (let p = f; p; p = p.parent) {
+            if (p === searchBox || p === sidebar) {
+                return true
+            }
+            if (p === win.overlay) {
+                return false
+            }
+        }
+        return true
+    }
+
     // Ctrl+F leva o foco para a caixa de busca.
     Shortcut {
         objectName: "findShortcut"
         sequence: "Ctrl+F"
-        // Vale com o foco em qualquer controle da janela, inclusive dentro de uma pagina hospedada.
+        // D4: com WindowShortcut o Qt Quick bloqueia o atalho enquanto houver um popup aberto com
+        // CloseOnEscape ou modal que nao o contem (QQuickShortcutContext, isBlockedByPopup), e o drawer
+        // da barra lateral e um popup. ApplicationShortcut nao passa por esse bloqueio; findIsFree()
+        // devolve o bloqueio so para os popups e dialogos de verdade.
         context: Qt.ApplicationShortcut
+        enabled: win.findIsFree()
         onActivated: searchBox.focusField()
     }
 
