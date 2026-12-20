@@ -478,3 +478,111 @@ msgstr "O serviço de gerenciamento de energia (PowerDevil) não está em execu�
 #, kde-format
 msgid "This module still uses an older interface and has no page in this app yet."
 msgstr "Este módulo ainda usa uma interface antiga e não tem página neste app."
+
+#: data/catalog.json
+msgid "Accessibility"
+msgstr "Acessibilidade"
+
+#: data/catalog.json
+msgid "Zoom, screen reader, keyboard and mouse aids, system bell and color aids"
+msgstr "Lupa, leitor de tela, ajudas de teclado e mouse, aviso do sistema e ajudas de cor"
+
+#: data/catalog.json
+msgid "Zoom and magnifier"
+msgstr "Zoom e lupa"
+
+#: data/catalog.json
+msgid "Screen reader"
+msgstr "Leitor de tela"
+
+#: data/catalog.json
+msgid "System bell and visual alert"
+msgstr "Aviso do sistema e alerta visual"
+
+#: data/catalog.json
+msgid "Sticky keys"
+msgstr "Teclas de aderência"
+
+#: data/catalog.json
+msgid "Slow keys and bounce keys"
+msgstr "Teclas lentas e filtro de repetição"
+
+#: data/catalog.json
+msgid "Mouse by keyboard"
+msgstr "Mouse pelo teclado"
+
+#: data/catalog.json
+msgid "Color blindness correction"
+msgstr "Correção para daltonismo"
+
+#: data/catalog.json
+msgid "Invert colors"
+msgstr "Inverter cores"
+
+#: data/catalog.json
+msgid "Shake to find the pointer"
+msgstr "Sacudir para achar o ponteiro"
+
+#: data/catalog.json
+msgid "Text size"
+msgstr "Tamanho do texto"
+
+#: data/catalog.json
+msgid "Fonts and the size of the text on the screen"
+msgstr "Fontes e tamanho do texto na tela"
+
+#: data/catalog.json
+msgid "Change the font size"
+msgstr "Mudar o tamanho da fonte"
+
+#: data/catalog.json
+msgid "Force font DPI"
+msgstr "Forçar DPI das fontes"
+
+#: data/catalog.json
+msgid "Cursor size"
+msgstr "Tamanho do cursor"
+
+#: data/catalog.json
+msgid "Cursor theme and size"
+msgstr "Tema e tamanho do cursor"
+
+#: data/catalog.json
+msgid "Make the cursor bigger"
+msgstr "Deixar o cursor maior"
+
+#: data/catalog.json
+msgid "Contrast and colors"
+msgstr "Contraste e cores"
+
+#: data/catalog.json
+msgid "Color scheme, accent color and contrast"
+msgstr "Esquema de cores, cor de destaque e contraste"
+
+#: data/catalog.json
+msgid "Color scheme"
+msgstr "Esquema de cores"
+
+#: data/catalog.json
+msgid "Animations"
+msgstr "Animações"
+
+#: data/catalog.json
+msgid "Speed of the animations or turn them off"
+msgstr "Velocidade das animações ou desligá-las"
+
+#: data/catalog.json
+msgid "Animation speed"
+msgstr "Velocidade das animações"
+
+#: data/catalog.json
+msgid "On-screen keyboard"
+msgstr "Teclado de tela"
+
+#: data/catalog.json
+msgid "Choose the keyboard shown on the screen"
+msgstr "Escolha o teclado mostrado na tela"
+
+#: data/catalog.json
+msgid "Virtual keyboard"
+msgstr "Teclado virtual"

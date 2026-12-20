@@ -148,7 +148,10 @@ set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-org-kde-kirigami, qml6-module-qtqu
 # As paginas Energia e Bateria (CF27, #154) vem de powerdevil (kcm_powerdevilprofilesconfig) e kinfocenter
 # (kcm_energyinfo); o upower e o motor da pagina Bateria. O power-profiles-daemon entra por Recommends do proprio
 # powerdevil. Os quatro ja vem na ISO base; so recomendados, pela mesma razao.
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter")
+# As paginas de Acessibilidade (CF33, #160) vem de plasma-desktop (kcm_access), plasma-workspace (fontes, cursor, cores) e
+# kwin-common (animacoes e teclado de tela); o orca e o leitor de tela que o kcm_access liga (sem ele a secao Leitor de
+# tela mostra "Orca nao instalado"). Todos so recomendados.
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)
 

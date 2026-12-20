@@ -392,6 +392,15 @@ void TstServices::productionPagesDeclareWhatTheyNeed()
         // power-profiles-daemon nao e `needs`: sem ele o proprio modulo esconde so o campo do modo de energia.
         {"power", "system", "kcm_powerdevilprofilesconfig", {"powerdevil"}},
         {"battery", "system", "kcm_energyinfo", {"upower"}},
+        // CF33 (#160): so Animacoes e Teclado de tela dependem de servico (KWin). A Acessibilidade nao declara o Orca:
+        // a pagina tem outras secoes que valem sem ele, e o proprio modulo mostra "Orca nao instalado" na secao Leitor
+        // de tela (conferido no tst_accesshost).
+        {"accessibility", "personal", "kcm_access", {}},
+        {"text-size", "personal", "kcm_fonts", {}},
+        {"cursor-size", "personal", "kcm_cursortheme", {}},
+        {"contrast", "personal", "kcm_colors", {}},
+        {"reduce-motion", "personal", "kcm_animations", {"compositor"}},
+        {"on-screen-keyboard", "personal", "kcm_virtualkeyboard", {"compositor"}},
     };
     for (const Expected &e : expected) {
         const CatalogPage *page = c.page(QString::fromLatin1(e.id));
@@ -524,7 +533,8 @@ void TstServices::noPageAsksTheUserForATerminal()
                                              QRegularExpression::CaseInsensitiveOption);
     const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
     for (const char *id : {"display", "sound", "notifications", "power", "battery", "bluetooth", "printers", "mouse", "touchpad", "keyboard",
-                           "shortcuts", "tablet", "touchscreen", "game-controllers", "device-actions"}) {
+                           "shortcuts", "tablet", "touchscreen", "game-controllers", "device-actions", "accessibility", "text-size", "cursor-size",
+                           "contrast", "reduce-motion", "on-screen-keyboard"}) {
         const CatalogPage *page = c.page(QString::fromLatin1(id));
         QVERIFY2(page, id);
         QStringList texts{page->title, page->description};

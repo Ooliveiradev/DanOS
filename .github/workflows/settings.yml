@@ -5,6 +5,12 @@ name: settings
 # fechamento sem processo residente) no conteiner Ubuntu 26.04, sem Plasma real. O lintian reprova
 # o job por no-copyright-file, no-changelog e no-manual-page; os outros avisos sao informativos.
 on:
+  workflow_dispatch:
+    inputs:
+      capturas:
+        description: "Gravar as capturas offscreen das paginas de Acessibilidade (artefato settings-resultados, pasta capturas)"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -45,6 +51,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Compilar, testar e medir no conteiner Ubuntu 26.04
+        env:
+          # So quando pedido (execucao manual com "capturas"): sem isso o teste de capturas fica de fora.
+          DANOS_SETTINGS_SHOT_ACCESS: ${{ inputs.capturas && '1' || '' }}
         run: scripts/build-settings.sh
       - name: Resumo do job
         if: always()

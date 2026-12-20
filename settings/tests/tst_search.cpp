@@ -89,6 +89,8 @@ private Q_SLOTS:
     void productionSystemOptionsAreToConfirmAndOpenOnlyThePage();
     void productionDeviceEntriesAreFoundInPortugueseAndEnglish_data();
     void productionDeviceEntriesAreFoundInPortugueseAndEnglish();
+    void productionAccessibilityEntriesAreFoundInPortugueseAndEnglish_data();
+    void productionAccessibilityEntriesAreFoundInPortugueseAndEnglish();
     void productionSynonymsAreValid();
     void badSynonymsAreRejected();
     void performanceWith300Entries();
@@ -481,6 +483,67 @@ void TstSearch::productionDeviceEntriesAreFoundInPortugueseAndEnglish()
     // Opcao de KCM do KDE ainda nao conferida na pagina real: marcada como "a confirmar".
     if (entry.contains(QLatin1Char('/'))) {
         QVERIFY2(index.entry(entry)->toConfirm, qPrintable(entry));
+    }
+}
+
+// CF33 (#160): as paginas de Acessibilidade, por palavras de acessibilidade em pt-BR e en-US. As opcoes sao dos
+// KCMs do KDE e ficam "a confirmar" ate o roteiro com leitor de tela real.
+void TstSearch::productionAccessibilityEntriesAreFoundInPortugueseAndEnglish_data()
+{
+    QTest::addColumn<QString>("query");
+    QTest::addColumn<QString>("entry");
+    const auto row = [](const char *name, const char *query, const char *entry) {
+        QTest::newRow(name) << QString::fromUtf8(query) << QString::fromUtf8(entry);
+    };
+    row("pt acessibilidade", "acessibilidade", "accessibility");
+    row("en accessibility", "accessibility", "accessibility");
+    row("en a11y", "a11y", "accessibility");
+    row("pt baixa visao", "baixa visão", "accessibility");
+    row("en low vision", "low vision", "accessibility");
+    row("pt lupa", "lupa", "accessibility/zoom-magnifier");
+    row("en magnifier", "magnifier", "accessibility/zoom-magnifier");
+    row("pt leitor de tela", "leitor de tela", "accessibility/screen-reader");
+    row("en screen reader", "screen reader", "accessibility/screen-reader");
+    row("en orca", "orca", "accessibility/screen-reader");
+    row("pt aviso visual", "aviso visual", "accessibility/visual-bell");
+    row("en visual bell", "visual bell", "accessibility/visual-bell");
+    row("pt teclas de aderencia", "teclas de aderência", "accessibility/sticky-keys");
+    row("en sticky keys", "sticky keys", "accessibility/sticky-keys");
+    row("pt teclas lentas", "teclas lentas", "accessibility/slow-keys");
+    row("en slow keys", "slow keys", "accessibility/slow-keys");
+    row("pt mouse por teclado", "mouse por teclado", "accessibility/mouse-keys");
+    row("en mouse keys", "mouse keys", "accessibility/mouse-keys");
+    row("pt daltonismo", "daltonismo", "accessibility/color-blindness");
+    row("en color blindness", "color blindness", "accessibility/color-blindness");
+    row("pt inverter cores", "inverter cores", "accessibility/invert-colors");
+    row("en invert colors", "invert colors", "accessibility/invert-colors");
+    row("pt tamanho do texto", "tamanho do texto", "text-size");
+    row("en text size", "text size", "text-size");
+    row("pt aumentar a letra", "aumentar a letra", "text-size/font-size");
+    row("en bigger text", "bigger text", "text-size");
+    row("pt tamanho do cursor", "tamanho do cursor", "cursor-size");
+    row("en cursor size", "cursor size", "cursor-size");
+    row("pt cursor maior", "cursor maior", "cursor-size/bigger-cursor");
+    row("pt alto contraste", "alto contraste", "contrast/color-scheme");
+    row("en high contrast", "high contrast", "contrast/color-scheme");
+    row("pt reduzir animacoes", "reduzir animações", "reduce-motion");
+    row("en reduce motion", "reduce motion", "reduce-motion/animation-speed");
+    row("pt teclado de tela", "teclado de tela", "on-screen-keyboard");
+    row("en on-screen keyboard", "on-screen keyboard", "on-screen-keyboard");
+}
+
+void TstSearch::productionAccessibilityEntriesAreFoundInPortugueseAndEnglish()
+{
+    QFETCH(QString, query);
+    QFETCH(QString, entry);
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const SearchIndex index = buildIndex(c);
+    QVERIFY2(index.entry(entry), qPrintable(entry));
+    QVERIFY2(ids(index.search(query)).contains(entry), qPrintable(query));
+    if (entry.contains(QLatin1Char('/'))) {
+        const SearchEntry *e = index.entry(entry);
+        QVERIFY2(e->toConfirm, qPrintable(entry));
+        QVERIFY2(e->anchor.isEmpty(), qPrintable(entry)); // sem ancora conferida: leva so a pagina
     }
 }
 

@@ -27,3 +27,7 @@ plasma-discover-backend-flatpak
 calamares
 fonts-jetbrains-mono
 fonts-inter
+# Leitor de tela da pagina Acessibilidade (CF33, #160, RF26-29): o kcm_access liga o Orca. Sem ele a secao Leitor de tela
+# mostra "Orca nao instalado" e o usuario ficaria sem como instalar sem terminal. A base ja o traz (medido: 2293 pacotes e 3,27 GiB antes e depois); puxa o speech-dispatcher (fala por
+# soquete Unix, sem porta de rede: hook 0150-speechd-so-local).
+orca

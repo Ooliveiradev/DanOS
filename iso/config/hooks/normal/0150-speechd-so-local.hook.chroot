@@ -1,0 +1,38 @@
+#!/bin/sh
+# Leitor de tela so local (RF34, CF33 #160): o Orca (pacote orca, Recomendado pelo app de Configuracoes) puxa o
+# speech-dispatcher, o servico de fala. Por padrao ele conversa por soquete Unix (CommunicationMethod "unix_socket",
+# em $XDG_RUNTIME_DIR); o modo "inet_socket" abriria uma porta TCP (6560). Este hook CONFERE o padrao do pacote e
+# derruba a build se a base passar a abrir porta, em vez de supor.
+# DANOS_SPEECHD_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_SPEECHD_ROOT:-}"
+CONF="$R/etc/speech-dispatcher/speechd.conf"
+DROPINS="$R/etc/speech-dispatcher/speechd.conf.d"
+
+# Sem o speechd.conf: so passa se o pacote speech-dispatcher tambem nao esta instalado. Com o pacote e sem o arquivo
+# (caminho mudou), nao ha como afirmar que nao ha porta: reprova, como o hook do CUPS.
+if [ ! -e "$CONF" ]; then
+  if [ "$(dpkg-query -W -f='${db:Status-Abbrev}' speech-dispatcher 2> /dev/null | cut -c1-2)" = ii ]; then
+    echo "speechd-so-local: o pacote speech-dispatcher esta instalado mas falta $CONF" >&2
+    exit 1
+  fi
+  echo "speechd-so-local: sem $CONF e sem o pacote; nada a conferir"
+  exit 0
+fi
+
+# Sem comentarios nem linhas em branco; le o speechd.conf e, se existirem, os arquivos de speechd.conf.d (versoes novas
+# do speech-dispatcher os leem depois do principal, e o ultimo valor vale).
+ativas() {
+  for f in "$CONF" "$DROPINS"/*.conf; do
+    [ -f "$f" ] || continue
+    sed -e 's/#.*$//' -e '/^[[:space:]]*$/d' "$f"
+  done
+}
+
+if ativas | grep -Ei '^[[:space:]]*CommunicationMethod[[:space:]]+"?inet_socket"?[[:space:]]*$' > /dev/null; then
+  echo "speechd-so-local: a configuracao do speech-dispatcher usa inet_socket (porta TCP):" >&2
+  ativas | grep -Ei '^[[:space:]]*(CommunicationMethod|Port)[[:space:]]' >&2
+  exit 1
+fi
+echo "speechd-so-local: speech-dispatcher sem porta de rede (soquete Unix)"

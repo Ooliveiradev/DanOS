@@ -127,6 +127,83 @@
             { "id": "frosted-glass", "title": "Frosted glass", "anchor": "glassSwitch", "keywords": ["vidro fosco", "blur", "desfoque", "transparencia", "transparency", "translucent"] },
             { "id": "blur-intensity", "title": "Blur intensity", "anchor": "blurSlider", "keywords": ["intensidade do blur", "blur", "desfoque", "soft", "intense", "suave", "intenso"] }
           ]
+        },
+        {
+          "id": "accessibility",
+          "title": "Accessibility",
+          "icon": "preferences-desktop-accessibility",
+          "description": "Zoom, screen reader, keyboard and mouse aids, system bell and color aids",
+          "keywords": ["acessibilidade", "deficiencia visual", "deficiencia auditiva", "baixa visao", "cegueira", "surdez", "leitor de tela", "accessibility", "a11y", "low vision", "blind", "deaf", "hearing", "screen reader", "assistive"],
+          "source": { "type": "kcm", "id": "kcm_access" },
+          "options": [
+            { "id": "zoom-magnifier", "title": "Zoom and magnifier", "toConfirm": true, "keywords": ["lupa", "zoom", "ampliar tela", "ampliar", "aumentar tela", "magnifier", "magnify", "zoom in", "enlarge screen"] },
+            { "id": "screen-reader", "title": "Screen reader", "toConfirm": true, "keywords": ["leitor de tela", "orca", "narrador", "fala", "voz", "screen reader", "narrator", "speech", "text to speech"] },
+            { "id": "visual-bell", "title": "System bell and visual alert", "toConfirm": true, "keywords": ["aviso visual", "sino do sistema", "campainha", "bip", "alerta visual", "visual bell", "audible bell", "system bell", "flash"] },
+            { "id": "sticky-keys", "title": "Sticky keys", "toConfirm": true, "keywords": ["teclas de aderencia", "teclas de aderência", "teclas de fixacao", "shift preso", "sticky keys", "modifier keys", "one finger"] },
+            { "id": "slow-keys", "title": "Slow keys and bounce keys", "toConfirm": true, "keywords": ["teclas lentas", "filtro de teclas", "teclas de repique", "tremor", "slow keys", "bounce keys", "keyboard filters", "tremor"] },
+            { "id": "mouse-keys", "title": "Mouse by keyboard", "toConfirm": true, "keywords": ["mouse por teclado", "mouse pelo teclado", "teclado numerico", "mover o mouse com o teclado", "mouse keys", "mouse navigation", "numpad", "move mouse with keyboard"] },
+            { "id": "color-blindness", "title": "Color blindness correction", "toConfirm": true, "keywords": ["daltonismo", "daltonico", "correcao de cores", "cegueira de cores", "color blindness", "color blind", "color correction"] },
+            { "id": "invert-colors", "title": "Invert colors", "toConfirm": true, "keywords": ["inverter cores", "cores invertidas", "negativo", "invert colors", "invert screen", "negative"] },
+            { "id": "shake-pointer", "title": "Shake to find the pointer", "toConfirm": true, "keywords": ["achar o ponteiro", "sacudir o mouse", "localizar cursor", "shake pointer", "find cursor", "shake cursor"] }
+          ]
+        },
+        {
+          "id": "text-size",
+          "title": "Text size",
+          "icon": "preferences-desktop-font",
+          "description": "Fonts and the size of the text on the screen",
+          "keywords": ["texto", "tamanho do texto", "letra", "fonte", "fontes", "aumentar texto", "letras grandes", "text size", "font", "fonts", "bigger text", "big text", "dpi"],
+          "source": { "type": "kcm", "id": "kcm_fonts" },
+          "options": [
+            { "id": "font-size", "title": "Change the font size", "toConfirm": true, "keywords": ["tamanho da fonte", "tamanho da letra", "aumentar a letra", "font size", "make text bigger", "text size"] },
+            { "id": "font-dpi", "title": "Force font DPI", "toConfirm": true, "keywords": ["dpi", "forcar dpi", "escala do texto", "force dpi", "text scale", "font scaling"] }
+          ]
+        },
+        {
+          "id": "cursor-size",
+          "title": "Cursor size",
+          "icon": "preferences-desktop-cursors",
+          "description": "Cursor theme and size",
+          "keywords": ["cursor", "ponteiro", "tamanho do cursor", "ponteiro do mouse", "cursor grande", "cursor size", "pointer", "mouse pointer", "big cursor", "cursor theme"],
+          "source": { "type": "kcm", "id": "kcm_cursortheme" },
+          "options": [
+            { "id": "bigger-cursor", "title": "Make the cursor bigger", "toConfirm": true, "keywords": ["tamanho do cursor", "cursor maior", "ponteiro maior", "cursor size", "bigger cursor", "large pointer"] }
+          ]
+        },
+        {
+          "id": "contrast",
+          "title": "Contrast and colors",
+          "icon": "preferences-desktop-color",
+          "description": "Color scheme, accent color and contrast",
+          "keywords": ["contraste", "alto contraste", "cores", "esquema de cores", "tema escuro", "contrast", "high contrast", "colors", "color scheme", "dark mode"],
+          "source": { "type": "kcm", "id": "kcm_colors" },
+          "options": [
+            { "id": "color-scheme", "title": "Color scheme", "toConfirm": true, "keywords": ["esquema de cores", "alto contraste", "contraste", "color scheme", "high contrast", "contrast"] }
+          ]
+        },
+        {
+          "id": "reduce-motion",
+          "title": "Animations",
+          "icon": "preferences-desktop-animations",
+          "description": "Speed of the animations or turn them off",
+          "keywords": ["animacoes", "reduzir animacoes", "movimento", "efeitos", "transicoes", "enjoo", "animations", "reduce motion", "motion", "effects", "transitions"],
+          "source": { "type": "kcm", "id": "kcm_animations" },
+          "needs": ["compositor"],
+          "options": [
+            { "id": "animation-speed", "title": "Animation speed", "toConfirm": true, "keywords": ["velocidade das animacoes", "reduzir animacoes", "desligar animacoes", "sem animacao", "animation speed", "reduce motion", "turn off animations", "instant"] }
+          ]
+        },
+        {
+          "id": "on-screen-keyboard",
+          "title": "On-screen keyboard",
+          "icon": "input-keyboard-virtual",
+          "description": "Choose the keyboard shown on the screen",
+          "keywords": ["teclado de tela", "teclado virtual", "teclado na tela", "toque", "on-screen keyboard", "virtual keyboard", "touch keyboard", "software keyboard"],
+          "source": { "type": "kcm", "id": "kcm_virtualkeyboard" },
+          "needs": ["compositor"],
+          "options": [
+            { "id": "virtual-keyboard", "title": "Virtual keyboard", "toConfirm": true, "keywords": ["teclado virtual", "teclado de tela", "teclado na tela", "virtual keyboard", "on screen keyboard", "touch keyboard"] }
+          ]
         }
       ]
     },
