@@ -26,7 +26,7 @@ Existe na base (1.2.1 no 26.04), é configurado por um arquivo e integrado ao `s
 
 ## Pacote na ISO: tamanho e rede (RNF02, RF34)
 
-O `systemd-zram-generator` é um binário em `/usr/lib/systemd/system-generators/`, executado pelo `systemd` no boot, e uns arquivos de unidade e documentação (algumas dezenas de KiB). Não abre porta de rede nem deixa processo residente (o dispositivo é configurado por `systemd-zram-setup@zram0.service`, `Type=oneshot`). O tamanho medido da ISO (limite 3,5 GiB, hoje cerca de 3,38 GiB) e a contagem de pacotes ficam registrados no corpo do PR, comparando o artefato `danos-iso` do PR com o da `main`.
+O `systemd-zram-generator` é um binário em `/usr/lib/systemd/system-generators/`, executado pelo `systemd` no boot, e uns arquivos de unidade e documentação (pacote `.deb` de 376 kB no `resolute`, versão 1.2.1-2, universe). Não abre porta de rede nem deixa processo residente (o dispositivo é configurado por `systemd-zram-setup@zram0.service`, `Type=oneshot`). **Medido** na build do PR (run 50602245125): `Tamanho da ISO` 3,38 GiB (limite 3,5 GiB, folga de cerca de 0,12 GiB), igual ao da `main` (cerca de 3,38 GiB); o `systemd-zram-generator` entra como pacote novo (o `apt` baixou 376 kB). O hook `0161-zram` rodou no chroot e passou.
 
 ## Instalador
 
