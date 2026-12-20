@@ -20,6 +20,8 @@ Este documento cobre a ISO (pacotes, configuração, conferências no CI) e o ro
 | Hook `0220-atualizacoes` | `iso/config/hooks/normal/` | Confere tudo e **reprova a build** se algo faltar ou estiver fora do combinado. O `build-iso` roda de novo sobre o rootfs final. |
 | `DANOS-ATUALIZACOES` | sonda do boot (`danos-boot-session-probe`) e `boot-test.sh` | Confere no boot real o que o `apt` e o Discover enxergam. |
 
+O painel do DanOS não personaliza a bandeja: o notificador aparece nela como em qualquer Plasma (nenhuma configuração de painel é necessária).
+
 ## Padrões escolhidos e por quê
 
 Todos vêm da especificação da issue (RF35). Nenhum é decisão nova.

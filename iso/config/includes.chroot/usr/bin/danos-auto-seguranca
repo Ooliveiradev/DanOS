@@ -57,6 +57,8 @@ conferir_origens() {
 gravar_estado() { # 0|1
   [ -n "${DANOS_APT_CONF_DIR:-}" ] || [ "$(id -u)" -eq 0 ] || erro "precisa de administrador (use o app de Configuracoes ou pkexec)"
   tmp="$(mktemp "$DIR/.21danos-atualizacoes.XXXXXX")"
+  # Se algo falhar antes do mv, o temporario (nome com ponto: o apt o ignora) nao fica para tras.
+  trap 'rm -f "$tmp"' EXIT
   # sed troca so a linha da opcao e preserva o resto (comentarios e Update-Package-Lists).
   if grep -Eq '^[[:space:]]*APT::Periodic::Unattended-Upgrade[[:space:]]' "$ESTADO"; then
     sed "s/^[[:space:]]*APT::Periodic::Unattended-Upgrade[[:space:]].*\$/APT::Periodic::Unattended-Upgrade \"$1\";/" "$ESTADO" > "$tmp"
