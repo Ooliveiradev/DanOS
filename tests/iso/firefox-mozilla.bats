@@ -234,6 +234,7 @@ EOF
   grep -Fq '"browser\.region\.update\.enabled"' "$sonda"
   grep -Fq '"browser\.region\.network\.scan"' "$sonda"
 }
+
 @test "T-FFMOZ-12: listas de pacotes do Ubuntu seguem sem firefox e sem snapd" {
   run grep -rxE 'firefox|snapd' "$BATS_TEST_DIRNAME/../../iso/config/package-lists"
   [ "$status" -eq 1 ]
