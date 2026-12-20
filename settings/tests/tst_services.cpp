@@ -79,6 +79,7 @@ private Q_SLOTS:
     void compositorFollowsTheKWinName();
     void bluezFollowsTheSystemBusName();
     void upowerFollowsTheSystemBusName();
+    void accountsserviceFollowsTheSystemBusName();
     void powerdevilFollowsTheSessionBusName();
     void cupsFollowsTheSocket();
 
@@ -88,6 +89,7 @@ private Q_SLOTS:
     void productionPagesDeclareWhatTheyNeed();
     void productionDevicePagesAreUnavailableWithoutBluezOrCups();
     void productionEnergyPagesAreUnavailableWithoutPowerdevilOrUpower();
+    void productionUsersPageIsUnavailableWithoutAccountsService();
     void productionShellStartsOnTheDefaultPage();
     void noPageAsksTheUserForATerminal();
 
@@ -287,6 +289,41 @@ void TstServices::upowerFollowsTheSystemBusName()
     }
 }
 
+// AccountsService (CF31, #158): o nome org.freedesktop.Accounts no barramento do SISTEMA, como o BlueZ e o UPower.
+void TstServices::accountsserviceFollowsTheSystemBusName()
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        QSKIP("sem barramento de sessao (use dbus-run-session)");
+    }
+    const QString name = QStringLiteral("org.freedesktop.Accounts");
+    if (bus.interface()->isServiceRegistered(name).value()) {
+        QSKIP("ha um AccountsService de verdade nesta sessao");
+    }
+    const QByteArray saved = qgetenv("DBUS_SYSTEM_BUS_ADDRESS");
+    qputenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=" + m_runtime.filePath(QStringLiteral("nao-existe")).toLocal8Bit());
+    QElapsedTimer clock;
+    clock.start();
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("accountsservice")));
+    QVERIFY2(clock.elapsed() < 1000, qPrintable(QString::number(clock.elapsed())));
+    qputenv("DBUS_SYSTEM_BUS_ADDRESS", qgetenv("DBUS_SESSION_BUS_ADDRESS"));
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("accountsservice")));
+    // Outro nome do mesmo barramento nao basta.
+    const QString other = QStringLiteral("org.danos.TesteOutroServico");
+    QVERIFY2(bus.registerService(other), "nao registrou o nome de teste");
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("accountsservice")));
+    QVERIFY(bus.unregisterService(other));
+    QVERIFY2(bus.registerService(name), "nao registrou o nome de teste");
+    QVERIFY(ServiceCheck::isRunning(QStringLiteral("accountsservice")));
+    QVERIFY(bus.unregisterService(name));
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("accountsservice")));
+    if (saved.isEmpty()) {
+        qunsetenv("DBUS_SYSTEM_BUS_ADDRESS");
+    } else {
+        qputenv("DBUS_SYSTEM_BUS_ADDRESS", saved);
+    }
+}
+
 // PowerDevil: o nome org.kde.Solid.PowerManagement no barramento de SESSAO (o servico da sessao do Plasma).
 void TstServices::powerdevilFollowsTheSessionBusName()
 {
@@ -343,7 +380,7 @@ void TstServices::catalogReadsNeeds()
     QCOMPARE(c.page(QStringLiteral("p"))->needs, (QStringList{"pipewire", "compositor"})); // sem repetidos
     const Catalog none = Catalog::fromJson(catalogWith(""), &error);
     QVERIFY(none.page(QStringLiteral("p"))->needs.isEmpty());
-    QCOMPARE(Catalog::knownServices(), (QStringList{"pipewire", "compositor", "bluez", "cups", "upower", "powerdevil"}));
+    QCOMPARE(Catalog::knownServices(), (QStringList{"pipewire", "compositor", "bluez", "cups", "upower", "powerdevil", "accountsservice"}));
 }
 
 void TstServices::catalogRejectsBadNeeds_data()
@@ -397,6 +434,11 @@ void TstServices::productionPagesDeclareWhatTheyNeed()
         // de tela (conferido no tst_accesshost).
         // CF32 (#159): Hora e idioma. kcm_clock e QtWidgets (indisponivel com a razao); kcm_regionandlang so le e grava
         // configuracao (plasma-localerc). Nenhum dos dois declara servico.
+        // CF31 (#158): so a pagina Usuarios depende de servico (o AccountsService, motor de usuarios). O kcm_sddm grava por
+        // um helper do KAuth (nao e `needs`: sem o helper o modulo mostra o erro dele) e o kcm_kaccounts fala so com o signond.
+        {"users", "personal", "kcm_users", {"accountsservice"}},
+        {"login-screen", "personal", "kcm_sddm", {}},
+        {"online-accounts", "personal", "kcm_kaccounts", {}},
         {"date-time", "personal", "kcm_clock", {}},
         {"language-region", "personal", "kcm_regionandlang", {}},
         {"accessibility", "personal", "kcm_access", {}},
@@ -457,6 +499,25 @@ void TstServices::productionEnergyPagesAreUnavailableWithoutPowerdevilOrUpower()
     QVERIFY2(m_shell->pageMessage().contains(QStringLiteral("UPower")), qPrintable(m_shell->pageMessage()));
     QVERIFY(!m_shell->host()->mainUi());
     QCOMPARE(asked, (QStringList{"powerdevil", "upower"}));
+}
+
+// Usuarios (CF31, #158): sem o AccountsService a pagina fica indisponivel com o motivo e o modulo nem e carregado (sem ele o
+// kcm_users abriria vazio). Login e Contas online nao dependem do servico e nem perguntam por ele.
+void TstServices::productionUsersPageIsUnavailableWithoutAccountsService()
+{
+    QFile file(QStringLiteral(CATALOG_FILE));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    makeShell(file.readAll());
+    QStringList asked;
+    m_shell->setServiceProbe([&asked](const QString &name) {
+        asked << name;
+        return false;
+    });
+    QVERIFY(m_shell->openPage(QStringLiteral("users")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
+    QVERIFY2(m_shell->pageMessage().contains(QStringLiteral("AccountsService")), qPrintable(m_shell->pageMessage()));
+    QVERIFY(!m_shell->host()->mainUi());
+    QCOMPARE(asked, (QStringList{"accountsservice"}));
 }
 
 // O shell de producao, sem --page, abre na pagina inicial do catalogo (Aparencia), nao na primeira da barra lateral
@@ -538,7 +599,7 @@ void TstServices::noPageAsksTheUserForATerminal()
     const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
     for (const char *id : {"display", "sound", "notifications", "power", "battery", "bluetooth", "printers", "mouse", "touchpad", "keyboard",
                            "shortcuts", "tablet", "touchscreen", "game-controllers", "device-actions", "accessibility", "text-size", "cursor-size",
-                           "contrast", "reduce-motion", "on-screen-keyboard", "date-time", "language-region"}) {
+                           "contrast", "reduce-motion", "on-screen-keyboard", "date-time", "language-region", "users", "login-screen", "online-accounts"}) {
         const CatalogPage *page = c.page(QString::fromLatin1(id));
         QVERIFY2(page, id);
         QStringList texts{page->title, page->description};

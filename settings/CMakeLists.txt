@@ -153,7 +153,11 @@ set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-org-kde-kirigami, qml6-module-qtqu
 # As paginas de Acessibilidade (CF33, #160) vem de plasma-desktop (kcm_access), plasma-workspace (fontes, cursor, cores) e
 # kwin-common (animacoes e teclado de tela); o orca e o leitor de tela que o kcm_access liga (sem ele a secao Leitor de
 # tela mostra "Orca nao instalado"). Todos so recomendados.
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca")
+# As paginas de Contas (CF31, #158) vem de plasma-workspace (kcm_users, com o accountsservice como motor de usuarios),
+# kde-config-sddm (kcm_sddm: login automatico, grava por um helper do KAuth) e kaccounts-integration (kcm_kaccounts):
+# tambem so recomendados, pela mesma razao. O kaccounts-providers (provedores como Nextcloud e Google, que puxa o Qt
+# WebEngine) NAO entra: decisao do dono, pendente (docs/configuracoes-paginas.md).
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca, accountsservice, kde-config-sddm, kaccounts-integration")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)
 

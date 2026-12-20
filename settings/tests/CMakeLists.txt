@@ -134,6 +134,18 @@ if(DANOS_SETTINGS_ACCESS_KCMS)
     add_test(NAME accesshost COMMAND tst_accesshost)
     set_tests_properties(accesshost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
 endif()
+# KCMs de Contas (CF31, #158): kcm_users (plasma-workspace), kcm_kaccounts (kaccounts-integration) e kcm_sddm
+# (kde-config-sddm). Os testes que mexem no sistema so rodam como usuario comum com DANOS_SETTINGS_ACCOUNTS_REAL=1 (o
+# scripts/build-settings.sh faz isso no conteiner, com o AccountsService, o polkitd e o helper do KAuth reais).
+option(DANOS_SETTINGS_ACCOUNTS_KCMS "Compila os testes com os plugins reais dos KCMs de Contas (exige os pacotes e o AccountsService)" OFF)
+if(DANOS_SETTINGS_ACCOUNTS_KCMS)
+    add_executable(tst_accountshost tst_accountshost.cpp)
+    target_compile_definitions(tst_accountshost PRIVATE UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui"
+        CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
+    target_link_libraries(tst_accountshost PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami)
+    add_test(NAME accountshost COMMAND tst_accountshost)
+    set_tests_properties(accountshost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
+endif()
 add_executable(tst_launch tst_launch.cpp)
 target_compile_definitions(tst_launch PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
 target_link_libraries(tst_launch PRIVATE danos_settings_core Qt6::Test)

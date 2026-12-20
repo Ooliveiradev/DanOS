@@ -38,7 +38,7 @@ Medido no contêiner, sem Plasma, sem barramento do sistema (só a sessão D-Bus
 | `kcm_pulseaudio` | `plasma-pa` | **carrega** [V]; funcionamento [A confirmar] | Ajuda | 61 ms | 93 | O contêiner não tem PipeWire; o que a página mostra nesse caso não foi verificado. Um aviso de laço de binding no `OverlaySheet` do Kirigami. |
 | `kcm_bluetooth` | `bluedevil` | **carrega** [V]; funcionamento [A confirmar] | Ajuda | 53 ms | 89 | O contêiner não tem BlueZ; o que a página mostra nesse caso não foi verificado. |
 | `kcm_kscreen` | `kscreen` | **carrega** [V]; funcionamento [A confirmar] | Aplicar | 95 ms | 91 | O contêiner não tem compositor; o que a página mostra nesse caso não foi verificado. |
-| `kcm_users` | `plasma-workspace` | **carrega com defeito** [V] no CI; [A confirmar] no Plasma real | Aplicar | 87 ms | 93 | 14 erros `TypeError` em `UserDetailsPage.qml` (propriedades de um objeto nulo) e a mensagem "Not connected to D-Bus server". **[A confirmar]** a causa: a hipótese é a falta do barramento do sistema (AccountsService), ou seja, defeito do ambiente e não do host. |
+| `kcm_users` | `plasma-workspace` | **carrega com defeito** [V] no CI; [A confirmar] no Plasma real | Aplicar | 87 ms | 93 | 14 erros `TypeError` em `UserDetailsPage.qml` (propriedades de um objeto nulo) e a mensagem "Not connected to D-Bus server". **[A confirmar]** a causa: a hipótese é a falta do barramento do sistema (AccountsService), ou seja, defeito do ambiente e não do host. **Conferido no CF31 (#158):** a causa é o usuário do processo (root), que não está na lista do AccountsService; como usuário comum listado, abre sem erro (`docs/configuracoes-paginas.md`). |
 | `kcm_access` | `plasma-desktop` | **carrega** [V]; funcionamento [A confirmar] | Ajuda, Padrões, Aplicar | 169 ms | 105 | |
 | `kcm_powerdevilprofilesconfig` | `powerdevil` | **carrega** [V]; funcionamento [A confirmar] | Ajuda, Padrões, Aplicar | 198 ms | 105 | O contêiner não tem UPower nem o serviço do PowerDevil. |
 | `kcm_notifications` | `plasma-workspace` | **carrega** [V]; funcionamento [A confirmar] | Ajuda, Padrões, Aplicar | 95 ms | 98 | |
@@ -110,7 +110,7 @@ Critério da issue: **L vence** se o `kcm_danos_appearance` carregar com os bot�
 4. O `danos-appearance` real mudando o tema do Plasma pela página hospedada.
 5. Paleta e fonte do tema DanOS herdadas no Plasma real.
 6. Módulos que pedem autorização (`needsAuthorization`, KAuth): nenhum dos testados pediu; o comportamento do host com eles fica para o #149.
-7. Subpáginas (`push`, `columnWidth`) de KCMs com mais de um nível, como `kcm_users`: o protótipo só empilha o `mainUi()`.
+7. Subpáginas (`push`, `columnWidth`) de KCMs com mais de um nível, como `kcm_users`: o protótipo só empilha o `mainUi()`. **CF31 (#158):** `push` e `pop` resolvidos (o `ModuleHost` repassa `pagePushed` e `pageRemoved`); `columnWidth` e `currentIndex` ainda não.
 
 ## Roteiro para o dono (Plasma real)
 1. Baixe o artefato `settings-spike-resultados` do workflow `settings-spike` só para conferir os números do CI.

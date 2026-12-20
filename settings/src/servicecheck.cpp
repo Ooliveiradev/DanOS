@@ -132,6 +132,11 @@ bool isRunning(const QString &name)
     if (name == QLatin1String("upower")) {
         return systemBusNameAvailable(QStringLiteral("org.freedesktop.UPower"));
     }
+    if (name == QLatin1String("accountsservice")) {
+        // Motor da pagina Usuarios (kcm_users): org.freedesktop.Accounts no barramento do SISTEMA, ja com dono ou ativavel
+        // por D-Bus (o accounts-daemon sobe sob demanda). Sem ele o modulo abre sem usuario nenhum.
+        return systemBusNameAvailable(QStringLiteral("org.freedesktop.Accounts"));
+    }
     if (name == QLatin1String("powerdevil")) {
         // O powerdevil sobe com a sessao do Plasma (plasma-powerdevil.service); sem ele, o que a pagina grava nao tem efeito.
         return sessionBusNameHasOwner(QStringLiteral("org.kde.Solid.PowerManagement"));

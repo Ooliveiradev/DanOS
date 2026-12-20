@@ -24,6 +24,7 @@ mkdir -p "$ROOT/.build/settings"
   -v "$ROOT/cmake:/cmake:ro" \
   -v "$ROOT/settings:/src:ro" -v "$ROOT/kcm/appearance:/kcm-appearance:ro" -v "$ROOT/design:/design:ro" -v "$ROOT/.build/settings:/out" \
   -v "$ROOT/scripts/check-settings-installed.sh:/check-installed.sh:ro" \
+  -v "$ROOT/scripts/gate-debs-proprios.sh:/gate-debs.sh:ro" \
   "$BASE_IMAGE" bash -euxc '
     set -o pipefail
     export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
@@ -52,6 +53,23 @@ mkdir -p "$ROOT/.build/settings"
       # e kcm_colors (plasma-workspace, acima), kcm_animations e kcm_virtualkeyboard (kwin-common). O Orca NAO e instalado:
       # o teste usa um orca falso no PATH.
       apt-get install -y --no-install-recommends kwin-common
+    # Plugins reais dos KCMs de Contas (CF31, #158): kcm_users (plasma-workspace, acima, com o AccountsService como motor),
+    # kcm_sddm (kde-config-sddm, com o helper do KAuth e a acao do polkit) e kcm_kaccounts (kaccounts-integration). O polkitd
+    # autoriza o helper. Os provedores de contas online (kaccounts-providers, Qt WebEngine) ficam de fora.
+    # O portao da ISO (scripts/gate-debs-proprios.sh) em volta da instalacao: reprova pacote -dev novo (RNF02) ou unidade de
+    # sistema nova com porta de rede (RF34) entre TUDO o que os tres pacotes puxam, nao so entre os tres.
+    bash /gate-debs.sh antes /tmp/antes-contas.txt
+    apt-get install -y --no-install-recommends accountsservice kaccounts-integration kde-config-sddm polkitd
+    bash /gate-debs.sh conferir /tmp/antes-contas.txt
+    # RF34: nenhum dos pacotes das Contas (nem o signond) traz unidade systemd, de sistema ou de usuario, que escute porta.
+    unidades=$(dpkg -L accountsservice kaccounts-integration kde-config-sddm signond 2> /dev/null | grep -E "/systemd/(system|user)/[^/]+\.(service|socket)$" || true)
+    echo "unidades das Contas: ${unidades:-nenhuma}"
+    for unidade in $unidades; do
+      if [ -f "$unidade" ] && grep -Eq "^[[:space:]]*Listen(Stream|Datagram|SequentialPacket)[[:space:]]*=[[:space:]]*(\[[0-9a-fA-F:.]*\]:|[0-9.*]*:)?[0-9]+[[:space:]]*$" "$unidade"; then
+        echo "a unidade $unidade abre porta de rede" >&2
+        exit 1
+      fi
+    done
     rm -rf /work && mkdir /work && cp -a /src/. /work/ && cd /work
 
     # Plugin REAL da Aparencia (CF24, #151): o mesmo codigo do .deb do KCM (kcm/appearance), so o alvo do
@@ -67,7 +85,7 @@ mkdir -p "$ROOT/.build/settings"
       -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
       -DDANOS_SETTINGS_APPEARANCE_PAGE=/kcm-appearance/ui/AppearancePage.qml \
       -DDANOS_SETTINGS_APPEARANCE_KCM="$kcm_so" -DDANOS_SETTINGS_APPEARANCE_TOKENS=/design/tokens.json \
-        -DDANOS_SETTINGS_SYSTEM_KCMS=ON -DDANOS_SETTINGS_DEVICE_KCMS=ON -DDANOS_SETTINGS_POWER_KCMS=ON -DDANOS_SETTINGS_ACCESS_KCMS=ON
+        -DDANOS_SETTINGS_SYSTEM_KCMS=ON -DDANOS_SETTINGS_DEVICE_KCMS=ON -DDANOS_SETTINGS_POWER_KCMS=ON -DDANOS_SETTINGS_ACCESS_KCMS=ON -DDANOS_SETTINGS_ACCOUNTS_KCMS=ON
     cmake --build build
     # Id do app (servico D-Bus, .desktop) e executavel: vem do CMake, um lugar so.
     app_id=$(sed -n "s/^#define DANOS_SETTINGS_APP_ID \"\(.*\)\"$/\1/p" build/appinfo.h)
@@ -81,6 +99,41 @@ mkdir -p "$ROOT/.build/settings"
     export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/xdg QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
     export DANOS_SETTINGS_METRICS_FILE=/out/metricas.txt DANOS_SETTINGS_SHOT_DIR=/out/capturas
     : > /out/metricas.txt
+    # Barramento do SISTEMA e AccountsService reais no conteiner, e um usuario comum (`alice`) para rodar os testes de Contas:
+    # o kcm_users lista o usuario do processo, que nao pode ser o root (o spike do ADR 0006 viu os TypeError por isso).
+    # Espera o nome no barramento (ate 30 s) em vez de dormir um tempo fixo: runner lento nao derruba o teste.
+    espera_nome() {
+      for _ in $(seq 60); do
+        if dbus-send --system --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner "string:$1" 2> /dev/null | grep -q "boolean true"; then return 0; fi
+        sleep 0.5
+      done
+      echo "o nome $1 nao apareceu no barramento do sistema" >&2
+      return 1
+    }
+    mkdir -p /run/dbus; dbus-daemon --system --fork; useradd -m -u 1001 alice; /usr/libexec/accounts-daemon > /tmp/accounts-daemon.log 2>&1 &
+    espera_nome org.freedesktop.Accounts
+    /usr/lib/polkit-1/polkitd --no-debug &
+    espera_nome org.freedesktop.PolicyKit1
+    mkdir -p /etc/polkit-1/rules.d
+    cat > /etc/polkit-1/rules.d/49-teste.rules <<EOF
+polkit.addRule(function(a, s) { if (s.user == "alice" && (a.id.indexOf("org.kde.kcontrol.kcmsddm.") == 0 || a.id.indexOf("org.freedesktop.accounts.") == 0)) { return polkit.Result.YES; } });
+EOF
+    sleep 1
+    mkdir -p /tmp/xdg-alice; chown alice /tmp/xdg-alice; chmod 700 /tmp/xdg-alice
+    chmod 1777 /out/capturas
+    senha_teste="Sen-ha-de-Teste-7Xq91-$$"
+    runuser -u alice -- env DANOS_TEST_PASSWORD="$senha_teste" HOME=/home/alice XDG_RUNTIME_DIR=/tmp/xdg-alice QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software DANOS_SETTINGS_ACCOUNTS_REAL=1 \
+      DANOS_SETTINGS_SHOT_ACCESS="${DANOS_SETTINGS_SHOT_ACCESS:-}" DANOS_SETTINGS_SHOT_DIR=/out/capturas \
+      timeout 300 dbus-run-session -- /work/build/bin/tst_accountshost > /out/accounts-alice.log 2>&1 || contas=$?
+    # Saida em arquivo, nao em pipe: um servico de sessao ativado pelo modulo (e que sobrevive ao teste) herdaria o pipe e
+    # o `tee` esperaria para sempre.
+    cat /out/accounts-alice.log
+    if [ -n "${contas:-}" ]; then echo "teste de Contas como usuario comum falhou (saida ${contas})" >&2; exit 1; fi
+    # Como usuario comum nada pode ser pulado: o teste do sistema real e o que prova as Contas.
+    if grep -v "capturesThePagesWhenAskedTo" /out/accounts-alice.log | grep -q "^SKIP"; then echo "teste de Contas pulado como usuario comum" >&2; exit 1; fi
+    # RF26-23: a senha trocada pelo teste nao aparece em registro nenhum (log do teste e do accounts-daemon).
+    cp /tmp/accounts-daemon.log /out/accounts-daemon.log
+    if grep -qF -- "$senha_teste" /out/accounts-alice.log /out/accounts-daemon.log; then echo "a senha apareceu em um registro" >&2; exit 1; fi
     dbus-run-session -- ctest --test-dir build --output-on-failure -V 2>&1 | tee /out/ctest.log
 
     # Lint do QML e do lancador (o resultado do ctest acima ja cobre --page, a instancia unica
@@ -150,8 +203,8 @@ mkdir -p "$ROOT/.build/settings"
     # Recomendados, nunca exigidos: sem o modulo a pagina fica indisponivel.
     recommends=$(dpkg-deb -f "$deb" Recommends)
     echo "Recommends: $recommends"
-      test "$recommends" = "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca"
-      for pkg in kscreen plasma-pa plasma-workspace bluedevil bluez print-manager cups plasma-desktop powerdevil upower kinfocenter kwin-common orca; do
+      test "$recommends" = "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca, accountsservice, kde-config-sddm, kaccounts-integration"
+      for pkg in kscreen plasma-pa plasma-workspace bluedevil bluez print-manager cups plasma-desktop powerdevil upower kinfocenter kwin-common orca accountsservice kde-config-sddm kaccounts-integration; do
       if grep -Eq "(^|, )${pkg}( |,|$)" <<<"$depends"; then
         echo "${pkg} nao deve estar em Depends (so Recommends): $depends" >&2
         exit 1

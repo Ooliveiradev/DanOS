@@ -22,6 +22,9 @@ class ModuleHost : public QObject
     Q_PROPERTY(bool representsDefaults READ representsDefaults NOTIFY stateChanged)
     Q_PROPERTY(bool showApply READ showApply NOTIFY stateChanged)
     Q_PROPERTY(bool showDefaults READ showDefaults NOTIFY stateChanged)
+    // Paginas do modulo, contando a principal (1 sem subpagina). As subpaginas vem de kcm.push() no QML do modulo
+    // (o kcm_users abre os detalhes do usuario, o kcm_sddm o "Comportamento"), como no systemsettings.
+    Q_PROPERTY(int depth READ depth NOTIFY subPagesChanged)
 
 public:
     explicit ModuleHost(QQmlEngine *engine, QObject *parent = nullptr);
@@ -48,10 +51,20 @@ public:
     bool representsDefaults() const;
     bool showApply() const;
     bool showDefaults() const;
+    int depth() const;
+    // Subpagina `index` (0 e a primeira depois da principal), ou nulo fora do intervalo.
+    Q_INVOKABLE QQuickItem *subPage(int index) const;
+    // A janela voltou (botao Voltar, Backspace) e ja tirou a ultima subpagina da pilha dela: tira-a tambem do modulo, que nao sabe
+    // disso (takeLast, o que o KCMUtils oferece a quem hospeda), e a apaga. Sem subpagina, nao faz nada.
+    Q_INVOKABLE void dropLastSubPage();
 
 Q_SIGNALS:
     void moduleChanged();
     void stateChanged();
+    void subPagesChanged();
+    // O modulo empilhou uma subpagina (a janela a mostra depois das que ja estao) ou tirou a ultima.
+    void subPagePushed(QQuickItem *page);
+    void subPageRemoved();
 
 private:
     void setError(const QString &error);
