@@ -74,5 +74,5 @@ Nada de design novo foi criado. Itens provisórios:
 | Círculos de destaque | Círculos com anel do tema do Plasma para selecionado, foco e mouse | Aprovar tamanho e anel. |
 | Diálogo Manter/Reverter | `Dialog` não modal, centralizado, foco em **Reverter**, Esc reverte | Posição, texto, contagem visível e foco padrão (Manter ou Reverter). |
 | Prévia do blur | Aplica de verdade e usa o diálogo como rede de segurança | Se deve mostrar uma miniatura sem aplicar. |
-| Localização do diálogo | `ui/KeepRevertDialog.qml` neste módulo | Mover para um módulo comum quando as páginas Tela, Painel e Acessibilidade o usarem (#148, #152, #140, #160). |
+| Localização do diálogo | `ui/KeepRevertDialog.qml` neste módulo | Mover para um módulo comum quando as páginas Tela, Painel e Acessibilidade o usarem (#148, #152, #140, #160). A página Tamanho do texto do app (R18-1, #160) já o usa, como **cópia** em `settings/ui/KeepRevertDialog.qml`; o teste `dialogIsTheSameAsTheAppearanceOne` falha se as duas divergirem. |
 | Cores, espaçamentos, raios | Do tema do Plasma e de `design/tokens.json` | Nenhuma por enquanto. |

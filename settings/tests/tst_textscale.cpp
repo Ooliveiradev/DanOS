@@ -671,7 +671,7 @@ void TstTextScale::searchFocusesTheSlider()
 {
     QVERIFY(loadWindow());
     QVERIFY(QTest::qWaitForWindowActive(m_win));
-    QVERIFY(m_shell->openPage(QStringLiteral("cursor-size")));
+    QVERIFY(m_shell->openPage(QStringLiteral("appearance")));
     QVERIFY(m_shell->openEntry(QStringLiteral("text-size/text-scale")));
     QCOMPARE(m_shell->currentPageId(), QStringLiteral("text-size"));
     QTRY_COMPARE(m_win->property("focusedAnchor").toString(), QStringLiteral("textScaleSlider"));

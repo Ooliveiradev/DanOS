@@ -89,7 +89,7 @@ Kirigami.ScrollablePage {
             contentItem: QQC2.Label {
                 objectName: "previewText"
                 wrapMode: Text.Wrap
-                font.pointSize: (page.backend !== null ? page.backend.basePointSize : 10) * page.chosen / 100
+                font.pointSize: Math.max(1, (page.backend !== null ? page.backend.basePointSize : 10) * page.chosen / 100)
                 text: i18n("The quick brown fox jumps over the lazy dog.")
                 Accessible.name: i18n("Preview of the text size")
                 Accessible.description: text
