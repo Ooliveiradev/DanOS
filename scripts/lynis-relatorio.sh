@@ -79,6 +79,8 @@ coletar() {
   mkdir -p "$pasta"
   sudo lynis audit system --quick --no-colors --report-file "$pasta/lynis-report.dat" --logfile "$pasta/lynis.log" 2>&1 \
     | tee "$pasta/lynis-saida.txt" > /dev/null || true
+  # O lynis roda como root e grava o relatorio com umask 027: devolve a pasta ao usuario antes de ler.
+  sudo chown -R "$(id -u):$(id -g)" "$pasta"
   ss -tulnH > "$pasta/portas-ouvindo.txt" 2>&1 || true
   systemctl list-units --type=service --state=running --no-legend --plain > "$pasta/servicos-ativos.txt" 2>&1 || true
   sysctl kernel.yama.ptrace_scope kernel.apparmor_restrict_unprivileged_userns kernel.kexec_load_disabled \

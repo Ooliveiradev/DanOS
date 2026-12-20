@@ -363,3 +363,43 @@ sonda() {
   run sonda
   [[ "$output" == *"DANOS-USERNS unshare=n/d"* ]]
 }
+
+@test "T-HARD-38: drop-in que acrescenta porta de rede a uma .socket habilitada reprova" {
+  printf '[Socket]\nListenStream=/run/x.sock\n' > "$RF/usr/lib/systemd/system/x.socket"
+  ln -s /usr/lib/systemd/system/x.socket "$RF/etc/systemd/system/sockets.target.wants/x.socket"
+  run aplicar
+  [ "$status" -eq 0 ]
+  mkdir -p "$RF/etc/systemd/system/x.socket.d"
+  printf '[Socket]\nListenStream=0.0.0.0:8080\n' > "$RF/etc/systemd/system/x.socket.d/porta.conf"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"x.socket habilitada abre porta de rede"* ]]
+  [[ "$output" == *"8080"* ]]
+}
+
+@test "T-HARD-39: Defaults !authenticate no sudo reprova, com ou sem escopo" {
+  printf 'Defaults !authenticate\n' > "$RF/etc/sudoers.d/90-sem-senha"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Defaults !authenticate"* ]]
+  printf 'Defaults:usuario env_reset, ! authenticate\n' > "$RF/etc/sudoers.d/90-sem-senha"
+  run aplicar
+  [ "$status" -eq 1 ]
+  printf '# Defaults !authenticate\nDefaults authenticate\n' > "$RF/etc/sudoers.d/90-sem-senha"
+  run aplicar
+  [ "$status" -eq 0 ]
+}
+
+@test "T-HARD-40: vm.mmap_min_addr abaixo de 65536 reprova; igual ou maior passa" {
+  printf 'vm.mmap_min_addr = 4096\n' > "$RF/etc/sysctl.d/99-zz-mmap.conf"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"vm.mmap_min_addr=4096 enfraquece"* ]]
+  printf 'vm.mmap_min_addr = 131072\n' > "$RF/etc/sysctl.d/99-zz-mmap.conf"
+  run aplicar
+  [ "$status" -eq 0 ]
+  printf 'vm.mmap_min_addr = abc\n' > "$RF/etc/sysctl.d/99-zz-mmap.conf"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"nao e um numero"* ]]
+}

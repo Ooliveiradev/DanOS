@@ -31,7 +31,7 @@ Arquivo comentado, linha a linha, em [`iso/config/includes.chroot/etc/sysctl.d/9
 O hook [`0190-hardening`](../iso/config/hooks/normal/0190-hardening.hook.chroot) calcula o valor **efetivo** de cada chave na ordem do `systemd-sysctl` (por nome de arquivo, `/etc` antes de `/usr/lib` para o mesmo nome, link para `/dev/null` mascara, `/etc/sysctl.conf` por último) e reprova a build se:
 
 - um ajuste do DanOS faltar ou tiver outro valor (inclusive por um arquivo posterior que o desfaça);
-- um padrão do Ubuntu for enfraquecido: `ptrace_scope` em `0` (solto) ou em `2` ou mais (quebra depurador), `kptr_restrict`, `dmesg_restrict`, `unprivileged_bpf_disabled`, `apparmor_restrict_unprivileged_userns` em `0`, ASLR abaixo de `2`, `fs.protected_hardlinks` e `fs.protected_symlinks` em `0`, `tcp_syncookies` em `0`, `mmap_min_addr` em `0`.
+- um padrão do Ubuntu for enfraquecido: `ptrace_scope` em `0` (solto) ou em `2` ou mais (quebra depurador), `kptr_restrict`, `dmesg_restrict`, `unprivileged_bpf_disabled`, `apparmor_restrict_unprivileged_userns` em `0`, ASLR abaixo de `2`, `fs.protected_hardlinks` e `fs.protected_symlinks` em `0`, `tcp_syncookies` em `0` e `mmap_min_addr` abaixo de 65536 (mínimo do Ubuntu no x86).
 
 No teste de boot, a sonda `DANOS-HARDENING` confere o valor **no kernel em execução** (`/proc/sys`) e reprova com `hardening-sysctl` ou `hardening-padrao-fraco`.
 
@@ -68,7 +68,7 @@ Registre o resultado na #64. Se o `podman run` falhar com `operation not permitt
 
 Nenhum servidor de rede ativo por padrão, sem `sshd`.
 
-- **Na build:** o hook `0190` reprova se estiver instalado um servidor de rede (`openssh-server`, `telnetd`, `vsftpd`, `proftpd-core`, `apache2`, `nginx`, `lighttpd`, `samba`, `nfs-kernel-server`, `rpcbind`, `postfix`, `exim4-*`, `bind9`, `dnsmasq`, servidores de banco de dados, de VNC e RDP e outros listados no hook), se `/usr/sbin/sshd` existir ou se uma unidade `.socket` **habilitada** abrir porta de rede (`ListenStream` com número de porta; soquete Unix não conta). O `openssh-client` fica: é cliente.
+- **Na build:** o hook `0190` reprova se estiver instalado um servidor de rede (`openssh-server`, `telnetd`, `vsftpd`, `proftpd-core`, `apache2`, `nginx`, `lighttpd`, `samba`, `nfs-kernel-server`, `rpcbind`, `postfix`, `exim4-*`, `bind9`, `dnsmasq`, servidores de banco de dados, de VNC e RDP e outros listados no hook), se `/usr/sbin/sshd` existir ou se uma unidade `.socket` **habilitada** abrir porta de rede (`ListenStream` com número de porta, na unidade ou em drop-in `nome.socket.d/*.conf`; soquete Unix não conta). O `openssh-client` fica: é cliente.
 - **Na imagem em execução:** a sonda `DANOS-HARDENING` confere `sshd=ausente`. O que escuta fora de `localhost` é conferido pela sonda de firewall do #63 (`DANOS-FIREWALL`, [firewall.md](firewall.md)), que aceita só o mDNS do avahi (`udp 5353`). CUPS e fala escutam só local (hooks `0140` e `0150`).
 - **Inventário manual:** `scripts/lynis-relatorio.sh coletar <pasta>` guarda `ss -tuln` e os serviços ativos junto da medição.
 
@@ -78,7 +78,7 @@ O hook `0190` reprova a build se:
 
 - o `root` tiver senha de login em `/etc/shadow` (precisa estar travado, `!` ou `*`);
 - houver login automático no SDDM (`[Autologin]` com `User=` em `/etc/sddm.conf`, `sddm.conf.d`). O live liga o dele pelo casper em tempo de boot, fora da imagem; o sistema instalado nasce sem (#28);
-- houver `NOPASSWD` em `/etc/sudoers` ou `/etc/sudoers.d` (o live ganha o dele em tempo de boot);
+- houver `NOPASSWD` ou `Defaults !authenticate` em `/etc/sudoers` ou `/etc/sudoers.d` (o live ganha o dele em tempo de boot);
 - `/etc/sudoers` não der permissão ao grupo `sudo` (o usuário do instalador entra nele);
 - `/etc/shadow`, `/etc/gshadow` ou `/etc/sudoers` tiverem permissão para "outros", ou o `sudoers` não for `0440`.
 
@@ -118,7 +118,7 @@ scripts/lynis-relatorio.sh comparar ~/lynis-antes ~/lynis-depois
 
 | O que | Teste |
 |---|---|
-| Hook `0190` (sysctl efetivo, padrões não enfraquecidos, servidores, contas, modos) | `tests/iso/hardening.bats` (T-HARD-01 a T-HARD-28), no job `tests` |
+| Hook `0190` (sysctl efetivo, padrões não enfraquecidos, servidores, contas, modos) | `tests/iso/hardening.bats` (T-HARD-01 a T-HARD-28 e T-HARD-38 a T-HARD-40), no job `tests` |
 | Sonda `DANOS-HARDENING` e `DANOS-USERNS` | `tests/iso/hardening.bats` (T-HARD-29 a T-HARD-37) |
 | Kernel em execução com os valores certos | `scripts/boot-test.sh` (BIOS e UEFI), job `boot-test` |
 | Hook roda de verdade na imagem | job `build-iso` (o hook roda no chroot e derruba a build) |

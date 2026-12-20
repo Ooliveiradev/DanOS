@@ -5,7 +5,7 @@
 #     sistema enfraquece um padrao do Ubuntu (ptrace, kptr, dmesg, bpf, userns, ASLR, protecoes de link, syncookies).
 #  2. servicos: nenhum servidor de rede instalado (sshd, ftp, web, samba, nfs, correio...) e nenhuma unidade .socket
 #     habilitada que abra porta de rede.
-#  3. contas e permissoes: root sem senha de login, sem login automatico no SDDM, sem NOPASSWD no sudo, grupo sudo
+#  3. contas e permissoes: root sem senha de login, sem login automatico no SDDM, sem NOPASSWD nem !authenticate no sudo, grupo sudo
 #     com permissao, shadow e sudoers sem acesso a "outros".
 # Em tempo de execucao, o teste de boot confere o kernel (sonda DANOS-HARDENING) e, no #63, o que escuta fora de localhost (DANOS-FIREWALL).
 # DANOS_HARDENING_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
@@ -42,9 +42,13 @@ kernel.randomize_va_space|0|1
 fs.protected_hardlinks|0
 fs.protected_symlinks|0
 net.ipv4.tcp_syncookies|0
-vm.mmap_min_addr|0
 "
 
+# Valores minimos do Ubuntu (chave|minimo, numerico): abaixo disso a protecao diminui. vm.mmap_min_addr: 64 KiB no x86
+# (a ISO e amd64); um valor baixo deixa um bug de ponteiro nulo no kernel virar escalonamento de privilegio.
+MINIMOS="
+vm.mmap_min_addr|65536
+"
 # Arquivos de sysctl na ordem em que o systemd-sysctl os le: pelo nome (basename); o mesmo nome em /etc tem
 # prioridade sobre /run e /usr/lib e um link para /dev/null o mascara; /etc/sysctl.conf vem por ultimo.
 arquivos_sysctl() {
@@ -104,6 +108,17 @@ for linha in $PROIBIDOS_SYSCTL; do
 done
 set +f
 
+for linha in $MINIMOS; do
+  chave="${linha%%|*}"
+  minimo="${linha#*|}"
+  atual="$(efetivo "$chave")"
+  [ -n "$atual" ] || continue
+  case "$atual" in
+    *[!0-9]* | '') falha "sysctl $chave='$atual' nao e um numero (minimo $minimo)" ;;
+    *) if [ "$atual" -lt "$minimo" ]; then falha "sysctl $chave=$atual enfraquece o padrao do Ubuntu (minimo $minimo)"; fi ;;
+  esac
+done
+
 # ---------------------------------------------------------------------------------------------------------
 # 2. Servicos de rede
 # ---------------------------------------------------------------------------------------------------------
@@ -134,16 +149,19 @@ for d in usr/lib/systemd/system lib/systemd/system etc/systemd/system; do
     [ -e "$u" ] || continue
     nome="$(basename "$u")"
     if [ -L "$R/etc/systemd/system/$nome" ] && [ "$(readlink "$R/etc/systemd/system/$nome")" = /dev/null ]; then continue; fi
-    grep -Eq "$PORTA" "$u" || continue
+    # A unidade e os drop-ins (nome.socket.d/*.conf em /etc, /run e /usr/lib): o systemd junta tudo, e um drop-in pode
+    # acrescentar um ListenStream com porta a uma unidade que so tinha soquete Unix.
+    portas="$(cat "$u" "$R"/etc/systemd/system/"$nome".d/*.conf "$R"/run/systemd/system/"$nome".d/*.conf \
+      "$R"/usr/lib/systemd/system/"$nome".d/*.conf "$R"/lib/systemd/system/"$nome".d/*.conf 2> /dev/null | grep -E "$PORTA" || true)"
+    [ -n "$portas" ] || continue
     for w in "$R"/etc/systemd/system/*.wants/"$nome" "$R"/usr/lib/systemd/system/*.wants/"$nome" "$R"/lib/systemd/system/*.wants/"$nome"; do
       if [ -e "$w" ] || [ -L "$w" ]; then
-        falha "unidade $nome habilitada abre porta de rede: $(grep -E "$PORTA" "$u" | tr -s '[:space:]' ' ' | tr '\n' ';')"
+        falha "unidade $nome habilitada abre porta de rede: $(echo "$portas" | tr -s '[:space:]' ' ' | tr '\n' ';')"
         break
       fi
     done
   done
 done
-
 # ---------------------------------------------------------------------------------------------------------
 # 3. Contas e permissoes
 # ---------------------------------------------------------------------------------------------------------
@@ -180,6 +198,10 @@ if [ -r "$R/etc/sudoers" ]; then
     [ -f "$f" ] || continue
     if sed -e 's/[[:space:]]*#.*$//' "$f" | grep -Eq 'NOPASSWD'; then
       falha "sudo sem senha (NOPASSWD) em ${f#"$R"}"
+    fi
+    # "Defaults !authenticate" (inclusive com escopo, Defaults:usuario) tambem tira a senha do sudo.
+    if sed -e 's/[[:space:]]*#.*$//' "$f" | grep -Eq '^[[:space:]]*Defaults[^!]*![[:space:]]*authenticate'; then
+      falha "sudo sem autenticacao (Defaults !authenticate) em ${f#"$R"}"
     fi
   done
 else
