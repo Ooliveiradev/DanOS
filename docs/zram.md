@@ -37,7 +37,7 @@ O sistema instalado herda a configuração (Calamares copia o rootfs). O instala
 - `tests/iso/zram.bats` (job `tests`): roda o hook sobre um rootfs de mentira e confere que algoritmo, tamanho, `swappiness`, `page-cluster`, o gerador e a ausência de swap em disco reprovam quando mudam, e que o pacote e o hook estão na ISO.
 - Na build da ISO (`build-iso`), o hook `0161-zram` roda no chroot e derruba a build se o pacote, o `zram-generator.conf` ou o sysctl não estiverem na ISO.
 
-O CI não sobe a ISO com RAM limitada: a spec manda manter simples, só verificar que o dispositivo é criado (`boot-test` não confere isso ainda; ver Roteiro).
+O `boot-test` (QEMU, 4 GiB) ainda não confere que `/dev/zram0` existe depois do boot: a spec pede só essa verificação simples no CI, e ela exigiria uma sonda nova no `danos-boot-session-probe` e no `scripts/boot-test.sh`, que outros PRs desta rodada também tocam. Fica como passo seguinte; até lá a conferência é a do Roteiro (`swapon --show`).
 
 ## Roteiro de medição em VM de 2 GiB (a rodar após o merge)
 
