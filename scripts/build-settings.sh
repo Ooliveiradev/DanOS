@@ -52,6 +52,7 @@ mkdir -p "$ROOT/.build/settings"
       # e kcm_colors (plasma-workspace, acima), kcm_animations e kcm_virtualkeyboard (kwin-common). O Orca NAO e instalado:
       # o teste usa um orca falso no PATH.
       apt-get install -y --no-install-recommends kwin-common
+    apt-get install -y --no-install-recommends accountsservice kaccounts-integration kde-config-sddm
     rm -rf /work && mkdir /work && cp -a /src/. /work/ && cd /work
 
     # Plugin REAL da Aparencia (CF24, #151): o mesmo codigo do .deb do KCM (kcm/appearance), so o alvo do
@@ -67,7 +68,7 @@ mkdir -p "$ROOT/.build/settings"
       -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
       -DDANOS_SETTINGS_APPEARANCE_PAGE=/kcm-appearance/ui/AppearancePage.qml \
       -DDANOS_SETTINGS_APPEARANCE_KCM="$kcm_so" -DDANOS_SETTINGS_APPEARANCE_TOKENS=/design/tokens.json \
-        -DDANOS_SETTINGS_SYSTEM_KCMS=ON -DDANOS_SETTINGS_DEVICE_KCMS=ON -DDANOS_SETTINGS_POWER_KCMS=ON -DDANOS_SETTINGS_ACCESS_KCMS=ON
+        -DDANOS_SETTINGS_SYSTEM_KCMS=ON -DDANOS_SETTINGS_DEVICE_KCMS=ON -DDANOS_SETTINGS_POWER_KCMS=ON -DDANOS_SETTINGS_ACCESS_KCMS=ON -DDANOS_SETTINGS_ACCOUNTS_KCMS=ON
     cmake --build build
     # Id do app (servico D-Bus, .desktop) e executavel: vem do CMake, um lugar so.
     app_id=$(sed -n "s/^#define DANOS_SETTINGS_APP_ID \"\(.*\)\"$/\1/p" build/appinfo.h)
@@ -81,7 +82,8 @@ mkdir -p "$ROOT/.build/settings"
     export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/xdg QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
     export DANOS_SETTINGS_METRICS_FILE=/out/metricas.txt DANOS_SETTINGS_SHOT_DIR=/out/capturas
     : > /out/metricas.txt
-    dbus-run-session -- ctest --test-dir build --output-on-failure -V 2>&1 | tee /out/ctest.log
+    mkdir -p /run/dbus; dbus-daemon --system --fork; useradd -m -u 1001 alice; /usr/libexec/accounts-daemon & sleep 2
+    dbus-run-session -- ctest --test-dir build -R accountshost --output-on-failure -V 2>&1 | tee /out/ctest.log
 
     # Lint do QML e do lancador (o resultado do ctest acima ja cobre --page, a instancia unica
     # e o encerramento sem processo residente: testes launch, shell e instance).
