@@ -61,6 +61,8 @@ target_link_libraries(danos_settings_search PUBLIC Qt6::Core)
 
 # Nucleo sem QML da janela: linha de comando, modelo da barra lateral, shell e hospedagem de KCM.
 add_library(danos_settings_core STATIC
+    src/findshortcut.cpp
+    src/findshortcut.h
     src/launch.cpp
     src/launch.h
     src/modulehost.cpp

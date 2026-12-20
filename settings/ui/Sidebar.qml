@@ -17,8 +17,6 @@ ListView {
 
     // O usuario escolheu uma pagina (clique ou Enter).
     signal pageRequested(string pageId)
-    // Ctrl+F com o foco na lista: o atalho da janela pode nao chegar (D4); a tecla chega aqui.
-    signal findRequested()
 
     // Nomes acessiveis de todos os itens, na ordem (usado pelo teste de acessibilidade).
     function accessibleNames() {
@@ -60,12 +58,6 @@ ListView {
     Accessible.role: Accessible.List
     Accessible.name: i18n("Settings pages")
 
-    Keys.onPressed: event => {
-        if (event.key === Qt.Key_F && (event.modifiers & Qt.ControlModifier)) {
-            root.findRequested()
-            event.accepted = true
-        }
-    }
     Keys.onReturnPressed: event => openCurrent(event)
     Keys.onEnterPressed: event => openCurrent(event)
     function openCurrent(event) {

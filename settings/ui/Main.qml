@@ -173,6 +173,7 @@ Kirigami.ApplicationWindow {
     }
 
     Component.onCompleted: {
+        shell.attachFindShortcut(win)
         if (shell.initialPageId.length > 0) {
             shell.openPage(shell.initialPageId)
         } else {
@@ -199,8 +200,12 @@ Kirigami.ApplicationWindow {
         return true
     }
 
-    // Ctrl+F so e nosso fora de popups e dialogos (um Manter/Reverter aberto fica com o foco). A
-    // barra lateral e a caixa moram no drawer, que tambem esta no overlay: ali o atalho vale.
+    // Ctrl+F (D4) e tratado no C++ (FindShortcut, ligado em Component.onCompleted), antes do mapa de
+    // atalhos do Qt: um Shortcut de QML com Ctrl+F ficava ambiguo com o do Kirigami.SearchField (e o de
+    // um KCM que tenha busca), e o Qt nao disparava nenhum. Esta funcao diz quando a tecla e nossa:
+    // nao dentro de um popup ou dialogo (um Manter/Reverter aberto fica com o foco) e nao no campo de
+    // busca do proprio KCM (o Kirigami.SearchField dele, que tem `focusSequences`). A barra lateral e a
+    // caixa moram no drawer, que tambem esta no overlay: ali a tecla vale.
     function findIsFree() {
         const f = win.activeFocusItem
         for (let p = f; p; p = p.parent) {
@@ -211,22 +216,12 @@ Kirigami.ApplicationWindow {
                 return false
             }
         }
-        return true
+        return !(f && ("focusSequences" in f))
     }
 
-    // Ctrl+F leva o foco para a caixa de busca.
-    Shortcut {
-        objectName: "findShortcut"
-        sequence: "Ctrl+F"
-        // D4: com WindowShortcut o Qt Quick bloqueia o atalho enquanto houver um popup aberto com
-        // CloseOnEscape ou modal que nao o contem (QQuickShortcutContext, isBlockedByPopup), e o drawer
-        // da barra lateral e um popup. ApplicationShortcut nao passa por esse bloqueio; findIsFree()
-        // devolve o bloqueio so para os popups e dialogos de verdade.
-        context: Qt.ApplicationShortcut
-        // win.active: o atalho da aplicacao tambem dispararia com o foco em outra janela do app (um
-        // dialogo de arquivo aberto por um KCM), e a busca abriria atras dela.
-        enabled: win.active && win.findIsFree()
-        onActivated: searchBox.focusField()
+    // Leva o foco para a caixa de busca (chamada pelo FindShortcut).
+    function focusSearch() {
+        searchBox.focusField()
     }
 
     // Esc leva o foco de volta para a barra lateral.
@@ -266,7 +261,6 @@ Kirigami.ApplicationWindow {
                                         titleProbe.implicitWidth + Kirigami.Units.iconSizes.medium
                                         + Kirigami.Units.gridUnit * 2)
                 onPageRequested: pageId => win.shell.openPage(pageId)
-                onFindRequested: searchBox.focusField()
             }
         ]
     }

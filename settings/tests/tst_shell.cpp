@@ -12,7 +12,6 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
-#include <QKeyEvent>
 #include <QKeySequence>
 #include <QLocale>
 #include <QMetaObject>
@@ -119,6 +118,8 @@ private Q_SLOTS:
     void secondRunPassesTheActivationTokenToTheWindow();
     void hostCallsLoadOnTheModule();
     void ctrlFOnTheSidebarFocusesTheSearchBox();
+    void ctrlFInsideAHostedKcmPageFocusesTheSearchBox();
+    void ctrlFLeavesTheSearchFieldOfThePageAlone();
     void ctrlFIsOffInsideAPopup();
     void ctrlFIsOffWhileAnotherWindowIsActive();
     void secondRunWithoutPageOnlyBringsTheWindowBack();
@@ -145,19 +146,29 @@ private:
     QString state() const { return m_shell->pageState(); }
     QString shown() const { return m_win->property("shownKind").toString(); }
     QQuickItem *sidebar() const { return m_win->property("sidebarItem").value<QQuickItem *>(); }
-    // Ctrl+F. O QTest nao dispara atalhos com Ctrl na plataforma offscreen (provado no CI: F3 dispara,
-    // Ctrl+F nao), entao o teste confere a sequencia declarada e emite o sinal do atalho; quem casa
-    // a tecla com a sequencia e o Qt.
-    void pressFind()
+    // Ctrl+F de verdade: o QTest::keyClick passa pelo ShortcutOverride e pelo mapa de atalhos do Qt, o
+    // caminho da sessao real (D4: um Shortcut de QML ambiguo engolia a tecla la e aqui).
+    void pressFind() { QTest::keyClick(m_win, Qt::Key_F, Qt::ControlModifier); }
+    QQuickItem *currentPage() const
     {
-        auto *shortcut = m_win->findChild<QObject *>(QStringLiteral("findShortcut"));
-        QVERIFY(shortcut);
-        QCOMPARE(shortcut->property("sequence").value<QKeySequence>(), QKeySequence(QStringLiteral("Ctrl+F")));
-        // Vale em qualquer controle da janela, nao so quando o foco esta dentro do item do atalho (D4).
-        QCOMPARE(shortcut->property("context").toInt(), int(Qt::ApplicationShortcut));
-        QVERIFY(QMetaObject::invokeMethod(shortcut, "activated"));
+        return m_win->property("pageStack").value<QObject *>()->property("currentItem").value<QQuickItem *>();
     }
-    // Digita no item com foco, tecla a tecla (QTest::keyClicks so existe para QWidget).
+    static QQuickItem *findByClass(QQuickItem *item, const char *fragment)
+    {
+        if (!item) {
+            return nullptr;
+        }
+        if (QByteArray(item->metaObject()->className()).contains(fragment)) {
+            return item;
+        }
+        const auto kids = item->childItems();
+        for (QQuickItem *kid : kids) {
+            if (QQuickItem *hit = findByClass(kid, fragment)) {
+                return hit;
+            }
+        }
+        return nullptr;
+    }    // Digita no item com foco, tecla a tecla (QTest::keyClicks so existe para QWidget).
     void typeText(const QString &text)
     {
         for (const QChar c : text) {
@@ -385,74 +396,101 @@ void TstShell::hostCallsLoadOnTheModule()
     QCOMPARE(m_shell->host()->module()->property("loadCount").toInt(), 2);
 }
 
-// D4: com o foco na barra lateral, a tecla Ctrl+F chega a lista e leva o foco a caixa de busca
-// (o atalho da janela nao dispara com Ctrl no QTest offscreen; esta e a rota pela tecla).
+// D4: com o foco na barra lateral, Ctrl+F (tecla de verdade) leva o foco a caixa de busca.
 void TstShell::ctrlFOnTheSidebarFocusesTheSearchBox()
 {
     QVERIFY(QTest::qWaitForWindowActive(m_win));
     sidebar()->forceActiveFocus();
     QTRY_VERIFY(sidebar()->hasActiveFocus());
-    // Entrega a tecla direto a janela (sem o mapa de atalhos): e o caminho do Keys.onPressed da lateral.
-    QKeyEvent press(QEvent::KeyPress, Qt::Key_F, Qt::ControlModifier, QStringLiteral("\x06"));
-    QVERIFY(QCoreApplication::sendEvent(m_win, &press));
-    QQuickItem *focused = nullptr;
-    QTRY_VERIFY2((focused = m_win->activeFocusItem()) && searchField()->hasActiveFocus(),
-             qPrintable(QStringLiteral("foco em %1 (%2); lateral visivel: %3")
-                            .arg(focused ? focused->objectName() : QStringLiteral("nenhum"),
-                                 focused ? QString::fromLatin1(focused->metaObject()->className()) : QString(),
-                                 sidebar()->isVisible() ? QStringLiteral("sim") : QStringLiteral("nao"))));
+    pressFind();
+    QTRY_VERIFY(searchField()->hasActiveFocus());
     typeText(QStringLiteral("a"));
     QCOMPARE(searchField()->property("text").toString(), QStringLiteral("a"));
 }
 
-// D4: com um dialogo ou popup aberto e com o foco, Ctrl+F nao tira o foco dele (ApplicationShortcut
-// passaria por cima do bloqueio do Qt Quick). Na pagina e na barra lateral o atalho vale.
-void TstShell::ctrlFIsOffInsideAPopup()
+// D4, o caso que falhou na VM: foco num controle de um KCM hospedado (outro contexto QML, dentro da
+// pagina do modulo). Ctrl+F leva o foco a caixa e o texto digitado vai para ela.
+void TstShell::ctrlFInsideAHostedKcmPageFocusesTheSearchBox()
 {
     QVERIFY(QTest::qWaitForWindowActive(m_win));
-    auto *shortcut = m_win->findChild<QObject *>(QStringLiteral("findShortcut"));
-    QVERIFY(shortcut);
+    open(QStringLiteral("probe"));
+    QCOMPARE(shown(), QStringLiteral("kcm"));
+    QQuickItem *moduleUi = m_shell->host()->mainUi();
+    QVERIFY(moduleUi);
+    QQuickItem *spin = findByClass(moduleUi, "SpinBox");
+    QVERIFY(spin);
+    spin->forceActiveFocus();
+    QTRY_VERIFY(m_win->activeFocusItem() && moduleUi->isAncestorOf(m_win->activeFocusItem()));
+    pressFind();
+    QTRY_VERIFY2(searchField()->hasActiveFocus(),
+                 m_win->activeFocusItem() ? m_win->activeFocusItem()->metaObject()->className() : "nenhum");
+    typeText(QStringLiteral("o"));
+    QCOMPARE(searchField()->property("text").toString(), QStringLiteral("o"));
+}
+
+// D4: a pagina tem uma busca propria (Kirigami.SearchField com Ctrl+F, como a de um KCM). Com o foco
+// fora dela, Ctrl+F e do app (antes os dois atalhos ficavam ambiguos e nenhum agia); com o foco nela,
+// o app nao o rouba.
+void TstShell::ctrlFLeavesTheSearchFieldOfThePageAlone()
+{
+    QVERIFY(QTest::qWaitForWindowActive(m_win));
     open(QStringLiteral("fields"));
-    auto *page = m_win->property("pageStack").value<QObject *>()->property("currentItem").value<QQuickItem *>();
+    QQuickItem *page = currentPage();
     QVERIFY(page);
 
     QMetaObject::invokeMethod(page, "focusField");
     QTRY_VERIFY(page->property("fieldFocused").toBool());
-    QVERIFY(shortcut->property("enabled").toBool());
+    pressFind();
+    QTRY_VERIFY(searchField()->hasActiveFocus());
+
+    QMetaObject::invokeMethod(page, "focusModuleSearch");
+    QTRY_VERIFY(page->property("moduleSearchFocused").toBool());
+    pressFind();
+    QTest::qWait(100);
+    QVERIFY(page->property("moduleSearchFocused").toBool());
+    QVERIFY(!searchField()->hasActiveFocus());
+}
+
+// D4: com um popup ou dialogo aberto e com o foco (um Manter/Reverter), Ctrl+F nao tira o foco dele, e o
+// Esc continua fechando o popup.
+void TstShell::ctrlFIsOffInsideAPopup()
+{
+    QVERIFY(QTest::qWaitForWindowActive(m_win));
+    open(QStringLiteral("fields"));
+    QQuickItem *page = currentPage();
+    QVERIFY(page);
 
     QMetaObject::invokeMethod(page, "openPopup");
     QTRY_VERIFY(page->property("popupOpen").toBool());
-    QTRY_VERIFY(!shortcut->property("enabled").toBool());
+    pressFind();
+    QTest::qWait(100);
+    QVERIFY(page->property("popupOpen").toBool());
+    QVERIFY(!searchField()->hasActiveFocus());
 
     QTest::keyClick(m_win, Qt::Key_Escape);
     QTRY_VERIFY(!page->property("popupOpen").toBool());
     sidebar()->forceActiveFocus();
-    QTRY_VERIFY(shortcut->property("enabled").toBool());
+    pressFind();
+    QTRY_VERIFY(searchField()->hasActiveFocus());
 }
 
-// D4: o atalho e da aplicacao, entao tambem valeria com outra janela do app ativa (um dialogo de
-// arquivo aberto por um KCM). Com a outra janela ativa ele fica desligado e volta ao devolver o foco.
+// D4: Ctrl+F em outra janela do app (um dialogo de arquivo aberto por um KCM) nao abre a busca desta.
 void TstShell::ctrlFIsOffWhileAnotherWindowIsActive()
 {
     QVERIFY(QTest::qWaitForWindowActive(m_win));
-    auto *shortcut = m_win->findChild<QObject *>(QStringLiteral("findShortcut"));
-    QVERIFY(shortcut);
     sidebar()->forceActiveFocus();
-    QTRY_VERIFY(shortcut->property("enabled").toBool());
+    QTRY_VERIFY(sidebar()->hasActiveFocus());
 
     QQuickWindow other;
     other.resize(120, 80);
     other.show();
     other.requestActivate();
     QVERIFY(QTest::qWaitForWindowActive(&other));
-    QTRY_VERIFY(!m_win->isActive());
-    QTRY_VERIFY(!shortcut->property("enabled").toBool());
-
-    m_win->requestActivate();
-    QVERIFY(QTest::qWaitForWindowActive(m_win));
-    QTRY_VERIFY(shortcut->property("enabled").toBool());
+    QTest::keyClick(&other, Qt::Key_F, Qt::ControlModifier);
+    QTest::qWait(100);
+    QVERIFY(!searchField()->hasActiveFocus());
+    QVERIFY(!m_win->property("searchBox").value<QObject *>()->property("opened").toBool());
 }
-
 void TstShell::secondRunWithUnknownPageOpensTheFirst()
 {
     open(QStringLiteral("probe"));

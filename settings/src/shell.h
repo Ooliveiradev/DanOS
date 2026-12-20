@@ -77,6 +77,8 @@ public:
     Q_INVOKABLE void reportPageState(const QString &state, const QString &reason);
     // A interface nao conseguiu criar a pagina QML. `detail` vai so para o registro.
     Q_INVOKABLE void reportLoadError(const QString &detail);
+    // Liga o Ctrl+F da janela (FindShortcut, D4). A janela chama ao ficar pronta; uma vez por janela.
+    Q_INVOKABLE void attachFindShortcut(QObject *window);
 
 Q_SIGNALS:
     // Antes de trocar a pagina: a interface larga a pagina atual, que pode morrer.

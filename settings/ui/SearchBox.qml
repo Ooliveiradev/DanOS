@@ -79,6 +79,8 @@ ColumnLayout {
         Layout.margins: Kirigami.Units.smallSpacing
         placeholderText: i18n("Search settings")
         autoAccept: false
+        // Sem o Ctrl+F proprio do Kirigami.SearchField: o da janela (FindShortcut) e o unico (D4).
+        focusSequences: []
         activeFocusOnTab: true
 
         Accessible.name: i18n("Search settings")

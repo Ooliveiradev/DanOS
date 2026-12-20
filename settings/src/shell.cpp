@@ -2,6 +2,7 @@
 #include "shell.h"
 
 #include "appinfo.h"
+#include "findshortcut.h"
 #include "servicecheck.h"
 
 #include <KLocalizedString>
@@ -13,6 +14,7 @@
 #include <QEvent>
 #include <QHash>
 #include <QLocale>
+#include <QQuickWindow>
 #include <QRegularExpression>
 
 namespace
@@ -303,6 +305,15 @@ void Shell::reportPageState(const QString &state, const QString &reason)
         // Estado que o contrato nao conhece: trata como falha da pagina.
         reportLoadError(QStringLiteral("unknown page state \"%1\"").arg(state));
     }
+}
+
+void Shell::attachFindShortcut(QObject *window)
+{
+    auto *quickWindow = qobject_cast<QQuickWindow *>(window);
+    if (!quickWindow || quickWindow->findChild<FindShortcut *>(QString(), Qt::FindDirectChildrenOnly)) {
+        return;
+    }
+    new FindShortcut(quickWindow);
 }
 
 void Shell::reportLoadError(const QString &detail)

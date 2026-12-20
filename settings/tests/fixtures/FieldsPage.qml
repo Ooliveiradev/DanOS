@@ -10,8 +10,10 @@ Kirigami.Page {
 
     readonly property bool popupOpen: popup.opened
     readonly property bool fieldFocused: field.activeFocus
+    readonly property bool moduleSearchFocused: moduleSearch.activeFocus
     function focusField() { field.forceActiveFocus() }
     function openPopup() { popup.open() }
+    function focusModuleSearch() { moduleSearch.forceActiveFocus() }
     // Foco na pagina, fora do campo e do popup.
     function focusPageOnly() {
         field.focus = false
@@ -20,6 +22,12 @@ Kirigami.Page {
 
     QQC2.TextField {
         id: field
+    }
+
+    // Busca do proprio modulo, como a de um KCM: o Kirigami.SearchField registra o proprio Ctrl+F.
+    Kirigami.SearchField {
+        id: moduleSearch
+        anchors.top: field.bottom
     }
 
     QQC2.Popup {
