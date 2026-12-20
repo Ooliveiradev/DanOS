@@ -110,6 +110,14 @@ aplicar() { DANOS_FLATHUB_ROOT="$RF" sh "$HOOK"; }
   grep -q '^WantedBy=multi-user.target$' "$u"
 }
 
+@test "T-DEV-04p: a unit e de primeira execucao: so grava a marca se registrou e nao roda de novo com ela" {
+  u="$INC/usr/lib/systemd/system/danos-flathub.service"
+  grep -q '^ConditionPathExists=!/var/lib/danos/flathub-registrado$' "$u"
+  grep -q '^StateDirectory=danos$' "$u"
+  # a marca vem depois do remote-add e so em sucesso (ExecStartPost nao roda se o ExecStart falhar)
+  grep -q '^ExecStartPost=/usr/bin/touch /var/lib/danos/flathub-registrado$' "$u"
+  [ "$(grep -n '^ExecStart=' "$u" | cut -d: -f1)" -lt "$(grep -n '^ExecStartPost=' "$u" | cut -d: -f1)" ]
+}
 @test "T-DEV-04m: nenhum hook faz remote-add nem engole falha com || true" {
   if grep -rEq '^[[:space:]]*(/usr/bin/)?flatpak[[:space:]]+remote-add' "$RAIZ/iso/config/hooks"; then false; fi
   if grep -Ev '^[[:space:]]*#' "$HOOK" | grep -q '|| true'; then false; fi
@@ -127,4 +135,5 @@ aplicar() { DANOS_FLATHUB_ROOT="$RF" sh "$HOOK"; }
   grep -q 'DANOS-FLATPAK remoto=' "$INC/usr/lib/danos/danos-boot-session-probe"
   grep -q 'DANOS-FLATPAK' "$RAIZ/scripts/boot-test.sh"
   grep -q 'flathub-ausente' "$RAIZ/scripts/boot-test.sh"
+  grep -q 'bwrap=\$fhbwrap' "$INC/usr/lib/danos/danos-boot-session-probe"
 }

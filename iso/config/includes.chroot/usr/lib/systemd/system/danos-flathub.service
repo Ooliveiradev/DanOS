@@ -1,14 +1,19 @@
 [Unit]
 Description=Registra o Flathub como remoto Flatpak do sistema (RF24)
 # Sem rede: o .flatpakrepo (com a chave GPG) vem na ISO e o flatpak so le o arquivo local.
-# Roda no live e no sistema instalado; --if-not-exists deixa repetir a cada boot sem efeito.
+# Primeira execucao: roda no live e no sistema instalado, uma vez por sistema. A marca em /var/lib/danos so e gravada se o
+# remote-add der certo, entao uma falha tenta de novo no boot seguinte; depois da marca, quem removeu o Flathub (flatpak
+# remote-delete) nao o ve voltar. A marca nao esta no squashfs: o sistema instalado registra o remoto no seu primeiro boot.
 After=local-fs.target
 ConditionPathExists=/usr/bin/flatpak
 ConditionPathExists=/usr/share/danos/flathub.flatpakrepo
+ConditionPathExists=!/var/lib/danos/flathub-registrado
 
 [Service]
 Type=oneshot
+StateDirectory=danos
 ExecStart=/usr/bin/flatpak remote-add --system --if-not-exists flathub /usr/share/danos/flathub.flatpakrepo
+ExecStartPost=/usr/bin/touch /var/lib/danos/flathub-registrado
 RemainAfterExit=yes
 
 [Install]
