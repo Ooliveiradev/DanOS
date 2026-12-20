@@ -80,6 +80,10 @@ mkdir -p "$ROOT/.build/settings"
         exit 1
       fi
     done
+      # Plugin real do KCM de opcoes de atualizacao (CF35, #162): kcm_updates, do kde-config-updates (84 kB; puxa o
+      # systemsettings, que o kcm_danos_appearance ja traz). O plasma-discover e o PackageKit NAO sao instalados: o teste usa um
+      # Discover falso e a sonda do PackageKit usa um nome de teste no barramento.
+      apt-get install -y --no-install-recommends kde-config-updates
     rm -rf /work && mkdir /work && cp -a /src/. /work/ && cd /work
 
     # Plugin REAL da Aparencia (CF24, #151): o mesmo codigo do .deb do KCM (kcm/appearance), so o alvo do
@@ -97,7 +101,7 @@ mkdir -p "$ROOT/.build/settings"
       -DDANOS_SETTINGS_APPEARANCE_KCM="$kcm_so" -DDANOS_SETTINGS_APPEARANCE_TOKENS=/design/tokens.json \
       -DDANOS_SETTINGS_TRADEMARKS_FILE=/trademarks/TRADEMARKS.md \
       -DDANOS_SETTINGS_MARCA_HOOK=/iso/0130-marca.hook.chroot -DDANOS_SETTINGS_BRANDING_CONF=/iso/branding.conf \
-        -DDANOS_SETTINGS_SYSTEM_KCMS=ON -DDANOS_SETTINGS_DEVICE_KCMS=ON -DDANOS_SETTINGS_POWER_KCMS=ON -DDANOS_SETTINGS_ACCESS_KCMS=ON -DDANOS_SETTINGS_ACCOUNTS_KCMS=ON
+        -DDANOS_SETTINGS_SYSTEM_KCMS=ON -DDANOS_SETTINGS_DEVICE_KCMS=ON -DDANOS_SETTINGS_POWER_KCMS=ON -DDANOS_SETTINGS_ACCESS_KCMS=ON -DDANOS_SETTINGS_ACCOUNTS_KCMS=ON -DDANOS_SETTINGS_UPDATES_KCMS=ON
     cmake --build build
     # Id do app (servico D-Bus, .desktop) e executavel: vem do CMake, um lugar so.
     app_id=$(sed -n "s/^#define DANOS_SETTINGS_APP_ID \"\(.*\)\"$/\1/p" build/appinfo.h)
@@ -215,8 +219,8 @@ EOF
     # Recomendados, nunca exigidos: sem o modulo a pagina fica indisponivel.
     recommends=$(dpkg-deb -f "$deb" Recommends)
     echo "Recommends: $recommends"
-      test "$recommends" = "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca, accountsservice, kde-config-sddm, kaccounts-integration"
-      for pkg in kscreen plasma-pa plasma-workspace bluedevil bluez print-manager cups plasma-desktop powerdevil upower kinfocenter kwin-common orca accountsservice kde-config-sddm kaccounts-integration; do
+      test "$recommends" = "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca, accountsservice, kde-config-sddm, kaccounts-integration, plasma-discover, kde-config-updates, packagekit"
+      for pkg in kscreen plasma-pa plasma-workspace bluedevil bluez print-manager cups plasma-desktop powerdevil upower kinfocenter kwin-common orca accountsservice kde-config-sddm kaccounts-integration plasma-discover kde-config-updates packagekit; do
       if grep -Eq "(^|, )${pkg}( |,|$)" <<<"$depends"; then
         echo "${pkg} nao deve estar em Depends (so Recommends): $depends" >&2
         exit 1

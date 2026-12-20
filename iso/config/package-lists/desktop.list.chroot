@@ -24,6 +24,15 @@ ark
 kde-spectacle
 plasma-discover
 plasma-discover-backend-flatpak
+# Paginas Atualizacoes e Opcoes de atualizacao das Configuracoes (CF35, #162, RF35): o motor e o PackageKit (o Discover o usa) e
+# o kcm_updates vem do kde-config-updates (84 kB, so um modulo de configuracao; o kubuntu-desktop o lista). Declarados aqui;
+# a base ja os traz (medicao no PR).
+packagekit
+kde-config-updates
+# Quem cria /var/run/reboot-required, que a pagina Atualizacoes le para o aviso "Reinicio necessario" (RF35): o gancho do apt
+# do update-notifier-common (main). Sem ele o aviso nunca aparece. No Kubuntu ele vem so de carona (Depends do
+# plasma-distro-release-notifier, que o kubuntu-desktop recomenda): declarado para nao depender dessa carona.
+update-notifier-common
 calamares
 fonts-jetbrains-mono
 fonts-inter

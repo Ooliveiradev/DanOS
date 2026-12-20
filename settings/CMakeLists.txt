@@ -59,6 +59,15 @@ add_library(danos_settings_search STATIC
 target_include_directories(danos_settings_search PUBLIC src)
 target_link_libraries(danos_settings_search PUBLIC Qt6::Core)
 
+# Pagina Atualizacoes (CF35, #162): so Qt Core, de proposito (RNF06: nenhuma conexao de rede da pagina; o teste
+# tst_updatesbackend confere que Qt Network nao e carregada). Abre o Discover e le o aviso de reinicio.
+add_library(danos_settings_updates STATIC
+    src/updatesbackend.cpp
+    src/updatesbackend.h
+)
+target_include_directories(danos_settings_updates PUBLIC src)
+target_link_libraries(danos_settings_updates PUBLIC Qt6::Core)
+
 # Nucleo sem QML da janela: linha de comando, modelo da barra lateral, shell e hospedagem de KCM.
 add_library(danos_settings_core STATIC
     src/findshortcut.cpp
@@ -82,6 +91,7 @@ target_include_directories(danos_settings_core PUBLIC src ${CMAKE_CURRENT_BINARY
 target_compile_definitions(danos_settings_core PRIVATE TRANSLATION_DOMAIN="danos_settings")
 target_link_libraries(danos_settings_core PUBLIC
     danos_settings_search
+    danos_settings_updates
     Qt6::Core Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Quick
     KF6::ConfigCore KF6::CoreAddons KF6::I18n KF6::KCMUtils KF6::KCMUtilsQuick KF6::WindowSystem
 )
@@ -101,6 +111,7 @@ qt_add_qml_module(danos-settings
         ui/SearchBox.qml
         ui/Sidebar.qml
         ui/TextSizePage.qml
+        ui/UpdatesPage.qml
         # Paginas QML proprias (so QML; backend so pelo contrato do ADR 0006). Privacidade (CF18, #142): a lista
         # de coletores vem de data/coletores.json, no mesmo recurso do modulo (a pagina le "../../data/coletores.json").
         ui/pages/PrivacyPage.qml
@@ -171,7 +182,9 @@ set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-org-kde-kirigami, qml6-module-qtqu
 # WebEngine) NAO entra: decisao do dono, pendente (docs/configuracoes-paginas.md).
 # A pagina Sobre (CF20, #144) hospeda o kcm_about-distro, do kinfocenter (ja recomendado acima); a Licencas e marcas e QML
 # propria do app e abre os textos de /usr/share/doc/danos, que a ISO instala.
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca, accountsservice, kde-config-sddm, kaccounts-integration")
+# As paginas Atualizacoes e Opcoes de atualizacao (CF35, #162) vem de plasma-discover (a pagina o abre na secao de
+# atualizacoes) e kde-config-updates (kcm_updates); o packagekit e o motor de ambos (o Discover o usa). So recomendados.
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter, kwin-common, orca, accountsservice, kde-config-sddm, kaccounts-integration, plasma-discover, kde-config-updates, packagekit")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)
 

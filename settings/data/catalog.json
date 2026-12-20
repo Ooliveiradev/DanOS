@@ -381,6 +381,33 @@
             { "id": "third-party", "title": "Third-party components", "anchor": "thirdPartyButton", "keywords": ["componentes de terceiros", "licencas de terceiros", "software livre", "third party", "third-party licenses", "components", "credits"] },
             { "id": "trademarks", "title": "Trademark notice", "anchor": "trademarksButton", "keywords": ["aviso de marcas", "marcas registradas", "nao afiliado a canonical", "baseado em ubuntu", "trademark notice", "not affiliated with canonical", "based on ubuntu", "canonical"] }
           ]
+        },
+        {
+          "id": "updates",
+          "title": "Updates",
+          "icon": "system-software-update",
+          "description": "Open Discover to check and install updates and see if a restart is needed",
+          "keywords": ["atualizacao", "atualizacoes", "atualizar", "verificar atualizacoes", "instalar atualizacoes", "reinicio necessario", "reiniciar", "discover", "update", "updates", "upgrade", "check for updates", "install updates", "restart required", "reboot"],
+          "source": { "type": "qml", "url": "qrc:/qt/qml/Danos/Settings/ui/UpdatesPage.qml", "backend": "updates" },
+          "options": [
+            { "id": "check-updates", "title": "Check for updates", "keywords": ["verificar atualizacoes", "buscar atualizacoes", "procurar atualizacoes", "ha atualizacao", "check for updates", "search for updates", "look for updates"], "anchor": "openDiscoverButton" },
+            { "id": "install-updates", "title": "Install updates", "keywords": ["instalar atualizacoes", "atualizar o sistema", "atualizar os programas", "install updates", "update the system", "update apps"], "anchor": "openDiscoverButton" },
+            { "id": "restart-required", "title": "Restart required", "keywords": ["reinicio necessario", "reinicio pendente", "precisa reiniciar", "restart required", "pending restart", "restart needed", "reboot required"] }
+          ]
+        },
+        {
+          "id": "update-options",
+          "title": "Update settings",
+          "icon": "system-software-update",
+          "description": "Configure software update behavior",
+          "keywords": ["opcoes de atualizacao", "configuracoes de atualizacao", "avisos de atualizacao", "atualizacao automatica", "update settings", "update options", "update notifications", "automatic updates"],
+          "source": { "type": "kcm", "id": "kcm_updates" },
+          "needs": ["packagekit"],
+          "options": [
+            { "id": "update-notifications", "title": "Notify about updates", "keywords": ["avisar sobre atualizacoes", "avisos de atualizacao", "notificacao de atualizacao", "frequencia dos avisos", "notify about updates", "update notifications", "update reminders"], "toConfirm": true },
+            { "id": "offline-updates", "title": "Install updates after restarting", "keywords": ["atualizacao offline", "atualizar ao reiniciar", "instalar ao reiniciar", "offline updates", "update on restart", "install on restart"], "toConfirm": true },
+            { "id": "automatic-updates", "title": "Automatic updates", "keywords": ["atualizacao automatica", "atualizar automaticamente", "automatic updates", "update automatically"], "toConfirm": true }
+          ]
         }
       ]
     },

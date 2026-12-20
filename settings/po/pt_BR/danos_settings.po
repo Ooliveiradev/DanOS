@@ -896,3 +896,67 @@ msgstr "O tamanho do texto está travado pelo administrador do sistema."
 #: src/textscalebackend.cpp
 msgid "The text size could not be saved."
 msgstr "Não foi possível salvar o tamanho do texto."
+
+#: data/catalog.json, ui/UpdatesPage.qml
+msgid "Updates"
+msgstr "Atualizações"
+
+#: data/catalog.json
+msgid "Open Discover to check and install updates and see if a restart is needed"
+msgstr "Abra o Discover para verificar e instalar atualizações e ver se é preciso reiniciar"
+
+#: data/catalog.json
+msgid "Check for updates"
+msgstr "Verificar atualizações"
+
+#: data/catalog.json
+msgid "Install updates"
+msgstr "Instalar atualizações"
+
+#: data/catalog.json
+msgid "Restart required"
+msgstr "Reinício necessário"
+
+#: data/catalog.json
+msgid "Update settings"
+msgstr "Configurações de atualização"
+
+#: data/catalog.json
+msgid "Configure software update behavior"
+msgstr "Configurar o comportamento das atualizações de software"
+
+#: data/catalog.json
+msgid "Notify about updates"
+msgstr "Avisar sobre atualizações"
+
+#: data/catalog.json
+msgid "Install updates after restarting"
+msgstr "Instalar atualizações ao reiniciar"
+
+#: data/catalog.json
+msgid "Automatic updates"
+msgstr "Atualizações automáticas"
+
+#: ui/UpdatesPage.qml
+msgid "Discover is not installed."
+msgstr "O Discover não está instalado."
+
+#: ui/UpdatesPage.qml
+msgid "A restart is needed to finish installing updates. Restart when it suits you: nothing restarts on its own."
+msgstr "É preciso reiniciar para terminar de instalar as atualizações. Reinicie quando for melhor para você: nada reinicia sozinho."
+
+#: ui/UpdatesPage.qml
+msgid "Discover checks for updates and installs them when you ask. This page does not install anything by itself."
+msgstr "O Discover verifica as atualizações e as instala quando você pede. Esta página não instala nada sozinha."
+
+#: ui/UpdatesPage.qml
+msgid "Open Discover to check and install updates"
+msgstr "Abrir o Discover para verificar e instalar atualizações"
+
+#: ui/UpdatesPage.qml
+msgid "Discover could not be opened."
+msgstr "Não foi possível abrir o Discover."
+
+#: src/shell.cpp
+msgid "The update service (PackageKit) is not running."
+msgstr "O serviço de atualizações (PackageKit) não está em execução."

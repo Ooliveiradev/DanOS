@@ -186,12 +186,12 @@ bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *s
 
 QStringList Catalog::knownBackends()
 {
-    return {QStringLiteral("text-scale")};
+    return {QStringLiteral("text-scale"), QStringLiteral("updates")};
 }
 
 QStringList Catalog::knownServices()
 {
-    return {QStringLiteral("pipewire"), QStringLiteral("compositor"), QStringLiteral("bluez"), QStringLiteral("cups"), QStringLiteral("upower"), QStringLiteral("powerdevil"), QStringLiteral("accountsservice")};
+    return {QStringLiteral("pipewire"), QStringLiteral("compositor"), QStringLiteral("bluez"), QStringLiteral("cups"), QStringLiteral("upower"), QStringLiteral("powerdevil"), QStringLiteral("accountsservice"), QStringLiteral("packagekit")};
 }
 
 Catalog Catalog::fromJson(const QByteArray &json, QString *error)

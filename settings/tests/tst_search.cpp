@@ -99,6 +99,9 @@ private Q_SLOTS:
     void productionAboutEntriesAreFoundInPortugueseAndEnglish_data();
     void productionAboutEntriesAreFoundInPortugueseAndEnglish();
     void productionLegalAnchorsExistInTheLegalPage();
+    void productionUpdateEntriesAreFoundInPortugueseAndEnglish_data();
+    void productionUpdateEntriesAreFoundInPortugueseAndEnglish();
+    void productionUpdatesAnchorsExistInThePage();
     void productionSynonymsAreValid();
     void badSynonymsAreRejected();
     void performanceWith300Entries();
@@ -779,6 +782,69 @@ void TstSearch::productionLegalAnchorsExistInTheLegalPage()
         QVERIFY2(!o.anchor.isEmpty(), qPrintable(o.id));
         QVERIFY2(qml.contains(QStringLiteral("objectName: \"%1\"").arg(o.anchor)), qPrintable(o.anchor));
     }
+}
+
+// CF35 (#162): Atualizacoes (pagina QML propria, opcoes com ancora) e opcoes de atualizacao (KCM, opcoes a confirmar),
+// por palavras em pt-BR (com e sem acento) e en-US.
+void TstSearch::productionUpdateEntriesAreFoundInPortugueseAndEnglish_data()
+{
+    QTest::addColumn<QString>("query");
+    QTest::addColumn<QString>("entry");
+    const auto row = [](const char *name, const char *query, const char *entry) {
+        QTest::newRow(name) << QString::fromUtf8(query) << QString::fromUtf8(entry);
+    };
+    row("pt atualizacao", "atualizacao", "updates");
+    row("pt atualizacoes com acento", "atualiza\u00e7\u00f5es", "updates");
+    row("en updates", "updates", "updates");
+    row("en discover", "discover", "updates");
+    row("pt verificar atualizacoes", "verificar atualizacoes", "updates/check-updates");
+    row("en check for updates", "check for updates", "updates/check-updates");
+    row("pt instalar atualizacoes", "instalar atualizacoes", "updates/install-updates");
+    row("en install updates", "install updates", "updates/install-updates");
+    row("pt reinicio necessario", "reinicio necessario", "updates/restart-required");
+    row("pt reinicio com acento", "rein\u00edcio necess\u00e1rio", "updates/restart-required");
+    row("en restart required", "restart required", "updates/restart-required");
+    row("pt avisar sobre atualizacoes", "avisar sobre atualizacoes", "update-options/update-notifications");
+    row("en update notifications", "update notifications", "update-options/update-notifications");
+    row("pt atualizacao automatica", "atualizacao automatica", "update-options/automatic-updates");
+    row("en automatic updates", "automatic updates", "update-options/automatic-updates");
+    row("pt atualizar ao reiniciar", "atualizar ao reiniciar", "update-options/offline-updates");
+    row("en offline updates", "offline updates", "update-options/offline-updates");
+}
+
+void TstSearch::productionUpdateEntriesAreFoundInPortugueseAndEnglish()
+{
+    QFETCH(QString, query);
+    QFETCH(QString, entry);
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const SearchIndex index = buildIndex(c);
+    const SearchEntry *e = index.entry(entry);
+    QVERIFY2(e, qPrintable(entry));
+    QVERIFY2(ids(index.search(query)).contains(entry), qPrintable(query));
+    if (entry.startsWith(QLatin1String("update-options/"))) {
+        QVERIFY2(e->toConfirm && e->anchor.isEmpty(), qPrintable(entry)); // opcao de KCM do KDE: a confirmar, leva so a pagina
+    } else if (entry.contains(QLatin1Char('/'))) {
+        QVERIFY2(!e->toConfirm, qPrintable(entry)); // controle nosso, conferido por productionUpdatesAnchorsExistInThePage
+    }
+}
+
+// As ancoras das opcoes da pagina Atualizacoes existem como objectName na pagina.
+void TstSearch::productionUpdatesAnchorsExistInThePage()
+{
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const CatalogPage *page = c.page(QStringLiteral("updates"));
+    QVERIFY(page);
+    const QString qml = QString::fromUtf8(readAll(QStringLiteral(UPDATES_PAGE)));
+    QVERIFY2(!qml.isEmpty(), UPDATES_PAGE);
+    int withAnchor = 0;
+    for (const CatalogOption &o : page->options) {
+        if (o.anchor.isEmpty()) {
+            continue;
+        }
+        QVERIFY2(qml.contains(QStringLiteral("objectName: \"%1\"").arg(o.anchor)), qPrintable(o.id + QLatin1Char(' ') + o.anchor));
+        ++withAnchor;
+    }
+    QCOMPARE(withAnchor, 2);
 }
 
 void TstSearch::productionSynonymsAreValid()
