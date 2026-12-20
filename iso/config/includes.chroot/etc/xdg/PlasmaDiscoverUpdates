@@ -1,0 +1,6 @@
+# DanOS (#26, RF35): padroes do notificador do Discover, iguais aos do pacote e escritos por extenso (o hook 0220 confere).
+# UseUnattendedUpdates=false: o Discover so avisa; nao aplica atualizacoes sozinho.
+# RequiredNotificationInterval=86400: no maximo um aviso de atualizacoes por dia (padrao diario do RF35).
+[Global]
+UseUnattendedUpdates=false
+RequiredNotificationInterval=86400

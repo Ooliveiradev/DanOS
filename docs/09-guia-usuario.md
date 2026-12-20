@@ -73,7 +73,17 @@ Ele configura nome e e-mail do Git, cria uma chave SSH **com senha** e, se você
 O Konsole usa JetBrains Mono, com transparência. Os atalhos do KDE podem ser editados em Configurações do Sistema.
 
 ## 5. Atualizações
-O Discover avisa quando há atualizações e não reinicia sozinho. Pelo terminal:
+O Discover avisa quando há atualizações (no máximo uma vez por dia) e as aplica com o sistema em uso: não pede reinício nem reinicia sozinho. Se uma atualização recomendar reiniciar, o Discover avisa e você escolhe a hora. Atualizações de firmware (`fwupd`) e de Flatpak aparecem no mesmo lugar.
+
+**Correções de segurança automáticas (opcional, desligadas de fábrica).** Quando ligadas, o sistema instala sozinho só as correções do canal de segurança do Ubuntu, sem reiniciar. No terminal:
+```sh
+danos-auto-seguranca estado          # ligado ou desligado
+sudo danos-auto-seguranca ligar
+sudo danos-auto-seguranca desligar
+```
+(O interruptor nas Configurações ainda não existe.) Detalhes: [atualizações](atualizacoes.md).
+
+Pelo terminal, as atualizações de todos os repositórios:
 ```sh
 sudo apt update && sudo apt upgrade
 ```

@@ -1,0 +1,5 @@
+# DanOS (#26, RF35): o Discover aplica as atualizacoes com o sistema em uso. UseOfflineUpdates=false e o padrao do Discover; fica
+# escrito aqui para que uma mudanca do pacote nao ligue, sem aparecer num arquivo, a atualizacao "ao reiniciar" (que obriga
+# a reiniciar para instalar). O usuario escolhe "Aplicar ao reiniciar" em Opcoes de atualizacao se quiser. O hook 0220 confere.
+[Software]
+UseOfflineUpdates=false
