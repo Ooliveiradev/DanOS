@@ -60,11 +60,11 @@ achar_debs() {
   done
 }
 missing=()
-for cmd in curl sha256sum xorriso unsquashfs mksquashfs; do
+for cmd in curl gpg sha256sum xorriso unsquashfs mksquashfs; do
   command -v "$cmd" > /dev/null 2>&1 || missing+=("$cmd")
 done
 if [ "${#missing[@]}" -gt 0 ]; then
-  die "faltam ferramentas: ${missing[*]}. No Ubuntu: sudo apt-get install xorriso squashfs-tools curl"
+  die "faltam ferramentas: ${missing[*]}. No Ubuntu: sudo apt-get install xorriso squashfs-tools curl gnupg"
 fi
 
 declare -A TEMPO=()
@@ -161,15 +161,19 @@ chroot_customize() {
   apt-get install -y --no-install-recommends /tmp/danos/debs/*.deb
   bash /tmp/danos/gate-debs-proprios.sh conferir /tmp/danos/pacotes-antes.txt || return 1
 
-  # Hooks, em ordem de nome. Falha de hook derruba a build.
+  # Hooks, em ordem de nome. Falha de hook derruba a build. Os hooks instalam o Firefox da Mozilla (0105) e as
+  # dependencias dele: o mesmo portao confere que nada novo e -dev (RNF02) nem abre porta de rede (RF34).
+  bash /tmp/danos/gate-debs-proprios.sh antes /tmp/danos/pacotes-antes-hooks.txt || return 1
   for hook in /tmp/danos/hooks/*.hook.chroot; do
     echo ">> hook $(basename "$hook")"
     sh "$hook"
   done
+  bash /tmp/danos/gate-debs-proprios.sh conferir /tmp/danos/pacotes-antes-hooks.txt "hooks (Firefox da Mozilla)" || return 1
 
   # Garantias: tudo que as listas pedem esta instalado e o kernel da ISO nao mudou
   # (o vmlinuz e o initrd da ISO vem da base e precisam combinar com o rootfs).
-  for pacote in "${instalar[@]}" danos-appearance-kcm danos-settings; do
+  # firefox e firefox-l10n-pt-br vem do repositorio da Mozilla (hook 0105-firefox-mozilla), fora das listas do Ubuntu.
+  for pacote in "${instalar[@]}" danos-appearance-kcm danos-settings firefox firefox-l10n-pt-br; do
     if [ "$(dpkg-query -W -f='${db:Status-Abbrev}' "$pacote" 2> /dev/null | cut -c1-2)" != ii ]; then
       echo "ERRO: $pacote nao ficou instalado" >&2
       return 1
@@ -180,6 +184,22 @@ chroot_customize() {
     echo "ERRO: o snapd voltou a ser instalado" >&2
     return 1
   fi
+  # T-BLD-04: nem o comando snap existe, e o apt RECUSA instalar o snapd (nosnap.pref). Com os indices ainda
+  # carregados (sao apagados no fim), o motivo da recusa e "no installation candidate", nao um indice vazio.
+  if [ -e /usr/bin/snap ] || command -v snap > /dev/null 2>&1; then
+    echo "ERRO: o comando snap existe na ISO (RF32)" >&2
+    return 1
+  fi
+  if apt-get install --dry-run snapd > /tmp/snapd-dry.txt 2>&1; then
+    echo "ERRO: o apt aceitaria instalar o snapd (confira iso/config/includes.chroot/etc/apt/preferences.d/nosnap.pref)" >&2
+    cat /tmp/snapd-dry.txt >&2
+    return 1
+  fi
+  grep -q 'no installation candidate' /tmp/snapd-dry.txt || { echo "ERRO: o apt recusou o snapd por outro motivo:" >&2; cat /tmp/snapd-dry.txt >&2; return 1; }
+  echo "snapd: recusado pelo apt ($(grep -m1 'no installation candidate' /tmp/snapd-dry.txt))"
+  rm -f /tmp/snapd-dry.txt
+  echo "firefox (apt-cache policy):"
+  apt-cache policy firefox firefox-l10n-pt-br
   kernels_depois="$(dpkg-query -W -f='${Package} ${Version}\n' 'linux-image-*' 2> /dev/null | sort || true)"
   if [ "$kernels_antes" != "$kernels_depois" ]; then
     echo "ERRO: os pacotes do kernel mudaram durante a personalizacao" >&2
@@ -225,6 +245,11 @@ extrair_e_personalizar() {
   # includes.chroot primeiro: o nosnap.pref ja vale durante a instalacao. cp -a preserva modos;
   # ownership vira root (o checkout pode ter outro dono).
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/includes.chroot/." rootfs/
+  # Chave do repositorio da Mozilla (#22, RF31): baixada aqui, no host, e so aceita se a impressao digital for a
+  # registrada em scripts/mozilla-key.sh. O sources.list.d/mozilla.sources do includes.chroot aponta para ela.
+  # `env -u`: as variaveis DANOS_MOZILLA_* existem so para os testes; na build real nunca trocam a URL nem a impressao digital.
+  env -u DANOS_MOZILLA_KEY_URL -u DANOS_MOZILLA_FPR "$ROOT/scripts/mozilla-key.sh" "$WORK/packages.mozilla.org.asc"
+  "${SUDO[@]}" install -D -m 0644 -o root -g root "$WORK/packages.mozilla.org.asc" rootfs/etc/apt/keyrings/packages.mozilla.org.asc
   # Fonte única das cores de destaque para o danos-appearance (CF10): copia, não duplica.
   "${SUDO[@]}" install -D -m 0644 "$ROOT/design/tokens.json" rootfs/usr/share/danos/tokens.json
   # Temas do Plasma danos-glass-{dark,light} e danos-solid-{dark,light} (C2, C3): gerados por tools/gen-plasma-theme.py.
@@ -354,6 +379,7 @@ relatorio() {
     linhas+=("| .deb \`$(basename "$deb")\` | $(stat -c %s "$deb") bytes |")
   done
   linhas+=("| Pacotes na ISO | $(wc -l < "$OUT_DIR/danos-$VERSION-manifest.txt") |")
+  linhas+=("| Firefox (repositorio da Mozilla) | \`$(awk '$1 == "firefox" {print $2}' "$OUT_DIR/danos-$VERSION-manifest.txt")\` |")
   for fase in "ISO base $BASE_VERSION" "Extrair o squashfs" "Personalizar no chroot" \
               "Recomprimir o squashfs (xz, bloco de 128 KiB, como o original)" "Montar a ISO"; do
     linhas+=("| $fase | ${TEMPO[$fase]:-?} s |")

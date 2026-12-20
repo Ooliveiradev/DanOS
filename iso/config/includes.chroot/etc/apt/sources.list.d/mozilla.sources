@@ -1,0 +1,8 @@
+# Repositorio APT oficial da Mozilla (RF31, #22): o Firefox vem daqui, em .deb, sem Snap.
+# A chave fica em /etc/apt/keyrings/packages.mozilla.org.asc; a build so a instala depois de conferir a impressao
+# digital (scripts/mozilla-key.sh). A chave vale so para este repositorio (Signed-By), nao e global.
+Types: deb
+URIs: https://packages.mozilla.org/apt
+Suites: mozilla
+Components: main
+Signed-By: /etc/apt/keyrings/packages.mozilla.org.asc

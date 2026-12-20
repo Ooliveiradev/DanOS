@@ -2,7 +2,8 @@
 # Um nome ou padrao (glob) por linha. O que nao estiver instalado e ignorado.
 # Sem Snap (RF32): o snapd leva junto os snaps embutidos (Firefox, core24, Mesa).
 snapd
-# O pacote `firefox` do Ubuntu e so um instalador do Snap. O navegador volta na #22.
+# O pacote `firefox` do Ubuntu e so um instalador do Snap. O navegador volta pelo repositorio da Mozilla (#22): hook
+# 0105-firefox-mozilla. A remocao acontece ANTES, e o mozilla.pref impede que o apt volte a escolher o do Ubuntu.
 firefox
 libreoffice*
 # Tela de boas-vindas do live com a marca Kubuntu compilada no binario (Try/Install Kubuntu).
