@@ -1,0 +1,81 @@
+#!/bin/sh
+# Firewall ligado por padrao (F2, #63, RF34): ufw com entrada negada, saida liberada e sem nenhuma porta aberta.
+#  - /etc/ufw/ufw.conf: ENABLED=yes (o pacote vem com no). O ufw.service aplica as regras no boot, sem exigir rede,
+#    e o Calamares copia estes arquivos para o sistema instalado.
+#  - /etc/default/ufw: entrada DROP, saida ACCEPT, encaminhamento DROP, IPv6 ligado, sem mexer nas cadeias internas.
+#  - before.rules e before6.rules: o hook CONFERE que o trafego local (lo), as respostas a conexoes de saida e o DHCP
+#    continuam aceitos (sem eles o Wi-Fi e a rede cabeada nao pegam endereco). Nao altera esses arquivos: o mDNS
+#    (224.0.0.251:5353) e o SSDP (239.255.255.250:1900) multicast ficam como o ufw os traz (decisao do dono, #63).
+#  - Nenhuma regra de porta e criada. KDE Connect (1714:1764), se o usuario o usar, e liberado por ele no plasma-firewall.
+# O hook reprova a build se o resultado nao confere. DANOS_UFW_ROOT (so nos testes) aponta para um rootfs de mentira;
+# sem ele, vale "/".
+set -eu
+
+R="${DANOS_UFW_ROOT:-}"
+CONF="$R/etc/ufw/ufw.conf"
+DEF="$R/etc/default/ufw"
+BEFORE="$R/etc/ufw/before.rules"
+BEFORE6="$R/etc/ufw/before6.rules"
+
+falha() { echo "firewall-ufw: $*" >&2; exit 1; }
+
+for f in "$CONF" "$DEF" "$BEFORE" "$BEFORE6"; do
+  [ -r "$f" ] || falha "falta $f (o pacote ufw nao esta instalado?)"
+done
+
+# Define CHAVE=VALOR em um arquivo: troca a linha ativa (nao comentada) ou acrescenta no fim.
+definir() {
+  arq="$1"; chave="$2"; valor="$3"
+  if grep -Eq "^[[:space:]]*$chave=" "$arq"; then
+    sed -i -E "s|^[[:space:]]*$chave=.*|$chave=$valor|" "$arq"
+  else
+    printf '%s=%s\n' "$chave" "$valor" >> "$arq"
+  fi
+}
+
+# Valor ativo da chave (a ultima linha vale), sem aspas.
+ler() { sed -n -E "s/^[[:space:]]*$2=[\"']?([^\"'#]*)[\"']?[[:space:]]*(#.*)?$/\1/p" "$1" | tail -n 1; }
+
+definir "$CONF" ENABLED yes
+definir "$DEF" IPV6 yes
+definir "$DEF" DEFAULT_INPUT_POLICY '"DROP"'
+definir "$DEF" DEFAULT_OUTPUT_POLICY '"ACCEPT"'
+definir "$DEF" DEFAULT_FORWARD_POLICY '"DROP"'
+definir "$DEF" DEFAULT_APPLICATION_POLICY '"SKIP"'
+definir "$DEF" MANAGE_BUILTINS no
+
+# Conferencia do resultado.
+[ "$(ler "$CONF" ENABLED)" = yes ] || falha "ENABLED nao ficou yes em $CONF"
+[ "$(ler "$DEF" DEFAULT_INPUT_POLICY)" = DROP ] || falha "DEFAULT_INPUT_POLICY nao e DROP em $DEF"
+[ "$(ler "$DEF" DEFAULT_OUTPUT_POLICY)" = ACCEPT ] || falha "DEFAULT_OUTPUT_POLICY nao e ACCEPT em $DEF"
+[ "$(ler "$DEF" DEFAULT_FORWARD_POLICY)" = DROP ] || falha "DEFAULT_FORWARD_POLICY nao e DROP em $DEF"
+[ "$(ler "$DEF" IPV6)" = yes ] || falha "IPV6 nao e yes em $DEF"
+
+# Regras base que mantem a rede funcionando (sem comentarios).
+ativas() { sed -e 's/#.*$//' "$1"; }
+ativas "$BEFORE" | grep -Eq -e '-A ufw-before-input -i lo -j ACCEPT' || falha "before.rules nao aceita o trafego local (lo)"
+ativas "$BEFORE" | grep -Eq -e '-A ufw-before-input -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT' || falha "before.rules nao aceita respostas a conexoes de saida"
+ativas "$BEFORE" | grep -Eq -e '-A ufw-before-input -p udp --sport 67 --dport 68 -j ACCEPT' || falha "before.rules nao aceita o DHCP (udp 67 para 68)"
+ativas "$BEFORE6" | grep -Eq -e '-A ufw6-before-input -i lo -j ACCEPT' || falha "before6.rules nao aceita o trafego local (lo)"
+ativas "$BEFORE6" | grep -Eq -e '-A ufw6-before-input -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT' || falha "before6.rules nao aceita respostas a conexoes de saida"
+ativas "$BEFORE6" | grep -Eq -e '--dport 546 -j ACCEPT' || falha "before6.rules nao aceita o DHCPv6 (udp 546)"
+
+# Nenhuma regra de porta de fabrica: user.rules e user6.rules, se existirem, sem regra de entrada (ACCEPT).
+for f in "$R/etc/ufw/user.rules" "$R/etc/ufw/user6.rules"; do
+  [ -f "$f" ] || continue
+  if ativas "$f" | grep -Eq -e '-A ufw6?-user-input .*-j ACCEPT'; then
+    echo "firewall-ufw: $f abre porta de entrada:" >&2
+    ativas "$f" | grep -E -e '-A ufw6?-user-input .*-j ACCEPT' >&2
+    exit 1
+  fi
+done
+
+# Servico habilitado no boot (o ufw-init aplica as regras antes da rede).
+if [ -n "$R" ]; then
+  mkdir -p "$R/etc/systemd/system/multi-user.target.wants"
+  ln -sf /usr/lib/systemd/system/ufw.service "$R/etc/systemd/system/multi-user.target.wants/ufw.service"
+else
+  systemctl enable ufw.service
+  [ "$(systemctl is-enabled ufw.service)" = enabled ] || falha "ufw.service nao ficou habilitado"
+fi
+echo "firewall-ufw: ufw ligado (entrada DROP, saida ACCEPT, encaminhamento DROP, IPv6), ufw.service habilitado, nenhuma porta aberta"

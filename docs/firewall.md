@@ -1,0 +1,62 @@
+# Firewall ativo por padrão
+
+Issue #63 (F2, RF34). A ISO e o sistema instalado nascem com o firewall ligado: **entrada negada, saída permitida, tráfego local permitido, nenhuma porta aberta**. A ferramenta é o `ufw`, com a interface `plasma-firewall` (módulo "Firewall" das Configurações do Sistema). O `firewalld` fica de fora, para não haver dois sistemas.
+
+## O que a build faz
+
+O hook `iso/config/hooks/normal/0170-firewall-ufw.hook.chroot` roda na construção da ISO e o Calamares copia o resultado para o sistema instalado.
+
+| Arquivo | Ajuste |
+|---|---|
+| `/etc/ufw/ufw.conf` | `ENABLED=yes` (o pacote vem com `no`) |
+| `/etc/default/ufw` | `DEFAULT_INPUT_POLICY="DROP"`, `DEFAULT_OUTPUT_POLICY="ACCEPT"`, `DEFAULT_FORWARD_POLICY="DROP"`, `IPV6=yes`, `MANAGE_BUILTINS=no` |
+| `ufw.service` | habilitado (`systemctl enable`); aplica as regras no boot, antes da rede, sem exigir rede |
+
+O hook também **confere**, sem alterar, que `/etc/ufw/before.rules` e `before6.rules` aceitam o tráfego local (`lo`), as respostas a conexões de saída e o DHCP (udp 67→68) e DHCPv6 (udp 546). Sem eles a rede não pegaria endereço. Se algo faltar, ou se `user.rules` trouxer porta aberta de fábrica, a **build falha**.
+
+Pacotes: `ufw` (0.36.2) e `plasma-firewall` (6.6.4) já vêm na ISO base do Kubuntu 26.04.1 (conferido no manifesto da base); a lista `desktop.list.chroot` só os declara. A ISO não ganha pacote nem tamanho; o relatório do `build-iso` confirma o número de pacotes e o tamanho (limite 3,5 GiB).
+
+## Testes no CI
+
+- `tests/iso/firewall-ufw.bats` (job `tests`): o hook sobre um rootfs de mentira (liga, política, idempotência, regras base ausentes reprovam).
+- Na build: o hook reprova a ISO se o ufw não ficar ligado com a política acima.
+- No `boot-test` (BIOS e UEFI): a sonda `danos-boot-session-probe` escreve `DANOS-FIREWALL ufw=ativo entrada=deny saida=allow servico=enabled escutando=...`. O teste reprova com `firewall-desligado` se o ufw não estiver ativo no boot real, e a lista `escutando` (o que escuta fora de `localhost`, `ss -tuln`) vai ao log e ao resumo. Por ora ela é informativa; o avahi (udp 5353) é esperado.
+
+## Decisões do dono (#63)
+
+- **Descoberta de rede (mDNS e SSDP).** O `before.rules` padrão do ufw aceita o **multicast** `224.0.0.251:5353` (mDNS) e `239.255.255.250:1900` (SSDP); não abre unicast. O DanOS mantém o arquivo do ufw intacto: o nome `.local` e a descoberta continuam. O `cups-browsed` segue mascarado (hook 0140).
+- **KDE Connect.** A ISO base traz o `kdeconnect`, mas a remoção é da issue #23 (B3), não deste PR. Com o firewall ligado o KDE Connect **não pareia** até a porta ser liberada: abra `1714:1764` em TCP e UDP (veja abaixo). Se o usuário instalar o KDE Connect, precisa liberar essas portas pelo `plasma-firewall`.
+
+## Como liberar uma porta
+
+Pelas Configurações do Sistema: **Segurança de rede → Firewall → Adicionar regra** (Entrada, Permitir, porta e protocolo). Pelo terminal:
+
+```sh
+sudo ufw allow 1714:1764/tcp
+sudo ufw allow 1714:1764/udp   # KDE Connect
+sudo ufw allow 8080/tcp        # exemplo: servidor de desenvolvimento acessado de outra máquina
+sudo ufw status numbered       # ver
+sudo ufw delete <número>       # remover
+```
+
+Acesso a `localhost` não precisa de regra. Para desligar (não recomendado): `sudo ufw disable`.
+
+## Docker e contêineres
+
+- **Podman rootless** usa rede em espaço de usuário (pasta, `slirp4netns`/`pasta`) e não depende de encaminhamento: funciona com a política de encaminhamento `DROP`.
+- **Docker (#59)** publica portas manipulando o `iptables` por conta própria e **contorna o `ufw`**: `docker run -p 8080:80` fica acessível de fora mesmo com `ufw` negando a entrada. Para restringir, publique em `127.0.0.1` (`-p 127.0.0.1:8080:80`) ou use a cadeia `DOCKER-USER`. O Docker também precisa de encaminhamento entre a ponte e a rede; ao instalá-lo (#59), a regra de `route` correspondente fica a cargo dessa issue.
+
+## VPN e Wi-Fi
+
+O firewall só filtra **entrada** e **encaminhamento**; a saída é livre, então conectar a Wi-Fi, a VPN e a DHCP (regras base acima) não é bloqueado. Perfis do NetworkManager não são alterados.
+
+## Roteiro de teste no hardware (a confirmar pelo dono)
+
+Não feito em máquina real neste PR (só CI e QEMU). Na ISO instalada:
+
+1. `sudo ufw status verbose` mostra `Status: active` e `Default: deny (incoming), allow (outgoing), disabled (routed)`.
+2. `ss -tulpn`: nada escutando fora de `localhost`, exceto o `avahi-daemon` (udp 5353, mDNS).
+3. Conectar a uma rede Wi-Fi e a uma VPN (WireGuard ou OpenVPN pelo NetworkManager): conecta e navega.
+4. Imprimir em uma impressora de rede adicionada por endereço (IPP, saída).
+5. `podman run --rm docker.io/library/alpine wget -qO- example.com`: responde.
+6. Abrir **Configurações do Sistema → Firewall**: o módulo mostra "ativo" e permite adicionar regra.
