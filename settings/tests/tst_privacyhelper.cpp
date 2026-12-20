@@ -214,6 +214,8 @@ void TstPrivacyHelper::listsOutsideTheSchemaAreRefused_data()
     QTest::newRow("no administrator collector") << document({entry(QStringLiteral("a"), false, QStringLiteral("fakepkg"), read, QStringLiteral(R"(["sh", "-c", "x"])"))});
     QTest::newRow("a refused command stops everything") << document({unitEntry(QStringLiteral("good"), QStringLiteral("fakepkg"), QStringLiteral("a.timer")),
                                                                     entry(QStringLiteral("bad"), true, QStringLiteral("fakepkg"), read, QStringLiteral(R"(["sh", "-c", "x"])"))});
+    QTest::newRow("id with a trailing newline") << document({entry(QStringLiteral("a\n"), true, QStringLiteral("fakepkg"), read, QStringLiteral(R"(["systemctl", "mask", "a.timer"])"))});
+    QTest::newRow("package with a trailing newline") << document({unitEntry(QStringLiteral("a"), QStringLiteral("fakepkg\n"), QStringLiteral("a.timer"))});
     QTest::newRow("id with a path") << document({entry(QStringLiteral("../x"), true, QStringLiteral("fakepkg"), read, QStringLiteral(R"(["systemctl", "mask", "a.timer"])"))});
     QTest::newRow("repeated id") << document({unitEntry(QStringLiteral("a"), QStringLiteral("fakepkg"), QStringLiteral("a.timer")), unitEntry(QStringLiteral("a"), QStringLiteral("fakepkg"), QStringLiteral("b.timer"))});
     QTest::newRow("package with a flag") << document({unitEntry(QStringLiteral("a"), QStringLiteral("-x"), QStringLiteral("a.timer"))});
@@ -490,9 +492,10 @@ void TstPrivacyHelper::thePolicyIsAnAdministratorActionWithKeep()
     QVERIFY2(!reader.hasError(), qPrintable(reader.errorString()));
     QCOMPARE(actions, (QStringList{QStringLiteral("org.danos.settings.privacy.disable-collectors")}));
     QCOMPARE(defaults.size(), 3);
-    for (const QString &value : std::as_const(defaults)) {
-        QCOMPARE(value, QStringLiteral("auth_admin_keep"));
-    }
+    // Administrador com senha so na sessao ativa e local; sessao remota ou inativa nao pode.
+    QCOMPARE(defaults.value(QStringLiteral("allow_active")), QStringLiteral("auth_admin_keep"));
+    QCOMPARE(defaults.value(QStringLiteral("allow_any")), QStringLiteral("no"));
+    QCOMPARE(defaults.value(QStringLiteral("allow_inactive")), QStringLiteral("no"));
     // So o auxiliar, e o mesmo caminho que o backend passa ao pkexec.
     QCOMPARE(annotations.value(QStringLiteral("org.freedesktop.policykit.exec.path")), QStringLiteral(HELPER_PATH));
     QCOMPARE(PrivacyBackend::defaultConfig().helper, QStringLiteral(HELPER_PATH));

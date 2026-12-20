@@ -169,6 +169,8 @@ EOF
     test -f "$policy"
     grep -q "exec.path\">/usr/libexec/${exe_name}/danos-privacy-disable<" "$policy"
     grep -q "<allow_active>auth_admin_keep</allow_active>" "$policy"
+    grep -q "<allow_any>no</allow_any>" "$policy"
+    grep -q "<allow_inactive>no</allow_inactive>" "$policy"
 
     # O nome do app vem de um so lugar: trocar a constante muda janela, .desktop, cabecalho e
     # pacote (nome e resumo do .deb saem do mesmo CMakeLists.txt).

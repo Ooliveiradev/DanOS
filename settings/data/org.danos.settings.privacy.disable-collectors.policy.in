@@ -13,8 +13,8 @@
     <message>Authentication is required to turn off the programs that collect data on this computer</message>
     <message xml:lang="pt_BR">É preciso se autenticar para desligar os programas que coletam dados neste computador</message>
     <defaults>
-      <allow_any>auth_admin_keep</allow_any>
-      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
       <allow_active>auth_admin_keep</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">@DANOS_PRIVACY_HELPER_PATH@</annotate>
