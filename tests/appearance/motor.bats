@@ -574,7 +574,7 @@ JSON
   l_kw=$(grep -n 'kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled false' "$STUB_LOG" | cut -d: -f1)
   l_un=$(grep -nxF 'dbus-send --session --dest=org.kde.KWin --type=method_call --print-reply /Effects org.kde.kwin.Effects.unloadEffect string:blur' "$STUB_LOG" | cut -d: -f1)
   [ "$l_kw" -lt "$l_un" ]
-  nao_chamou 'loadEffect'
+  nao_chamou 'Effects.loadEffect'
   nao_chamou 'reconfigureEffect'
 }
 
