@@ -3,7 +3,7 @@ name: build-iso
 # Remasteriza a ISO oficial do Kubuntu (ADR 0002, O3), inicia no QEMU em BIOS e UEFI
 # e guarda a ISO como artefato por 14 dias. Builds pesadas so rodam aqui, nunca na
 # maquina de quem contribui.
-# O job measure (#17) entra aqui com `needs: build`.
+# O job measure (#17) usa a medicao do boot-test e o tamanho da ISO do job build; falha se a ISO passar do limite\n# ou se a RAM em repouso subir mais de 5% sobre a ultima medicao da main (limites em tests/limits.json).
 on:
   workflow_dispatch:
   pull_request:
@@ -14,6 +14,8 @@ on:
       - "scripts/check-packages.sh"
       - "scripts/boot-test.sh"
       - "scripts/build-debs.sh"
+      - "scripts/measure.sh"
+      - "tests/limits.json"
       - "packages/danos-theme/**"
       - "scripts/brand-tree.sh"
       - "scripts/check-brand.sh"
@@ -38,6 +40,8 @@ on:
       - "scripts/check-packages.sh"
       - "scripts/boot-test.sh"
       - "scripts/build-debs.sh"
+      - "scripts/measure.sh"
+      - "tests/limits.json"
       - "packages/danos-theme/**"
       - "scripts/brand-tree.sh"
       - "scripts/check-brand.sh"
@@ -108,6 +112,8 @@ jobs:
   build:
     needs: [packages, debs]
     runs-on: ubuntu-24.04
+    outputs:
+      iso_bytes: ${{ steps.tamanho.outputs.bytes }}
     # Medido no spike: 13 a 16 min. 60 e folga ate a primeira medicao real.
     timeout-minutes: 60
     steps:
@@ -145,6 +151,10 @@ jobs:
           sudo chown "$(id -u):$(id -g)" "$DANOS_WORK_DIR"
           ./scripts/build-iso.sh
 
+      - name: Tamanho da ISO final (para o job measure)
+        id: tamanho
+        run: echo "bytes=$(stat -c %s .build/danos-ci-*-amd64.iso)" >> "$GITHUB_OUTPUT"
+
       - name: Conferir a marca na ISO final (sem Ubuntu/Kubuntu em texto)
         run: scripts/check-brand.sh iso .build/danos-ci-*-amd64.iso
 
@@ -181,7 +191,8 @@ jobs:
   boot-test:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 40: a medicao da RAM (#17) espera 2 minutos de repouso depois do boot.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -212,6 +223,67 @@ jobs:
             .build/boot-${{ matrix.mode }}/screen.png
             .build/boot-${{ matrix.mode }}/serial.log
             .build/boot-${{ matrix.mode }}/qemu.out
+            .build/boot-${{ matrix.mode }}/medicao.json
           retention-days: 14
           include-hidden-files: true
+          if-no-files-found: warn
+
+  # Medicao (#17): RAM em repouso e boot sao tendencia da VM do CI (sem GPU real, KVM nao garantido);
+  # o tamanho da ISO e absoluto. Compara com a ultima medicao da main (artefato danos-measure-main).
+  # Nao comenta em PR (forks nao tem escrita): o resultado vai para o resumo do job.
+  measure:
+    needs: [build, boot-test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Baixar a medicao do boot em UEFI
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: boot-uefi
+          path: boot-uefi
+      - name: Montar o measure.json
+        env:
+          ISO_BYTES: ${{ needs.build.outputs.iso_bytes }}
+        run: |
+          mkdir -p measure
+          scripts/measure.sh collect "$(find boot-uefi -name medicao.json -print -quit)" "$ISO_BYTES" measure/measure.json
+      - name: Baixar a medicao da main (linha de base)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Sem linha de base (primeira execucao, artefato expirado ou erro de API) a comparacao so aplica o limite de tamanho.
+          run_id="$(gh api "repos/$REPO/actions/artifacts?name=danos-measure-main&per_page=1" --jq '[.artifacts[] | select(.expired | not)][0].workflow_run.id // empty' || true)"
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" --repo "$REPO" --name danos-measure-main --dir base || echo "linha de base indisponivel"
+          else
+            echo "nenhuma medicao da main publicada ainda"
+          fi
+      - name: Comparar com os limites e a main
+        run: |
+          base=""
+          if [ -s base/measure.json ]; then base=base/measure.json; fi
+          scripts/measure.sh compare measure/measure.json tests/limits.json "$base"
+      - name: Guardar a medicao (14 dias)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: danos-measure
+          path: measure/measure.json
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Guardar como linha de base da main (90 dias)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: danos-measure-main
+          path: measure/measure.json
+          retention-days: 90
+          overwrite: true
           if-no-files-found: warn

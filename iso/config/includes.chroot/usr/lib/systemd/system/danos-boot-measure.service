@@ -1,0 +1,14 @@
+[Unit]
+Description=Medicao de RAM e boot do teste de CI do DanOS
+# Depois da sonda da sessao: ela abre o Firefox, que nao pode estar rodando na medicao de RAM em repouso.
+After=graphical.target danos-boot-session-probe.service
+# So roda quando o teste de CI (scripts/boot-test.sh) liga o parametro no kernel.
+ConditionKernelCommandLine=danos.boot-test
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/danos/danos-boot-measure
+StandardOutput=journal+console
+
+[Install]
+WantedBy=graphical.target
