@@ -534,7 +534,8 @@ void PrivacyBackend::computeResults()
         } else if (c.state == QLatin1String("off")) {
             c.result = QStringLiteral("disabled");
         } else if (!c.attempted) {
-            c.result = QStringLiteral("cancelled");
+            // So "cancelado" se a senha foi mesmo negada; auxiliar ausente ou com falha nao e cancelamento.
+            c.result = m_outcome == QLatin1String("denied") ? QStringLiteral("cancelled") : QStringLiteral("failed");
         } else {
             c.result = c.attemptOk ? QStringLiteral("unverified") : QStringLiteral("failed");
         }

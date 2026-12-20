@@ -30,7 +30,7 @@ bool matches(const QString &pattern, const QString &text)
 
 bool safeAbsolutePath(const QString &path)
 {
-    return matches(QStringLiteral("^/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$"), path) && !path.contains(QLatin1String(".."));
+    return matches(QStringLiteral("\\A/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*\\z"), path) && !path.contains(QLatin1String(".."));
 }
 
 // De root e sem escrita de grupo ou de outros. `follow` false = nao segue link simbolico (o arquivo nao pode ser um).
@@ -72,7 +72,7 @@ QString argvProblem(const QStringList &argv, const QString &sedDir)
     const QString &program = argv.first();
     if (program == QLatin1String("sed")) {
         // sed -i -e s/^CHAVE=.*/CHAVE=valor/ <arquivo em /etc>: so troca o valor de uma chave, sem flag que execute ou grave fora.
-        static const QRegularExpression expr(QStringLiteral("^s/\\^([A-Za-z_][A-Za-z0-9_]*)=\\.\\*/([A-Za-z_][A-Za-z0-9_]*)=(\"?)[A-Za-z0-9]*\\3/$"));
+        static const QRegularExpression expr(QStringLiteral("\\As/\\^([A-Za-z_][A-Za-z0-9_]*)=\\.\\*/([A-Za-z_][A-Za-z0-9_]*)=(\"?)[A-Za-z0-9]*\\3/\\z"));
         if (argv.size() != 5 || argv.at(1) != QLatin1String("-i") || argv.at(2) != QLatin1String("-e")) {
             return QStringLiteral("sed fora do formato -i -e <expressao> <arquivo>");
         }
@@ -90,7 +90,7 @@ QString argvProblem(const QStringList &argv, const QString &sedDir)
             return QStringLiteral("systemctl so pode mascarar unidades");
         }
         for (int i = 2; i < argv.size(); ++i) {
-            if (!matches(QStringLiteral("^[A-Za-z0-9_][A-Za-z0-9_.@-]*\\.(path|service|timer)$"), argv.at(i))) {
+            if (!matches(QStringLiteral("\\A[A-Za-z0-9_][A-Za-z0-9_.@-]*\\.(path|service|timer)\\z"), argv.at(i))) {
                 return QStringLiteral("nome de unidade recusado: ") + argv.at(i);
             }
         }
@@ -139,7 +139,7 @@ static bool parseActions(const Options &options, QList<Action> *actions, QString
     for (const QJsonValue &entry : root.value(QLatin1String("collectors")).toArray()) {
         const QJsonObject obj = entry.toObject();
         const QString id = obj.value(QLatin1String("id")).toString();
-        if (!matches(QStringLiteral("^[a-z0-9]+(-[a-z0-9]+)*$"), id) || seen.contains(id) || !obj.value(QLatin1String("needsAdmin")).isBool()) {
+        if (!matches(QStringLiteral("\\A[a-z0-9]+(-[a-z0-9]+)*\\z"), id) || seen.contains(id) || !obj.value(QLatin1String("needsAdmin")).isBool()) {
             *error = QStringLiteral("coletor com id ou needsAdmin invalido");
             return false;
         }
@@ -150,7 +150,7 @@ static bool parseActions(const Options &options, QList<Action> *actions, QString
         Action a;
         a.id = id;
         a.package = obj.value(QLatin1String("package")).toString();
-        if (!matches(QStringLiteral("^[a-z0-9][a-z0-9+.-]+$"), a.package)) {
+        if (!matches(QStringLiteral("\\A[a-z0-9][a-z0-9+.-]+\\z"), a.package)) {
             *error = id + QStringLiteral(": pacote invalido");
             return false;
         }

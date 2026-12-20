@@ -309,7 +309,7 @@ void TstPrivacyBackend::missingHelperIsReported()
     QVERIFY(b.disableAll());
     waitIdle(b);
     QCOMPARE(b.outcome(), QStringLiteral("helperMissing"));
-    QCOMPARE(resultOf(b, QStringLiteral("fake-unit")), QStringLiteral("cancelled"));
+    QCOMPARE(resultOf(b, QStringLiteral("fake-unit")), QStringLiteral("failed"));
     PrivacyBackend::Config noHelper = config(fakeEntries());
     noHelper.helper = dir() + QStringLiteral("/nao-existe");
     PrivacyBackend b2(noHelper);
