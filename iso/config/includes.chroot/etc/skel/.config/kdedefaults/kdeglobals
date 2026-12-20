@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 DanOS contributors
+# SPDX-License-Identifier: MIT
+# O que o plasma-apply-lookandfeel -a org.danos.dark grava em ~/.config/kdedefaults (C4, #32).
+# Um teste (tests/lookandfeel) confere que bate com contents/defaults do Look and Feel.
+[General]
+ColorScheme=DanOSDark
+
+[Icons]
+Theme=breeze-dark
+
+[KDE]
+widgetStyle=Breeze
