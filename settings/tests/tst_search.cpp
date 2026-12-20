@@ -528,6 +528,8 @@ void TstSearch::productionAccessibilityEntriesAreFoundInPortugueseAndEnglish_dat
     row("pt tamanho do texto", "tamanho do texto", "text-size");
     row("en text size", "text size", "text-size");
     row("pt aumentar a letra", "aumentar a letra", "text-size/font-size");
+    row("pt escala do texto", "escala do texto", "text-size/text-scale");
+    row("en text scale", "text scale", "text-size/text-scale");
     row("en bigger text", "bigger text", "text-size");
     row("pt tamanho do cursor", "tamanho do cursor", "cursor-size");
     row("en cursor size", "cursor size", "cursor-size");
@@ -548,7 +550,12 @@ void TstSearch::productionAccessibilityEntriesAreFoundInPortugueseAndEnglish()
     const SearchIndex index = buildIndex(c);
     QVERIFY2(index.entry(entry), qPrintable(entry));
     QVERIFY2(ids(index.search(query)).contains(entry), qPrintable(query));
-    if (entry.contains(QLatin1Char('/'))) {
+    if (entry.startsWith(QLatin1String("text-size/"))) {
+        // Pagina propria do app (RF26-28): a ancora e o controle da barra, conferida no tst_textscale.
+        const SearchEntry *e = index.entry(entry);
+        QVERIFY2(!e->toConfirm, qPrintable(entry));
+        QCOMPARE(e->anchor, QStringLiteral("textScaleSlider"));
+    } else if (entry.contains(QLatin1Char('/'))) {
         const SearchEntry *e = index.entry(entry);
         QVERIFY2(e->toConfirm, qPrintable(entry));
         QVERIFY2(e->anchor.isEmpty(), qPrintable(entry)); // sem ancora conferida: leva so a pagina
