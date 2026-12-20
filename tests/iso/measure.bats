@@ -12,7 +12,7 @@ BUILD_ISO="$BATS_TEST_DIRNAME/../../scripts/build-iso.sh"
 medicao_vm() {
   cat > "$BATS_TEST_TMPDIR/medicao.json" << EOF
 {"mode":"uefi","accel":"${2:-tcg}","boot_wall_s":100,"vm":{"ram_used_mib":$1,"ram_total_mib":3900,
-"ram_samples_mib":[$1,$1,$1],"idle_s":120,"graphical_ms":${3:-30000},"analyze":"Startup finished",
+"ram_samples_mib":[$1,$1,$1],"idle_s":120,"graphical_ms":${3:-30000},"blame":["12.3s a.service","1.2s b.service"],
 "top_rss":[{"comm":"plasmashell","rss_kib":204800},{"comm":"kwin_wayland","rss_kib":102400}]}}
 EOF
 }
@@ -147,8 +147,8 @@ echo 25500000
 EOF
   cat > "$BIN/systemd-analyze" << 'EOF'
 #!/bin/sh
-echo "Startup finished in 5s (kernel) + 20s (userspace) = 25s"
-echo "graphical.target reached after 20s in userspace."
+echo "12.345s plymouth-quit.service"
+echo " 1.200s snapd (x).service"
 EOF
   cat > "$BIN/ps" << 'EOF'
 #!/bin/sh
@@ -165,9 +165,9 @@ EOF
   [ "$status" -eq 0 ]
   [[ "$output" == "DANOS-MEDICAO {"* ]]
   json="${output#DANOS-MEDICAO }"
-  run jq -r '[.ram_used_mib, .graphical_ms, (.top_rss | length), .top_rss[0].comm, .top_rss[2].comm] | @tsv' <<< "$json"
+  run jq -r '[.ram_used_mib, .graphical_ms, (.top_rss | length), .top_rss[0].comm, .top_rss[2].comm, .blame[0], .blame[1]] | @tsv' <<< "$json"
   [ "$status" -eq 0 ]
-  [ "$output" = "$(printf '800\t25500\t3\tplasmashell\tbadname')" ]
+  [ "$output" = "$(printf '800\t25500\t3\tplasmashell\tbadname\t12.345s plymouth-quit.service\t1.200s snapd x.service')" ]
 }
 
 @test "T-MEASURE-17: a sonda usa a mediana das amostras de RAM" {

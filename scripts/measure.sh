@@ -34,7 +34,7 @@ collect() {
       ram_used_mib: .vm.ram_used_mib, ram_total_mib: .vm.ram_total_mib,
       ram_samples_mib: .vm.ram_samples_mib, idle_s: .vm.idle_s,
       graphical_s: (if .vm.graphical_ms == null then null else (.vm.graphical_ms / 1000) end),
-      analyze: .vm.analyze, top_rss: .vm.top_rss}' "$med" > "$out"
+      blame: (.vm.blame // []), top_rss: .vm.top_rss}' "$med" > "$out"
   echo "measure: $out gravado (RAM $(jq -r .ram_used_mib "$out") MiB, ISO $bytes bytes)"
 }
 
@@ -73,7 +73,7 @@ compare() {
         "",
         "Metas em hardware real, fora do CI: RAM em repouso < \($L.goal_ram_mib) MiB (#75), boot até o login < \($L.goal_boot_s) s (#76), ISO < \($L.goal_iso_gib) GiB (#78). A VM do CI não representa um desktop real: use os valores como tendência (docs/medicao.md).",
         "",
-        "Amostras de RAM (MiB): \($c.ram_samples_mib | map(tostring) | join(", ")). `systemd-analyze`: \($c.analyze // "n/d").",
+        "Amostras de RAM (MiB): \($c.ram_samples_mib | map(tostring) | join(", ")). Unidades mais lentas no boot (`systemd-analyze blame`): \(if ($c.blame // []) == [] then "n/d" else ($c.blame | map("`" + . + "`") | join(", ")) end).",
         "",
         "### Top 10 processos por RSS",
         "",
