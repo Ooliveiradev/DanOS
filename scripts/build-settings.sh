@@ -96,7 +96,12 @@ EOF
     sleep 1
     mkdir -p /tmp/xdg-alice; chown alice /tmp/xdg-alice; chmod 700 /tmp/xdg-alice
     senha_teste="Sen-ha-de-Teste-7Xq91-$$"
-    runuser -u alice -- env DANOS_TEST_PASSWORD="$senha_teste" HOME=/home/alice XDG_RUNTIME_DIR=/tmp/xdg-alice QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software DANOS_SETTINGS_ACCOUNTS_REAL=1 dbus-run-session -- /work/build/bin/tst_accountshost 2>&1 | tee /out/accounts-alice.log
+    runuser -u alice -- env DANOS_TEST_PASSWORD="$senha_teste" HOME=/home/alice XDG_RUNTIME_DIR=/tmp/xdg-alice QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software DANOS_SETTINGS_ACCOUNTS_REAL=1 \
+      timeout 300 dbus-run-session -- /work/build/bin/tst_accountshost > /out/accounts-alice.log 2>&1 || contas=$?
+    # Saida em arquivo, nao em pipe: um servico de sessao ativado pelo modulo (e que sobrevive ao teste) herdaria o pipe e
+    # o `tee` esperaria para sempre.
+    cat /out/accounts-alice.log
+    if [ -n "${contas:-}" ]; then echo "teste de Contas como usuario comum falhou (saida ${contas})" >&2; exit 1; fi
     # Como usuario comum nada pode ser pulado: o teste do sistema real e o que prova as Contas.
     if grep -q "^SKIP" /out/accounts-alice.log; then echo "teste de Contas pulado como usuario comum" >&2; exit 1; fi
     # RF26-23: a senha trocada pelo teste nao aparece em registro nenhum (log do teste e do accounts-daemon).

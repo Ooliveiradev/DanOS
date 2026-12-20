@@ -15,7 +15,6 @@
 
 #include <QAbstractItemModel>
 #include <QFile>
-#include <QMetaMethod>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -78,7 +77,7 @@ private Q_SLOTS:
     void usersModuleLoadsWithoutErrorsAndListsTheUsers();
     void usersPageOpensInTheShellWithoutPendingChange();
     void passwordChangeGoesToTheServiceAndNeverToTheLogs();
-    void usersObjectProbe();
+    void creatingAUserListsItAndRemovingItTakesItOut();
     void onlineAccountsOpensWithoutPendingChange();
     void automaticLoginIsWrittenAndRemovedAndReadBackIndependently();
 
@@ -288,48 +287,52 @@ void TstAccountsHost::passwordChangeGoesToTheServiceAndNeverToTheLogs()
     }
 }
 
-// SONDA PROVISORIA: o que o objeto de usuario do kcm_users expoe (para o teste da senha).
-void TstAccountsHost::usersObjectProbe()
+// RF26-23: criar um usuario de teste pela pagina (KCMUser::createUser, que o dialogo "Adicionar usuario" do modulo chama) faz
+// o AccountsService lista-lo; remove-lo (deleteUser) o tira da lista. A senha do usuario novo tambem nao vai a registro.
+// Usuario atual: o modelo o marca (isCurrentUser), que e o que o modulo usa para esconder "Excluir" da propria conta.
+void TstAccountsHost::creatingAUserListsItAndRemovingItTakesItOut()
 {
     requireRealSystem();
+    const QString password = qEnvironmentVariable("DANOS_TEST_PASSWORD");
+    QVERIFY2(password.size() >= 12, "defina DANOS_TEST_PASSWORD (o script do CI faz isso)");
+    const QString login = QStringLiteral("danosteste");
+    g_previous = qInstallMessageHandler(collect);
     QQmlEngine engine;
     ModuleHost host(&engine);
-    QVERIFY(host.open(QStringLiteral("kcm_users")));
+    QVERIFY2(host.open(QStringLiteral("kcm_users")), qPrintable(host.error()));
     auto *model = host.module()->property("userModel").value<QAbstractItemModel *>();
     QVERIFY(model);
-    QObject *const objects[] = {host.module(), model};
-    for (QObject *o : objects) {
-        const QMetaObject *mo = o->metaObject();
-        QStringList m;
-        for (int i = mo->methodOffset(); i < mo->methodCount(); ++i) {
-            m << QString::fromLatin1(mo->method(i).methodSignature());
-        }
-        fprintf(stderr, "PROBE object %s methods %s\n", mo->className(), qPrintable(m.join(QLatin1Char(';'))));
-    }
-    QStringList roles;
-    const auto names = model->roleNames();
-    for (auto it = names.cbegin(); it != names.cend(); ++it) {
-        roles << QString::number(it.key()) + QLatin1Char('=') + QString::fromLatin1(it.value());
-    }
-    fprintf(stderr, "PROBE roles %s\n", qPrintable(roles.join(QLatin1Char(','))));
-    for (int row = 0; row < model->rowCount(); ++row) {
-        for (auto it = names.cbegin(); it != names.cend(); ++it) {
-            const QVariant v = model->index(row, 0).data(it.key());
-            QObject *o = v.value<QObject *>();
-            fprintf(stderr, "PROBE row %d role %s -> %s class=%s\n", row, it.value().constData(), qPrintable(v.toString()), o ? o->metaObject()->className() : "-");
-            if (o) {
-                const QMetaObject *mo = o->metaObject();
-                QStringList m;
-                for (int i = mo->methodOffset(); i < mo->methodCount(); ++i) {
-                    m << QString::fromLatin1(mo->method(i).methodSignature());
-                }
-                QStringList p;
-                for (int i = mo->propertyOffset(); i < mo->propertyCount(); ++i) {
-                    p << QString::fromLatin1(mo->property(i).name());
-                }
-                fprintf(stderr, "PROBE   methods %s\nPROBE   props %s\n", qPrintable(m.join(QLatin1Char(';'))), qPrintable(p.join(QLatin1Char(','))));
+    const QHash<int, QByteArray> roles = model->roleNames();
+    const int nameRole = roles.key("name", -1);
+    const int uidRole = roles.key("uid", -1);
+    const int currentRole = roles.key("isCurrentUser", -1);
+    QVERIFY(nameRole >= 0 && uidRole >= 0 && currentRole >= 0);
+    const auto rowOf = [&](const QString &name) {
+        for (int row = 0; row < model->rowCount(); ++row) {
+            if (model->index(row, 0).data(nameRole).toString() == name) {
+                return row;
             }
         }
+        return -1;
+    };
+    // So o usuario do processo e o atual.
+    for (int row = 0; row < model->rowCount(); ++row) {
+        const bool current = model->index(row, 0).data(currentRole).toBool();
+        QCOMPARE(current, model->index(row, 0).data(nameRole).toString() == QLatin1String("alice"));
+    }
+    QCOMPARE(rowOf(login), -1);
+
+    QVERIFY(QMetaObject::invokeMethod(host.module(), "createUser", Q_ARG(QString, login), Q_ARG(QString, QStringLiteral("Usuario de Teste")),
+                                      Q_ARG(QString, password), Q_ARG(bool, false)));
+    QTRY_VERIFY_WITH_TIMEOUT(rowOf(login) >= 0, 20000);
+    const qlonglong uid = model->index(rowOf(login), 0).data(uidRole).toLongLong();
+    QVERIFY2(uid >= 1000, qPrintable(QString::number(uid)));
+
+    QVERIFY(QMetaObject::invokeMethod(host.module(), "deleteUser", Q_ARG(qlonglong, uid), Q_ARG(bool, true)));
+    QTRY_COMPARE_WITH_TIMEOUT(rowOf(login), -1, 20000);
+    qInstallMessageHandler(g_previous);
+    for (const QString &m : g_messages) {
+        QVERIFY2(!m.contains(password), "a senha apareceu em uma mensagem");
     }
 }
 
