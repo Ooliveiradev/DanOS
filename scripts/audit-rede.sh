@@ -110,7 +110,8 @@ pacotes = 0
 
 
 def publico(ip):
-    return ipaddress.ip_address(ip).is_global
+    a = ipaddress.ip_address(ip)
+    return a.is_global and not a.is_multicast  # o Python trata 224.0.0.0/4 como global
 
 
 def dns(msg):
