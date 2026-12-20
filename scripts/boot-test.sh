@@ -256,6 +256,26 @@ if kill -0 "$QPID" 2>/dev/null; then
     if [ "$RESULT" = ok ]; then RESULT="sem-captura"; fi
   fi
 fi
+# Medicao de RAM e boot (#17): depois da captura (que nao pode pegar a tela com o desktop ocioso), espera a
+# linha DANOS-MEDICAO da VM (danos-boot-measure: 2 min de repouso e 3 amostras) e guarda em medicao.json
+# para scripts/measure.sh. So informa: quem reprova por falta de medicao e o job measure do workflow.
+if [ "$RESULT" = ok ] && kill -0 "$QPID" 2>/dev/null; then
+  MEASURE_LIMIT="${DANOS_MEASURE_LIMIT:-300}"
+  if [ "$ACCEL_NAME" = tcg ]; then MEASURE_LIMIT=$((MEASURE_LIMIT * 4)); fi
+  log "Aguardando a medicao de RAM e boot (ate ${MEASURE_LIMIT}s)"
+  T0=$(date +%s)
+  while ! grep -aq 'DANOS-MEDICAO {' "$SERIAL" && [ $(( $(date +%s) - T0 )) -lt "$MEASURE_LIMIT" ] \
+        && kill -0 "$QPID" 2>/dev/null; do
+    sleep 5
+  done
+  MEDICAO="$(grep -a -o 'DANOS-MEDICAO {[^[:cntrl:]]*' "$SERIAL" | head -n 1 | sed 's/^DANOS-MEDICAO //' || true)"
+  if [ -n "$MEDICAO" ]; then
+    printf '{"mode":"%s","accel":"%s","boot_wall_s":%s,"vm":%s}\n' "$MODE" "$ACCEL_NAME" "$BOOT_TIME" "$MEDICAO" > "$DIR/medicao.json"
+    echo "medicao: $MEDICAO"
+  else
+    echo "medicao: sem resposta da VM (o job measure vai reprovar)"
+  fi
+fi
 kill "$QPID" 2>/dev/null || true
 wait "$QPID" 2>/dev/null || true
 trap - EXIT
