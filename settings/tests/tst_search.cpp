@@ -93,6 +93,7 @@ private Q_SLOTS:
     void productionAccessibilityEntriesAreFoundInPortugueseAndEnglish();
     void productionTimeAndLanguageEntriesAreFoundInPortugueseAndEnglish_data();
     void productionTimeAndLanguageEntriesAreFoundInPortugueseAndEnglish();
+    void productionKeyboardLayoutOptionsStayOnTheKeyboardPage();
     void productionSynonymsAreValid();
     void badSynonymsAreRejected();
     void performanceWith300Entries();
@@ -597,6 +598,45 @@ void TstSearch::productionTimeAndLanguageEntriesAreFoundInPortugueseAndEnglish()
         QVERIFY2(e->toConfirm, qPrintable(entry));
         QVERIFY2(e->anchor.isEmpty(), qPrintable(entry));
     }
+}
+
+// As duas opcoes novas do Teclado (CF32) ficam isoladas: nenhuma palavra delas repete a de outra entrada do catalogo
+// (o #179 ja tinha o Teclado), elas so aparecem sob a pagina keyboard, e as consultas de layout nao puxam Idioma e
+// regiao nem Data e hora.
+void TstSearch::productionKeyboardLayoutOptionsStayOnTheKeyboardPage()
+{
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const SearchIndex index = buildIndex(c);
+    const QStringList mine{QStringLiteral("keyboard/add-keyboard-layout"), QStringLiteral("keyboard/switch-layout-shortcut")};
+    for (const QString &id : mine) {
+        const SearchEntry *own = index.entry(id);
+        QVERIFY2(own, qPrintable(id));
+        QVERIFY(own->isOption);
+        QCOMPARE(own->pageId, QStringLiteral("keyboard"));
+        QVERIFY2(own->toConfirm && own->anchor.isEmpty(), qPrintable(id));
+        for (const QString &k : own->nKeywords) {
+            QVERIFY2(!k.isEmpty(), qPrintable(id));
+            for (const SearchResult &r : index.search(k, 200)) {
+                // Palavra de layout nunca leva a Idioma e regiao nem a Data e hora.
+                QVERIFY2(!r.entryId.startsWith(QStringLiteral("language-region")) && !r.entryId.startsWith(QStringLiteral("date-time")),
+                         qPrintable(k + QStringLiteral(" -> ") + r.entryId));
+            }
+            for (const char *other : {"keyboard/keyboard-layout", "keyboard/key-repeat"}) {
+                const SearchEntry *e = index.entry(QString::fromLatin1(other));
+                QVERIFY(e);
+                QVERIFY2(!e->nKeywords.contains(k), qPrintable(k));
+            }
+        }
+    }
+    for (const char *query : {"adicionar layout", "add layout", "trocar de teclado", "switch layout"}) {
+        const QStringList found = ids(index.search(QString::fromUtf8(query)));
+        QVERIFY2(!found.isEmpty(), query);
+        QVERIFY2(mine.contains(found.first()), query);
+        for (const QString &id : found) {
+            QVERIFY2(!id.startsWith(QStringLiteral("language-region")) && !id.startsWith(QStringLiteral("date-time")), query);
+        }
+    }
+    QCOMPARE(ids(index.search(QStringLiteral("idioma"))).first(), QStringLiteral("language-region"));
 }
 
 void TstSearch::productionSynonymsAreValid()
