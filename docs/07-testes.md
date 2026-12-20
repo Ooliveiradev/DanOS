@@ -73,7 +73,7 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 1. Instalar em VM-UEFI ou HW-INTEL, 1080p, Wayland, blur ligado.
 2. Logar e esperar 2 minutos sem abrir apps.
 3. Rodar `free -m` e registrar a coluna `used`. Repetir 3 vezes e usar a mediana.
-4. Meta: menor que 700 MiB.
+4. Meta: menor que 700 MiB. O zram (#27) conta como ligado; o roteiro de medição com 2 GiB está em `docs/zram.md`.
 
 ### Boot (RNF03)
 `systemd-analyze` em HW-INTEL com SSD SATA. Meta: `Startup finished` até a tela de login em menos de 20 s. Mediana de 5 boots.
