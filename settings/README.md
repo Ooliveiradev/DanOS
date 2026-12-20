@@ -44,7 +44,7 @@ A caixa no alto da barra lateral acha **páginas** (título, grupo, descrição 
 - **KCM do KDE**: as palavras-chave extras vêm de `X-KDE-Keywords` (e `X-KDE-Keywords[<idioma>]`) do plugin, quando existirem. As opções internas de um KCM do KDE não vêm do plugin e ficam **a confirmar** no catálogo.
 - **Casamento**: sem diferença de maiúsculas e acentos (`aparencia` acha `Aparência`), `wifi` e `wi-fi` são iguais, prefixo e fragmento de palavra, todos os termos precisam casar. Ordem: título exato, prefixo no título, palavra-chave, descrição; empate: páginas antes das opções, depois a ordem do catálogo. **Sinônimos** em `data/synonyms.json` (grupos de termos equivalentes; aprovada pelo dono em 2026-12-19).
 - **Recentes**: só local, em `${XDG_STATE_HOME:-~/.local/state}/org.danos.settings/recentes.json` (pasta segue o id do app), no máximo 10; o botão "Limpar" apaga a lista e o arquivo. Sem rede, sem telemetria, sem processo residente; o índice vive só com o app aberto e é refeito ao mudar o idioma.
-- **Teclado**: `Ctrl+F` (atalho da janela, com contexto de aplicação, e tecla tratada também pela barra lateral) foca a caixa; `↓` vai aos resultados, `↑` volta, Enter abre, Esc fecha e devolve o foco à barra lateral. A caixa, a lista e cada resultado têm `Accessible.name`, e a contagem de resultados é um texto na tela (lido pelo leitor de tela).
+- **Teclado**: `Ctrl+F` (atalho com contexto de aplicação, desligado dentro de popups e diálogos, e tecla tratada também pela barra lateral) foca a caixa; `↓` vai aos resultados, `↑` volta, Enter abre, Esc fecha e devolve o foco à barra lateral. A caixa, a lista e cada resultado têm `Accessible.name`, e a contagem de resultados é um texto na tela (lido pelo leitor de tela).
 ## Página Aparência (CF24, #151)
 A Aparência é o primeiro módulo hospedado: `catalog.json` a registra no grupo **Personal** com `source: {"type": "kcm", "id": "kcm_danos_appearance"}`, e o `ModuleHost` carrega o plugin de `kcm/appearance` por `KQuickConfigModuleLoader` (ADR 0006, caminho L). **O QML da página existe só em `kcm/appearance/ui/`**: o app não tem cópia dele, e o mesmo plugin abre pelo `systemsettings` e aqui. O app nunca grava `appearance.conf` nem chama o KWin; quem muda o sistema é o `danos-appearance`, chamado pelo motor do KCM.
 
@@ -120,5 +120,5 @@ O pacote leva o executável, o `.desktop`, o catálogo pt-BR (`.mo`), a página 
 
 ## Hospedagem e segunda execução (R17-2)
 
-- O `ModuleHost` chama `load()` no módulo ao abrir, como o `systemsettings`: o `kcm_kscreen` só monta o modelo das saídas em `load()`; sem a chamada a página Tela abria vazia.
+- O `ModuleHost` chama `load()` no módulo depois do `mainUi()`, como o `systemsettings` (o `kcm_fonts` usa `engine()` em `load()`): o `kcm_kscreen` só monta o modelo das saídas em `load()`; sem a chamada a página Tela abria vazia.
 - A segunda execução ativa a janela com o token xdg-activation (`XDG_ACTIVATION_TOKEN`, repassado pelo `KDBusService`) por `KWindowSystem`. De um terminal não há token (o compositor do Wayland pode só pedir atenção); de um lançador (menu, `StartupNotify=true`) há.
