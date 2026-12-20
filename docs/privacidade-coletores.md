@@ -44,7 +44,7 @@ O hook `iso/config/hooks/normal/0170-coletores-desligados.hook.chroot` **desliga
 
 ## Página Privacidade (esta entrega) e o que falta
 
-A página `privacy` (grupo **Privacidade e segurança**) é só QML (`settings/ui/pages/PrivacyPage.qml`), sem backend próprio: o contrato oficial de página com backend C++ é o do PR #192 (ainda aberto) e esta entrega não cria outro mecanismo.
+A página `privacy` (grupo **Privacidade e segurança**) é só QML (`settings/ui/pages/PrivacyPage.qml`), sem backend próprio: o contrato oficial de página com backend C++ é o do PR #192 (mesclado depois do início desta entrega, 4dcfac1) e esta entrega não cria outro mecanismo.
 
 - **Já faz:** lista cada coletor de `settings/data/coletores.json` (nome pt-BR e en-US, o que envia, o padrão desta imagem, se desligar exige administrador) e abre sem rede (a lista é um recurso do app; o teste `privacy` proíbe link, `openUrlExternally` e qualquer URL na página).
 - **Estado agora = "Desconhecido" para todos.** Ler o estado vivo precisa executar comandos e ler `/etc` (processo), o que é backend. Pela regra da issue ("falha de leitura aparece como desconhecido, nunca como desligado"), o que não foi lido nunca aparece como desligado. O **padrão desta imagem** (desligado ou ausente) aparece à parte, e vem da conferência do hook na build.
