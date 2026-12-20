@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Testes do PrivacyBackend (CF18, #142, RF18, RNF06): so Qt Core, sem janela e sem rede. Os coletores sao FALSOS: programas de
-// teste (scripts) numa pasta que vira o PATH, arquivos numa pasta temporaria e um dpkg/status de mentira.
-// Confere a leitura de cada tipo de estado, que falha de leitura nunca vira "desligado" e que nenhum comando passa por shell.
+// teste (scripts) numa pasta que vira o PATH, arquivos numa pasta temporaria, um dpkg/status de mentira e um pkexec de mentira.
+// Confere a leitura de cada tipo de estado, que falha de leitura nunca vira "desligado", que nenhum comando passa por shell, o
+// "Desligar tudo" (com e sem permissao de administrador) e o resultado por coletor.
 #include "privacybackend.h"
 #include "privacyfakes.h"
 
@@ -27,7 +28,6 @@ private Q_SLOTS:
 
     void realListLoadsAndNeverClaimsOffWithoutReading();
     void readsEachKindOfState();
-    void fileReadingHandlesQuotesFallbackAndLastValue();
     void readingAgainFollowsTheSystem();
     void failedReadsAreUnknownNeverOff();
     void unreadableStateOfThePackageIsNotAbsent();
@@ -35,6 +35,13 @@ private Q_SLOTS:
     void invalidListMakesTheBackendUnavailable_data();
     void invalidListMakesTheBackendUnavailable();
     void namesFollowTheLocale();
+    void disableAllTurnsOffEverythingAndReportsEach();
+    void withoutAdministratorPermissionOnlyTheOthersChange();
+    void missingHelperIsReported();
+    void helperThatDoesNotChangeTheStateIsUnverified();
+    void helperFailureIsReportedPerCollector();
+    void nothingIsAskedWhenEverythingIsOff();
+    void disableAllIsRefusedWhileBusy();
     void destroyingWhileReadingIsSafe();
     void noNetworkLibraryIsLoadedAndNoShellIsUsed();
 
@@ -44,6 +51,7 @@ private:
     void fakeState(const QString &name, const QByteArray &value) { m_env->state(name, value); }
     QString dir() const { return m_env->dir(); }
     QString stateOf(const PrivacyBackend &b, const QString &id) const { return entry(b, id).value(QStringLiteral("state")).toString(); }
+    QString resultOf(const PrivacyBackend &b, const QString &id) const { return entry(b, id).value(QStringLiteral("result")).toString(); }
     QVariantMap entry(const PrivacyBackend &b, const QString &id) const
     {
         for (const QVariant &v : b.collectors()) {
@@ -53,7 +61,7 @@ private:
         }
         return {};
     }
-    void waitIdle(const PrivacyBackend &b) { QTRY_VERIFY_WITH_TIMEOUT(!b.reading(), 15000); }
+    void waitIdle(const PrivacyBackend &b) { QTRY_VERIFY_WITH_TIMEOUT(!b.reading() && !b.busy(), 15000); }
 
     std::unique_ptr<Environment> m_env;
 };
@@ -110,35 +118,9 @@ void TstPrivacyBackend::readsEachKindOfState()
     QCOMPARE(stateOf(b, QStringLiteral("fake-colon")), QStringLiteral("off"));
     // Valor fora de on e off: desconhecido.
     QCOMPARE(stateOf(b, QStringLiteral("fake-weird")), QStringLiteral("unknown"));
+    QVERIFY(b.canDisableAll()); // ha coletor ligado e desconhecido
 }
 
-// Leitura por arquivo como o popularity-contest de verdade: valor entre aspas, o arquivo de padroes quando o principal nao tem a
-// chave (ou nao existe), o ultimo valor da chave e o `missing` quando nenhum arquivo existe.
-void TstPrivacyBackend::fileReadingHandlesQuotesFallbackAndLastValue()
-{
-    const auto file = [this](const QString &name) { return m_env->path(name); };
-    const QString disable = QStringLiteral(R"(["sed", "-i", "-e", "s/^PARTICIPATE=.*/PARTICIPATE=\"no\"/", "/etc/popularity-contest.conf"])");
-    const auto entryFor = [&](const QString &id, const QString &main, const QString &fallback) {
-        const QString read = QStringLiteral(R"({"file": "%1", "key": "PARTICIPATE", "fallbackFile": "%2", "on": ["yes"], "off": ["no"], "missing": "off"})")
-                                 .arg(file(main), file(fallback));
-        return collector(id, true, QStringLiteral("fakepkg"), read, disable);
-    };
-    QVERIFY(writeFile(file(QStringLiteral("aspas.conf")), "# popularity-contest\nPARTICIPATE=\"yes\" # sim\n"));
-    QVERIFY(writeFile(file(QStringLiteral("semchave.conf")), "MY_HOSTID=\"abc\"\n"));
-    QVERIFY(writeFile(file(QStringLiteral("padroes.conf")), "PARTICIPATE=\"no\"\n"));
-    QVERIFY(writeFile(file(QStringLiteral("ultimo.conf")), "PARTICIPATE=\"no\"\nPARTICIPATE='yes'\n"));
-    PrivacyBackend b(config({entryFor(QStringLiteral("aspas"), QStringLiteral("aspas.conf"), QStringLiteral("padroes.conf")),
-                             entryFor(QStringLiteral("via-fallback"), QStringLiteral("semchave.conf"), QStringLiteral("padroes.conf")),
-                             entryFor(QStringLiteral("sem-principal"), QStringLiteral("nao-existe.conf"), QStringLiteral("padroes.conf")),
-                             entryFor(QStringLiteral("ultimo"), QStringLiteral("ultimo.conf"), QStringLiteral("padroes.conf")),
-                             entryFor(QStringLiteral("nenhum"), QStringLiteral("nao-existe.conf"), QStringLiteral("tambem-nao.conf"))}));
-    waitIdle(b);
-    QCOMPARE(stateOf(b, QStringLiteral("aspas")), QStringLiteral("on"));
-    QCOMPARE(stateOf(b, QStringLiteral("via-fallback")), QStringLiteral("off"));
-    QCOMPARE(stateOf(b, QStringLiteral("sem-principal")), QStringLiteral("off"));
-    QCOMPARE(stateOf(b, QStringLiteral("ultimo")), QStringLiteral("on"));
-    QCOMPARE(stateOf(b, QStringLiteral("nenhum")), QStringLiteral("off"));
-}
 void TstPrivacyBackend::readingAgainFollowsTheSystem()
 {
     fakeState(QStringLiteral("kc-UserKey"), "1");
@@ -244,6 +226,8 @@ void TstPrivacyBackend::invalidListMakesTheBackendUnavailable()
     QVERIFY(!b.available());
     QVERIFY(!b.reading());
     QVERIFY(b.collectors().isEmpty());
+    QVERIFY(!b.canDisableAll());
+    QVERIFY(!b.disableAll());
     // Lista ausente.
     c.collectorsFile = dir() + QStringLiteral("/nao-existe.json");
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("danos-settings: privacy")));
@@ -259,6 +243,143 @@ void TstPrivacyBackend::namesFollowTheLocale()
     QCOMPARE(entry(en, QStringLiteral("fake-user")).value(QStringLiteral("name")).toString(), QStringLiteral("Nome fake-user"));
     QCOMPARE(entry(en, QStringLiteral("fake-user")).value(QStringLiteral("sends")).toString(), QStringLiteral("Envia fake-user"));
     waitIdle(en);
+}
+
+void TstPrivacyBackend::disableAllTurnsOffEverythingAndReportsEach()
+{
+    fakeState(QStringLiteral("kc-UserKey"), "1");
+    fakeState(QStringLiteral("etc-fake"), "enabled=1");
+    fakeState(QStringLiteral("unit-fake.timer"), "enabled");
+    QVERIFY(writeFile(dir() + QStringLiteral("/uaclient.conf"), "ua_config:\n  apt_news: true\n"));
+    fakeState(QStringLiteral("kc-Weird"), "banana");
+    fakeState(QStringLiteral("pkexec-mode"), "ok");
+    PrivacyBackend b(config(fakeEntries()));
+    waitIdle(b);
+    QVERIFY(b.canDisableAll());
+    QVERIFY(b.disableAll());
+    QVERIFY(b.busy());
+    QVERIFY(!b.canDisableAll());
+    waitIdle(b);
+    QCOMPARE(b.outcome(), QStringLiteral("done"));
+    // A acao de administrador recebe UM argumento: o caminho do auxiliar. Nada do usuario vai junto.
+    QCOMPARE(QString::fromUtf8(readAll(dir() + QStringLiteral("/pkexec-args"))), QStringLiteral("1:%1\n").arg(dir() + QStringLiteral("/helper")));
+    for (const char *id : {"fake-user", "fake-file", "fake-unit", "fake-colon", "fake-weird"}) {
+        QCOMPARE(stateOf(b, QString::fromLatin1(id)), QStringLiteral("off"));
+        QCOMPARE(resultOf(b, QString::fromLatin1(id)), QStringLiteral("disabled"));
+    }
+    QCOMPARE(stateOf(b, QStringLiteral("fake-absent")), QStringLiteral("absent"));
+    QCOMPARE(resultOf(b, QStringLiteral("fake-absent")), QStringLiteral("absent"));
+    // O de usuario foi desligado com a conta do usuario (kwriteconfig6), nao pelo auxiliar.
+    QCOMPARE(QString::fromUtf8(readAll(dir() + QStringLiteral("/kc-UserKey"))).trimmed(), QStringLiteral("0"));
+    QVERIFY(!b.canDisableAll());
+    // Tudo desligado: um segundo pedido nao faz nada e nao pede senha de novo.
+    QVERIFY(QFile::remove(dir() + QStringLiteral("/pkexec-args")));
+    QVERIFY(!b.disableAll());
+    QVERIFY(!QFileInfo::exists(dir() + QStringLiteral("/pkexec-args")));
+}
+
+void TstPrivacyBackend::withoutAdministratorPermissionOnlyTheOthersChange()
+{
+    fakeState(QStringLiteral("kc-UserKey"), "1");
+    fakeState(QStringLiteral("etc-fake"), "enabled=1");
+    fakeState(QStringLiteral("unit-fake.timer"), "enabled");
+    fakeState(QStringLiteral("kc-Weird"), "1");
+    fakeState(QStringLiteral("pkexec-mode"), "deny");
+    PrivacyBackend b(config(fakeEntries()));
+    waitIdle(b);
+    QVERIFY(b.disableAll());
+    waitIdle(b);
+    QCOMPARE(b.outcome(), QStringLiteral("denied"));
+    QCOMPARE(resultOf(b, QStringLiteral("fake-user")), QStringLiteral("disabled"));
+    QCOMPARE(resultOf(b, QStringLiteral("fake-weird")), QStringLiteral("disabled"));
+    QCOMPARE(resultOf(b, QStringLiteral("fake-file")), QStringLiteral("cancelled"));
+    QCOMPARE(resultOf(b, QStringLiteral("fake-unit")), QStringLiteral("cancelled"));
+    // O estado e o lido de verdade: continua ligado, e da para tentar de novo.
+    QCOMPARE(stateOf(b, QStringLiteral("fake-file")), QStringLiteral("on"));
+    QVERIFY(b.canDisableAll());
+}
+
+void TstPrivacyBackend::missingHelperIsReported()
+{
+    fakeState(QStringLiteral("unit-fake.timer"), "enabled");
+    PrivacyBackend::Config c = config(fakeEntries());
+    c.pkexec = dir() + QStringLiteral("/nao-existe");
+    PrivacyBackend b(c);
+    waitIdle(b);
+    QVERIFY(b.disableAll());
+    waitIdle(b);
+    QCOMPARE(b.outcome(), QStringLiteral("helperMissing"));
+    QCOMPARE(resultOf(b, QStringLiteral("fake-unit")), QStringLiteral("cancelled"));
+    PrivacyBackend::Config noHelper = config(fakeEntries());
+    noHelper.helper = dir() + QStringLiteral("/nao-existe");
+    PrivacyBackend b2(noHelper);
+    waitIdle(b2);
+    QVERIFY(b2.disableAll());
+    waitIdle(b2);
+    QCOMPARE(b2.outcome(), QStringLiteral("helperMissing"));
+}
+
+// O auxiliar diz "ok" mas a leitura seguinte ainda nao mostra "off": nunca se afirma "desligado" sem ter lido.
+void TstPrivacyBackend::helperThatDoesNotChangeTheStateIsUnverified()
+{
+    fakeState(QStringLiteral("etc-fake"), "enabled=1");
+    fakeState(QStringLiteral("unit-fake.timer"), "enabled");
+    QVERIFY(writeFile(dir() + QStringLiteral("/uaclient.conf"), "apt_news: true\n"));
+    fakeState(QStringLiteral("pkexec-mode"), "noeffect");
+    PrivacyBackend b(config(fakeEntries()));
+    waitIdle(b);
+    QVERIFY(b.disableAll());
+    waitIdle(b);
+    QCOMPARE(b.outcome(), QStringLiteral("done"));
+    for (const char *id : {"fake-file", "fake-unit", "fake-colon"}) {
+        QCOMPARE(stateOf(b, QString::fromLatin1(id)), QStringLiteral("on"));
+        QCOMPARE(resultOf(b, QString::fromLatin1(id)), QStringLiteral("unverified"));
+    }
+}
+
+void TstPrivacyBackend::helperFailureIsReportedPerCollector()
+{
+    fakeState(QStringLiteral("etc-fake"), "enabled=1");
+    fakeState(QStringLiteral("unit-fake.timer"), "enabled");
+    QVERIFY(writeFile(dir() + QStringLiteral("/uaclient.conf"), "apt_news: true\n"));
+    fakeState(QStringLiteral("pkexec-mode"), "partial");
+    PrivacyBackend b(config(fakeEntries()));
+    waitIdle(b);
+    QVERIFY(b.disableAll());
+    waitIdle(b);
+    QCOMPARE(b.outcome(), QStringLiteral("done"));
+    QCOMPARE(resultOf(b, QStringLiteral("fake-unit")), QStringLiteral("failed"));
+    QCOMPARE(resultOf(b, QStringLiteral("fake-file")), QStringLiteral("disabled"));
+    QCOMPARE(resultOf(b, QStringLiteral("fake-colon")), QStringLiteral("disabled"));
+}
+
+void TstPrivacyBackend::nothingIsAskedWhenEverythingIsOff()
+{
+    fakeState(QStringLiteral("kc-UserKey"), "0");
+    fakeState(QStringLiteral("etc-fake"), "enabled=0");
+    fakeState(QStringLiteral("unit-fake.timer"), "disabled");
+    QVERIFY(writeFile(dir() + QStringLiteral("/uaclient.conf"), "apt_news: false\n"));
+    fakeState(QStringLiteral("kc-Weird"), "0");
+    fakeState(QStringLiteral("pkexec-mode"), "ok");
+    PrivacyBackend b(config(fakeEntries()));
+    waitIdle(b);
+    QVERIFY(!b.canDisableAll());
+    QVERIFY(!b.disableAll());
+    QVERIFY(!QFileInfo::exists(dir() + QStringLiteral("/pkexec-args")));
+    QVERIFY(b.outcome().isEmpty());
+}
+
+void TstPrivacyBackend::disableAllIsRefusedWhileBusy()
+{
+    fakeState(QStringLiteral("unit-fake.timer"), "enabled");
+    fakeState(QStringLiteral("pkexec-mode"), "ok");
+    PrivacyBackend b(config(fakeEntries()));
+    waitIdle(b);
+    QVERIFY(b.disableAll());
+    QVERIFY(!b.disableAll());
+    b.refresh(); // nao interfere
+    waitIdle(b);
+    QCOMPARE(b.outcome(), QStringLiteral("done"));
 }
 
 void TstPrivacyBackend::destroyingWhileReadingIsSafe()

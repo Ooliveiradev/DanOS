@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Coletores FALSOS para os testes da pagina Privacidade (CF18, #142): programas de teste (scripts) numa pasta que vira o PATH,
-// arquivos numa pasta temporaria e um dpkg/status de mentira. Nada toca no sistema nem na rede.
+// arquivos numa pasta temporaria, um dpkg/status de mentira e um pkexec de mentira. Nada toca no sistema nem na rede.
 #pragma once
 
 #include "privacybackend.h"
@@ -60,16 +60,31 @@ public:
         m_savedPath = qgetenv("PATH");
         m_savedFakeDir = qgetenv("FAKE_DIR");
         const QString bin = dir() + QStringLiteral("/bin");
-        // kreadconfig6 e systemctl de teste: so builtins do sh (o PATH e so esta pasta). O que o kreadconfig6 imprime
+        // kreadconfig6, kwriteconfig6 e systemctl de teste: so builtins do sh (o PATH e so esta pasta). O que o kreadconfig6 imprime
         // e o conteudo de kc-<chave>; o systemctl, o de unit-<unidade> (e sai com 1 se nao for "enabled", como o de verdade).
         ok(writeFile(bin + QStringLiteral("/kreadconfig6"),
                      "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$FAKE_DIR/kc-args\"\n"
                      "if [ -e \"$FAKE_DIR/kc-hang\" ]; then exec /bin/sleep 20; fi\n"
                      "IFS= read -r line < \"$FAKE_DIR/kc-$2\" 2>/dev/null && printf '%s\\n' \"$line\"\nexit 0\n",
                      true));
+        ok(writeFile(bin + QStringLiteral("/kwriteconfig6"), "#!/bin/sh\nprintf '%s\\n' \"$3\" > \"$FAKE_DIR/kc-$2\"\n", true));
         ok(writeFile(bin + QStringLiteral("/systemctl"),
                      "#!/bin/sh\nfor a in \"$@\"; do u=\"$a\"; done\n"
                      "if IFS= read -r line < \"$FAKE_DIR/unit-$u\" 2>/dev/null; then printf '%s\\n' \"$line\"; [ \"$line\" = enabled ]; exit $?; fi\nexit 1\n",
+                     true));
+        // O auxiliar (so precisa existir) e o pkexec de teste; o modo vem de pkexec-mode: ok, noeffect, partial ou deny.
+        ok(writeFile(dir() + QStringLiteral("/helper"), "#!/bin/sh\nexit 0\n", true));
+        ok(writeFile(dir() + QStringLiteral("/pkexec"),
+                     "#!/bin/sh\nprintf '%s:%s\\n' \"$#\" \"$1\" > \"$FAKE_DIR/pkexec-args\"\n"
+                     "IFS= read -r mode < \"$FAKE_DIR/pkexec-mode\"\n"
+                     "case \"$mode\" in\n"
+                     "  deny) exit 126;;\n"
+                     "  noeffect) printf 'fake-file=ok\\nfake-unit=ok\\nfake-colon=ok\\n'; exit 0;;\n"
+                     "  partial) printf 'fake-unit=failed\\nfake-file=ok\\nfake-colon=ok\\n'; printf 'enabled=0\\n' > \"$FAKE_DIR/etc-fake\";"
+                     " printf 'ua_config:\\n  apt_news: false\\n' > \"$FAKE_DIR/uaclient.conf\"; exit 1;;\n"
+                     "  ok) printf 'enabled=0\\n' > \"$FAKE_DIR/etc-fake\"; printf 'disabled\\n' > \"$FAKE_DIR/unit-fake.timer\";"
+                     " printf 'ua_config:\\n  apt_news: false\\n' > \"$FAKE_DIR/uaclient.conf\";"
+                     " printf 'fake-file=ok\\nfake-unit=ok\\nfake-absent=absent\\nfake-colon=ok\\n'; exit 0;;\nesac\nexit 127\n",
                      true));
         // "Package:" dentro da descricao de outro pacote (linha que comeca com espaco) nao conta.
         ok(writeFile(dir() + QStringLiteral("/dpkg-status"),
@@ -92,7 +107,7 @@ public:
 
     QString dir() const { return m_dir.path(); }
     QString path(const QString &name) const { return dir() + QLatin1Char('/') + name; }
-    // Define o que o coletor falso "le agora" (kc-<chave>, unit-<unidade>, etc-fake...).
+    // Define o que o coletor falso "le agora" (kc-<chave>, unit-<unidade>, etc-fake, pkexec-mode...).
     void state(const QString &name, const QByteArray &value) const { ok(writeFile(path(name), value + "\n")); }
 
     PrivacyBackend::Config config(const QStringList &entries, int probeTimeoutMs = 5000) const
@@ -101,7 +116,11 @@ public:
         c.collectorsFile = path(QStringLiteral("coletores.json"));
         ok(writeFile(c.collectorsFile, document(entries).toUtf8()));
         c.dpkgStatus = path(QStringLiteral("dpkg-status"));
+        c.pkexec = path(QStringLiteral("pkexec"));
+        c.helper = path(QStringLiteral("helper"));
         c.probeTimeoutMs = probeTimeoutMs;
+        c.disableTimeoutMs = 5000;
+        c.helperTimeoutMs = 10000;
         return c;
     }
 

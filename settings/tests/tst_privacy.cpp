@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Testes da pagina Privacidade (CF18, #142, RF18, RNF06) em `offscreen`: a janela real (ui/Main.qml) abre a pagina QML propria
 // (ui/pages/PrivacyPage.qml) com o PrivacyBackend criado pelo Shell (contrato do ADR 0006, adendo CF33), sobre coletores FALSOS
-// (privacyfakes.h): o estado mostrado e o lido, o que nao foi lido e "Unknown" (nunca "Off"), "Turn off all" segue
-// desabilitado ate o PR seguinte da #142. Tambem confere a busca em pt-BR e en-US e que a pagina nao abre rede nem link nem le arquivo por XHR.
+// (privacyfakes.h): o estado mostrado e o lido, o que nao foi lido e "Unknown" (nunca "Off"), "Turn off all" avisa antes e mostra
+// o resultado por coletor. Tambem confere a busca em pt-BR e en-US e que a pagina nao abre rede nem link nem le arquivo por XHR.
 #include "catalog.h"
 #include "privacybackend.h"
 #include "privacyfakes.h"
@@ -86,7 +86,10 @@ private Q_SLOTS:
     void everyCollectorIsListedWithTheStateThatWasRead();
     void whatCouldNotBeReadIsUnknownNeverOff();
     void defaultOfTheImageAndAdminNoticeComeFromTheList();
-    void turnOffAllIsStillDisabled();
+    void turnOffAllWarnsFirstAndDoesNothingIfCancelled();
+    void turnOffAllShowsTheResultOfEachCollector();
+    void turnOffAllIsDisabledWhenEverythingIsOff();
+    void withoutPermissionTheMessageSaysSo();
     void pageIsUnavailableWithoutTheList();
     void namesFollowTheLocale();
     void pageHasNoNetworkNoLinksNoXhrAndTheAppNoFileReadSwitch();
@@ -132,7 +135,7 @@ private:
         QVERIFY(backend());
         waitForReading();
     }
-    void waitForReading() { QTRY_VERIFY_WITH_TIMEOUT(!backend()->reading(), 15000); }
+    void waitForReading() { QTRY_VERIFY_WITH_TIMEOUT(!backend()->reading() && !backend()->busy(), 15000); }
     // Com DANOS_SETTINGS_SHOT_DIR definida (o CI define), grava uma captura da janela (artefato do CI, so previa offscreen).
     void shot(const QString &name)
     {
@@ -268,17 +271,90 @@ void TstPrivacy::defaultOfTheImageAndAdminNoticeComeFromTheList()
     QVERIFY(!findItem(current(), QStringLiteral("admin-fake-user"))->isVisible());
 }
 
-// "Desligar tudo" ainda nao existe (vem no PR seguinte da #142): o botao fica desabilitado, mesmo com coletor ligado.
-void TstPrivacy::turnOffAllIsStillDisabled()
+// O aviso vem antes: o botao so abre o dialogo, que lista o que pede senha; cancelar nao roda nada (nem o pkexec).
+void TstPrivacy::turnOffAllWarnsFirstAndDoesNothingIfCancelled()
 {
     m_env->state(QStringLiteral("kc-UserKey"), "1");
+    m_env->state(QStringLiteral("unit-fake.timer"), "enabled");
+    m_env->state(QStringLiteral("pkexec-mode"), "ok");
     start();
     openPrivacy();
-    QCOMPARE(textOf(QStringLiteral("state-fake-user")), QStringLiteral("State now: On"));
     QQuickItem *button = findItem(current(), QStringLiteral("disableAllButton"));
     QVERIFY(button);
     QCOMPARE(button->property("text").toString(), QStringLiteral("Turn off all"));
+    QVERIFY(button->property("enabled").toBool());
+    QVERIFY(!current()->property("confirming").toBool());
+    QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+    QTRY_VERIFY(current()->property("confirming").toBool());
+    // O aviso diz que o administrador sera pedido e quais coletores dependem disso.
+    QVariant returned;
+    QVERIFY(QMetaObject::invokeMethod(current(), "warningText", Q_RETURN_ARG(QVariant, returned)));
+    const QString text = returned.toString();
+    QVERIFY2(text.contains(QStringLiteral("administrator")), qPrintable(text));
+    QVERIFY2(text.contains(QStringLiteral("Name fake-unit")), qPrintable(text));
+    QVERIFY2(!text.contains(QStringLiteral("Name fake-user")), qPrintable(text));
+    QVERIFY2(text.contains(QStringLiteral("apport")), qPrintable(text));
+    // Cancelar fecha o aviso e nada muda.
+    QVERIFY(QMetaObject::invokeMethod(current(), "cancelDisableAll"));
+    QTRY_VERIFY(!current()->property("confirming").toBool());
+    QVERIFY(!QFile::exists(m_env->path(QStringLiteral("pkexec-args"))));
+    QCOMPARE(textOf(QStringLiteral("state-fake-unit")), QStringLiteral("State now: On"));
+    QVERIFY(!backend()->busy());
+}
+
+void TstPrivacy::turnOffAllShowsTheResultOfEachCollector()
+{
+    m_env->state(QStringLiteral("kc-UserKey"), "1");
+    m_env->state(QStringLiteral("etc-fake"), "enabled=1");
+    m_env->state(QStringLiteral("unit-fake.timer"), "enabled");
+    QVERIFY(writeFile(m_env->path(QStringLiteral("uaclient.conf")), "apt_news: true\n"));
+    m_env->state(QStringLiteral("kc-Weird"), "1");
+    m_env->state(QStringLiteral("pkexec-mode"), "partial");
+    start();
+    openPrivacy();
+    QVERIFY(QMetaObject::invokeMethod(current(), "startDisableAll"));
+    QTRY_VERIFY_WITH_TIMEOUT(!textOf(QStringLiteral("result-fake-user")).isEmpty(), 15000);
+    waitForReading();
+    QCOMPARE(textOf(QStringLiteral("result-fake-user")), QStringLiteral("Result: Turned off"));
+    QCOMPARE(textOf(QStringLiteral("result-fake-file")), QStringLiteral("Result: Turned off"));
+    QCOMPARE(textOf(QStringLiteral("result-fake-unit")), QStringLiteral("Result: Could not be turned off"));
+    QCOMPARE(textOf(QStringLiteral("result-fake-absent")), QStringLiteral("Result: Not installed, nothing to do"));
+    QCOMPARE(textOf(QStringLiteral("state-fake-user")), QStringLiteral("State now: Off"));
+    QCOMPARE(textOf(QStringLiteral("state-fake-unit")), QStringLiteral("State now: On"));
+    QQuickItem *outcome = findItem(current(), QStringLiteral("outcomeMessage"));
+    QVERIFY(outcome);
+    QVERIFY(outcome->isVisible());
+    QVERIFY(textOf(QStringLiteral("outcomeMessage")).startsWith(QStringLiteral("Finished.")));
+    shot(QStringLiteral("privacidade-resultado-en-US"));
+}
+
+void TstPrivacy::turnOffAllIsDisabledWhenEverythingIsOff()
+{
+    m_env->state(QStringLiteral("kc-UserKey"), "0");
+    m_env->state(QStringLiteral("etc-fake"), "enabled=0");
+    m_env->state(QStringLiteral("unit-fake.timer"), "disabled");
+    QVERIFY(writeFile(m_env->path(QStringLiteral("uaclient.conf")), "apt_news: false\n"));
+    m_env->state(QStringLiteral("kc-Weird"), "0");
+    start();
+    openPrivacy();
+    QQuickItem *button = findItem(current(), QStringLiteral("disableAllButton"));
+    QVERIFY(button);
     QVERIFY(!button->property("enabled").toBool());
+    QVERIFY(textOf(QStringLiteral("disableAllReason")).startsWith(QStringLiteral("Nothing to turn off")));
+}
+
+void TstPrivacy::withoutPermissionTheMessageSaysSo()
+{
+    m_env->state(QStringLiteral("unit-fake.timer"), "enabled");
+    m_env->state(QStringLiteral("pkexec-mode"), "deny");
+    start();
+    openPrivacy();
+    QVERIFY(QMetaObject::invokeMethod(current(), "startDisableAll"));
+    QTRY_VERIFY_WITH_TIMEOUT(backend()->outcome() == QStringLiteral("denied"), 15000);
+    waitForReading();
+    QVERIFY(textOf(QStringLiteral("outcomeMessage")).startsWith(QStringLiteral("Administrator permission was not given")));
+    QCOMPARE(textOf(QStringLiteral("result-fake-unit")), QStringLiteral("Result: Not changed: administrator permission was not given"));
+    QCOMPARE(textOf(QStringLiteral("state-fake-unit")), QStringLiteral("State now: On"));
 }
 
 void TstPrivacy::pageIsUnavailableWithoutTheList()
@@ -381,6 +457,10 @@ void TstPrivacy::capturesThePage()
     start(QStringLiteral(COLLECTORS_FILE));
     openPrivacy();
     shot(QStringLiteral("privacidade-estados-en-US"));
+    QVERIFY(QMetaObject::invokeMethod(current(), "askDisableAll"));
+    QTRY_VERIFY(current()->property("confirming").toBool());
+    shot(QStringLiteral("privacidade-aviso-en-US"));
+    QVERIFY(QMetaObject::invokeMethod(current(), "cancelDisableAll"));
     QLocale::setDefault(QLocale(QLocale::Portuguese, QLocale::Brazil));
     m_shell->shutdown();
     m_engine.reset();
