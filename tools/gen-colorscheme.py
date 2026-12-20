@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_TOKENS = ROOT / "design" / "tokens.json"
-DEFAULT_OUT = ROOT / "iso" / "config" / "includes.chroot" / "usr" / "share" / "color-schemes"
+DEFAULT_OUT = ROOT / "packages" / "danos-theme" / "color-schemes"
 
 MODES = ("dark", "light")
 SCHEMES = {"dark": "DanOSDark", "light": "DanOSLight"}
