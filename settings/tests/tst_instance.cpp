@@ -318,9 +318,10 @@ void TstInstance::canStartAgainAfterQuit()
     QCOMPARE(runningInstances(), 0);
 }
 
-// CF18 (#142): `danos-settings --page privacy` abre a pagina QML propria do recurso do app (qrc:) e ela le a lista de
-// coletores do recurso. Uma URL errada do catalogo ou um recurso faltando aparece no erro padrao (o shell avisa "failed to
-// load" e a pagina avisa "coletores.json"). O teste so afirma a ausencia desses avisos depois de o app ficar de pe.
+// CF18 (#142): `danos-settings --page privacy` abre a pagina QML propria do recurso do app (qrc:) e o PrivacyBackend (criado pelo
+// Shell) le a lista de coletores do recurso, em C++ (sem XMLHttpRequest nem QML_XHR_ALLOW_FILE_READ). Uma URL errada do
+// catalogo, um backend desconhecido ou um recurso faltando aparece no erro padrao ("failed to load", "has no backend" ou
+// "danos-settings: privacy"). O teste so afirma a ausencia desses avisos depois de o app ficar de pe.
 void TstInstance::privacyPageOpensFromTheAppResources()
 {
     m_first = start({QStringLiteral("--page"), QStringLiteral("privacy")});
@@ -333,6 +334,9 @@ void TstInstance::privacyPageOpensFromTheAppResources()
     const QString err = QString::fromUtf8(m_firstErr) + QString::fromUtf8(m_first->readAllStandardError());
     QVERIFY2(!err.contains(QStringLiteral("failed to load")), qPrintable(err));
     QVERIFY2(!err.contains(QStringLiteral("coletores.json")), qPrintable(err));
+    QVERIFY2(!err.contains(QStringLiteral("has no backend")), qPrintable(err));
+    QVERIFY2(!err.contains(QStringLiteral("danos-settings: privacy")), qPrintable(err));
+    QVERIFY2(!err.contains(QStringLiteral("XMLHttpRequest")), qPrintable(err));
 }
 
 void TstInstance::appearancePageLoadsTheKcmAndReadsTheCliState()

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
-// Testes da pagina Privacidade (CF18, #142, RF18, RNF06) em `offscreen`: a janela real (ui/Main.qml) abre a pagina QML
-// propria (ui/pages/PrivacyPage.qml) com a lista de coletores de data/coletores.json. A pagina nao tem backend: todo
-// estado e "Unknown" (nunca "Off" sem leitura) e "Turn off all" fica desabilitado. Tambem confere a busca em pt-BR e
-// en-US e que a pagina nao abre rede nem link.
+// Testes da pagina Privacidade (CF18, #142, RF18, RNF06) em `offscreen`: a janela real (ui/Main.qml) abre a pagina QML propria
+// (ui/pages/PrivacyPage.qml) com o PrivacyBackend criado pelo Shell (contrato do ADR 0006, adendo CF33), sobre coletores FALSOS
+// (privacyfakes.h): o estado mostrado e o lido, o que nao foi lido e "Unknown" (nunca "Off"), "Turn off all" segue
+// desabilitado ate o PR seguinte da #142. Tambem confere a busca em pt-BR e en-US e que a pagina nao abre rede nem link nem le arquivo por XHR.
 #include "catalog.h"
+#include "privacybackend.h"
+#include "privacyfakes.h"
 #include "searchindex.h"
 #include "shell.h"
 
@@ -26,13 +28,11 @@
 #include <memory>
 #include <utility>
 
+using namespace PrivacyFakes;
+
 namespace
 {
-QByteArray readAll(const QString &path)
-{
-    QFile f(path);
-    return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
-}
+const QByteArray kQrcUrl = "qrc:/qt/qml/Danos/Settings/ui/pages/PrivacyPage.qml";
 
 QJsonArray collectors()
 {
@@ -70,18 +70,6 @@ void collectByPrefix(QQuickItem *root, const QString &prefix, QList<QQuickItem *
         collectByPrefix(kid, prefix, out);
     }
 }
-
-QByteArray testCatalog()
-{
-    const QString ok = QUrl::fromLocalFile(QStringLiteral(FIXTURES_DIR "/OkPage.qml")).toString();
-    const QString privacy = QUrl::fromLocalFile(QStringLiteral(UI_DIR "/pages/PrivacyPage.qml")).toString();
-    return QStringLiteral("{\"version\": 1, \"groups\": [{\"id\": \"g\", \"title\": \"G\", \"pages\": ["
-                          "{\"id\": \"ok\", \"title\": \"Ok\", \"icon\": \"configure\", \"description\": \"d\", \"source\": {\"type\": \"qml\", \"url\": \"%1\"}},"
-                          "{\"id\": \"privacy\", \"title\": \"Privacy\", \"icon\": \"configure\", \"description\": \"d\", \"source\": {\"type\": \"qml\", \"url\": \"%2\"}}"
-                          "]}]}")
-        .arg(ok, privacy)
-        .toUtf8();
-}
 } // namespace
 
 class TstPrivacy : public QObject
@@ -93,29 +81,58 @@ private Q_SLOTS:
     void cleanup();
 
     void thereAreCollectorsAndEachHasTheFieldsThePageNeeds();
-    void pageOpensReady();
-    void everyCollectorIsListedWithUnknownState();
-    void unknownIsNeverShownAsOff();
-    void defaultOfTheImageComesFromTheList();
-    void turnOffAllIsDisabledUntilTheStateCanBeRead();
+    void catalogDeclaresThePageWithItsBackendAndTheAppResourcesHaveTheList();
+    void pageOpensReadyWithTheBackendFromTheShell();
+    void everyCollectorIsListedWithTheStateThatWasRead();
+    void whatCouldNotBeReadIsUnknownNeverOff();
+    void defaultOfTheImageAndAdminNoticeComeFromTheList();
+    void turnOffAllIsStillDisabled();
+    void pageIsUnavailableWithoutTheList();
     void namesFollowTheLocale();
-    void pageHasNoNetworkAndNoLinks();
+    void pageHasNoNetworkNoLinksNoXhrAndTheAppNoFileReadSwitch();
     void searchFindsThePagesInPortugueseAndEnglish_data();
     void searchFindsThePagesInPortugueseAndEnglish();
     void searchAnchorsExistInThePage();
     void capturesThePage();
 
 private:
-    QQuickItem *current() const
+    // Abre a janela real com a pagina Privacidade de producao (so o endereco do QML aponta para o arquivo do codigo-fonte).
+    void start(const QString &listFile = QString())
     {
-        return m_win->property("pageStack").value<QObject *>()->property("currentItem").value<QQuickItem *>();
+        PrivacyBackend::Config c = m_env->config(m_env->entries());
+        if (!listFile.isEmpty()) {
+            c.collectorsFile = listFile;
+        }
+        PrivacyBackend::useForTesting(c);
+        QByteArray json = readAll(QStringLiteral(CATALOG_FILE));
+        QVERIFY(json.contains(kQrcUrl));
+        json.replace(kQrcUrl, QUrl::fromLocalFile(QStringLiteral(UI_DIR "/pages/PrivacyPage.qml")).toString().toUtf8());
+        QString error;
+        const Catalog catalog = Catalog::fromJson(json, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        m_engine = std::make_unique<QQmlApplicationEngine>();
+        auto *i18nContext = new KLocalizedContext(m_engine.get());
+        i18nContext->setTranslationDomain(QStringLiteral("danos_settings"));
+        m_engine->rootContext()->setContextObject(i18nContext);
+        m_shell = std::make_unique<Shell>(catalog, QString(), m_engine.get(), m_state->filePath(QStringLiteral("recentes.json")));
+        m_engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(m_shell.get())}});
+        m_engine->load(QUrl::fromLocalFile(QStringLiteral(UI_DIR "/Main.qml")));
+        QVERIFY(!m_engine->rootObjects().isEmpty());
+        m_win = qobject_cast<QQuickWindow *>(m_engine->rootObjects().first());
+        QVERIFY(m_win);
+        QVERIFY(QTest::qWaitForWindowExposed(m_win));
     }
+    QQuickItem *current() const { return m_win->property("pageStack").value<QObject *>()->property("currentItem").value<QQuickItem *>(); }
+    PrivacyBackend *backend() const { return qobject_cast<PrivacyBackend *>(m_shell->backend()); }
     void openPrivacy()
     {
         QVERIFY(m_shell->openPage(QStringLiteral("privacy")));
         QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
         QCOMPARE(m_win->property("shownKind").toString(), QStringLiteral("qml"));
+        QVERIFY(backend());
+        waitForReading();
     }
+    void waitForReading() { QTRY_VERIFY_WITH_TIMEOUT(!backend()->reading(), 15000); }
     // Com DANOS_SETTINGS_SHOT_DIR definida (o CI define), grava uma captura da janela (artefato do CI, so previa offscreen).
     void shot(const QString &name)
     {
@@ -132,6 +149,7 @@ private:
         return item ? item->property("text").toString() : QString();
     }
 
+    std::unique_ptr<Environment> m_env;
     std::unique_ptr<QTemporaryDir> m_state;
     std::unique_ptr<Shell> m_shell;
     std::unique_ptr<QQmlApplicationEngine> m_engine;
@@ -142,22 +160,9 @@ void TstPrivacy::init()
 {
     // O idioma da pagina e o do QLocale: os testes de en-US nao dependem do ambiente do CI.
     QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
-    QString error;
-    const Catalog catalog = Catalog::fromJson(testCatalog(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
-    m_engine = std::make_unique<QQmlApplicationEngine>();
-    auto *i18nContext = new KLocalizedContext(m_engine.get());
-    i18nContext->setTranslationDomain(QStringLiteral("danos_settings"));
-    m_engine->rootContext()->setContextObject(i18nContext);
+    m_env = std::make_unique<Environment>();
     m_state = std::make_unique<QTemporaryDir>();
     QVERIFY(m_state->isValid());
-    m_shell = std::make_unique<Shell>(catalog, QString(), m_engine.get(), m_state->filePath(QStringLiteral("recentes.json")));
-    m_engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(m_shell.get())}});
-    m_engine->load(QUrl::fromLocalFile(QStringLiteral(UI_DIR "/Main.qml")));
-    QVERIFY(!m_engine->rootObjects().isEmpty());
-    m_win = qobject_cast<QQuickWindow *>(m_engine->rootObjects().first());
-    QVERIFY(m_win);
-    QVERIFY(QTest::qWaitForWindowExposed(m_win));
 }
 
 void TstPrivacy::cleanup()
@@ -169,6 +174,8 @@ void TstPrivacy::cleanup()
     m_shell.reset();
     m_state.reset();
     m_win = nullptr;
+    PrivacyBackend::resetForTesting();
+    m_env.reset();
     QLocale::setDefault(QLocale::c());
 }
 
@@ -188,96 +195,131 @@ void TstPrivacy::thereAreCollectorsAndEachHasTheFieldsThePageNeeds()
     }
 }
 
-void TstPrivacy::pageOpensReady()
+// O contrato do ADR 0006: o catalogo declara o backend, a pagina e a lista estao no modulo QML do app (de onde o C++ le o JSON).
+void TstPrivacy::catalogDeclaresThePageWithItsBackendAndTheAppResourcesHaveTheList()
 {
+    QString error;
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const CatalogPage *page = c.page(QStringLiteral("privacy"));
+    QVERIFY(page);
+    QCOMPARE(page->source.backend, QStringLiteral("privacy"));
+    QVERIFY(Catalog::knownBackends().contains(QStringLiteral("privacy")));
+    const QString cmake = QString::fromUtf8(readAll(QStringLiteral(UI_DIR "/../CMakeLists.txt")));
+    QVERIFY(cmake.contains(QStringLiteral("ui/pages/PrivacyPage.qml")));
+    QVERIFY(cmake.contains(QStringLiteral("RESOURCES\n        data/coletores.json")));
+    QCOMPARE(PrivacyBackend::defaultConfig().collectorsFile, QStringLiteral(":/qt/qml/Danos/Settings/data/coletores.json"));
+}
+
+void TstPrivacy::pageOpensReadyWithTheBackendFromTheShell()
+{
+    start();
     openPrivacy();
     QVERIFY(findItem(current(), QStringLiteral("collectorList")));
+    QVERIFY(current()->property("hasBackend").toBool());
 }
 
-void TstPrivacy::everyCollectorIsListedWithUnknownState()
+void TstPrivacy::everyCollectorIsListedWithTheStateThatWasRead()
 {
+    m_env->state(QStringLiteral("kc-UserKey"), "2");
+    m_env->state(QStringLiteral("etc-fake"), "enabled=0");
+    m_env->state(QStringLiteral("unit-fake.timer"), "enabled");
+    QVERIFY(writeFile(m_env->path(QStringLiteral("uaclient.conf")), "apt_news: false\n"));
+    m_env->state(QStringLiteral("kc-Weird"), "banana");
+    start();
     openPrivacy();
-    const QJsonArray list = collectors();
     QList<QQuickItem *> cards;
     collectByPrefix(current(), QStringLiteral("collector-"), &cards);
-    QCOMPARE(cards.size(), list.size());
-    for (const QJsonValue &v : list) {
-        const QString id = v.toObject().value(QStringLiteral("id")).toString();
-        QVERIFY2(findItem(current(), QStringLiteral("collector-") + id), qPrintable(id));
-        QCOMPARE(textOf(QStringLiteral("state-") + id), QStringLiteral("State now: Unknown"));
-        QVERIFY2(!textOf(QStringLiteral("sends-") + id).isEmpty(), qPrintable(id));
+    QCOMPARE(cards.size(), 6);
+    QCOMPARE(textOf(QStringLiteral("state-fake-user")), QStringLiteral("State now: On"));
+    QCOMPARE(textOf(QStringLiteral("state-fake-file")), QStringLiteral("State now: Off"));
+    QCOMPARE(textOf(QStringLiteral("state-fake-unit")), QStringLiteral("State now: On"));
+    QCOMPARE(textOf(QStringLiteral("state-fake-absent")), QStringLiteral("State now: Not installed"));
+    QCOMPARE(textOf(QStringLiteral("state-fake-colon")), QStringLiteral("State now: Off"));
+    QCOMPARE(textOf(QStringLiteral("state-fake-weird")), QStringLiteral("State now: Unknown"));
+    for (const char *id : {"fake-user", "fake-file", "fake-unit"}) {
+        QVERIFY2(!textOf(QStringLiteral("sends-") + QLatin1String(id)).isEmpty(), id);
     }
 }
 
-void TstPrivacy::unknownIsNeverShownAsOff()
+// Regra da issue: falha de leitura aparece como "Unknown", nunca como "Off".
+void TstPrivacy::whatCouldNotBeReadIsUnknownNeverOff()
 {
+    QVERIFY(QFile::remove(m_env->path(QStringLiteral("bin/kreadconfig6"))));
+    QVERIFY(QFile::remove(m_env->path(QStringLiteral("bin/systemctl"))));
+    start();
     openPrivacy();
-    QList<QQuickItem *> states;
-    collectByPrefix(current(), QStringLiteral("state-"), &states);
-    QCOMPARE(states.size(), collectors().size());
-    for (QQuickItem *state : std::as_const(states)) {
-        const QString text = state->property("text").toString();
-        QVERIFY2(text.endsWith(QLatin1String("Unknown")), qPrintable(text));
-        QVERIFY2(!text.contains(QLatin1String("Off")) && !text.contains(QLatin1String("On")), qPrintable(text));
+    for (const char *id : {"fake-user", "fake-unit", "fake-weird"}) {
+        const QString text = textOf(QStringLiteral("state-") + QLatin1String(id));
+        QCOMPARE(text, QStringLiteral("State now: Unknown"));
     }
 }
 
-void TstPrivacy::defaultOfTheImageComesFromTheList()
+void TstPrivacy::defaultOfTheImageAndAdminNoticeComeFromTheList()
 {
+    start();
     openPrivacy();
-    for (const QJsonValue &v : collectors()) {
-        const QJsonObject c = v.toObject();
-        const QString id = c.value(QStringLiteral("id")).toString();
-        const QString expected = c.value(QStringLiteral("isoDefault")).toString() == QLatin1String("absent") ? QStringLiteral("Not installed")
-                                                                                                             : QStringLiteral("Off");
-        QCOMPARE(textOf(QStringLiteral("default-") + id), QStringLiteral("Default in this image: ") + expected);
-        // Quem exige administrador diz isso na pagina.
-        QQuickItem *admin = findItem(current(), QStringLiteral("admin-") + id);
-        QVERIFY2(admin, qPrintable(id));
-        QCOMPARE(admin->isVisible(), c.value(QStringLiteral("needsAdmin")).toBool());
+    for (const char *id : {"fake-user", "fake-file"}) {
+        QCOMPARE(textOf(QStringLiteral("default-") + QLatin1String(id)), QStringLiteral("Default in this image: Off"));
     }
+    QQuickItem *admin = findItem(current(), QStringLiteral("admin-fake-file"));
+    QVERIFY(admin);
+    QVERIFY(admin->isVisible());
+    QVERIFY(!findItem(current(), QStringLiteral("admin-fake-user"))->isVisible());
 }
 
-void TstPrivacy::turnOffAllIsDisabledUntilTheStateCanBeRead()
+// "Desligar tudo" ainda nao existe (vem no PR seguinte da #142): o botao fica desabilitado, mesmo com coletor ligado.
+void TstPrivacy::turnOffAllIsStillDisabled()
 {
+    m_env->state(QStringLiteral("kc-UserKey"), "1");
+    start();
     openPrivacy();
+    QCOMPARE(textOf(QStringLiteral("state-fake-user")), QStringLiteral("State now: On"));
     QQuickItem *button = findItem(current(), QStringLiteral("disableAllButton"));
     QVERIFY(button);
     QCOMPARE(button->property("text").toString(), QStringLiteral("Turn off all"));
     QVERIFY(!button->property("enabled").toBool());
 }
 
-void TstPrivacy::namesFollowTheLocale()
+void TstPrivacy::pageIsUnavailableWithoutTheList()
 {
-    openPrivacy();
-    const QJsonObject first = collectors().first().toObject();
-    const QString id = first.value(QStringLiteral("id")).toString();
-    QCOMPARE(textOf(QStringLiteral("name-") + id), first.value(QStringLiteral("name")).toObject().value(QStringLiteral("en-US")).toString());
-
-    // Em pt-BR a pagina mostra os textos pt-BR do arquivo (a pagina e recriada ao abrir de novo).
-    QLocale::setDefault(QLocale(QLocale::Portuguese, QLocale::Brazil));
-    QVERIFY(m_shell->openPage(QStringLiteral("ok")));
-    openPrivacy();
-    QCOMPARE(textOf(QStringLiteral("name-") + id), first.value(QStringLiteral("name")).toObject().value(QStringLiteral("pt-BR")).toString());
-    QCOMPARE(textOf(QStringLiteral("sends-") + id), first.value(QStringLiteral("sends")).toObject().value(QStringLiteral("pt-BR")).toString());
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("danos-settings: privacy")));
+    start(m_env->path(QStringLiteral("nao-existe.json")));
+    QVERIFY(m_shell->openPage(QStringLiteral("privacy")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
+    QVERIFY(!backend()->available());
 }
 
-// RNF06: a pagina nao fala com a rede nem abre link sozinha. O unico XMLHttpRequest e a leitura do recurso local.
-void TstPrivacy::pageHasNoNetworkAndNoLinks()
+void TstPrivacy::namesFollowTheLocale()
+{
+    start();
+    openPrivacy();
+    QCOMPARE(textOf(QStringLiteral("name-fake-user")), QStringLiteral("Name fake-user"));
+    // Em pt-BR a pagina mostra os textos pt-BR do arquivo (a pagina e o backend sao recriados ao abrir de novo).
+    QLocale::setDefault(QLocale(QLocale::Portuguese, QLocale::Brazil));
+    m_shell->shutdown();
+    m_engine.reset();
+    m_shell.reset();
+    start();
+    openPrivacy();
+    QCOMPARE(textOf(QStringLiteral("name-fake-user")), QStringLiteral("Nome fake-user"));
+    QCOMPARE(textOf(QStringLiteral("sends-fake-user")), QStringLiteral("Envia fake-user"));
+}
+
+// RNF06: a pagina nao fala com a rede, nao abre link e nao le arquivo sozinha (sem XMLHttpRequest); o app nao liga a leitura de
+// arquivo local do QML (QML_XHR_ALLOW_FILE_READ saiu do main()).
+void TstPrivacy::pageHasNoNetworkNoLinksNoXhrAndTheAppNoFileReadSwitch()
 {
     const QString qml = QString::fromUtf8(readAll(QStringLiteral(UI_DIR "/pages/PrivacyPage.qml")));
     QVERIFY(!qml.isEmpty());
-    QVERIFY(!qml.contains(QLatin1String("http://")));
-    QVERIFY(!qml.contains(QLatin1String("https://")));
-    QVERIFY(!qml.contains(QLatin1String("openUrlExternally")));
-    QVERIFY(!qml.contains(QLatin1String("WebSocket")));
-    QVERIFY(!qml.contains(QLatin1String("Qt.labs")));
-    QCOMPARE(qml.count(QLatin1String("new XMLHttpRequest")), 1);
-    QVERIFY(qml.contains(QLatin1String("Qt.resolvedUrl(\"../../data/coletores.json\")")));
-    // Nenhum texto da lista e um link clicavel: os enderecos sao so texto, e a pagina nao tem Text com onLinkActivated.
-    QVERIFY(!qml.contains(QLatin1String("onLinkActivated")));
-    QVERIFY(!qml.contains(QLatin1String("textFormat: Text.RichText")));
-    QVERIFY(!qml.contains(QLatin1String("<a ")));
+    for (const char *forbidden : {"http://", "https://", "openUrlExternally", "WebSocket", "Qt.labs", "XMLHttpRequest", "onLinkActivated",
+                                  "textFormat: Text.RichText", "<a "}) {
+        QVERIFY2(!qml.contains(QLatin1String(forbidden)), forbidden);
+    }
+    const QString main = QString::fromUtf8(readAll(QStringLiteral(MAIN_SOURCE)));
+    QVERIFY(!main.isEmpty());
+    QVERIFY(!main.contains(QStringLiteral("QML_XHR_ALLOW_FILE_READ")));
+    QVERIFY(!main.contains(QStringLiteral("qputenv")));
 }
 
 void TstPrivacy::searchFindsThePagesInPortugueseAndEnglish_data()
@@ -312,6 +354,7 @@ void TstPrivacy::searchFindsThePagesInPortugueseAndEnglish()
 // As ancoras das opcoes da pagina propria existem como objectName nela.
 void TstPrivacy::searchAnchorsExistInThePage()
 {
+    start();
     const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
     const CatalogPage *page = c.page(QStringLiteral("privacy"));
     QVERIFY(page);
@@ -323,14 +366,26 @@ void TstPrivacy::searchAnchorsExistInThePage()
     }
 }
 
-// Capturas offscreen (nao sao do Plasma real): o idioma da interface e o de origem (en-US) porque o teste nao instala o .mo;
-// em pt-BR so os textos que vem do coletores.json mudam.
+// Capturas offscreen (nao sao do Plasma real): a lista e a de verdade (coletores.json), mas os estados vem de coletores FALSOS
+// (dpkg/status, systemctl e kreadconfig6 de teste); o idioma da interface e o de origem (en-US) porque o teste nao instala o .mo,
+// e em pt-BR so os textos que vem do coletores.json mudam.
 void TstPrivacy::capturesThePage()
 {
+    QVERIFY(writeFile(m_env->path(QStringLiteral("dpkg-status")),
+                      "Package: plasma-workspace\nStatus: install ok installed\n\nPackage: apport\nStatus: install ok installed\n\n"
+                      "Package: whoopsie\nStatus: install ok installed\n\nPackage: motd-news-config\nStatus: install ok installed\n\n"
+                      "Package: ubuntu-pro-client\nStatus: install ok installed\n\nPackage: update-notifier-common\nStatus: install ok installed\n\n"));
+    m_env->state(QStringLiteral("kc-PlasmaUserFeedback"), "0");
+    m_env->state(QStringLiteral("unit-whoopsie.path"), "masked");
+    m_env->state(QStringLiteral("unit-update-notifier-motd.timer"), "enabled");
+    start(QStringLiteral(COLLECTORS_FILE));
     openPrivacy();
-    shot(QStringLiteral("privacidade-en-US"));
+    shot(QStringLiteral("privacidade-estados-en-US"));
     QLocale::setDefault(QLocale(QLocale::Portuguese, QLocale::Brazil));
-    QVERIFY(m_shell->openPage(QStringLiteral("ok")));
+    m_shell->shutdown();
+    m_engine.reset();
+    m_shell.reset();
+    start(QStringLiteral(COLLECTORS_FILE));
     openPrivacy();
     shot(QStringLiteral("privacidade-lista-pt-BR"));
 }
