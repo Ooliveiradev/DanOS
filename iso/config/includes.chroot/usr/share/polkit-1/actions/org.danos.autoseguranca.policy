@@ -13,8 +13,8 @@
     <message>Authentication is required to turn automatic security updates on or off</message>
     <message xml:lang="pt_BR">É preciso autenticar para ligar ou desligar as atualizações de segurança automáticas</message>
     <defaults>
-      <allow_any>auth_admin</allow_any>
-      <allow_inactive>auth_admin</allow_inactive>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
       <allow_active>auth_admin_keep</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/danos-auto-seguranca</annotate>

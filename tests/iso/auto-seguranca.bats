@@ -105,9 +105,32 @@ setup() {
   p="$INC/usr/share/polkit-1/actions/org.danos.autoseguranca.policy"
   grep -q '<action id="org.danos.autoseguranca.alterar">' "$p"
   grep -q 'key="org.freedesktop.policykit.exec.path">/usr/bin/danos-auto-seguranca<' "$p"
-  grep -q '<allow_any>auth_admin</allow_any>' "$p"
+  # auth_admin_keep nos tres contextos, como a acao da Privacidade (R24-1): um mecanismo so (pkexec + exec.path)
+  grep -q '<allow_any>auth_admin_keep</allow_any>' "$p"
+  grep -q '<allow_inactive>auth_admin_keep</allow_inactive>' "$p"
   grep -q '<allow_active>auth_admin_keep</allow_active>' "$p"
   if grep -q 'yes</allow' "$p"; then false; fi
+}
+
+@test "T-SYS-03-opcao-l: segunda origem (-updates, ESM) ou instalar ao desligar na lista de origens recusa ligar" {
+  cp "$D/21danos-atualizacoes" "$BATS_TEST_TMPDIR/antes"
+  sed -i 's/^\(.*-security";\)$/\1\n\t"Ubuntu:${distro_codename}-updates";/' "$D/52danos-unattended-upgrades"
+  [ "$(grep -c -- '-updates";' "$D/52danos-unattended-upgrades")" -eq 1 ]
+  run sh "$PROG" ligar
+  [ "$status" -eq 1 ]
+  cp "$INC/etc/apt/apt.conf.d/52danos-unattended-upgrades" "$D/"
+  sed -i 's/InstallOnShutdown "false"/InstallOnShutdown "true"/' "$D/52danos-unattended-upgrades"
+  run sh "$PROG" ligar
+  [ "$status" -eq 1 ]
+  cmp "$D/21danos-atualizacoes" "$BATS_TEST_TMPDIR/antes"
+}
+
+@test "T-SYS-03-opcao-m: como administrador, DANOS_APT_CONF_DIR e recusado (nada e gravado fora do /etc)" {
+  # Em usuario comum a variavel vale (as outras provas rodam assim); como root o programa recusa. So da para provar como root.
+  [ "$(id -u)" -eq 0 ] || skip "so como administrador"
+  run sh "$PROG" ligar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"DANOS_APT_CONF_DIR"* ]]
 }
 
 @test "T-SYS-03-opcao-k: o programa nao usa rede, systemctl, reboot nem apt" {
