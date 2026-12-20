@@ -118,5 +118,6 @@ aplicar() { DANOS_LEVE_ROOT="$RF" sh "$HOOK"; }
 }
 
 @test "T-LEVE-14: o Baloo nao sai da ISO (Dolphin e a busca usam as bibliotecas)" {
-  ! grep -Eq '^[[:space:]]*(baloo|libkf6baloo)' "$RAIZ/iso/config/purge.list"
+  run grep -Eq '^[[:space:]]*(baloo|libkf6baloo)' "$RAIZ/iso/config/purge.list"
+  [ "$status" -eq 1 ]
 }
