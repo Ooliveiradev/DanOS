@@ -56,6 +56,15 @@ mkdir -p "$ROOT/.build/settings"
     # kcm_sddm (kde-config-sddm, com o helper do KAuth e a acao do polkit) e kcm_kaccounts (kaccounts-integration). O polkitd
     # autoriza o helper. Os provedores de contas online (kaccounts-providers, Qt WebEngine) ficam de fora.
     apt-get install -y --no-install-recommends accountsservice kaccounts-integration kde-config-sddm polkitd
+    # RF34: nenhum dos pacotes novos das Contas (nem o que eles puxam, como o signond) traz unidade systemd que escute porta.
+    unidades=$(dpkg -L accountsservice kaccounts-integration kde-config-sddm signond 2> /dev/null | grep -E "/systemd/(system|user)/[^/]+\.(service|socket)$" || true)
+    echo "unidades das Contas: ${unidades:-nenhuma}"
+    for unidade in $unidades; do
+      if [ -f "$unidade" ] && grep -Eq "^[[:space:]]*Listen(Stream|Datagram|SequentialPacket)[[:space:]]*=[[:space:]]*(\[[0-9a-fA-F:.]*\]:|[0-9.*]*:)?[0-9]+[[:space:]]*$" "$unidade"; then
+        echo "a unidade $unidade abre porta de rede" >&2
+        exit 1
+      fi
+    done
     rm -rf /work && mkdir /work && cp -a /src/. /work/ && cd /work
 
     # Plugin REAL da Aparencia (CF24, #151): o mesmo codigo do .deb do KCM (kcm/appearance), so o alvo do
@@ -95,15 +104,17 @@ polkit.addRule(function(a, s) { if (s.user == "alice" && (a.id.indexOf("org.kde.
 EOF
     sleep 1
     mkdir -p /tmp/xdg-alice; chown alice /tmp/xdg-alice; chmod 700 /tmp/xdg-alice
+    chmod 1777 /out/capturas
     senha_teste="Sen-ha-de-Teste-7Xq91-$$"
     runuser -u alice -- env DANOS_TEST_PASSWORD="$senha_teste" HOME=/home/alice XDG_RUNTIME_DIR=/tmp/xdg-alice QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software DANOS_SETTINGS_ACCOUNTS_REAL=1 \
+      DANOS_SETTINGS_SHOT_ACCESS="${DANOS_SETTINGS_SHOT_ACCESS:-}" DANOS_SETTINGS_SHOT_DIR=/out/capturas \
       timeout 300 dbus-run-session -- /work/build/bin/tst_accountshost > /out/accounts-alice.log 2>&1 || contas=$?
     # Saida em arquivo, nao em pipe: um servico de sessao ativado pelo modulo (e que sobrevive ao teste) herdaria o pipe e
     # o `tee` esperaria para sempre.
     cat /out/accounts-alice.log
     if [ -n "${contas:-}" ]; then echo "teste de Contas como usuario comum falhou (saida ${contas})" >&2; exit 1; fi
     # Como usuario comum nada pode ser pulado: o teste do sistema real e o que prova as Contas.
-    if grep -q "^SKIP" /out/accounts-alice.log; then echo "teste de Contas pulado como usuario comum" >&2; exit 1; fi
+    if grep -v "capturesThePagesWhenAskedTo" /out/accounts-alice.log | grep -q "^SKIP"; then echo "teste de Contas pulado como usuario comum" >&2; exit 1; fi
     # RF26-23: a senha trocada pelo teste nao aparece em registro nenhum (log do teste e do accounts-daemon).
     cp /tmp/accounts-daemon.log /out/accounts-daemon.log
     if grep -qF -- "$senha_teste" /out/accounts-alice.log /out/accounts-daemon.log; then echo "a senha apareceu em um registro" >&2; exit 1; fi

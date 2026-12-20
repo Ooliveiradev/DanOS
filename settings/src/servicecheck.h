@@ -11,8 +11,8 @@ namespace ServiceCheck
 // `name` e um dos nomes de Catalog::knownServices(): "pipewire" (soquete do PipeWire na pasta de execucao
 // do usuario), "compositor" (o KWin registrado no barramento de sessao), "bluez" (org.bluez no barramento do
 // sistema, ja rodando ou ativavel por D-Bus), "cups" (soquete do CUPS), "upower" (org.freedesktop.UPower no barramento
-// do sistema, como o BlueZ) "powerdevil" (org.kde.Solid.PowerManagement no barramento de sessao) ou "accountsservice" (org.freedesktop.Accounts
-// no barramento do sistema, como o BlueZ). Nome desconhecido: false.
+// do sistema, como o BlueZ), "powerdevil" (org.kde.Solid.PowerManagement no barramento de sessao) ou "accountsservice"
+// (org.freedesktop.Accounts no barramento do sistema, como o BlueZ). Nome desconhecido: false.
 bool isRunning(const QString &name);
 
 // Caminho do soquete do PipeWire que o cliente usaria (PIPEWIRE_REMOTE, PIPEWIRE_RUNTIME_DIR e

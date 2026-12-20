@@ -18,6 +18,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -80,6 +81,7 @@ private Q_SLOTS:
     void creatingAUserListsItAndRemovingItTakesItOut();
     void onlineAccountsOpensWithoutPendingChange();
     void automaticLoginIsWrittenAndRemovedAndReadBackIndependently();
+    void capturesThePagesWhenAskedTo();
 
 private:
     void requireRealSystem();
@@ -387,6 +389,32 @@ void TstAccountsHost::automaticLoginIsWrittenAndRemovedAndReadBackIndependently(
     QTRY_VERIFY2(again.needsSave(), qPrintable(QStringLiteral("o modulo nao marcou precisa salvar ao desligar; user=[%1]").arg(reloaded->property("user").toString())));
     again.apply();
     QTRY_COMPARE_WITH_TIMEOUT(autologinUser(), QString(), 20000);
+}
+
+// So quando pedido: com DANOS_SETTINGS_SHOT_ACCESS=1 (a opcao "capturas" do workflow settings) e DANOS_SETTINGS_SHOT_DIR,
+// grava uma captura offscreen da janela com cada pagina de Contas aberta (evidencia visual do PR, nao e a VM com 3D).
+void TstAccountsHost::capturesThePagesWhenAskedTo()
+{
+    const QString dir = qEnvironmentVariable("DANOS_SETTINGS_SHOT_DIR");
+    if (dir.isEmpty() || qEnvironmentVariable("DANOS_SETTINGS_SHOT_ACCESS") != QLatin1String("1")) {
+        QSKIP("capturas nao pedidas (DANOS_SETTINGS_SHOT_ACCESS=1 e DANOS_SETTINGS_SHOT_DIR)");
+    }
+    requireRealSystem();
+    startApp(QStringLiteral("users"));
+    m_engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(m_shell.get())}});
+    m_engine->load(QUrl::fromLocalFile(QStringLiteral(UI_DIR "/Main.qml")));
+    QVERIFY(!m_engine->rootObjects().isEmpty());
+    auto *win = qobject_cast<QQuickWindow *>(m_engine->rootObjects().first());
+    QVERIFY(win);
+    QVERIFY(QTest::qWaitForWindowExposed(win));
+    for (const char *page : {"users", "login-screen", "online-accounts"}) {
+        QVERIFY2(m_shell->openPage(QString::fromLatin1(page)), page);
+        QTRY_COMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
+        QTest::qWait(500); // as imagens (fotos dos usuarios, tema do SDDM) carregam de forma assincrona
+        const QImage shot = win->grabWindow();
+        QVERIFY(!shot.isNull());
+        QVERIFY2(shot.save(dir + QStringLiteral("/contas-") + QString::fromLatin1(page) + QStringLiteral(".png")), page);
+    }
 }
 
 QTEST_MAIN(TstAccountsHost)
