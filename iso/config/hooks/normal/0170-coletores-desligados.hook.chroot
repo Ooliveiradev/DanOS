@@ -1,0 +1,241 @@
+#!/bin/sh
+# Coletores desligados de fabrica (RNF06, RF18, CF18 #142): a ISO nasce sem nenhum coletor de dados ligado.
+# O hook DESLIGA o que o Ubuntu e o KDE entregam ligado e depois CONFERE o resultado: se algum coletor
+# continuar ligado, a build reprova (exit 1). Uma entrada por coletor, na mesma ordem e com os mesmos ids de
+# settings/data/coletores.json (o teste tests/iso/coletores.bats confere os dois).
+#
+# Estado de cada coletor na imagem (verificado nos pacotes do `resolute`, ver docs/privacidade-coletores.md):
+#   ligado    - o padrao do pacote envia ou busca dados (o hook desliga e confere de novo);
+#   desligado - instalado, mas sem enviar nada;
+#   ausente   - o pacote nao esta na imagem.
+#
+# Uso: 0170-coletores-desligados.hook.chroot            desliga e confere (o hook da build)
+#      0170-coletores-desligados.hook.chroot verificar  so confere, sem mudar nada
+# DANOS_COLETORES_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_COLETORES_ROOT:-}"
+MODO="${1:-aplicar}"
+case "$MODO" in
+  aplicar | verificar) ;;
+  *) echo "uso: $0 [aplicar|verificar]" >&2; exit 2 ;;
+esac
+
+LIGADOS=""
+
+# --- ajudantes -----------------------------------------------------------------------------------------------
+
+existe() { [ -e "$R$1" ]; }
+
+# Algum arquivo que casa com o padrao (glob) existe? Sem casar, o glob fica literal e -e falha.
+existe_glob() {
+  # shellcheck disable=SC2086 # o glob precisa expandir; so a parte "$R" vai entre aspas
+  for f in "$R"$1; do
+    [ -e "$f" ] && return 0
+  done
+  return 1
+}
+
+# Unidade do systemd mascarada: /etc/systemd/{system,user}/<unidade> aponta para /dev/null.
+mascarada() { # escopo unidade
+  [ -L "$R/etc/systemd/$1/$2" ] && [ "$(readlink "$R/etc/systemd/$1/$2")" = "/dev/null" ]
+}
+
+mascarar() { # escopo unidade
+  mkdir -p "$R/etc/systemd/$1"
+  ln -sf /dev/null "$R/etc/systemd/$1/$2"
+  # Remove o atalho de "habilitada" que o pacote criou, para nao sobrar link para unidade mascarada.
+  rm -f "$R/etc/systemd/$1"/*.wants/"$2"
+}
+
+# Valor da ultima linha "chave=valor" (com ou sem aspas, sem comentario) de um arquivo; vazio se nao houver.
+valor() { # arquivo chave
+  [ -r "$1" ] || return 0
+  sed -n -e "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*//p" "$1" | sed -e 's/[[:space:]]*#.*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/" -e 's/[[:space:]]*$//' | tail -n 1
+}
+
+# Troca (ou acrescenta) "chave=valor" num arquivo existente.
+definir() { # arquivo chave valor
+  if grep -Eq "^[[:space:]]*$2[[:space:]]*=" "$1"; then
+    sed -i -e "s/^[[:space:]]*$2[[:space:]]*=.*/$2=$3/" "$1"
+  else
+    # Garante a quebra de linha antes de acrescentar (arquivo sem newline no fim).
+    [ ! -s "$1" ] || [ -z "$(tail -c 1 "$1")" ] || printf '\n' >> "$1"
+    printf '%s=%s\n' "$2" "$3" >> "$1"
+  fi
+}
+
+# Imprime o estado e guarda o id se estiver ligado.
+relata() { # id estado
+  printf 'coletor %-18s %s\n' "$1" "$2"
+  if [ "$2" = "ligado" ]; then
+    LIGADOS="$LIGADOS $1"
+  fi
+}
+
+aplicar() { [ "$MODO" = "aplicar" ]; }
+
+# --- 1. KUserFeedback (coleta de uso do KDE, plasma-workspace) ----------------------------------------------
+# O padrao do codigo e NoTelemetry (kcms/feedback/feedbacksettings.kcfg: FeedbackLevel = 0). Nenhum pacote
+# da imagem traz arquivo de configuracao que o ligue; o hook grava o padrao do sistema de forma explicita, para
+# que uma atualizacao nao mude o estado sem aparecer num arquivo.
+FB_SISTEMA="$R/etc/xdg/PlasmaUserFeedback"
+FB_SKEL="$R/etc/skel/.config/PlasmaUserFeedback"
+if ! existe_glob "/usr/lib/*/qt6/plugins/plasma/kcms/systemsettings/kcm_feedback.so" && ! existe /etc/xdg/PlasmaUserFeedback; then
+  relata user-feedback ausente
+else
+  if aplicar; then
+    mkdir -p "$R/etc/xdg"
+    [ -f "$FB_SISTEMA" ] || printf '[Global]\nFeedbackLevel=0\n' > "$FB_SISTEMA"
+    definir "$FB_SISTEMA" FeedbackLevel 0
+    # O arquivo do usuario novo (skel) nao pode trazer a coleta ligada.
+    [ ! -f "$FB_SKEL" ] || definir "$FB_SKEL" FeedbackLevel 0
+  fi
+  nivel="$(valor "$FB_SISTEMA" FeedbackLevel)"
+  nivel_skel="$(valor "$FB_SKEL" FeedbackLevel)"
+  if { [ -z "$nivel" ] || [ "$nivel" = "0" ]; } && { [ -z "$nivel_skel" ] || [ "$nivel_skel" = "0" ]; }; then
+    relata user-feedback desligado
+  else
+    relata user-feedback ligado
+  fi
+fi
+
+# --- 2. apport (coleta de relatorios de falha) -------------------------------------------------------------
+# /etc/default/apport: "enabled=1" e o padrao do pacote. Sem a linha, o apport trata como ligado.
+APPORT="$R/etc/default/apport"
+if ! existe /etc/default/apport; then
+  relata apport ausente
+else
+  if aplicar; then
+    definir "$APPORT" enabled 0
+  fi
+  if [ "$(valor "$APPORT" enabled)" = "0" ]; then
+    relata apport desligado
+  else
+    relata apport ligado
+  fi
+fi
+
+# --- 3. whoopsie (envio dos relatorios de falha ao Error Tracker da Canonical) -----------------------------
+# whoopsie.path (habilitada pelo pacote) liga o whoopsie.service quando aparece um .crash em /var/crash.
+if ! existe /usr/lib/systemd/system/whoopsie.path && ! existe /lib/systemd/system/whoopsie.path; then
+  relata whoopsie ausente
+else
+  if aplicar; then
+    mascarar system whoopsie.path
+    mascarar system whoopsie.service
+  fi
+  if mascarada system whoopsie.path && mascarada system whoopsie.service; then
+    relata whoopsie desligado
+  else
+    relata whoopsie ligado
+  fi
+fi
+
+# --- 4. popularity-contest (lista de pacotes instalados enviada toda semana) --------------------------------
+# PARTICIPATE em /etc/popularity-contest.conf (o que vale) ou, sem ele, no padrao do pacote ("no").
+POPCON_PADRAO="$R/usr/share/popularity-contest/default.conf"
+POPCON="$R/etc/popularity-contest.conf"
+if ! existe /usr/sbin/popularity-contest; then
+  relata popularity-contest ausente
+else
+  participa="$(valor "$POPCON" PARTICIPATE)"
+  [ -n "$participa" ] || participa="$(valor "$POPCON_PADRAO" PARTICIPATE)"
+  if aplicar && [ "$participa" != "no" ]; then
+    [ -f "$POPCON" ] || : > "$POPCON"
+    definir "$POPCON" PARTICIPATE '"no"'
+    participa="$(valor "$POPCON" PARTICIPATE)"
+  fi
+  # Sem a opcao em lugar nenhum, o popularity-contest assume "no" (comentario do default.conf).
+  if [ -z "$participa" ] || [ "$participa" = "no" ]; then
+    relata popularity-contest desligado
+  else
+    relata popularity-contest ligado
+  fi
+fi
+
+# --- 5. ubuntu-report (metricas de hardware e do sistema, com consentimento do usuario) ---------------------
+# Dois gatilhos: a unidade de usuario ubuntu-report.path e o autostart "send upgrade". Os dois so enviam se o
+# usuario ja consentiu; o hook mesmo assim os desliga (unidade mascarada e autostart escondido no skel).
+UR_AUTOSTART="/etc/skel/.config/autostart/ubuntu-report-on-upgrade.desktop"
+if ! existe /usr/bin/ubuntu-report; then
+  relata ubuntu-report ausente
+else
+  if aplicar; then
+    mascarar user ubuntu-report.path
+    mkdir -p "$R/etc/skel/.config/autostart"
+    printf '[Desktop Entry]\nType=Application\nName=ubuntu-report\nHidden=true\n' > "$R$UR_AUTOSTART"
+  fi
+  if mascarada user ubuntu-report.path && [ "$(valor "$R$UR_AUTOSTART" Hidden)" = "true" ]; then
+    relata ubuntu-report desligado
+  else
+    relata ubuntu-report ligado
+  fi
+fi
+
+# --- 6. motd-news (noticias do motd.ubuntu.com no login) ----------------------------------------------------
+# O motd-news.timer vem no base-files, mas o script sai logo se ENABLED nao for 1. O pacote motd-news-config
+# traz /etc/default/motd-news com ENABLED=1.
+MOTD="$R/etc/default/motd-news"
+if ! existe /etc/default/motd-news; then
+  relata motd-news ausente
+else
+  if aplicar; then
+    definir "$MOTD" ENABLED 0
+  fi
+  if [ "$(valor "$MOTD" ENABLED)" = "1" ]; then
+    relata motd-news ligado
+  else
+    relata motd-news desligado
+  fi
+fi
+
+# --- 7. apt-news (noticias do Ubuntu Pro durante o `apt update`, ubuntu-pro-client) ---------------------------
+# Padrao: ligado (UAConfig.apt_news devolve True sem valor). O cliente le "ua_config: apt_news" do
+# /etc/ubuntu-advantage/uaclient.conf (uaclient/config.py, UAConfig.__init__).
+UACONF="$R/etc/ubuntu-advantage/uaclient.conf"
+if ! existe /usr/lib/ubuntu-advantage/apt_news.py; then
+  relata apt-news ausente
+else
+  if aplicar; then
+    mkdir -p "$R/etc/ubuntu-advantage"
+    [ -f "$UACONF" ] || : > "$UACONF"
+    if grep -Eq '^[[:space:]]+apt_news:' "$UACONF"; then
+      sed -i -e 's/^\([[:space:]]\+\)apt_news:.*/\1apt_news: false/' "$UACONF"
+    elif grep -Eq '^ua_config:[[:space:]]*$' "$UACONF"; then
+      sed -i -e '/^ua_config:[[:space:]]*$/a\  apt_news: false' "$UACONF"
+    else
+      # Garante a quebra de linha antes de acrescentar o bloco.
+      [ ! -s "$UACONF" ] || [ -z "$(tail -c 1 "$UACONF")" ] || printf '\n' >> "$UACONF"
+      printf 'ua_config:\n  apt_news: false\n' >> "$UACONF"
+    fi
+  fi
+  if grep -Eqi '^[[:space:]]+apt_news:[[:space:]]*(false|no|off)[[:space:]]*$' "$UACONF" 2> /dev/null; then
+    relata apt-news desligado
+  else
+    relata apt-news ligado
+  fi
+fi
+
+# --- 8. verificacao de nova versao do Ubuntu (update-notifier-common) ----------------------------------------
+# update-notifier-motd.timer consulta o servidor de versoes da Canonical toda semana (so para o motd do terminal).
+if ! existe /usr/lib/systemd/system/update-notifier-motd.timer && ! existe /lib/systemd/system/update-notifier-motd.timer; then
+  relata release-check ausente
+else
+  if aplicar; then
+    mascarar system update-notifier-motd.timer
+    mascarar system update-notifier-motd.service
+  fi
+  if mascarada system update-notifier-motd.timer && mascarada system update-notifier-motd.service; then
+    relata release-check desligado
+  else
+    relata release-check ligado
+  fi
+fi
+
+# --- resultado ----------------------------------------------------------------------------------------------
+if [ -n "$LIGADOS" ]; then
+  echo "coletores-desligados: coletor(es) LIGADO(s) na imagem:$LIGADOS" >&2
+  exit 1
+fi
+echo "coletores-desligados: nenhum coletor ligado"
