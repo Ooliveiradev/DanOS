@@ -26,7 +26,7 @@ A spec pede plugins de VPN para OpenVPN, VPNC e OpenConnect. A base traz os de O
 | `network-manager-vpnc` | 1.4.0-3build1 | 698 kB | 122 kB |
 | `vpnc` | 0.5.3+git20241220-2build1 | 243 kB | 86 kB |
 
-Total: cerca de 0,94 MiB instalados e 208 kB de download, 2 pacotes a mais (2293 para 2295). Na ISO comprimida (squashfs) fica abaixo de 0,5 MiB, contra a folga de cerca de 0,12 GiB (3,38 GiB com limite de 3,5 GiB). A medição real é a do job `measure` do CI (`Tamanho da ISO`, comparado com a `main`). **Portas de rede:** nenhuma. O `vpnc` é um cliente que roda sob demanda, sem daemon e sem soquete em escuta.
+Total: cerca de 0,94 MiB instalados e 208 kB de download, 2 pacotes a mais (2293 para 2295). Na ISO comprimida (squashfs) deve ficar abaixo de 0,5 MiB (estimativa), contra a folga de cerca de 0,12 GiB (3,38 GiB com limite de 3,5 GiB). A medição real é a do job `measure` do CI (`Tamanho da ISO`, comparado com a `main`). **Portas de rede:** nenhuma. O `vpnc` é um cliente que roda sob demanda, sem daemon e sem soquete em escuta.
 
 ## O que o hook e a sonda garantem
 

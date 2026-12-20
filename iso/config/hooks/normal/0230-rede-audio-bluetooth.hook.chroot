@@ -25,7 +25,7 @@ sctl() { if [ -n "$R" ]; then systemctl --root="$R" "$@"; else systemctl "$@"; f
 existe() { [ -n "$(find "$@" -print -quit 2> /dev/null)" ]; }
 
 # --- Rede ---
-[ -x "$R/usr/sbin/NetworkManager" ] || erro "falta o NetworkManager (pacote network-manager, desktop.list.chroot)"
+{ [ -x "$R/usr/sbin/NetworkManager" ] || [ -x "$R/usr/bin/NetworkManager" ]; } || erro "falta o NetworkManager (pacote network-manager, desktop.list.chroot)"
 [ -f "$R/usr/lib/systemd/system/NetworkManager.service" ] || erro "falta NetworkManager.service"
 existe "$R/usr/share/plasma/plasmoids" -maxdepth 1 -name org.kde.plasma.networkmanagement \
   || erro "falta o applet de rede do painel (pacote plasma-nm)"
@@ -46,7 +46,7 @@ existe "$R/usr/share/plasma/plasmoids" -maxdepth 1 -name org.kde.plasma.volume \
   || erro "falta o widget de volume do painel (pacote plasma-pa)"
 
 # --- Bluetooth ---
-existe "$R/usr/libexec/bluetooth" "$R/usr/lib/bluetooth" -name bluetoothd || erro "falta o bluetoothd (pacote bluez)"
+{ [ -x "$R/usr/libexec/bluetooth/bluetoothd" ] || [ -x "$R/usr/lib/bluetooth/bluetoothd" ]; } || erro "falta o bluetoothd (pacote bluez)"
 [ -f "$R/usr/lib/systemd/system/bluetooth.service" ] || erro "falta bluetooth.service"
 existe "$R/usr/share/plasma/plasmoids" -maxdepth 1 -name org.kde.plasma.bluetooth \
   || erro "falta o applet de Bluetooth do painel (pacote bluedevil)"

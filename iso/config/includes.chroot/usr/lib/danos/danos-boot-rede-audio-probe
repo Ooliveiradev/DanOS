@@ -20,10 +20,12 @@ done
 existe() { [ -n "$(find "$@" -print -quit 2> /dev/null)" ]; }
 ok_se() { if "$@"; then echo ok; else echo ausente; fi; }
 
-# Comando como o usuario do live, com o ambiente da sessao dele.
-usuario="$(getent passwd 1000 | cut -d: -f1)"
+# Comando como o usuario do live, com o ambiente da sessao dele: o dono do plasmashell (uid 1000 se o processo nao for achado).
+uid="$(ps -o uid= -C plasmashell 2> /dev/null | head -n 1 | tr -d " ")"
+uid="${uid:-1000}"
+usuario="$(getent passwd "$uid" | cut -d: -f1)"
 uso() {
-  runuser -u "$usuario" -- env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus "$@"
+  runuser -u "$usuario" -- env "XDG_RUNTIME_DIR=/run/user/$uid" "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" "$@"
 }
 
 # Rede: NetworkManager ativo e conectado (a VM do teste tem uma placa Ethernet com DHCP), applet no painel, plugins de VPN
@@ -69,7 +71,7 @@ plasmapa="$(ok_se existe "$R/usr/share/plasma/plasmoids" -maxdepth 1 -name org.k
 # AutoEnable nao pode ser false (adaptador ligado no boot).
 adaptadores="$(find "$R/sys/class/bluetooth" -maxdepth 1 -name 'hci*' 2> /dev/null | wc -l | tr -d ' ')"
 bluez=ok
-if ! existe "$R/usr/libexec/bluetooth" "$R/usr/lib/bluetooth" -name bluetoothd; then bluez=sem-bluetoothd
+if [ ! -x "$R/usr/libexec/bluetooth/bluetoothd" ] && [ ! -x "$R/usr/lib/bluetooth/bluetoothd" ]; then bluez=sem-bluetoothd
 elif [ "$(systemctl is-enabled bluetooth.service 2> /dev/null)" != enabled ]; then bluez=desabilitado
 elif [ "${adaptadores:-0}" -gt 0 ] && [ "$(systemctl is-active bluetooth.service 2> /dev/null)" != active ]; then bluez=inativo
 fi
