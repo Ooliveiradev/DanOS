@@ -64,10 +64,11 @@ fi
   || erro "falta a acao do polkit org.danos.autoseguranca.policy: o app de Configuracoes nao conseguiria chamar o danos-auto-seguranca"
 # A senha de administrador so vale na sessao ativa e local (allow_active); sessao remota ou inativa fica negada.
 POLITICA="$R/usr/share/polkit-1/actions/org.danos.autoseguranca.policy"
-grep -q "<allow_active>auth_admin_keep</allow_active>" "$POLITICA" \
+if ! { grep -q "<allow_active>auth_admin_keep</allow_active>" "$POLITICA" \
   && grep -q "<allow_any>no</allow_any>" "$POLITICA" \
-  && grep -q "<allow_inactive>no</allow_inactive>" "$POLITICA" \
-  || erro "a acao do polkit org.danos.autoseguranca.alterar precisa de allow_active auth_admin_keep, allow_any no e allow_inactive no"
+  && grep -q "<allow_inactive>no</allow_inactive>" "$POLITICA"; }; then
+  erro "a acao do polkit org.danos.autoseguranca.alterar precisa de allow_active auth_admin_keep, allow_any no e allow_inactive no"
+fi
 
 # --- 2. Sem reinicio forcado: padroes do Discover escritos por extenso -----------------------------------------------
 [ "$(valor_ini "$XDG/discoverrc" Software UseOfflineUpdates)" = false ] \
