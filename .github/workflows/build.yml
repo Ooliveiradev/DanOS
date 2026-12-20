@@ -24,6 +24,7 @@ on:
       - "scripts/check-settings-installed.sh"
       - "scripts/check-package-docs.sh"
       - "scripts/lintian-gate.sh"
+      - "scripts/gate-debs-proprios.sh"
       - ".github/workflows/build.yml"
   push:
     branches: [main]
@@ -44,6 +45,7 @@ on:
       - "scripts/check-settings-installed.sh"
       - "scripts/check-package-docs.sh"
       - "scripts/lintian-gate.sh"
+      - "scripts/gate-debs-proprios.sh"
       - ".github/workflows/build.yml"
 
 permissions:

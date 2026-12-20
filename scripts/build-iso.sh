@@ -36,6 +36,8 @@ CONFIG="$ROOT/iso/config"
 # fora do indice do Ubuntu. Entram no chroot por caminho de arquivo, para o apt resolver o Depends.
 DEBS_DIR="${DANOS_DEBS_DIR:-}"
 PACOTES_PROPRIOS=(danos-appearance-kcm danos-settings)
+# RNF02: ISO menor que 3,5 GiB (3,5 * 1024^3 bytes).
+LIMITE_ISO=3758096384
 
 log() { printf '\n==== %s ====\n' "$*"; }
 die() { echo "ERRO: $*" >&2; exit 1; }
@@ -154,35 +156,11 @@ chroot_customize() {
 
   # Pacotes proprios do DanOS (#138): app de Configuracoes e modulo de Aparencia, ja construidos pelo CI.
   # O apt resolve o Depends pelo indice; so o que falta e instalado. Sem Recommends. A build falha se
-  # entrar pacote -dev (RNF02) ou servico de sistema que abra porta de rede.
-  local antes_dev depois_dev antes_pkgs depois_pkgs novos unidade arq
-  antes_dev="$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' '*-dev' 2> /dev/null | awk '$1 ~ /^i/ {print $2}' | sort || true)"
-  antes_pkgs="$(dpkg-query -W -f='${Package}\n' | sort)"
+  # entrar pacote -dev (RNF02) ou unidade de sistema que abra porta de rede (scripts/gate-debs-proprios.sh).
+  bash /tmp/danos/gate-debs-proprios.sh antes /tmp/danos/pacotes-antes.txt || return 1
   apt-get install -y --no-install-recommends /tmp/danos/debs/*.deb
-  depois_dev="$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' '*-dev' 2> /dev/null | awk '$1 ~ /^i/ {print $2}' | sort || true)"
-  depois_pkgs="$(dpkg-query -W -f='${Package}\n' | sort)"
-  novos="$(comm -13 <(echo "$antes_pkgs") <(echo "$depois_pkgs"))"
-  echo "pacotes novos pelos .deb proprios: $(echo "$novos" | grep -c . || true)"
-  echo "$novos"
-  if [ -n "$(comm -13 <(echo "$antes_dev") <(echo "$depois_dev"))" ]; then
-    echo "ERRO: os .deb proprios puxaram pacote -dev (RNF02):" >&2
-    comm -13 <(echo "$antes_dev") <(echo "$depois_dev") >&2
-    return 1
-  fi
-  for pacote in $novos; do
-    while IFS= read -r arq; do
-      case "$arq" in
-        */systemd/system/*.service | */systemd/system/*.socket)
-          [ -f "$arq" ] || continue
-          unidade="$arq"
-          echo "unidade de sistema nova ($pacote): $unidade"
-          if grep -Eq '^Listen(Stream|Datagram)=([0-9.:]*:)?[0-9]+$' "$unidade"; then
-            echo "ERRO: $pacote abre porta de rede em $unidade" >&2
-            return 1
-          fi ;;
-      esac
-    done < <(dpkg -L "$pacote" 2> /dev/null)
-  done
+  bash /tmp/danos/gate-debs-proprios.sh conferir /tmp/danos/pacotes-antes.txt || return 1
+
   # Hooks, em ordem de nome. Falha de hook derruba a build.
   for hook in /tmp/danos/hooks/*.hook.chroot; do
     echo ">> hook $(basename "$hook")"
@@ -260,6 +238,7 @@ extrair_e_personalizar() {
   "${SUDO[@]}" mkdir -p rootfs/tmp/danos
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/package-lists" "$CONFIG/hooks/normal" "$CONFIG/purge.list" rootfs/tmp/danos/
   "${SUDO[@]}" mv rootfs/tmp/danos/normal rootfs/tmp/danos/hooks
+  "${SUDO[@]}" install -m 0755 "$ROOT/scripts/gate-debs-proprios.sh" rootfs/tmp/danos/gate-debs-proprios.sh
   "${SUDO[@]}" mkdir -p rootfs/tmp/danos/debs
   "${SUDO[@]}" cp -a --no-preserve=ownership "${DEB_FILES[@]}" rootfs/tmp/danos/debs/
   "${SUDO[@]}" chmod 0755 rootfs/tmp/danos/hooks/*.hook.chroot
@@ -388,4 +367,7 @@ baixar_base
 extrair_e_personalizar
 montar_isos
 relatorio
+# RNF02: a ISO final tem de ficar abaixo de 3,5 GiB. Confere depois do relatorio, que ja traz o tamanho.
+TAMANHO_ISO="$(stat -c %s "$OUT_DIR/$ISO_NAME")"
+[ "$TAMANHO_ISO" -lt "$LIMITE_ISO" ] || die "a ISO tem $(gib "$TAMANHO_ISO"), o limite e 3,5 GiB (RNF02)"
 echo ">> ISO em $OUT_DIR/$ISO_NAME"
