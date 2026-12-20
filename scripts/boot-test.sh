@@ -57,7 +57,7 @@ ARGS=(-m 4096 -smp 2 -display none -vga std -no-reboot
       -qmp "unix:$DIR/qmp.sock,server=on,wait=off")
 # Rede (F1, #62): mesmo NIC padrao do QEMU (e1000, modo usuario), agora com captura pcap do que a VM manda e recebe,
 # para a auditoria de destinos no fim do teste. O pcap fica em DANOS_BOOT_DIR e nao vai ao artefato do CI (so o rede.md).
-ARGS+=(-netdev user,id=rede0 -device e1000,netdev=rede0
+ARGS+=(-netdev "user,id=rede0" -device "e1000,netdev=rede0"
        -object "filter-dump,id=cap0,netdev=rede0,file=$DIR/rede.pcap")
 
 case "$MODE" in
