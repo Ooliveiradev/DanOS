@@ -76,7 +76,7 @@ A conexão aparece no applet, que a liga e desliga como as outras VPNs. O `wg` (
 
 ## Roteiro de teste em hardware real (dono)
 
-Tudo que exige rádio ou fone reais. O CI não cobre; esta é a pendência para fechar a #24 (T-SYS-01 e T-SYS-02, em pelo menos dois computadores, com os modelos registrados em [hardware.md](hardware.md)).
+Tudo que exige rádio ou fone reais. O CI não cobre; a #24 fecha com o código e a documentação deste trabalho, e estes testes (T-SYS-01 e T-SYS-02, em pelo menos dois computadores, com os modelos registrados em [hardware.md](hardware.md)) ficam como caixas de marcar na issue #212 (Testes em hardware real, lista única).
 
 1. **T-SYS-01, Wi-Fi e Ethernet:** conectar a uma rede Wi-Fi (WPA2 ou WPA3) pelo applet, navegar; trocar para Ethernet (cabo) e ver a conexão continuar.
 2. **T-SYS-01, VPN:** importar um perfil OpenVPN de teste e conectar pelo applet (critério de aceite); repetir com WireGuard e, se houver servidor, VPNC ou OpenConnect.
