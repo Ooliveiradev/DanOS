@@ -170,6 +170,18 @@ if [ "$RESULT" = ok ]; then
     fi
   fi
 fi
+# Flathub (#57, RF24): a sonda escreve DANOS-FLATPAK antes de DANOS-SESSION. Aprovado = `flatpak remotes --system` lista flathub no
+# boot real (a danos-flathub.service rodou sem rede e sem erro), com o backend Flatpak do Discover e o portal do KDE instalados.
+if [ "$RESULT" = ok ]; then
+  FLATPAK="$(grep -a -o 'DANOS-FLATPAK [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  echo "flatpak: ${FLATPAK:-sem resposta da sonda}"
+  case "$FLATPAK" in
+    "") RESULT="flatpak-sem-sonda" ;;
+    *"remoto=ok unit=success backend=ok portal=ok"*) ;;
+    *"remoto=ok"*) RESULT="flatpak-incompleto" ;;
+    *) RESULT="flathub-ausente" ;;
+  esac
+fi
 # Navegador sem Snap (#22): a sonda escreve DANOS-NAVEGADOR depois de DANOS-SESSION (abrir o Firefox leva
 # tempo). Aprovado = Firefox instalado, do repositorio da Mozilla (mantenedor), sem o comando snap nem o
 # pacote snapd, padrao para https, politicas sem telemetria e o Firefox abre (captura em modo headless).
