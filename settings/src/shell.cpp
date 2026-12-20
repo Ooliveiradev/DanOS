@@ -3,6 +3,7 @@
 
 #include "appinfo.h"
 #include "findshortcut.h"
+#include "pagebackend.h"
 #include "servicecheck.h"
 
 #include <KLocalizedString>
@@ -176,6 +177,17 @@ void Shell::shutdown()
 {
     Q_EMIT aboutToChangePage();
     m_host->close();
+    closeBackend();
+}
+
+// O destrutor do backend pode gravar (a pagina Tamanho do texto reverte o que ficou sem Manter), entao e sincrono.
+void Shell::closeBackend()
+{
+    if (m_backend) {
+        QObject *old = m_backend;
+        m_backend = nullptr;
+        delete old;
+    }
 }
 
 QString Shell::appName() const
@@ -256,6 +268,7 @@ bool Shell::openPage(const QString &id)
     }
     Q_EMIT aboutToChangePage();
     m_host->close();
+    closeBackend();
     m_page = *page;
     m_state = kReady;
     m_reason.clear();
@@ -290,6 +303,13 @@ bool Shell::openPage(const QString &id)
         break;
     }
     case PageSource::Qml:
+        if (!m_page.source.backend.isEmpty()) {
+            m_backend = PageBackends::create(m_page.source.backend, this);
+            if (!m_backend) {
+                qWarning().noquote() << "danos-settings: page" << id << "has no backend" << m_page.source.backend;
+                m_state = kError;
+            }
+        }
         break; // a interface cria o componente e chama reportPageState ou reportLoadError
     case PageSource::None:
         m_state = kUnavailable;

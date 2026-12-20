@@ -16,6 +16,8 @@ struct PageSource {
     };
     Type type = None;
     QString value;
+    // So para Qml: nome do backend C++ da pagina (PageBackends, ADR 0006 adendo CF33); vazio se a pagina nao tem.
+    QString backend;
 };
 
 // Opcao dentro de uma pagina, achavel pela busca (#150). `anchor` e o objectName do controle na
@@ -56,6 +58,8 @@ public:
     static constexpr int kSupportedVersion = 1;
     // Nomes validos em `needs` de uma pagina.
     static QStringList knownServices();
+    // Nomes validos em ackend de uma pagina qml (a fabrica esta em pagebackend.cpp).
+    static QStringList knownBackends();
 
     // Em caso de erro devolve um catalogo vazio e preenche `error` (texto tecnico, em ingles).
     static Catalog fromJson(const QByteArray &json, QString *error);

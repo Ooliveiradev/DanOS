@@ -35,7 +35,7 @@ mkdir -p "$ROOT/.build/settings"
     apt-get install -y --no-install-recommends \
       build-essential cmake ninja-build extra-cmake-modules gettext dpkg-dev file dbus procps locales \
       desktop-file-utils qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
-      libkf6coreaddons-dev libkf6dbusaddons-dev libkf6i18n-dev libkf6kcmutils-dev libkirigami-dev libkf6windowsystem-dev \
+      libkf6config-dev libkf6coreaddons-dev libkf6dbusaddons-dev libkf6i18n-dev libkf6kcmutils-dev libkirigami-dev libkf6windowsystem-dev \
       qml6-module-org-kde-kirigami qml6-module-org-kde-kcmutils \
       qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
       qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript

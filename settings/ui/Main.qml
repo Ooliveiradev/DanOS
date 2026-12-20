@@ -39,6 +39,11 @@ Kirigami.ApplicationWindow {
         shownKind = "none"
         pageStack.clear()
         if (qmlPage) {
+            // Contrato do backend (ADR 0006, adendo CF33): o Shell destroi o backend logo depois. A pagina o solta
+            // antes, porque o destroy() abaixo so age na volta ao laco de eventos.
+            if (typeof qmlPage.backend !== "undefined") {
+                qmlPage.backend = null
+            }
             qmlPage.destroy()
             qmlPage = null
         }
@@ -52,7 +57,9 @@ Kirigami.ApplicationWindow {
             shell.reportLoadError(comp.errorString())
             return null
         }
-        const item = comp.createObject(null)
+        // Pagina com backend (catalogo: source.backend): o Shell cria o objeto e a pagina o recebe na criacao, na
+        // propriedade `backend` (ADR 0006, adendo CF33). Pagina sem backend nao recebe nada.
+        const item = shell.backend ? comp.createObject(null, {"backend": shell.backend}) : comp.createObject(null)
         if (!item) {
             shell.reportLoadError(comp.errorString())
             return null
