@@ -225,6 +225,8 @@ void TstAccessHost::everyPageOpensInTheShell()
         QVERIFY2(m_shell->openPage(QString::fromLatin1(a.page)), a.page);
         QVERIFY2(m_shell->pageState() == QLatin1String("ready"), qPrintable(QLatin1String(a.page) + QLatin1Char(' ') + m_shell->pageMessage()));
         QVERIFY2(m_shell->host()->mainUi(), a.page);
+        // Abrir so carrega (load() depois do mainUi()): nao marca 'precisa salvar'.
+        QVERIFY2(!m_shell->host()->needsSave(), a.page);
         QVERIFY(m_shell->pageMessage().isEmpty());
     }
 }

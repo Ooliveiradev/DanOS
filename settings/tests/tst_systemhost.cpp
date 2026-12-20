@@ -11,6 +11,7 @@
 
 #include <KLocalizedContext>
 #include <KPluginMetaData>
+#include <QAbstractProxyModel>
 
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -46,6 +47,7 @@ private Q_SLOTS:
     void eachPluginIsInstalledAsAQmlKcm();
     void eachPluginLoadsThroughTheModuleHost_data();
     void eachPluginLoadsThroughTheModuleHost();
+    void displayModuleHasItsOutputModelAfterOpening();
     void productionCatalogPointsAtThePlugins();
     void shellOpensEachPageWhenTheServicesAreUp();
     void shellKeepsWorkingAcrossTheThreePagesTwice();
@@ -117,11 +119,26 @@ void TstSystemHost::eachPluginLoadsThroughTheModuleHost()
     QVERIFY(host.error().isEmpty());
     QVERIFY(host.mainUi());
     QVERIFY(host.module());
+    // Abrir so carrega (load() depois do mainUi()): nao marca 'precisa salvar', nem na volta ao laco de eventos.
+    QVERIFY2(!host.needsSave(), qPrintable(kcmId));
+    QCoreApplication::processEvents();
+    QVERIFY2(!host.needsSave(), qPrintable(kcmId));
     host.close();
     QVERIFY(!host.mainUi());
     // Abre de novo: o motor aguenta carregar e descarregar o mesmo modulo.
     QVERIFY2(host.open(kcmId), qPrintable(host.error()));
     host.close();
+}
+
+// D3: o kcm_kscreen so liga o modelo das saidas ao ConfigHandler em load(). Sem o host chama-lo, a pagina
+// Tela abria so com "Escala global" e o CI passava, pois so conferia o mainUi().
+void TstSystemHost::displayModuleHasItsOutputModelAfterOpening()
+{
+    ModuleHost host(m_engine.get());
+    QVERIFY2(host.open(QStringLiteral("kcm_kscreen")), qPrintable(host.error()));
+    auto *outputs = qobject_cast<QAbstractProxyModel *>(host.module()->property("outputModel").value<QObject *>());
+    QVERIFY(outputs);
+    QVERIFY2(outputs->sourceModel(), "o modulo nao foi carregado (load()) pelo host");
 }
 
 void TstSystemHost::productionCatalogPointsAtThePlugins()

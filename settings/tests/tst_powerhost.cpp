@@ -207,6 +207,10 @@ void TstPowerHost::eachPluginLoadsThroughTheModuleHost()
     QVERIFY(!host.notQml());
     QVERIFY(host.mainUi());
     QVERIFY(host.module());
+    // Abrir so carrega (load() depois do mainUi()): nao marca 'precisa salvar', nem na volta ao laco de eventos.
+    QVERIFY2(!host.needsSave(), qPrintable(kcmId));
+    QCoreApplication::processEvents();
+    QVERIFY2(!host.needsSave(), qPrintable(kcmId));
     host.close();
     QVERIFY(!host.mainUi());
     // Abre de novo: o motor aguenta carregar e descarregar o mesmo modulo.
