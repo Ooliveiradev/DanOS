@@ -13,6 +13,7 @@ on:
       - "scripts/mozilla-key.sh"
       - "scripts/check-packages.sh"
       - "scripts/boot-test.sh"
+      - "scripts/build-debs.sh"
       - "packages/danos-theme/**"
       - "scripts/brand-tree.sh"
       - "scripts/check-brand.sh"
@@ -36,6 +37,7 @@ on:
       - "scripts/mozilla-key.sh"
       - "scripts/check-packages.sh"
       - "scripts/boot-test.sh"
+      - "scripts/build-debs.sh"
       - "packages/danos-theme/**"
       - "scripts/brand-tree.sh"
       - "scripts/check-brand.sh"
@@ -71,7 +73,7 @@ jobs:
       - name: Conferir as listas de pacotes contra o indice da base
         run: scripts/check-packages.sh
 
-  # Pacotes proprios (#138): os .deb entram na ISO do mesmo commit, construidos pelos mesmos scripts
+  # Pacotes proprios (#138, #19): os .deb entram na ISO do mesmo commit, construidos pelos mesmos scripts
   # dos workflows kcm e settings (com testes e lintian). Sem isso a ISO nao e gerada.
   debs:
     runs-on: ubuntu-24.04
@@ -84,12 +86,22 @@ jobs:
         run: scripts/build-kcm.sh
       - name: Construir o app de Configuracoes (.deb)
         run: scripts/build-settings.sh
+      # Tema (#19): esquemas de cores, Plasma Styles e Look and Feel. O mesmo lintian do workflow danos-theme.
+      - name: Construir o tema (.deb) e rodar o lintian
+        env:
+          DANOS_DEBS_DIR: .build/theme
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev lintian
+          scripts/build-debs.sh danos-theme
+          scripts/lintian-gate.sh .build/theme/danos-theme_*_all.deb .build/theme-lintian.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: danos-debs
           path: |
             .build/kcm/*.deb
             .build/settings/*.deb
+            .build/theme/*.deb
           retention-days: 14
           if-no-files-found: error
 
