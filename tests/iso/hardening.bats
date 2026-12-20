@@ -59,7 +59,7 @@ aplicar() { DANOS_HARDENING_ROOT="$RF" sh "$HOOK"; }
 }
 
 @test "T-HARD-03: um ajuste com valor errado reprova" {
-  sed -i 's/^net.ipv6.conf.default.accept_redirects = 0/net.ipv6.conf.default.accept_redirects = 1/' "$RF/etc/sysctl.d/99-danos-seguranca.conf"
+  sed -i 's/^-net.ipv6.conf.default.accept_redirects = 0/net.ipv6.conf.default.accept_redirects = 1/' "$RF/etc/sysctl.d/99-danos-seguranca.conf"
   run aplicar
   [ "$status" -eq 1 ]
   [[ "$output" == *"net.ipv6.conf.default.accept_redirects deveria ser 0, mas vale '1'"* ]]
@@ -231,6 +231,7 @@ aplicar() { DANOS_HARDENING_ROOT="$RF" sh "$HOOK"; }
 }
 
 @test "T-HARD-24: sem a linha do grupo sudo reprova" {
+  rm -f "$RF/etc/sudoers"
   printf 'Defaults\tenv_reset\nroot\tALL=(ALL:ALL) ALL\n' > "$RF/etc/sudoers"
   chmod 440 "$RF/etc/sudoers"
   run aplicar

@@ -41,7 +41,7 @@ echo "DANOS-HARDENING sysctl=$sysctl userns=$(valor kernel.apparmor_restrict_unp
 
 # Informativo, nunca reprova (#64, #54): o que um usuario comum consegue com user namespaces sob a restricao do AppArmor.
 # Roda como o usuario do live (uid 1000) quando existe. ok = o comando funcionou, negado = falhou ou passou de 30 s.
-#   unshare=  `unshare --user true` (processo sem perfil: o Ubuntu restringe ou nega)
+#   unshare=  `unshare --user true` (processo sem perfil: a base restringe ou nega)
 #   bwrap=    `bwrap --unshare-user` (o que o Flatpak usa; o perfil do AppArmor do bwrap/Flatpak deve permitir)
 #   podman=   `podman info` rootless (so ok depois do perfil do #54; "ausente" se o comando nao existe)
 # O resultado vai para o log do CI e para a medicao do #64; nao e criterio de aprovacao.
