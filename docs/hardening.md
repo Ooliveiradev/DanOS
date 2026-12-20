@@ -69,7 +69,7 @@ Registre o resultado na #64. Se o `podman run` falhar com `operation not permitt
 Nenhum servidor de rede ativo por padrão, sem `sshd`.
 
 - **Na build:** o hook `0190` reprova se estiver instalado um servidor de rede (`openssh-server`, `telnetd`, `vsftpd`, `proftpd-core`, `apache2`, `nginx`, `lighttpd`, `samba`, `nfs-kernel-server`, `rpcbind`, `postfix`, `exim4-*`, `bind9`, `dnsmasq`, servidores de banco de dados, de VNC e RDP e outros listados no hook), se `/usr/sbin/sshd` existir ou se uma unidade `.socket` **habilitada** abrir porta de rede (`ListenStream` com número de porta; soquete Unix não conta). O `openssh-client` fica: é cliente.
-- **Na imagem em execução:** a sonda `DANOS-HARDENING` confere `sshd=ausente`. O que escuta fora de `localhost` é conferido pela sonda de firewall do #63 (`DANOS-FIREWALL`, PR #201), que aceita só o mDNS do avahi (`udp 5353`). CUPS e fala escutam só local (hooks `0140` e `0150`).
+- **Na imagem em execução:** a sonda `DANOS-HARDENING` confere `sshd=ausente`. O que escuta fora de `localhost` é conferido pela sonda de firewall do #63 (`DANOS-FIREWALL`, [firewall.md](firewall.md)), que aceita só o mDNS do avahi (`udp 5353`). CUPS e fala escutam só local (hooks `0140` e `0150`).
 - **Inventário manual:** `scripts/lynis-relatorio.sh coletar <pasta>` guarda `ss -tuln` e os serviços ativos junto da medição.
 
 ## Contas e permissões
