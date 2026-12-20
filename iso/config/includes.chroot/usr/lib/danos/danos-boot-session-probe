@@ -132,3 +132,6 @@ if grep -Eq '"DisableTelemetry"[[:space:]]*:[[:space:]]*true' "$pol" 2> /dev/nul
   politicas=ok
 fi
 echo "DANOS-NAVEGADOR firefox=$ffversao mantenedor=$ffmantenedor snap=$snap snapd=$(versao snapd) padrao=${padrao:-nenhum} politicas=$politicas abre=$abre"
+# Hardening (#64): o que o kernel usa de fato (sysctl do DanOS, restricao de user namespaces, ptrace, sem sshd). Fica por
+# ultimo porque o boot-test espera por esta linha depois da do navegador.
+sh /usr/lib/danos/danos-hardening-probe

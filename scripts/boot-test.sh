@@ -8,7 +8,8 @@
 # DANOS-BOOT-MARKER (prova que o rootfs do DanOS foi o que iniciou), `Welcome to DanOS` do systemd
 # (marca em texto, sem Ubuntu/Kubuntu; #11), a sonda DANOS-SESSION com o Plasma no ar e sem a
 # tela Try/Install do Kubuntu, a sonda DANOS-NAVEGADOR (#22: Firefox da Mozilla abre e e o padrao, sem o comando snap nem o
-# snapd, politicas sem telemetria; a versao do Firefox vai para o log), sem falha de sistema,
+# snapd, politicas sem telemetria; a versao do Firefox vai para o log), a sonda DANOS-HARDENING (#64: ajustes de sysctl do
+# DanOS aplicados, restricao de user namespaces ativa, ptrace no padrao, sem sshd), sem falha de sistema,
 # e a captura de tela depois de DANOS_SETTLE segundos mostra imagem (nao esta preta).
 #
 # Saida em DANOS_BOOT_DIR (padrao .build/boot-<modo>): serial.log, qemu.out, screen.png, rede.pcap (captura do QEMU) e rede.md
@@ -237,6 +238,27 @@ if [ "$RESULT" = ok ]; then
   if [ "$RESULT" = ok ] && [[ "$NAVEGADOR" != *"politicas=ok"* ]]; then RESULT="firefox-sem-politicas"; fi
   if [ "$RESULT" = ok ] && [[ "$NAVEGADOR" != *"abre=ok"* ]]; then RESULT="firefox-nao-abre"; fi
   FIREFOX_VERSAO="$(printf '%s' "$NAVEGADOR" | sed -n 's/.*firefox=\([^ ]*\).*/\1/p')"
+fi
+# Hardening (#64): a sonda escreve DANOS-HARDENING e DANOS-USERNS (a ultima) logo depois de DANOS-NAVEGADOR. Aprovado = os ajustes de
+# 99-danos-seguranca.conf aplicados no kernel (sysctl=ok), restricao de user namespaces do AppArmor ativa (userns=1),
+# ptrace do Yama no padrao do Ubuntu (ptrace=1: depuradores anexam so a filhos) e nenhum sshd. Quem escuta na rede
+# e conferido pela sonda do firewall (DANOS-FIREWALL).
+if [ "$RESULT" = ok ]; then
+  T0=$(date +%s)
+  while ! grep -q 'DANOS-USERNS ' "$SERIAL" && [ $(( $(date +%s) - T0 )) -lt "$NAV_LIMIT" ] \
+        && kill -0 "$QPID" 2>/dev/null; do
+    sleep 5
+  done
+  HARDENING="$(grep -a -o 'DANOS-HARDENING [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  echo "hardening: ${HARDENING:-sem resposta da sonda}"
+  # Informativo (nao reprova): user namespaces como usuario comum, para a medicao do #64 e o perfil do Podman (#54).
+  echo "userns: $(grep -a -o 'DANOS-USERNS [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  case "$HARDENING" in
+    "") RESULT="hardening-sem-sonda" ;;
+    *"sysctl=ok userns=1 ptrace=1 sshd=ausente"*) ;;
+    *"sysctl=ok"*) RESULT="hardening-padrao-fraco" ;;
+    *) RESULT="hardening-sysctl" ;;
+  esac
 fi
 if [ "$RESULT" = ok ]; then
   log "Aguardando ${SETTLE}s para o desktop aparecer"

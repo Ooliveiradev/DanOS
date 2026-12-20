@@ -1,0 +1,57 @@
+#!/bin/sh
+# Sonda do hardening no teste de boot do CI (#64, scripts/boot-test.sh): escreve UMA linha DANOS-HARDENING no console
+# serial com o que o kernel esta usando de verdade (o hook 0190-hardening so confere os arquivos).
+#   sysctl=ok | difere:<chave>=<valor> ...   cada ajuste de 99-danos-seguranca.conf contra /proc/sys
+#   userns=<0|1|n/d>                         kernel.apparmor_restrict_unprivileged_userns (precisa ser 1)
+#   ptrace=<0|1|2|3|n/d>                     kernel.yama.ptrace_scope (precisa ser 1: nem solto nem fechado demais)
+#   sshd=ausente|presente                    nenhum servidor SSH instalado nem rodando
+# Variaveis so dos testes: DANOS_HARDENING_PROC (padrao /proc/sys), DANOS_HARDENING_SYSCTL (padrao
+# /etc/sysctl.d/99-danos-seguranca.conf) e DANOS_HARDENING_SSHD (padrao /usr/sbin/sshd).
+PROC="${DANOS_HARDENING_PROC:-/proc/sys}"
+CONF="${DANOS_HARDENING_SYSCTL:-/etc/sysctl.d/99-danos-seguranca.conf}"
+SSHD="${DANOS_HARDENING_SSHD:-/usr/sbin/sshd}"
+
+valor() { tr -d '[:space:]' 2> /dev/null < "$PROC/$(echo "$1" | tr . /)" || echo "n/d"; }
+
+# Sem o arquivo nao ha o que comparar: "ausente" reprova no boot-test (nao vira "ok" em branco).
+if [ -r "$CONF" ]; then
+  difere=""
+  # Linhas "chave = valor" sem comentario; o prefixo "-" (ignorar chave ausente) sai. Chave que o kernel nao tem e ignorada pelo sysctl.
+  linhas="$(sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' -e 's/^[[:space:]]*-//' "$CONF")"
+  while IFS= read -r linha; do
+    [ -n "$linha" ] || continue
+    chave="$(echo "${linha%%=*}" | tr -d '[:space:]')"
+    esperado="$(echo "${linha#*=}" | tr -d '[:space:]')"
+    atual="$(valor "$chave")"
+    # Chave que o kernel nao expoe: nao e diferenca (o systemd-sysctl a ignora com o prefixo "-").
+    if [ "$atual" = "n/d" ] && [ ! -e "$PROC/$(echo "$chave" | tr . /)" ]; then continue; fi
+    if [ "$atual" != "$esperado" ]; then difere="$difere $chave=$atual(esperado $esperado)"; fi
+  done << EOF
+$linhas
+EOF
+  if [ -n "$difere" ]; then sysctl="difere:${difere# }"; else sysctl=ok; fi
+else
+  sysctl=ausente
+fi
+
+sshd=ausente
+if [ -e "$SSHD" ] || pgrep -x sshd > /dev/null 2>&1; then sshd=presente; fi
+
+echo "DANOS-HARDENING sysctl=$sysctl userns=$(valor kernel.apparmor_restrict_unprivileged_userns) ptrace=$(valor kernel.yama.ptrace_scope) sshd=$sshd"
+
+# Informativo, nunca reprova (#64, #54): o que um usuario comum consegue com user namespaces sob a restricao do AppArmor.
+# Roda como o usuario do live (uid 1000) quando existe. ok = o comando funcionou, negado = falhou ou passou de 30 s.
+#   unshare=  `unshare --user true` (processo sem perfil: o Ubuntu restringe ou nega)
+#   bwrap=    `bwrap --unshare-user` (o que o Flatpak usa; o perfil do AppArmor do bwrap/Flatpak deve permitir)
+#   podman=   `podman info` rootless (so ok depois do perfil do #54; "ausente" se o comando nao existe)
+# O resultado vai para o log do CI e para a medicao do #64; nao e criterio de aprovacao.
+usuario="$(getent passwd 1000 | cut -d: -f1)"
+casa="$(mktemp -d)"
+tentar() {
+  if [ -z "$usuario" ] || ! command -v runuser > /dev/null 2>&1; then echo "n/d"; return 0; fi
+  if timeout 30 runuser -u "$usuario" -- env HOME="$casa" "$@" > /dev/null 2>&1; then echo ok; else echo negado; fi
+}
+tentar_se_existe() { if command -v "$1" > /dev/null 2>&1; then tentar "$@"; else echo ausente; fi; }
+[ -z "$usuario" ] || chown "$usuario" "$casa" 2> /dev/null || true
+echo "DANOS-USERNS unshare=$(tentar unshare --user true) bwrap=$(tentar_se_existe bwrap --unshare-user --ro-bind / / true) podman=$(tentar_se_existe podman info)"
+rm -rf "$casa"
