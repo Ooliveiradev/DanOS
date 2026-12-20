@@ -82,7 +82,7 @@ O Baloo **não** é removido: o Dolphin, o KRunner e as bibliotecas `libkf6baloo
 
 ### Reativar a indexação
 
-Pelas Configurações do Plasma: **Pesquisa > Pesquisa de arquivos** (módulo `kcm_baloofile`), ligar "Habilitar pesquisa de arquivos". O módulo grava `Indexing-Enabled=true` em `~/.config/baloofilerc`, que vale sobre o padrão do sistema. Em terminal: `balooctl6 enable`. Para desligar de novo: `balooctl6 disable`.
+Pelas Configurações do Plasma: **Pesquisa > Pesquisa de arquivos** (módulo `kcm_baloofile`; o caminho do menu é conferido no roteiro de máquina real), ligar "Habilitar pesquisa de arquivos". O módulo grava `Indexing-Enabled=true` em `~/.config/baloofilerc`, que vale sobre o padrão do sistema. Em terminal: `balooctl6 enable`. Para desligar de novo: `balooctl6 disable`.
 
 ### Serviços verificados após o login
 
