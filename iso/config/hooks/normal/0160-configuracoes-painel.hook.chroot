@@ -1,0 +1,48 @@
+#!/bin/sh
+# Atalho do app de Configuracoes no painel padrao (#138, RF13). O app entra no menu sozinho pelo
+# .desktop do pacote danos-settings (Categories=Settings). Aqui ele e fixado no gerenciador de tarefas
+# do painel padrao: acrescenta, ao fim dos layouts do Plasma do Kubuntu (e do DanOS, se existirem),
+# um trecho que junta o lancador a lista `launchers` do widget de tarefas, sem trocar o resto do layout.
+# O trecho e inerte se o widget nao existir ou se a lista vier vazia (nao sobrescreve os padroes).
+# Depois que o Look and Feel do DanOS (#32) estiver na main, o layout dele ja traz o atalho e este hook
+# deixa de ser necessario.
+set -e
+
+APP=org.danos.settings.desktop
+[ -f "/usr/share/applications/$APP" ] || { echo "ERRO: $APP nao esta instalado" >&2; exit 1; }
+# O .desktop precisa apontar para um executavel que existe (nenhuma entrada de menu quebrada).
+exe="$(sed -n 's/^Exec=//p' "/usr/share/applications/$APP" | head -n 1 | cut -d' ' -f1)"
+command -v "$exe" > /dev/null || { echo "ERRO: $APP aponta para $exe, que nao existe" >&2; exit 1; }
+
+n=0
+for dir in /usr/share/plasma/look-and-feel/org.kubuntu*.desktop /usr/share/plasma/look-and-feel/org.danos.*; do
+  layout="$dir/contents/layouts/org.kde.plasma.desktop-layout.js"
+  [ -f "$layout" ] || continue
+  grep -q 'DANOS-CF14' "$layout" && continue
+  cat >> "$layout" << 'JS'
+
+// DANOS-CF14 (#138): atalho do app de Configuracoes do DanOS no gerenciador de tarefas.
+(function () {
+  try {
+    const entrada = 'applications:org.danos.settings.desktop';
+    const lista = panels();
+    for (let i = 0; i < lista.length; i++) {
+      const widgets = lista[i].widgets();
+      for (let j = 0; j < widgets.length; j++) {
+        if (widgets[j].type !== 'org.kde.plasma.icontasks' && widgets[j].type !== 'org.kde.plasma.taskmanager') continue;
+        const atual = widgets[j].readConfig('launchers', '');
+        const itens = (Array.isArray(atual) ? atual : String(atual).split(',')).filter(function (s) { return s !== ''; });
+        if (itens.length === 0 || itens.indexOf(entrada) !== -1) continue;
+        itens.push(entrada);
+        widgets[j].writeConfig('launchers', itens);
+      }
+    }
+  } catch (e) {
+    // Sem o atalho o painel continua valido.
+  }
+})();
+JS
+  n=$((n + 1))
+  echo "atalho de Configuracoes acrescentado em $layout"
+done
+[ "$n" -gt 0 ] || { echo "ERRO: nenhum layout do Plasma encontrado para o atalho do painel" >&2; exit 1; }

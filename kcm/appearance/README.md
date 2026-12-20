@@ -66,7 +66,7 @@ Nada de design novo foi criado. Itens provisórios:
 
 | Item | Estado atual (provisório) | Decisão necessária |
 |---|---|---|
-| Ícone do módulo | `preferences-desktop-theme-global` (Breeze) | Ícone próprio (#39, #40). |
+| Ícone do módulo | `adjustlevels` (Breeze, controles deslizantes; o mesmo do app de Configurações) | Ícone próprio (#39, #40). |
 | Nome e descrição do módulo | "DanOS Appearance" / "Aparência do DanOS" | Nome final e texto de marca. |
 | Textos da página e do diálogo | Frases funcionais simples (en-US e pt-BR) | Revisão do tom de voz. |
 | Prévia dos cartões | Janela simples feita com as cores e os raios de `design/tokens.json` | Aprovar ou trocar por captura/miniatura. |

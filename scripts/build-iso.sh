@@ -13,6 +13,7 @@
 #   DANOS_VERSION          versao no nome da ISO (padrao: dev)
 #   DANOS_OUT_DIR          onde ficam a ISO e os relatorios (padrao: .build)
 #   DANOS_WORK_DIR         diretorio de trabalho, precisa de ~25 GiB (padrao: .build/work)
+#   DANOS_DEBS_DIR         pasta com os .deb do CI (danos-appearance-kcm e danos-settings), do mesmo commit da ISO (#138)
 #   DANOS_BUILD_TEST_ISO   1 gera tambem .build/test/danos-boot-test.iso (so para o teste de boot)
 #   DANOS_ALLOW_LOCAL      1 permite rodar fora do CI
 set -euo pipefail
@@ -31,6 +32,10 @@ ISO_NAME="danos-$VERSION-amd64.iso"
 # O boot nao depende do rotulo (casper acha a midia por /casper); o boot-test confirma.
 VOLUME_ID="$(printf '%s %s amd64' "$DANOS_NAME" "$VERSION" | cut -c1-32)"
 CONFIG="$ROOT/iso/config"
+# Pacotes proprios (#138): construidos pelo CI no mesmo commit (scripts/build-kcm.sh e build-settings.sh),
+# fora do indice do Ubuntu. Entram no chroot por caminho de arquivo, para o apt resolver o Depends.
+DEBS_DIR="${DANOS_DEBS_DIR:-}"
+PACOTES_PROPRIOS=(danos-appearance-kcm danos-settings)
 
 log() { printf '\n==== %s ====\n' "$*"; }
 die() { echo "ERRO: $*" >&2; exit 1; }
@@ -41,6 +46,17 @@ fi
 
 if [ "$(id -u)" -eq 0 ]; then SUDO=(); else SUDO=(sudo); fi
 
+# Acha o .deb de cada pacote proprio (um so por nome) e guarda o caminho em DEB_FILES.
+DEB_FILES=()
+achar_debs() {
+  local pkg achados
+  { [ -n "$DEBS_DIR" ] && [ -d "$DEBS_DIR" ]; } || die "defina DANOS_DEBS_DIR com os .deb de ${PACOTES_PROPRIOS[*]} (o CI os constroi no workflow build-iso)"
+  for pkg in "${PACOTES_PROPRIOS[@]}"; do
+    mapfile -t achados < <(find "$DEBS_DIR" -type f -name "${pkg}_*.deb" | sort)
+    [ "${#achados[@]}" -eq 1 ] || die "esperava 1 .deb de $pkg em $DEBS_DIR, achei ${#achados[@]}"
+    DEB_FILES+=("$(cd "$(dirname "${achados[0]}")" && pwd)/$(basename "${achados[0]}")")
+  done
+}
 missing=()
 for cmd in curl sha256sum xorriso unsquashfs mksquashfs; do
   command -v "$cmd" > /dev/null 2>&1 || missing+=("$cmd")
@@ -136,6 +152,37 @@ chroot_customize() {
   echo "instalando ${#instalar[@]} pacote(s) das listas"
   apt-get install -y --no-install-recommends "${instalar[@]}"
 
+  # Pacotes proprios do DanOS (#138): app de Configuracoes e modulo de Aparencia, ja construidos pelo CI.
+  # O apt resolve o Depends pelo indice; so o que falta e instalado. Sem Recommends. A build falha se
+  # entrar pacote -dev (RNF02) ou servico de sistema que abra porta de rede.
+  local antes_dev depois_dev antes_pkgs depois_pkgs novos unidade arq
+  antes_dev="$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' '*-dev' 2> /dev/null | awk '$1 ~ /^i/ {print $2}' | sort || true)"
+  antes_pkgs="$(dpkg-query -W -f='${Package}\n' | sort)"
+  apt-get install -y --no-install-recommends /tmp/danos/debs/*.deb
+  depois_dev="$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' '*-dev' 2> /dev/null | awk '$1 ~ /^i/ {print $2}' | sort || true)"
+  depois_pkgs="$(dpkg-query -W -f='${Package}\n' | sort)"
+  novos="$(comm -13 <(echo "$antes_pkgs") <(echo "$depois_pkgs"))"
+  echo "pacotes novos pelos .deb proprios: $(echo "$novos" | grep -c . || true)"
+  echo "$novos"
+  if [ -n "$(comm -13 <(echo "$antes_dev") <(echo "$depois_dev"))" ]; then
+    echo "ERRO: os .deb proprios puxaram pacote -dev (RNF02):" >&2
+    comm -13 <(echo "$antes_dev") <(echo "$depois_dev") >&2
+    return 1
+  fi
+  for pacote in $novos; do
+    while IFS= read -r arq; do
+      case "$arq" in
+        */systemd/system/*.service | */systemd/system/*.socket)
+          [ -f "$arq" ] || continue
+          unidade="$arq"
+          echo "unidade de sistema nova ($pacote): $unidade"
+          if grep -Eq '^Listen(Stream|Datagram)=([0-9.:]*:)?[0-9]+$' "$unidade"; then
+            echo "ERRO: $pacote abre porta de rede em $unidade" >&2
+            return 1
+          fi ;;
+      esac
+    done < <(dpkg -L "$pacote" 2> /dev/null)
+  done
   # Hooks, em ordem de nome. Falha de hook derruba a build.
   for hook in /tmp/danos/hooks/*.hook.chroot; do
     echo ">> hook $(basename "$hook")"
@@ -144,7 +191,7 @@ chroot_customize() {
 
   # Garantias: tudo que as listas pedem esta instalado e o kernel da ISO nao mudou
   # (o vmlinuz e o initrd da ISO vem da base e precisam combinar com o rootfs).
-  for pacote in "${instalar[@]}"; do
+  for pacote in "${instalar[@]}" danos-appearance-kcm danos-settings; do
     if [ "$(dpkg-query -W -f='${db:Status-Abbrev}' "$pacote" 2> /dev/null | cut -c1-2)" != ii ]; then
       echo "ERRO: $pacote nao ficou instalado" >&2
       return 1
@@ -213,6 +260,8 @@ extrair_e_personalizar() {
   "${SUDO[@]}" mkdir -p rootfs/tmp/danos
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/package-lists" "$CONFIG/hooks/normal" "$CONFIG/purge.list" rootfs/tmp/danos/
   "${SUDO[@]}" mv rootfs/tmp/danos/normal rootfs/tmp/danos/hooks
+  "${SUDO[@]}" mkdir -p rootfs/tmp/danos/debs
+  "${SUDO[@]}" cp -a --no-preserve=ownership "${DEB_FILES[@]}" rootfs/tmp/danos/debs/
   "${SUDO[@]}" chmod 0755 rootfs/tmp/danos/hooks/*.hook.chroot
 
   # /etc/resolv.conf do rootfs costuma ser link simbolico. Move (preserva o link) e restaura
@@ -311,12 +360,15 @@ montar_isos() {
 }
 
 relatorio() {
-  local linhas=() fase
+  local linhas=() fase deb
   linhas+=("## Build da ISO" "" "| Item | Valor |" "|---|---|")
   linhas+=("| ISO | \`$ISO_NAME\` |")
   linhas+=("| Tamanho da ISO | $(gib "$(stat -c %s "$OUT_DIR/$ISO_NAME")") |")
   linhas+=("| Tamanho da ISO base | $(gib "$(stat -c %s "$WORK/base.iso")") |")
   linhas+=("| SHA-256 | \`$(cut -d' ' -f1 "$OUT_DIR/$ISO_NAME.sha256")\` |")
+  for deb in "${DEB_FILES[@]}"; do
+    linhas+=("| .deb \`$(basename "$deb")\` | $(stat -c %s "$deb") bytes |")
+  done
   linhas+=("| Pacotes na ISO | $(wc -l < "$OUT_DIR/danos-$VERSION-manifest.txt") |")
   for fase in "ISO base $BASE_VERSION" "Extrair o squashfs" "Personalizar no chroot" \
               "Recomprimir o squashfs (xz, bloco de 128 KiB, como o original)" "Montar a ISO"; do
@@ -327,6 +379,7 @@ relatorio() {
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '%s\n' "${linhas[@]}" >> "$GITHUB_STEP_SUMMARY"; fi
 }
 
+achar_debs
 mkdir -p "$WORK" "$OUT_DIR"
 WORK="$(cd "$WORK" && pwd)"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
