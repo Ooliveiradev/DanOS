@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 DanOS contributors
+# SPDX-License-Identifier: MIT
+#
+# Usuario novo: Look and Feel org.danos.dark (C4, #32). Entra por /etc/skel na ISO e vira o
+# pacote danos-defaults na #19. Os valores do tema ficam em kdedefaults/ (como o Plasma grava) e
+# aqui so o que escolhe o Look and Feel. Substitui o tema padrao da base, que vem de uma pasta
+# de XDG_CONFIG_DIRS com prioridade menor que a do usuario (ver packages/danos-theme/README.md).
+[KDE]
+LookAndFeelPackage=org.danos.dark
+AutomaticLookAndFeel=false
+DefaultLightLookAndFeel=org.danos.light
+DefaultDarkLookAndFeel=org.danos.dark
+
+[General]
+ColorScheme=DanOSDark
+
+[Icons]
+Theme=breeze-dark

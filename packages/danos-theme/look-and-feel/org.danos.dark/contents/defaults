@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 DanOS contributors
+# SPDX-License-Identifier: MIT
+#
+# Look and Feel org.danos.dark (C4, #32). As chaves e os grupos seguem o Look and Feel do Breeze
+# (org.kde.breezedark, plasma-workspace 6.6): "[arquivo][Grupo]" e o que o KLookAndFeelManager le.
+# Valores do DanOS: esquema de cores e Plasma Style (design/tokens.json). Icones, cursor, fontes e
+# papel de parede ainda nao tem decisao do dono e ficam como o Breeze/padrao do sistema (ver
+# packages/danos-theme/README.md, "Pendencias do dono"). Nenhuma chave alem das do Breeze (resolute).
+
+[kdeglobals][KDE]
+widgetStyle=Breeze
+
+[kdeglobals][General]
+ColorScheme=DanOSDark
+
+[kdeglobals][Icons]
+Theme=breeze-dark
+
+[plasmarc][Theme]
+name=danos-glass-dark
+
+[Wallpaper]
+Image=Kubuntu
+
+[kcminputrc][Mouse]
+cursorTheme=breeze_cursors
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.breeze
+theme=Breeze
+
+[ksplashrc][KSplash]
+Theme=None

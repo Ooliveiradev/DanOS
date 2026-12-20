@@ -1,0 +1,68 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: DanOS
+Upstream-Contact: DanOS contributors <noreply@users.noreply.github.com>
+Source: https://github.com/Ooliveiradev/DanOS
+
+Files: *
+Copyright: 2026 DanOS contributors
+License: Expat
+Comment: Os arquivos contents/defaults e metadata.json dos Look and Feel seguem o formato do
+ Look and Feel do Breeze (org.kde.breezedark.desktop, plasma-workspace 6.6.7, GPL-2.0+):
+ so os nomes de grupos e chaves que o KLookAndFeelManager le, sem texto, desenho nem
+ comentario copiados. Os valores sao os do DanOS (THIRD-PARTY.md).
+
+Files: look-and-feel/*/contents/previews/*
+Copyright: 2026 DanOS contributors
+License: CC-BY-SA-4.0
+Comment: Miniaturas provisorias (capturas da VM com 3D, PR #189). Mostram o papel de parede e os
+ icones atuais do Kubuntu e do Breeze, de terceiros; saem com a #38, a #39 e a #40.
+
+Files: danos-glass-dark/*.svg
+       danos-glass-dark/*/*.svg
+       danos-glass-dark/*/*/*.svg
+       danos-glass-light/*.svg
+       danos-glass-light/*/*.svg
+       danos-glass-light/*/*/*.svg
+       danos-solid-dark/*.svg
+       danos-solid-dark/*/*.svg
+       danos-solid-dark/*/*/*.svg
+       danos-solid-light/*.svg
+       danos-solid-light/*/*.svg
+       danos-solid-light/*/*/*.svg
+Copyright: 2026 DanOS contributors
+License: LGPL-2.0+
+Comment: Gerados por tools/gen-plasma-theme.py. Usam o vocabulario de elementos e as
+ margens internas do tema Breeze (libplasma 6.6.4), sem copiar desenhos; por isso
+ mantem a licenca do Breeze (THIRD-PARTY.md).
+
+License: Expat
+ Permission is hereby granted, free of charge, to any person obtaining a copy of
+ this software and associated documentation files (the "Software"), to deal in
+ the Software without restriction, including without limitation the rights to
+ use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+ of the Software, and to permit persons to whom the Software is furnished to do
+ so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+
+License: LGPL-2.0+
+ This package is free software; you can redistribute it and/or modify it under
+ the terms of the GNU Library General Public License as published by the Free
+ Software Foundation; either version 2 of the License, or (at your option) any
+ later version.
+ .
+ On Debian systems, the complete text of the GNU Library General Public License
+ version 2 can be found in "/usr/share/common-licenses/LGPL-2".
+
+License: CC-BY-SA-4.0
+ This work is licensed under the Creative Commons Attribution-ShareAlike 4.0
+ International License. See https://creativecommons.org/licenses/by-sa/4.0/legalcode
