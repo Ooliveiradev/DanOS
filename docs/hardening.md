@@ -49,6 +49,8 @@ O Ubuntu restringe a criação de user namespaces por processos sem privilégio,
 
 A sonda `DANOS-USERNS` **não reprova** a build: ela registra, no log do `boot-test`, o que um usuário comum consegue (`ok` ou `negado`). Serve de dado para o #54 e para o critério "Podman rootless e Flatpak funcionam com a restrição ativa". Esse critério só se fecha com o roteiro abaixo, em máquina virtual.
 
+**Medição do CI** (job `boot-test`, UEFI, imagem do PR): `DANOS-USERNS unshare=negado bwrap=negado podman=negado`, com `DANOS-HARDENING sysctl=ok userns=1 ptrace=1 sshd=ausente`. Ou seja, a restrição está ativa de verdade: um processo comum sem perfil do AppArmor não cria user namespace. O `bwrap` aqui foi chamado **direto**, sem passar pelo `flatpak`, que é o binário que tem perfil; por isso `bwrap=negado` não prova que o Flatpak falha. O `podman=negado` é o esperado até o #54 entregar os perfis. O que o Flatpak e o Podman fazem no uso real fica no roteiro abaixo.
+
 ### Roteiro de teste do dono (VM com a ISO instalada, usuário comum)
 
 ```sh

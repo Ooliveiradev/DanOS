@@ -7,7 +7,7 @@
 #     habilitada que abra porta de rede.
 #  3. contas e permissoes: root sem senha de login, sem login automatico no SDDM, sem NOPASSWD no sudo, grupo sudo
 #     com permissao, shadow e sudoers sem acesso a "outros".
-# O que escuta em tempo de execucao e conferido pelo teste de boot (sonda DANOS-FIREWALL e DANOS-HARDENING).
+# Em tempo de execucao, o teste de boot confere o kernel (sonda DANOS-HARDENING) e, no #63, o que escuta fora de localhost (DANOS-FIREWALL).
 # DANOS_HARDENING_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
 set -eu
 
