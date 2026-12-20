@@ -9,7 +9,7 @@
 # (marca em texto, sem Ubuntu/Kubuntu; #11), a sonda DANOS-SESSION com o Plasma no ar e sem a
 # tela Try/Install do Kubuntu, a sonda DANOS-NAVEGADOR (#22: Firefox da Mozilla abre e e o padrao, sem o comando snap nem o
 # snapd, politicas sem telemetria; a versao do Firefox vai para o log), a sonda DANOS-HARDENING (#64: ajustes de sysctl do
-# DanOS aplicados, restricao de user namespaces ativa, ptrace no padrao, sem sshd), sem falha de sistema,
+# DanOS aplicados, ptrace no padrao, sem sshd; user namespaces so no log), sem falha de sistema,
 # e a captura de tela depois de DANOS_SETTLE segundos mostra imagem (nao esta preta).
 #
 # Saida em DANOS_BOOT_DIR (padrao .build/boot-<modo>): serial.log, qemu.out, screen.png, rede.pcap (captura do QEMU) e rede.md
@@ -240,7 +240,7 @@ if [ "$RESULT" = ok ]; then
   FIREFOX_VERSAO="$(printf '%s' "$NAVEGADOR" | sed -n 's/.*firefox=\([^ ]*\).*/\1/p')"
 fi
 # Hardening (#64): a sonda escreve DANOS-HARDENING e DANOS-USERNS (a ultima) logo depois de DANOS-NAVEGADOR. Aprovado = os ajustes de
-# 99-danos-seguranca.conf aplicados no kernel (sysctl=ok), restricao de user namespaces do AppArmor ativa (userns=1),
+# 99-danos-seguranca.conf aplicados no kernel (sysctl=ok), user namespaces so informativo (userns=0 no live, onde a base o desliga; 1 instalado),
 # ptrace do Yama no padrao do Ubuntu (ptrace=1: depuradores anexam so a filhos) e nenhum sshd. Quem escuta na rede
 # e conferido pela sonda do firewall (DANOS-FIREWALL).
 if [ "$RESULT" = ok ]; then
@@ -256,7 +256,7 @@ if [ "$RESULT" = ok ]; then
   grep -a -o 'DANOS-USERNS-DIAG [^[:cntrl:]]*' "$SERIAL" | sed 's/^/userns-diag: /' || true
   case "$HARDENING" in
     "") RESULT="hardening-sem-sonda" ;;
-    *"sysctl=ok userns=1 ptrace=1 sshd=ausente"*) ;;
+    *"sysctl=ok userns=1 ptrace=1 sshd=ausente"* | *"sysctl=ok userns=0 ptrace=1 sshd=ausente"*) ;;
     *"sysctl=ok"*) RESULT="hardening-padrao-fraco" ;;
     *) RESULT="hardening-sysctl" ;;
   esac

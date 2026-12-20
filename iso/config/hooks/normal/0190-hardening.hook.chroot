@@ -19,7 +19,7 @@ falha() { echo "hardening: $*" >&2; falhas=$((falhas + 1)); }
 # ---------------------------------------------------------------------------------------------------------
 # 1. sysctl
 # ---------------------------------------------------------------------------------------------------------
-# Ajustes do DanOS (chave=valor): o valor efetivo tem de ser exatamente este.
+# Ajustes do DanOS (chave=valor): o valor efetivo tem de ser exatamente este. A chave de userns vem do 10-apparmor.conf do pacote\n# apparmor (1); o DanOS nao a fixa no 99-danos-seguranca.conf porque forcar 1 no live, sem perfis carregados, quebra bwrap e podman.
 REQUERIDOS="
 kernel.apparmor_restrict_unprivileged_userns=1
 net.ipv4.conf.all.accept_redirects=0

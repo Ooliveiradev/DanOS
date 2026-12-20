@@ -31,6 +31,7 @@ kernel.yama.ptrace_scope = 1
 kernel.kptr_restrict = 1
 kernel.dmesg_restrict = 1
 kernel.unprivileged_bpf_disabled = 2
+kernel.apparmor_restrict_unprivileged_userns = 1
 kernel.randomize_va_space = 2
 fs.protected_hardlinks = 1
 net.ipv4.tcp_syncookies = 1
@@ -258,7 +259,7 @@ aplicar() { DANOS_HARDENING_ROOT="$RF" sh "$HOOK"; }
   run grep -E '^[[:space:]]*-?(vm\.|kernel\.sysrq)' "$SYSCTL"
   [ "$status" -eq 1 ]
   [ "$(grep -cE '^[[:space:]]*#' "$SYSCTL")" -gt 20 ]
-  [ "$(grep -cE '^[[:space:]]*-?[a-z0-9_.]+[[:space:]]*=' "$SYSCTL")" -eq 8 ]
+  [ "$(grep -cE '^[[:space:]]*-?[a-z0-9_.]+[[:space:]]*=' "$SYSCTL")" -eq 7 ]
 }
 
 @test "T-HARD-28: os ajustes do DanOS nao tocam em ptrace, kptr_restrict nem perf (depuradores)" {
@@ -305,12 +306,23 @@ sonda() {
   [[ "$output" == *"sysctl=difere:net.ipv4.conf.all.accept_redirects=1(esperado 0)"* ]]
 }
 
-@test "T-HARD-31: sonda mostra userns=0 quando a restricao esta desligada" {
+@test "T-HARD-31: sonda mostra userns=0 (sessao live, base) sem reprovar o sysctl do DanOS" {
   proc_falso
   echo 0 > "$P/kernel/apparmor_restrict_unprivileged_userns"
   run sonda
-  [[ "$output" == *"userns=0"* ]]
-  [[ "$output" == *"difere:kernel.apparmor_restrict_unprivileged_userns=0"* ]]
+  [[ "$output" == *"DANOS-HARDENING sysctl=ok userns=0 ptrace=1 sshd=ausente"* ]]
+}
+
+@test "T-HARD-42: o 99-danos-seguranca.conf nao fixa a chave de user namespaces (o live a deixa em 0 na base)" {
+  run grep -E '^[[:space:]]*-?kernel\.apparmor_restrict_unprivileged_userns' "$SYSCTL"
+  [ "$status" -eq 1 ]
+}
+
+@test "T-HARD-43: imagem sem a restricao de user namespaces nos arquivos reprova (valor efetivo ausente)" {
+  rm "$RF/usr/lib/sysctl.d/10-ubuntu.conf"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"kernel.apparmor_restrict_unprivileged_userns deveria ser 1"* ]]
 }
 
 @test "T-HARD-32: sonda sem a chave do kernel (sem AppArmor ou sem IPv6) nao inventa diferenca" {

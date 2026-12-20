@@ -2,7 +2,7 @@
 # Sonda do hardening no teste de boot do CI (#64, scripts/boot-test.sh): escreve UMA linha DANOS-HARDENING no console
 # serial com o que o kernel esta usando de verdade (o hook 0190-hardening so confere os arquivos).
 #   sysctl=ok | difere:<chave>=<valor> ...   cada ajuste de 99-danos-seguranca.conf contra /proc/sys
-#   userns=<0|1|n/d>                         kernel.apparmor_restrict_unprivileged_userns (precisa ser 1)
+#   userns=<0|1|n/d>                         kernel.apparmor_restrict_unprivileged_userns (so informativo: 0 na sessao live, onde a base o desliga porque os perfis do AppArmor nao carregam; 1 no sistema instalado)
 #   ptrace=<0|1|2|3|n/d>                     kernel.yama.ptrace_scope (precisa ser 1: nem solto nem fechado demais)
 #   sshd=ausente|presente                    nenhum servidor SSH instalado nem rodando
 # Variaveis so dos testes: DANOS_HARDENING_PROC (padrao /proc/sys), DANOS_HARDENING_SYSCTL (padrao
@@ -82,6 +82,8 @@ aa_unidade="$(systemctl is-enabled apparmor.service 2> /dev/null || true)/$(syst
 aa_total="$(grep -c . /sys/kernel/security/apparmor/profiles 2> /dev/null || true)"
 aa_motivo="$(systemctl status apparmor.service --no-pager 2> /dev/null | grep -i -E 'condition|skipped|failed' | head -n 2 | tr -c '[:alnum:] :._/=()-' '_' | cut -c1-200)"
 aa_cmdline="$({ cat /proc/cmdline 2> /dev/null || true; } | tr ' ' '\n' | grep -E '^(apparmor|security|lsm)=' | tr '\n' ',')"
+origem="$(grep -rsH apparmor_restrict_unprivileged_userns /etc/sysctl.d /run/sysctl.d /usr/lib/sysctl.d /etc/sysctl.conf 2> /dev/null | tr -c '[:alnum:] :._/=-' '_' | tr '\n' ';' | cut -c1-300)"
+echo "DANOS-USERNS-DIAG origem_sysctl=${origem:-nenhuma}"
 echo "DANOS-USERNS-DIAG apparmor: pacote=${aa_pacote:-n/d} perfil_bwrap=$aa_arquivo unidade=$aa_unidade perfis_carregados=${aa_total:-n/d} cmdline=${aa_cmdline:-nenhum} motivo=${aa_motivo:-n/d}"
 CHAVE_USERNS="$PROC/kernel/apparmor_restrict_unprivileged_userns"
 if [ -w "$CHAVE_USERNS" ]; then
