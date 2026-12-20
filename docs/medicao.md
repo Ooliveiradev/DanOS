@@ -25,8 +25,8 @@ Os limites ficam em [`tests/limits.json`](../tests/limits.json). O limite de 3,5
 
 ## Como o CI difere de hardware real
 
-- **KVM.** Sem `/dev/kvm` o QEMU usa emulação (`tcg`), de 5 a 10 vezes mais lenta. O resumo marca o boot como "indicativo (sem KVM)" e não gera aviso nesse caso. O `boot-test.sh` multiplica seus limites de espera por 4 sob `tcg`.
-- **Sem GPU.** O KWin roda com renderização por software, sem blur real. A RAM de vídeo e o custo de memória do vidro fosco não aparecem.
+- **KVM.** Sem `/dev/kvm` o QEMU usa emulação (`tcg`), bem mais lenta. O resumo marca o boot como "indicativo (sem KVM)" e não gera aviso nesse caso. O `boot-test.sh` multiplica seus limites de espera por 4 sob `tcg`.
+- **Sem GPU.** O QEMU usa `-vga std`, sem aceleração 3D, então o KWin não faz o blur de uma GPU real. A RAM de vídeo e o custo de memória do vidro fosco não aparecem.
 - **Live, não instalado.** A ISO é o live: o sistema raiz é um `squashfs` e as escritas vão para um `tmpfs`, então `used` inclui parte do que uma instalação não teria, e não há LUKS nem Plymouth do instalado.
 - **RAM da VM.** A VM tem 4 GiB e 2 CPUs. Alguns serviços ajustam a memória ao total disponível.
 - **Boot.** O marco é `graphical.target` (`ActiveEnterTimestampMonotonic`, em ms desde o início do kernel). O tempo até a tela de login visível, definido em #76, só se mede em hardware real, e o login do live é automático.
