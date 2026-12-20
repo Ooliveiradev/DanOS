@@ -4,7 +4,10 @@
     "DisableFirefoxStudies": true,
     "DisableAppUpdate": true,
     "Preferences": {
-      "geo.enabled": { "Value": false, "Status": "locked" }
+      "geo.enabled": { "Value": false, "Status": "locked" },
+      "browser.region.network.url": { "Value": "", "Status": "locked" },
+      "browser.region.update.enabled": { "Value": false, "Status": "locked" },
+      "browser.region.network.scan": { "Value": false, "Status": "locked" }
     }
   }
 }

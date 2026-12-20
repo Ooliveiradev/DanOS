@@ -75,7 +75,7 @@ echo "DANOS-SESSION plasmashell=$plasma prompt=$prompt sddm=${sessao:-nenhuma} e
 # a quem nao e root (perfil do AppArmor); como root o teste nao provaria isso.
 # snap=presente se existe o comando snap; snapd=<versao> se o pacote esta instalado; mantenedor vem do dpkg
 # (o pacote da Mozilla diz Mozilla, o da base diria outro nome); padrao e o aplicativo de x-scheme-handler/https;
-# politicas=ok com DisableTelemetry, DisableFirefoxStudies e DisableAppUpdate ligadas e geo.enabled desligada e travada; abre=ok se o Firefox gerou uma captura.
+# politicas=ok com DisableTelemetry, DisableFirefoxStudies e DisableAppUpdate ligadas e geo.enabled desligada e travada e a deteccao de regiao (browser.region.*) desligada e travada; abre=ok se o Firefox gerou uma captura.
 snap=ausente
 if command -v snap > /dev/null 2>&1 || [ -e /usr/bin/snap ]; then snap=presente; fi
 ffversao=ausente
@@ -107,7 +107,10 @@ pol=/etc/firefox/policies/policies.json
 if grep -Eq '"DisableTelemetry"[[:space:]]*:[[:space:]]*true' "$pol" 2> /dev/null \
    && grep -Eq '"DisableFirefoxStudies"[[:space:]]*:[[:space:]]*true' "$pol" 2> /dev/null \
    && grep -Eq '"DisableAppUpdate"[[:space:]]*:[[:space:]]*true' "$pol" 2> /dev/null \
-   && grep -Eq '"geo\.enabled"[[:space:]]*:[[:space:]]*\{[^}]*"Value"[[:space:]]*:[[:space:]]*false[^}]*"Status"[[:space:]]*:[[:space:]]*"locked"' "$pol" 2> /dev/null; then
+   && grep -Eq '"geo\.enabled"[[:space:]]*:[[:space:]]*\{[^}]*"Value"[[:space:]]*:[[:space:]]*false[^}]*"Status"[[:space:]]*:[[:space:]]*"locked"' "$pol" 2> /dev/null \
+   && grep -Eq '"browser\.region\.network\.url"[[:space:]]*:[[:space:]]*\{[^}]*"Value"[[:space:]]*:[[:space:]]*""[^}]*"Status"[[:space:]]*:[[:space:]]*"locked"' "$pol" 2> /dev/null \
+   && grep -Eq '"browser\.region\.update\.enabled"[[:space:]]*:[[:space:]]*\{[^}]*"Value"[[:space:]]*:[[:space:]]*false[^}]*"Status"[[:space:]]*:[[:space:]]*"locked"' "$pol" 2> /dev/null \
+   && grep -Eq '"browser\.region\.network\.scan"[[:space:]]*:[[:space:]]*\{[^}]*"Value"[[:space:]]*:[[:space:]]*false[^}]*"Status"[[:space:]]*:[[:space:]]*"locked"' "$pol" 2> /dev/null; then
   politicas=ok
 fi
 echo "DANOS-NAVEGADOR firefox=$ffversao mantenedor=$ffmantenedor snap=$snap snapd=$(versao snapd) padrao=${padrao:-nenhum} politicas=$politicas abre=$abre"
