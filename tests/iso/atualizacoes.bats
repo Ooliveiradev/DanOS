@@ -309,5 +309,5 @@ EOF
   grep -q 'DANOS-ATUALIZACOES' "$RAIZ/scripts/boot-test.sh"
   grep -q 'atualizacoes-incompleto' "$RAIZ/scripts/boot-test.sh"
   grep -q 'atualizacoes-sem-sonda' "$RAIZ/scripts/boot-test.sh"
-  grep -q 'periodico=1 auto=0 origens=1 seguranca=1 reboot=false offline=false unattended=false notificador=ok' "$RAIZ/scripts/boot-test.sh"
+  grep -q 'periodico=1 auto=0 origens=1 seguranca=1 reboot=false offline=false unattended=false ' "$RAIZ/scripts/boot-test.sh"
 }

@@ -18,7 +18,7 @@ Este documento cobre a ISO (pacotes, configuração, conferências no CI) e o ro
 | drop-ins de `fwupd-refresh.timer` e `.service` | `includes.chroot/etc/systemd/system` | Busca de metadados de firmware **uma vez por dia** e **só na tomada**. |
 | `/usr/bin/danos-auto-seguranca` e a ação do polkit | `includes.chroot` | Liga, desliga e mostra a opção. Sem janela própria (abaixo). |
 | Hook `0220-atualizacoes` | `iso/config/hooks/normal/` | Confere tudo e **reprova a build** se algo faltar ou estiver fora do combinado. O `build-iso` roda de novo sobre o rootfs final. |
-| `DANOS-ATUALIZACOES` | sonda do boot (`danos-boot-session-probe`) e `boot-test.sh` | Confere no boot real o que o `apt` e o Discover enxergam. |
+| `DANOS-ATUALIZACOES` | sonda do boot (`danos-boot-session-probe`) e `boot-test.sh` | Confere no boot real (live) o que o `apt` e o Discover enxergam: verificação diária, segurança automática desligada, uma origem só, sem reinício automático, sem atualização offline. O autostart do notificador e os timers vão só para o log: a sessão live não traz o autostart do notificador (medido no CI, provavelmente removido pelo casper), então quem o confere é o hook `0220` sobre a imagem. |
 
 O painel do DanOS não personaliza a bandeja: o notificador aparece nela como em qualquer Plasma (nenhuma configuração de painel é necessária).
 
@@ -79,7 +79,7 @@ Prepare uma VM com o DanOS instalado e rede. Deixe um pacote pequeno desatualiza
 
 | # | Passo | Resultado esperado |
 |---|---|---|
-| 1 | Entre na sessão. Confira o ícone do Discover na bandeja. | O notificador está ativo (`pgrep -a DiscoverNotifier`). |
+| 1 | No sistema **instalado** (o live não inicia o notificador), entre na sessão e confira o ícone do Discover na bandeja. | O notificador está ativo (`pgrep -a DiscoverNotifier`). |
 | 2 | `sudo apt update` (ou espere o `apt-daily`). | Em até um dia, o Discover avisa "atualizações disponíveis"; no máximo uma vez por dia. |
 | 3 | Abra o Discover, **Atualizações**, aplique. Continue usando o sistema (navegador, arquivos). | Aplica com o sistema em uso, com progresso e resultado. **Não pede reinício e não reinicia sozinho** (RF35). |
 | 4 | Instale uma atualização que peça reinício (kernel). | O Discover avisa que um reinício é recomendado; a página Atualizações do app mostra "Reinício necessário"; nada reinicia sozinho. |

@@ -65,9 +65,9 @@ echo "DANOS-FLATPAK remoto=$fhremoto unit=${fhunit:-n/d} backend=$fhbackend port
 # Atualizacoes (#26, RF35): o que o apt e o Discover enxergam no boot real. Escrito antes do DANOS-SESSION.
 # periodico=1 e auto=0: verificacao diaria ligada e seguranca automatica desligada (apt-config dump, com todos os arquivos juntos);
 # origens=<n>: quantas origens o unattended-upgrades aceita (1, so a de seguranca); reboot=false: sem reinicio automatico;
-# offline=false e unattended=false: padroes do Discover (atualizar com o sistema em uso, so avisar); notificador=ok se o autostart
-# do KDE o inicia; timers=ok se apt-daily, apt-daily-upgrade, fwupd-refresh e update-notifier-download estao habilitados (so no log:
-# o live pode desligar timers).
+# offline=false e unattended=false: padroes do Discover (atualizar com o sistema em uso, so avisar). So no log (nao reprovam): notificador=ok
+# se o autostart do KDE o inicia (no live ele nao existe, provavelmente removido pelo casper: medido ausente com o arquivo no squashfs) e timers=ok se apt-daily,
+# apt-daily-upgrade, fwupd-refresh e update-notifier-download estao habilitados.
 atcfg="$(apt-config dump 2> /dev/null || true)"
 atper="$(printf '%s\n' "$atcfg" | sed -n 's/^APT::Periodic::Update-Package-Lists "\(.*\)";$/\1/p' | tail -n 1)"
 atauto="$(printf '%s\n' "$atcfg" | sed -n 's/^APT::Periodic::Unattended-Upgrade "\(.*\)";$/\1/p' | tail -n 1)"

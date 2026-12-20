@@ -191,14 +191,15 @@ if [ "$RESULT" = ok ]; then
 fi
 # Atualizacoes (#26, RF35): a sonda escreve DANOS-ATUALIZACOES antes de DANOS-SESSION. Aprovado = no boot real o apt enxerga a
 # verificacao diaria ligada, a seguranca automatica DESLIGADA, uma unica origem do unattended-upgrades (a de seguranca, com o
-# Origin "Ubuntu" por extenso), sem reinicio automatico, o Discover sem atualizacao offline e sem aplicar sozinho, e o notificador
-# no autostart. Os timers ficam so no log (o live pode desabilitar timers).
+# Origin por extenso), sem reinicio automatico, e o Discover sem atualizacao offline e sem aplicar sozinho. Notificador e timers ficam
+# so no log: a sessao live nao traz o autostart do notificador (provavelmente o casper o remove; medido no CI: notificador=ausente com o arquivo no squashfs); quem
+# confere o autostart na imagem e o hook 0220 (no chroot e no rootfs final), e no sistema instalado ele fica.
 if [ "$RESULT" = ok ]; then
   ATUALIZACOES="$(grep -a -o 'DANOS-ATUALIZACOES [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
   echo "atualizacoes: ${ATUALIZACOES:-sem resposta da sonda}"
   case "$ATUALIZACOES" in
     "") RESULT="atualizacoes-sem-sonda" ;;
-    *"periodico=1 auto=0 origens=1 seguranca=1 reboot=false offline=false unattended=false notificador=ok "*) ;;
+    *"periodico=1 auto=0 origens=1 seguranca=1 reboot=false offline=false unattended=false "*) ;;
     *) RESULT="atualizacoes-incompleto" ;;
   esac
 fi
