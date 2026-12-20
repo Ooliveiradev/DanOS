@@ -49,7 +49,7 @@ A página `privacy` (grupo **Privacidade e segurança**) é só QML (`settings/u
 - **Já faz:** lista cada coletor de `settings/data/coletores.json` (nome pt-BR e en-US, o que envia, o padrão desta imagem, se desligar exige administrador) e abre sem rede (a lista é um recurso do app; o teste `privacy` proíbe link, `openUrlExternally` e qualquer URL na página).
 - **Estado agora = "Desconhecido" para todos.** Ler o estado vivo precisa executar comandos e ler `/etc` (processo), o que é backend. Pela regra da issue ("falha de leitura aparece como desconhecido, nunca como desligado"), o que não foi lido nunca aparece como desligado. O **padrão desta imagem** (desligado ou ausente) aparece à parte, e vem da conferência do hook na build.
 - **"Desligar tudo"** fica desabilitado, com o motivo escrito na página, até haver leitura do estado.
-- **Depois do #192 (próximo PR):** um backend lê o estado de cada coletor com os `read` do `coletores.json` (quatro estados: ligado, desligado, ausente por `package` e desconhecido para qualquer falha ou valor fora de `on` e `off`) e executa os `disable`. Os coletores `needsAdmin: true` (apport, whoopsie, popularity-contest, motd-news, apt-news, release-check) precisam de `polkit`; a issue manda a ação separada e com aviso, **decisão do dono antes de implementar** (ver pendências).
+- **Depois do #192 (próximo PR):** um backend lê o estado de cada coletor com os `read` do `coletores.json` (quatro estados: ligado, desligado, ausente por `package` e desconhecido para qualquer falha ou valor fora de `on` e `off`) e executa os `disable`. Os coletores `needsAdmin: true` (apport, whoopsie, popularity-contest, motd-news, apt-news, release-check) precisam de `polkit`: o dono decidiu uma ação separada de administrador, com aviso e senha (ver "Decisões do dono").
 - **Limite conhecido da leitura:** `apt_news` pode estar em `/var/lib/ubuntu-advantage/private/user-config.json` (só root lê); a leitura pelo `uaclient.conf` nunca afirma "desligado" sem ver o valor, mas pode dizer "ligado" quando o `pro config set apt_news=false` do usuário valer. Por isso o `disable` do `apt-news` é `pro config set apt_news=false` e a leitura final deve vir de um auxiliar com administrador.
 
 `coletores.json` (esquema validado por `scripts/check-coletores.sh` e `tests/settings/coletores.bats`): `id`, `name` e `sends` (pt-BR e en-US), `package`, `page` (opcional), `isoDefault` (`off` ou `absent`), `needsAdmin`, `read` (`argv` **ou** `file`+`key`, com `on`, `off` e `missing`) e `disable.argv`. **Nenhuma entrada usa shell:** o esquema só aceita como programa `kreadconfig6`, `kwriteconfig6`, `sed`, `systemctl`, `ubuntu-report` e `pro` (lista fechada: interpretador, `curl` e afins reprovam, e incluir um programa exige mexer no validador), recusa texto no lugar de lista, shell e lançador, caminho ou metacaractere no nome do programa, quebra de linha e endereço de rede, e aceita o `sed` só no formato `-i -e s/padrão/troca/ caminho` (sem flags que executam comando ou gravam em outro arquivo). O teste confere cada recusa.
@@ -64,14 +64,15 @@ A página lê o `coletores.json` por `XMLHttpRequest` e o Qt trata `qrc:` como a
 
 **Pergunta 9** (esconder ou mostrar as páginas de coleta do KDE): o dono decidiu **mostrar** com o estado desligado. A página `feedback` (módulo real) aparece; o whoopsie não tem módulo que carregue e fica só na lista.
 
-## Pendências do dono
+## Decisões do dono
 
-1. **`apport` desligado** também desliga a coleta **local** de falhas (`/var/crash`). A alternativa é manter o apport ligado e só o whoopsie mascarado; recomendado: desligar tudo, porque o apport é o que alimenta o envio (RNF06).
-2. **`update-notifier-download.timer` e `fwupd`** seguem ligados (acima).
-3. **Ações que exigem administrador** na primeira versão do "Desligar tudo": uma ação separada, com aviso e `polkit`, ou só orientar. Decidir antes do próximo PR.
-4. **Texto, ícones e cores de estado:** a página não usa ícone nem cor de estado (usa só componentes padrão do Kirigami e texto). O texto do aviso de privacidade e o nome do grupo ("Privacidade e segurança") e dos ícones (`preferences-security`, `preferences-desktop-feedback`, do Breeze) são **provisórios**.
-5. **Caminho do `coletores.json`:** a issue diz `settings/pages/privacidade/coletores.json` (provisório); ficou em `settings/data/coletores.json`, ao lado do `catalog.json` e do `synonyms.json`, que é a estrutura da #149.
+Respondidas em 2026-12-20:
 
+1. **`apport` desligado:** sim, mesmo que isso pare a coleta **local** de falhas (`/var/crash`). O hook mantém `enabled=0`.
+2. **`update-notifier-download.timer` e `fwupd`:** seguem ligados (ver acima).
+3. **"Desligar tudo" com administrador:** uma **ação separada de administrador (`polkit`), com aviso e senha**. Fica para o PR do backend, depois do #192; esta entrega não a implementa e o botão segue desabilitado.
+4. **Texto, nome do grupo e ícones** (`preferences-security`, `preferences-desktop-feedback`): seguem **provisórios**; a página não usa ícone nem cor de estado.
+5. **Caminho do `coletores.json`:** fica em `settings/data/` (ao lado do `catalog.json` e do `synonyms.json`), em vez de `settings/pages/privacidade/` (decisão do coordenador).
 ## Roteiro de teste em Plasma real (worker de VM e dono)
 
 1. Instalar a ISO numa VM, abrir **Configurações → Privacidade e segurança → Privacidade**: devem aparecer os 8 coletores, "Padrão desta imagem" e "Estado agora: Desconhecido"; "Desligar tudo" desabilitado.
