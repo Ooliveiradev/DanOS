@@ -95,7 +95,7 @@ void TstCatalog::productionCatalogIsValid()
         }
     }
     QCOMPARE(system, (QStringList{"display", "sound", "notifications", "power", "battery", "about", "legal", "updates", "update-options"}));
-    // Privacidade (CF18, #142): a pagina propria (QML, sem backend) e o KCM de feedback do KDE, nessa ordem. A pagina
+    // Privacidade (CF18, #142): a pagina propria (QML, com o backend "privacy") e o KCM de feedback do KDE, nessa ordem. A pagina
     // propria vem do recurso do app; as opcoes dela apontam para controles que existem (conferido no tst_privacy).
     const CatalogPage *privacy = c.page(QStringLiteral("privacy"));
     QVERIFY(privacy);

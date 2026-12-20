@@ -186,7 +186,7 @@ bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *s
 
 QStringList Catalog::knownBackends()
 {
-    return {QStringLiteral("text-scale"), QStringLiteral("updates")};
+    return {QStringLiteral("text-scale"), QStringLiteral("updates"), QStringLiteral("privacy")};
 }
 
 QStringList Catalog::knownServices()

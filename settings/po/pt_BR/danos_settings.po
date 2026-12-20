@@ -757,20 +757,12 @@ msgid "These programs can collect or send data about how you use the computer. D
 msgstr "Estes programas podem coletar ou enviar dados sobre como você usa o computador. O DanOS entrega todos desligados."
 
 #: ui/pages/PrivacyPage.qml
-msgid "The current state of each program is not read yet, so every state shows as Unknown. A program is only shown as Off after its state is read."
-msgstr "O estado atual de cada programa ainda não é lido, então todo estado aparece como Desconhecido. Um programa só aparece como Desligado depois que o estado dele é lido."
-
-#: ui/pages/PrivacyPage.qml
 msgid "Turn off all"
 msgstr "Desligar tudo"
 
 #: ui/pages/PrivacyPage.qml
 msgid "Turns off every collector that is on, then reads the states again. Not available yet."
 msgstr "Desliga todo coletor que está ligado e lê os estados de novo. Ainda não está disponível."
-
-#: ui/pages/PrivacyPage.qml
-msgid "Available when the current state can be read."
-msgstr "Disponível quando o estado atual puder ser lido."
 
 #: ui/pages/PrivacyPage.qml
 msgid "Default in this image: %1"
@@ -960,3 +952,11 @@ msgstr "Não foi possível abrir o Discover."
 #: src/shell.cpp
 msgid "The update service (PackageKit) is not running."
 msgstr "O serviço de atualizações (PackageKit) não está em execução."
+
+#: ui/pages/PrivacyPage.qml
+msgid "Reading the current state of each program."
+msgstr "Lendo o estado atual de cada programa."
+
+#: ui/pages/PrivacyPage.qml
+msgid "Not available yet."
+msgstr "Ainda não está disponível."

@@ -225,10 +225,10 @@ void TstTextScale::catalogDeclaresTheTextSizePageWithItsBackend()
     }
     // O arquivo da pagina esta na lista de QML do modulo (o qrc do catalogo aponta para ele).
     QVERIFY(readText(QStringLiteral(UI_DIR "/../CMakeLists.txt")).contains(QStringLiteral("ui/TextSizePage.qml")));
-    // Fora a pagina de Atualizacoes (CF35, backend "updates", testado em tst_updates), nenhuma outra pagina do catalogo de
-    // producao tem backend.
+    // Fora a pagina de Atualizacoes (CF35, backend "updates", testado em tst_updates) e a de Privacidade (CF18, backend
+    // "privacy", testado em tst_privacy), nenhuma outra pagina do catalogo de producao tem backend.
     for (const CatalogPage &p : c.pages()) {
-        if (p.id != page->id && p.id != QLatin1String("updates")) {
+        if (p.id != page->id && p.id != QLatin1String("updates") && p.id != QLatin1String("privacy")) {
             QVERIFY2(p.source.backend.isEmpty(), qPrintable(p.id));
         }
     }

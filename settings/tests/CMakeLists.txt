@@ -176,17 +176,26 @@ if(DANOS_SETTINGS_ACCOUNTS_KCMS)
     add_test(NAME accountshost COMMAND tst_accountshost)
     set_tests_properties(accountshost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
 endif()
-# Pagina Privacidade (CF18, #142): so QML, com a lista de data/coletores.json. A pagina le o arquivo por XMLHttpRequest; no app
-# ele esta no recurso (qrc:), onde a leitura e permitida, e aqui esta em disco, por isso QML_XHR_ALLOW_FILE_READ=1 (so no teste).
+# Pagina Privacidade (CF18, #142): o leitor de estado (tst_privacybackend: coletores falsos, sem janela) e a pagina na janela real
+# (tst_privacy).
+add_executable(tst_privacybackend tst_privacybackend.cpp)
+target_compile_definitions(tst_privacybackend PRIVATE
+    COLLECTORS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/coletores.json"
+    BACKEND_SOURCE="${CMAKE_CURRENT_SOURCE_DIR}/../src/privacybackend.cpp")
+target_link_libraries(tst_privacybackend PRIVATE danos_settings_privacy Qt6::Test)
+add_test(NAME privacybackend COMMAND tst_privacybackend)
+set_tests_properties(privacybackend PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
+
 add_executable(tst_privacy tst_privacy.cpp)
 target_compile_definitions(tst_privacy PRIVATE
     UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui"
     FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
     CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json"
-    COLLECTORS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/coletores.json")
+    COLLECTORS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/coletores.json"
+    MAIN_SOURCE="${CMAKE_CURRENT_SOURCE_DIR}/../src/main.cpp")
 target_link_libraries(tst_privacy PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami)
 add_test(NAME privacy COMMAND tst_privacy)
-set_tests_properties(privacy PROPERTIES ENVIRONMENT "${_offscreen};QML_XHR_ALLOW_FILE_READ=1" TIMEOUT 120)
+set_tests_properties(privacy PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 120)
 
 # Pagina Tamanho do texto (RF26-28, CF33, #160): backend (kdeglobals), contrato de pagina com backend, pagina QML em
 # offscreen e Manter/Reverter. Nao carrega KCM do KDE: roda em qualquer maquina com Qt e Kirigami.
