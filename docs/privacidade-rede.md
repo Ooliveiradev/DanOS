@@ -8,7 +8,8 @@ Issue #62 (F1, RNF06). "Sem telemetria" só vale se for verificado. Esta página
 2. No fim do teste, o `scripts/audit-rede.sh` lê o pcap e extrai os destinos:
    - nomes consultados no DNS (porta 53);
    - conexões de saída (TCP SYN e UDP a endereço público), nomeadas pelo nome do TLS (SNI) ou pela resposta do DNS;
-   - conexão sem nome conhecido entra como `ip:porta`.
+   - conexão sem nome conhecido entra como `ip:porta`;
+   - consulta DNS feita direto a um resolvedor público (fora do resolvedor do QEMU) entra como `ip:53`.
 
    DHCP, mDNS (multicast) e o resolvedor do QEMU não contam.
 3. Cada destino é comparado com `iso/config/rede-destinos.conf` (padrão, componente, motivo). O resultado vai para o log, para o **resumo do job** (tabela "esperado" ou **NOVO**) e para o artefato `boot-<modo>` (arquivo `rede.md`, 14 dias). O pcap em si não vai ao artefato.
@@ -48,8 +49,9 @@ O NetworkManager do Ubuntu consulta `connectivity-check.ubuntu.com` periodicamen
 ## Limites desta auditoria
 
 - A captura do CI cobre o **boot e a sessão live até a sonda do navegador** (alguns minutos), não os 30 minutos ociosos da spec. Serviços com temporizador longo (fwupd, atualizações do Discover) podem não aparecer. Use o roteiro abaixo para a medição longa.
-- O SNI só é lido quando o ClientHello cabe num segmento TCP. Sem nome, o destino aparece como `ip:porta` e conta como novo.
+- O SNI (nome do TLS) é lido no primeiro segmento do ClientHello. Vários nomes no mesmo IP aparecem todos. Sem nome, o destino aparece como `ip:porta` e conta como novo.
 - DNS sobre HTTPS e QUIC com nome criptografado não são nomeados; também aparecem como `ip:porta`.
+- Só TCP e UDP (IPv4 e IPv6, com cabeçalhos de extensão) são lidos; ICMP e outros protocolos não entram. O QEMU grava no máximo 2048 bytes por quadro (`maxlen`), o que só corta quadros agrupados. Captura sem nenhum pacote é erro (código 2), não aprovação.
 
 ## Roteiro manual: captura longa (T-SYS-04)
 

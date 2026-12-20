@@ -11,7 +11,8 @@
 # snapd, politicas sem telemetria; a versao do Firefox vai para o log), sem falha de sistema,
 # e a captura de tela depois de DANOS_SETTLE segundos mostra imagem (nao esta preta).
 #
-# Saida em DANOS_BOOT_DIR (padrao .build/boot-<modo>): serial.log, qemu.out e screen.png.
+# Saida em DANOS_BOOT_DIR (padrao .build/boot-<modo>): serial.log, qemu.out, screen.png, rede.pcap (captura do QEMU) e rede.md
+# (auditoria de rede, #62: destino novo avisa; DANOS_REDE_ESTRITO=1 reprova).
 # Variaveis opcionais: DANOS_BOOT_DIR, DANOS_SETTLE (padrao 60), DANOS_SESSION_LIMIT (padrao 360,
 # espera pela sonda da sessao), DANOS_NAV_LIMIT (padrao 300, espera pela sonda do navegador), DANOS_MIN_PIXELS (padrao 5,
 # em % de pixels nao pretos). Uma linha "RESULT ..." resume o teste.
@@ -56,9 +57,11 @@ ARGS=(-m 4096 -smp 2 -display none -vga std -no-reboot
       -serial "file:$SERIAL" -cdrom "$ISO" -boot d "${ACCEL[@]}"
       -qmp "unix:$DIR/qmp.sock,server=on,wait=off")
 # Rede (F1, #62): mesmo NIC padrao do QEMU (e1000, modo usuario), agora com captura pcap do que a VM manda e recebe,
-# para a auditoria de destinos no fim do teste. O pcap fica em DANOS_BOOT_DIR e nao vai ao artefato do CI (so o rede.md).
+# para a auditoria de destinos no fim do teste. A captura vale desde o inicio do QEMU (o filter-dump liga com o QEMU),
+# nos dois sentidos, e maxlen=2048 corta so os quadros agrupados (TSO/GRO); quadro normal (ate 1514 bytes) vai inteiro. O pcap fica
+# em DANOS_BOOT_DIR e nao vai ao artefato do CI (so o rede.md).
 ARGS+=(-netdev "user,id=rede0" -device "e1000,netdev=rede0"
-       -object "filter-dump,id=cap0,netdev=rede0,file=$DIR/rede.pcap")
+       -object "filter-dump,id=cap0,netdev=rede0,file=$DIR/rede.pcap,maxlen=2048")
 
 case "$MODE" in
   bios)
@@ -296,8 +299,8 @@ log "Auditoria de rede (destinos contatados pelo live)"
 case "$AUDITORIA" in
   0) echo "rede: todos os destinos estao em iso/config/rede-destinos.conf" ;;
   10)
-    echo "rede: destino(s) novo(s): $(tr '\n' ' ' < "$DIR/rede-novos.txt")"
-    echo "::warning title=Destino de rede novo::$(tr '\n' ' ' < "$DIR/rede-novos.txt")"
+    echo "rede: destino(s) novo(s): $(sed 's/^novo: //' "$DIR/rede-novos.txt" | tr '\n' ' ')"
+    echo "::warning title=Destino de rede novo::$(sed 's/^novo: //' "$DIR/rede-novos.txt" | tr '\n' ' ')"
     if [ "${DANOS_REDE_ESTRITO:-0}" = 1 ] && [ "$RESULT" = ok ]; then RESULT="rede-destino-novo"; fi
     ;;
   *)
