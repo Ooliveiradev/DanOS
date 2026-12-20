@@ -1,0 +1,15 @@
+[Unit]
+Description=Registra o Flathub como remoto Flatpak do sistema (RF24)
+# Sem rede: o .flatpakrepo (com a chave GPG) vem na ISO e o flatpak so le o arquivo local.
+# Roda no live e no sistema instalado; --if-not-exists deixa repetir a cada boot sem efeito.
+After=local-fs.target
+ConditionPathExists=/usr/bin/flatpak
+ConditionPathExists=/usr/share/danos/flathub.flatpakrepo
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flatpak remote-add --system --if-not-exists flathub /usr/share/danos/flathub.flatpakrepo
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

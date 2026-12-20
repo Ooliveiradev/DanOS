@@ -19,3 +19,6 @@ kmail
 korganizer
 kaddressbook
 kontact
+# Discover sem a loja do Snap (#57, RF32): o backend traz a loja do Snap ao Discover (depende so do plasma-discover, nao do snapd, entao o purge do
+# snapd nao o leva). Sem ele, nada no Discover redireciona para o Snap. O hook 0200-flathub confere que ele nao voltou.
+plasma-discover-backend-snap
