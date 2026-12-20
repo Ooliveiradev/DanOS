@@ -116,6 +116,12 @@ private Q_SLOTS:
     void withoutSettingsTheScaleIs100();
     void readsTheScaleFromTheFile();
     void fontsSetOneByOneReadAsNoScale();
+    void customSizesAreTheBaseAndComeBackExactly();
+    void applyingTheSameScaleTwiceDoesNotCompound();
+    void aFontChangedAfterTheScaleBecomesTheNewBase();
+    void roundingIsToHalfPointsAndStable();
+    void fontsInPixelsAreLeftAlone();
+    void revertAlsoRestoresTheSavedBase();
     void apply125WritesEveryFontAndTheFileAgrees();
     void applyKeepsFamilyAndOtherFields();
     void taskbarFontIsScaledOnlyWhenPresent();
@@ -142,6 +148,8 @@ private Q_SLOTS:
 
 private:
     QString kdeglobals() const { return m_dir->filePath(QStringLiteral("config/kdeglobals")); }
+    // Onde o backend guarda a base de cada fonte (o que torna a escala reversivel sem perda).
+    QString stateFile() const { return m_dir->filePath(QStringLiteral("config/danos-settings-textscalerc")); }
     void writeGlobals(const QString &text);
     QQuickWindow *loadWindow();
     QObject *page() const { return m_win ? m_win->property("qmlPage").value<QObject *>() : nullptr; }
@@ -169,6 +177,7 @@ void TstTextScale::initTestCase()
 void TstTextScale::init()
 {
     QFile::remove(kdeglobals());
+    QFile::remove(stateFile());
 }
 
 void TstTextScale::cleanup()
@@ -315,17 +324,178 @@ void TstTextScale::readsTheScaleFromTheFile()
 
 void TstTextScale::fontsSetOneByOneReadAsNoScale()
 {
-    // A fonte geral em 11 pt, as outras no padrao: nao e uma escala unica.
+    // A fonte geral em 11 pt, as outras no padrao: nao e uma escala unica sobre os padroes.
     writeGlobals(QStringLiteral("[General]\nfont=Noto Sans,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n"));
     TextScaleBackend b;
     QCOMPARE(b.percent(), 0);
-    // Aplicar uma escala valida ajusta todas e a leitura volta a ser unica.
+    QCOMPARE(b.basePointSize(), 11.0); // a previa parte da fonte do usuario
+    // O tamanho que o usuario escolheu e o 100%: 150% de 11 pt e 16,5 pt; as outras fontes, que estavam no padrao,
+    // seguem o padrao delas (nada do que o usuario ajustou e trocado pelo padrao do Plasma).
     QVERIFY(b.apply(150));
     QCOMPARE(b.percent(), 150);
     b.keep();
+    QCOMPARE(fileSize(kdeglobals(), kRoles[0]), 16.5);
+    for (int i = 1; i < int(sizeof(kRoles) / sizeof(kRoles[0])); ++i) {
+        QCOMPARE(fileSize(kdeglobals(), kRoles[i]), kRoles[i].base * 1.5);
+    }
+}
+
+// Fontes que o usuario ajustou no systemsettings sao a base: voltar a 100% devolve cada uma ao tamanho dele, e as que
+// ele nunca mexeu ao padrao, e o que nao e fonte fica como estava.
+void TstTextScale::customSizesAreTheBaseAndComeBackExactly()
+{
+    writeGlobals(QStringLiteral("[General]\nfont=Fira Sans,11,-1,5,700,1,0,0,0,0,0,0,0,0,0,1\nmenuFont=Noto Sans,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n"
+                                "smallestReadableFont=Noto Sans,9.5,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\nunrelated=keep me\n"));
+    {
+        TextScaleBackend b;
+        QCOMPARE(b.percent(), 0);
+        QVERIFY(b.apply(200));
+        b.keep();
+        QCOMPARE(b.percent(), 200);
+        QCOMPARE(iniValue(kdeglobals(), QStringLiteral("General"), QStringLiteral("font")).value(), QStringLiteral("Fira Sans,22,-1,5,700,1,0,0,0,0,0,0,0,0,0,1"));
+        QCOMPARE(fileSize(kdeglobals(), kRoles[2]), 19.0);
+        QCOMPARE(fileSize(kdeglobals(), kRoles[4]), 18.0);
+        QCOMPARE(fileSize(kdeglobals(), kRoles[3]), 20.0); // toolBarFont, que estava no padrao
+    }
+    // O app aberto de novo (outro backend) ainda sabe a escala e a base.
+    TextScaleBackend again;
+    QCOMPARE(again.percent(), 200);
+    QCOMPARE(again.basePointSize(), 11.0);
+    QVERIFY(again.apply(100));
+    again.keep();
+    QCOMPARE(again.percent(), 100);
+    QCOMPARE(iniValue(kdeglobals(), QStringLiteral("General"), QStringLiteral("font")).value(), QStringLiteral("Fira Sans,11,-1,5,700,1,0,0,0,0,0,0,0,0,0,1"));
+    QCOMPARE(fileSize(kdeglobals(), kRoles[2]), 9.5);
+    QCOMPARE(fileSize(kdeglobals(), kRoles[4]), 9.0);
+    QCOMPARE(fileSize(kdeglobals(), kRoles[3]), 10.0);
+    QCOMPARE(iniValue(kdeglobals(), QStringLiteral("General"), QStringLiteral("unrelated")).value(), QStringLiteral("keep me"));
+}
+
+// 125% duas vezes, ou 125% e depois 150%, partem sempre da base: nunca 156% nem 187,5%.
+void TstTextScale::applyingTheSameScaleTwiceDoesNotCompound()
+{
+    TextScaleBackend b;
+    QVERIFY(b.apply(125));
+    b.keep();
+    QVERIFY(b.apply(125)); // ja esta assim: nada a fazer
+    QVERIFY(!b.keepActive());
+    QCOMPARE(fileSize(kdeglobals(), kRoles[0]), 12.5);
+    TextScaleBackend other; // outra sessao do app
+    QVERIFY(other.apply(125));
+    QVERIFY(!other.keepActive());
+    QCOMPARE(fileSize(kdeglobals(), kRoles[0]), 12.5);
+    QVERIFY(other.apply(150));
+    other.keep();
     for (const FontRole &role : kRoles) {
         QCOMPARE(fileSize(kdeglobals(), role), role.base * 1.5);
     }
+    QVERIFY(other.apply(100));
+    other.keep();
+    for (const FontRole &role : kRoles) {
+        QCOMPARE(fileSize(kdeglobals(), role), role.base);
+    }
+    QCOMPARE(other.percent(), 100);
+}
+
+// Se o usuario muda uma fonte fora da pagina (systemsettings) depois de escalar, o que esta na tela passa a ser o 100%.
+void TstTextScale::aFontChangedAfterTheScaleBecomesTheNewBase()
+{
+    {
+        TextScaleBackend b;
+        QVERIFY(b.apply(150));
+        b.keep();
+    }
+    // O systemsettings grava a fonte geral em 14 pt; as outras ficam como a pagina deixou (15 pt).
+    writeGlobals(readText(kdeglobals()).replace(QStringLiteral("font=Noto Sans,15,"), QStringLiteral("font=Noto Sans,14,")));
+    TextScaleBackend b;
+    QCOMPARE(b.percent(), 0);
+    QCOMPARE(b.basePointSize(), 14.0);
+    QVERIFY(b.apply(100)); // adota os tamanhos de agora como 100%: nada muda na tela, nao ha o que manter
+    QVERIFY(!b.keepActive());
+    QCOMPARE(b.percent(), 100);
+    QCOMPARE(fileSize(kdeglobals(), kRoles[0]), 14.0);
+    QCOMPARE(fileSize(kdeglobals(), kRoles[1]), 15.0);
+    QVERIFY(b.apply(200));
+    b.keep();
+    QCOMPARE(fileSize(kdeglobals(), kRoles[0]), 28.0);
+    QCOMPARE(fileSize(kdeglobals(), kRoles[1]), 30.0);
+}
+
+// Sempre ao meio ponto (para cima no empate), calculado da base: o mesmo valor em qualquer ordem de escalas.
+void TstTextScale::roundingIsToHalfPointsAndStable()
+{
+    QCOMPARE(TextScaleBackend::scaledSize(9, 100), 9.0);
+    QCOMPARE(TextScaleBackend::scaledSize(9, 125), 11.5); // 11,25
+    QCOMPARE(TextScaleBackend::scaledSize(9, 175), 16.0); // 15,75
+    QCOMPARE(TextScaleBackend::scaledSize(9.3, 100), 9.3); // 100% e a base exata
+    QCOMPARE(TextScaleBackend::scaledSize(10, 225), 22.5);
+    QCOMPARE(TextScaleBackend::scaledSize(8, 125), 10.0);
+    writeGlobals(QStringLiteral("[General]\nfont=Noto Sans,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n"));
+    TextScaleBackend b;
+    QCOMPARE(b.previewPointSize(125), 11.5); // a previa e o Aplicar fazem a mesma conta
+    QVERIFY(b.apply(125));
+    b.keep();
+    QCOMPARE(fileSize(kdeglobals(), kRoles[0]), 11.5);
+    QVERIFY(b.apply(175));
+    b.keep();
+    QCOMPARE(fileSize(kdeglobals(), kRoles[0]), 16.0);
+    QVERIFY(b.apply(125));
+    b.keep();
+    QCOMPARE(fileSize(kdeglobals(), kRoles[0]), 11.5); // de volta, o mesmo valor de antes
+    QVERIFY(b.apply(100));
+    b.keep();
+    QCOMPARE(fileSize(kdeglobals(), kRoles[0]), 9.0);
+}
+
+// Fonte definida em pixels nao tem tamanho em pontos para escalar: fica como o usuario a deixou.
+void TstTextScale::fontsInPixelsAreLeftAlone()
+{
+    const QString pixels = QStringLiteral("Noto Sans,-1,16,5,400,0,0,0,0,0,0,0,0,0,0,1");
+    writeGlobals(QStringLiteral("[General]\nmenuFont=") + pixels + QStringLiteral("\n"));
+    TextScaleBackend b;
+    QVERIFY(b.apply(150));
+    b.keep();
+    QCOMPARE(iniValue(kdeglobals(), QStringLiteral("General"), QStringLiteral("menuFont")).value(), pixels);
+    QCOMPARE(fileSize(kdeglobals(), kRoles[0]), 15.0);
+    QVERIFY(b.apply(100));
+    b.keep();
+    QCOMPARE(iniValue(kdeglobals(), QStringLiteral("General"), QStringLiteral("menuFont")).value(), pixels);
+    QCOMPARE(fileSize(kdeglobals(), kRoles[0]), 10.0);
+}
+
+// Reverter volta tambem a base guardada: depois dele, a escala parte do que o usuario tinha antes.
+void TstTextScale::revertAlsoRestoresTheSavedBase()
+{
+    writeGlobals(QStringLiteral("[General]\nfont=Noto Sans,12,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n"));
+    const QString original = iniValue(kdeglobals(), QStringLiteral("General"), QStringLiteral("font")).value();
+    {
+        TextScaleBackend b;
+        QVERIFY(b.apply(150));
+        QVERIFY(b.keepActive());
+        QVERIFY(iniValue(stateFile(), QStringLiteral("State"), QStringLiteral("percent")).has_value());
+        b.revert();
+        QCOMPARE(b.percent(), 0);
+        QVERIFY(!iniValue(stateFile(), QStringLiteral("State"), QStringLiteral("percent")).has_value());
+    }
+    // O arquivo ficou como era (a fonte do usuario igual, as que nao existiam sem a chave), e uma nova escala parte dos
+    // 12 pt do usuario, nao de 18.
+    QCOMPARE(iniValue(kdeglobals(), QStringLiteral("General"), QStringLiteral("font")).value(), original);
+    QVERIFY(!iniValue(kdeglobals(), QStringLiteral("General"), QStringLiteral("fixed")).has_value());
+    QVERIFY(!iniValue(kdeglobals(), QStringLiteral("WM"), QStringLiteral("activeFont")).has_value());
+    TextScaleBackend again;
+    QCOMPARE(again.basePointSize(), 12.0);
+    QVERIFY(again.apply(125));
+    again.keep();
+    QCOMPARE(fileSize(kdeglobals(), kRoles[0]), 15.0);
+    // Reverter no meio de uma sequencia (125 e depois 175) volta ao ponto de antes da primeira.
+    QVERIFY(again.apply(175));
+    QVERIFY(again.apply(200));
+    again.revert();
+    QCOMPARE(fileSize(kdeglobals(), kRoles[0]), 15.0);
+    QCOMPARE(again.percent(), 125);
+    QVERIFY(again.apply(100));
+    again.keep();
+    QCOMPARE(fileSize(kdeglobals(), kRoles[0]), 12.0);
 }
 
 // Criterio RF26-28: 125% grava a escala em todas as fontes, e a leitura independente do arquivo mostra o mesmo valor.

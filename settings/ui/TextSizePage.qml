@@ -17,8 +17,10 @@ Kirigami.ScrollablePage {
     readonly property bool stepIsValid: backend !== null && backend.percent >= backend.minPercent && backend.percent <= backend.maxPercent
                                         && (backend.percent - backend.minPercent) % backend.stepPercent === 0
     readonly property int chosen: Math.round(slider.value)
-    // Verdadeiro quando as fontes nao seguem uma escala unica (ajustadas uma a uma no sistema).
+    // Verdadeiro quando as fontes foram ajustadas uma a uma fora desta pagina: o tamanho de cada uma agora vale 100%.
     readonly property bool mixedSizes: backend !== null && !stepIsValid
+    // Tamanho da previa: o mesmo calculo do Aplicar (base de cada fonte e arredondamento ao meio ponto).
+    readonly property real previewSize: backend !== null && backend.basePointSize > 0 ? Math.max(1, backend.previewPointSize(chosen)) : Math.max(1, 10 * chosen / 100)
 
     title: i18n("Text size")
 
@@ -41,7 +43,7 @@ Kirigami.ScrollablePage {
             objectName: "mixedSizesMessage"
             Layout.fillWidth: true
             visible: page.mixedSizes
-            text: i18n("The text sizes are not set to one of these values. Applying a size here sets all of them.")
+            text: i18n("The text sizes were set one by one in System Settings. They count as 100% here, and the other sizes make each one bigger or smaller.")
         }
 
         Kirigami.InlineMessage {
@@ -82,14 +84,14 @@ Kirigami.ScrollablePage {
             }
         }
 
-        // Previa: a fonte do Plasma a 100% (basePointSize) vezes a porcentagem da barra.
+        // Previa: a fonte geral a 100% (basePointSize, a do usuario) na porcentagem da barra.
         QQC2.Frame {
             objectName: "previewCard"
             Layout.fillWidth: true
             contentItem: QQC2.Label {
                 objectName: "previewText"
                 wrapMode: Text.Wrap
-                font.pointSize: Math.max(1, (page.backend !== null ? page.backend.basePointSize : 10) * page.chosen / 100)
+                font.pointSize: page.previewSize
                 text: i18n("The quick brown fox jumps over the lazy dog.")
                 Accessible.name: i18n("Preview of the text size")
                 Accessible.description: text

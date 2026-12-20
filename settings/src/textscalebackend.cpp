@@ -12,8 +12,11 @@
 
 namespace
 {
+using SavedState = TextScaleBackend::SavedState;
+
 // Uma fonte do Plasma: onde mora no kdeglobals, a familia e o tamanho (em pontos) a 100%. Os padroes sao os do
-// plasma-integration (kfontsettingsdata.cpp) e do kcm_fonts (fontssettings.kcfg) do Plasma 6.6.
+// plasma-integration (kfontsettingsdata.cpp) e do kcm_fonts (fontssettings.kcfg) do Plasma 6.6. Eles so valem como
+// base quando o usuario nunca mexeu na fonte: se ele a ajustou, o tamanho dele e a base (ver readState).
 struct Role {
     const char *group;
     const char *key;
@@ -24,6 +27,7 @@ struct Role {
     bool onlyIfPresent;
 };
 
+// A primeira e a fonte geral: a previa parte dela.
 const Role kRoles[] = {
     {"General", "font", "Noto Sans", 10, false, false},
     {"General", "fixed", "Hack", 10, true, false},
@@ -34,6 +38,10 @@ const Role kRoles[] = {
     {"General", "taskbarFont", "Noto Sans", 10, false, true},
 };
 constexpr int kRoleCount = int(sizeof(kRoles) / sizeof(kRoles[0]));
+
+// O estado guardado fica no arquivo do usuario, ao lado do kdeglobals (nao no kdeglobals: nao e configuracao do Plasma).
+const char *const kStateFile = "danos-settings-textscalerc";
+const char *const kStateGroup = "State";
 
 // Tamanho em pontos de uma fonte gravada como texto do QFont ("familia,tamanho,..."); 0 se nao der para ler
 // (fonte definida em pixels, texto vazio ou quebrado).
@@ -53,11 +61,15 @@ QString sizeText(double size)
     return QString::number(size, 'g', 6);
 }
 
-// Fonte nova para o papel: a familia e o resto do texto ficam como estao; so o tamanho muda. Sem fonte gravada
-// (ou sem tamanho legivel), parte do padrao do papel.
-QString scaledFont(const Role &role, const QString &current, int percent)
+bool sameSize(double a, double b)
 {
-    const double size = role.base * percent / 100.0;
+    return qAbs(a - b) < 0.001;
+}
+
+// Fonte nova para o papel: a familia e o resto do texto ficam como estao; so o tamanho muda. Sem fonte gravada,
+// parte do padrao do papel.
+QString scaledFont(const Role &role, const QString &current, double size)
+{
     QStringList fields = current.split(QLatin1Char(','));
     if (!current.isEmpty() && fields.size() >= 3 && pointSizeOf(current) > 0) {
         fields[1] = sizeText(size);
@@ -73,6 +85,163 @@ QString readRaw(KConfig &config, const Role &role)
 {
     return config.group(QString::fromLatin1(role.group)).readEntry(role.key, QString());
 }
+
+// O que o kdeglobals (usuario e sistema) diz hoje de uma fonte.
+struct Current {
+    bool present = false; // ha chave
+    bool scalable = true; // false: tamanho em pixels ou ilegivel; a pagina nao mexe nessa fonte
+    double size = 0; // pontos; o padrao do papel se nao ha chave
+    QString raw;
+};
+
+Current currentOf(KConfig &config, const Role &role)
+{
+    Current c;
+    c.raw = readRaw(config, role);
+    c.present = !c.raw.isEmpty();
+    if (!c.present) {
+        c.size = role.base;
+        return c;
+    }
+    c.size = pointSizeOf(c.raw);
+    c.scalable = c.size > 0;
+    return c;
+}
+
+// Codificacao de base e tamanho aplicado no estado guardado: o tamanho em pontos; -1 para fonte opcional ausente;
+// 0 para fonte que a pagina nao escala.
+double encoded(const Role &role, const Current &c)
+{
+    if (!c.present && role.onlyIfPresent) {
+        return -1;
+    }
+    return c.scalable ? c.size : 0;
+}
+
+SavedState loadState()
+{
+    KConfig config(QString::fromLatin1(kStateFile), KConfig::SimpleConfig);
+    const KConfigGroup group = config.group(QString::fromLatin1(kStateGroup));
+    SavedState s;
+    s.percent = group.readEntry("percent", 0);
+    s.exists = s.percent > 0;
+    for (const Role &role : kRoles) {
+        const double base = group.readEntry(QStringLiteral("base.") + QLatin1String(role.key), -2.0);
+        const double applied = group.readEntry(QStringLiteral("applied.") + QLatin1String(role.key), -2.0);
+        if (base < -1 || applied < -1) {
+            s.exists = false; // faltou um valor: estado incompleto vale como nenhum
+        }
+        s.base.append(base);
+        s.applied.append(applied);
+    }
+    return s;
+}
+
+bool saveState(const SavedState &s)
+{
+    KConfig config(QString::fromLatin1(kStateFile), KConfig::SimpleConfig);
+    KConfigGroup group = config.group(QString::fromLatin1(kStateGroup));
+    if (!s.exists || s.base.size() != kRoleCount || s.applied.size() != kRoleCount) {
+        group.deleteGroup();
+    } else {
+        group.writeEntry("percent", s.percent);
+        for (int i = 0; i < kRoleCount; ++i) {
+            group.writeEntry(QStringLiteral("base.") + QLatin1String(kRoles[i].key), s.base.at(i));
+            group.writeEntry(QStringLiteral("applied.") + QLatin1String(kRoles[i].key), s.applied.at(i));
+        }
+    }
+    return config.sync();
+}
+
+// O estado guardado vale enquanto cada fonte esta no tamanho que a pagina aplicou. Se o usuario mexeu em uma (no
+// systemsettings, por exemplo), o estado perde o sentido e o que esta na tela passa a ser o 100%.
+bool stateMatches(const SavedState &s, const QList<Current> &current)
+{
+    if (!s.exists || s.base.size() != kRoleCount || s.applied.size() != kRoleCount) {
+        return false;
+    }
+    for (int i = 0; i < kRoleCount; ++i) {
+        const double applied = s.applied.at(i);
+        const Current &c = current.at(i);
+        if (applied == 0) {
+            continue; // fonte que a pagina nao escala
+        }
+        if (applied < 0) {
+            if (c.present) {
+                return false;
+            }
+            continue;
+        }
+        if (kRoles[i].onlyIfPresent && !c.present) {
+            return false;
+        }
+        if (!c.scalable || !sameSize(c.size, applied)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Escala unica de todas as fontes sobre os padroes do Plasma (um passo valido), ou 0.
+int uniformDefaultPercent(const QList<Current> &current)
+{
+    int common = -1;
+    for (int i = 0; i < kRoleCount; ++i) {
+        const Role &role = kRoles[i];
+        const Current &c = current.at(i);
+        if (role.onlyIfPresent && !c.present) {
+            continue;
+        }
+        if (!c.scalable) {
+            return 0;
+        }
+        const double ratio = c.size / role.base * 100.0;
+        const int rounded = qRound(ratio);
+        if (qAbs(ratio - rounded) > 0.01) {
+            return 0;
+        }
+        if (common < 0) {
+            common = rounded;
+        } else if (common != rounded) {
+            return 0;
+        }
+    }
+    return TextScaleBackend::isValidPercent(common) ? common : 0;
+}
+
+// A escala atual e a base de cada fonte (a que a escala multiplica):
+//  1. o estado guardado, se as fontes ainda estao como a pagina as deixou: a base de antes da primeira escala;
+//  2. senao, se todas seguem uma escala sobre os padroes do Plasma (ex.: instalacao ja escalada): os padroes;
+//  3. senao (fontes ajustadas uma a uma): o tamanho de cada uma agora, que passa a ser o 100% (escala 0).
+struct Reading {
+    int percent = 0;
+    QList<double> base;
+    QList<Current> current;
+};
+
+Reading readState(KConfig &effective)
+{
+    Reading r;
+    for (const Role &role : kRoles) {
+        r.current.append(currentOf(effective, role));
+    }
+    const SavedState saved = loadState();
+    if (stateMatches(saved, r.current)) {
+        r.percent = saved.percent;
+        r.base = saved.base;
+        return r;
+    }
+    r.percent = uniformDefaultPercent(r.current);
+    for (int i = 0; i < kRoleCount; ++i) {
+        const Current &c = r.current.at(i);
+        if (r.percent > 0) {
+            r.base.append(!c.present && kRoles[i].onlyIfPresent ? -1 : kRoles[i].base);
+        } else {
+            r.base.append(encoded(kRoles[i], c));
+        }
+    }
+    return r;
+}
 } // namespace
 
 TextScaleBackend::TextScaleBackend(QObject *parent)
@@ -80,7 +249,7 @@ TextScaleBackend::TextScaleBackend(QObject *parent)
 {
     m_ticker.setInterval(1000);
     connect(&m_ticker, &QTimer::timeout, this, &TextScaleBackend::tick);
-    m_percent = readPercent();
+    refreshPercent();
 }
 
 TextScaleBackend::~TextScaleBackend()
@@ -96,6 +265,19 @@ bool TextScaleBackend::isValidPercent(int percent)
     return percent >= kMinPercent && percent <= kMaxPercent && (percent - kMinPercent) % kStepPercent == 0;
 }
 
+double TextScaleBackend::scaledSize(double base, int percent)
+{
+    if (percent == 100) {
+        return base; // a base exata, sem arredondar: 100% desfaz a escala sem perda
+    }
+    return qRound(base * percent / 100.0 * 2.0) / 2.0;
+}
+
+double TextScaleBackend::previewPointSize(int percent) const
+{
+    return scaledSize(m_basePoint, percent);
+}
+
 void TextScaleBackend::setKeepSeconds(int seconds)
 {
     m_keepSeconds = qMax(1, seconds);
@@ -109,44 +291,14 @@ void TextScaleBackend::setError(const QString &text)
     }
 }
 
-// A escala unica de todas as fontes, ou 0. Le o kdeglobals inteiro (usuario e sistema), como os aplicativos.
-int TextScaleBackend::readPercent() const
-{
-    KConfig config(QStringLiteral("kdeglobals"));
-    int common = -1;
-    for (const Role &role : kRoles) {
-        const QString raw = readRaw(config, role);
-        double size = 0;
-        if (raw.isEmpty()) {
-            if (role.onlyIfPresent) {
-                continue;
-            }
-            size = role.base; // sem chave, o Plasma usa o padrao do papel
-        } else {
-            size = pointSizeOf(raw);
-            if (size <= 0) {
-                return 0;
-            }
-        }
-        const double ratio = size / role.base * 100.0;
-        const int rounded = qRound(ratio);
-        if (qAbs(ratio - rounded) > 0.01) {
-            return 0;
-        }
-        if (common < 0) {
-            common = rounded;
-        } else if (common != rounded) {
-            return 0;
-        }
-    }
-    return common < 0 ? 0 : common;
-}
-
 void TextScaleBackend::refreshPercent()
 {
-    const int now = readPercent();
-    if (now != m_percent) {
-        m_percent = now;
+    KConfig config(QStringLiteral("kdeglobals"));
+    const Reading r = readState(config);
+    const double basePoint = r.base.at(0) > 0 ? r.base.at(0) : kBasePointSize;
+    if (r.percent != m_percent || !sameSize(basePoint, m_basePoint)) {
+        m_percent = r.percent;
+        m_basePoint = basePoint;
         Q_EMIT percentChanged();
     }
 }
@@ -156,8 +308,8 @@ void TextScaleBackend::reload()
     refreshPercent();
 }
 
-// O Qt dos aplicativos com o plasma-integration relê as fontes ao receber este sinal (o mesmo que o kcm_fonts envia ao
-// salvar). A gravacao com KConfig::Notify avisa tambem os que observam o kdeglobals (org.kde.kconfig.notify).
+// O Qt dos aplicativos com o plasma-integration le as fontes de novo ao receber este sinal (o mesmo que o kcm_fonts
+// envia ao salvar). A gravacao com KConfig::Notify avisa tambem os que observam o kdeglobals (org.kde.kconfig.notify).
 void TextScaleBackend::notifyApplications()
 {
     QDBusMessage message = QDBusMessage::createSignal(QStringLiteral("/KDEPlatformTheme"), QStringLiteral("org.kde.KDEPlatformTheme"), QStringLiteral("refreshFonts"));
@@ -186,6 +338,9 @@ bool TextScaleBackend::apply(int percent)
         }
     }
 
+    const Reading reading = readState(effective);
+    const SavedState stateBefore = loadState();
+
     // Ponto de partida da primeira mudanca da sequencia: Reverter volta a ele.
     QList<std::optional<QString>> before;
     if (!m_pending) {
@@ -195,21 +350,51 @@ bool TextScaleBackend::apply(int percent)
         }
     }
 
-    for (const Role &role : kRoles) {
-        const QString current = readRaw(effective, role);
-        if (role.onlyIfPresent && current.isEmpty()) {
+    // Cada fonte vai a base x escala (a base guardada, nao o tamanho de agora: aplicar 125% duas vezes nao da 156%).
+    // Fonte que ja esta no tamanho certo nao e regravada.
+    SavedState next;
+    next.exists = true;
+    next.percent = percent;
+    next.base = reading.base;
+    bool changed = false;
+    for (int i = 0; i < kRoleCount; ++i) {
+        const Role &role = kRoles[i];
+        const double base = reading.base.at(i);
+        if (base <= 0) {
+            next.applied.append(base); // opcional ausente ou fonte que a pagina nao escala
             continue;
         }
-        user.group(QString::fromLatin1(role.group)).writeEntry(role.key, scaledFont(role, current, percent), KConfig::Persistent | KConfig::Notify);
+        const double target = scaledSize(base, percent);
+        next.applied.append(target);
+        if (sameSize(target, reading.current.at(i).size)) {
+            continue;
+        }
+        user.group(QString::fromLatin1(role.group)).writeEntry(role.key, scaledFont(role, reading.current.at(i).raw, target), KConfig::Persistent | KConfig::Notify);
+        changed = true;
     }
-    if (!user.sync()) {
+
+    // O estado vai primeiro: se nao der para guarda-lo, nada muda; se as fontes falharem depois, ele volta ao de antes.
+    if (!saveState(next)) {
         setError(i18n("The text size could not be saved."));
         return false;
     }
+    if (changed && !user.sync()) {
+        saveState(stateBefore);
+        setError(i18n("The text size could not be saved."));
+        return false;
+    }
+    if (!changed && !m_pending) {
+        // So adotou os tamanhos de agora como 100%: nada mudou na tela, entao nao ha o que manter ou reverter.
+        refreshPercent();
+        return true;
+    }
     if (!m_pending) {
         m_snapshot = before;
+        m_stateSnapshot = stateBefore;
     }
-    notifyApplications();
+    if (changed) {
+        notifyApplications();
+    }
     refreshPercent();
     startCountdown();
     return true;
@@ -229,6 +414,7 @@ void TextScaleBackend::stopCountdown()
     m_pending = false;
     m_secondsLeft = 0;
     m_snapshot.clear();
+    m_stateSnapshot = SavedState();
     Q_EMIT keepChanged();
 }
 
@@ -252,7 +438,8 @@ void TextScaleBackend::keep()
     }
 }
 
-// Desfaz a sequencia: cada fonte volta ao que o arquivo do usuario tinha (ou perde a chave que nao tinha).
+// Desfaz a sequencia: cada fonte volta ao que o arquivo do usuario tinha (ou perde a chave que nao tinha) e o estado
+// guardado volta ao de antes.
 void TextScaleBackend::restore()
 {
     KConfig user(QStringLiteral("kdeglobals"), KConfig::SimpleConfig);
@@ -266,6 +453,9 @@ void TextScaleBackend::restore()
     }
     if (!user.sync()) {
         qWarning("danos-settings: could not restore the previous text size");
+    }
+    if (!saveState(m_stateSnapshot)) {
+        qWarning("danos-settings: could not restore the saved text scale");
     }
     notifyApplications();
 }

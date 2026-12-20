@@ -20,14 +20,16 @@
 class TextScaleBackend : public QObject
 {
     Q_OBJECT
-    // Escala atual em %, lida do kdeglobals; 0 quando as fontes nao seguem uma unica escala (ajustadas uma a uma).
+    // Escala atual em %. 0 quando as fontes foram ajustadas uma a uma fora desta pagina: ai o tamanho de cada uma agora
+    // e o 100% (o primeiro Aplicar o guarda como base).
     Q_PROPERTY(int percent READ percent NOTIFY percentChanged)
     // Valores PROVISORIOS (referencia: app Configuracoes do Windows, 100 a 225% em passos de 25%); o dono decide.
     Q_PROPERTY(int minPercent READ minPercent CONSTANT)
     Q_PROPERTY(int maxPercent READ maxPercent CONSTANT)
     Q_PROPERTY(int stepPercent READ stepPercent CONSTANT)
-    // Tamanho em pontos da fonte geral a 100% (padrao do Plasma), base da previa.
-    Q_PROPERTY(double basePointSize READ basePointSize CONSTANT)
+    // Tamanho em pontos da fonte geral a 100%: o tamanho base que a escala multiplica (o do usuario, se ele a ajustou
+    // antes; o padrao do Plasma, se nao). Base da previa.
+    Q_PROPERTY(double basePointSize READ basePointSize NOTIFY percentChanged)
     // Janela Manter/Reverter aberta e segundos que faltam para reverter sozinha.
     Q_PROPERTY(bool keepActive READ keepActive NOTIFY keepChanged)
     Q_PROPERTY(int secondsLeft READ secondsLeft NOTIFY keepChanged)
@@ -50,7 +52,7 @@ public:
     int minPercent() const { return kMinPercent; }
     int maxPercent() const { return kMaxPercent; }
     int stepPercent() const { return kStepPercent; }
-    double basePointSize() const { return kBasePointSize; }
+    double basePointSize() const { return m_basePoint; }
     bool keepActive() const { return m_pending; }
     int secondsLeft() const { return m_secondsLeft; }
     QString errorText() const { return m_error; }
@@ -70,6 +72,21 @@ public:
 
     // Passo valido: dentro de [min, max] e multiplo do passo a partir do minimo.
     static bool isValidPercent(int percent);
+    // Tamanho em pontos de uma fonte de base `base` na escala `percent`: arredondado ao meio ponto (para cima no
+    // empate); 100% devolve a base sem arredondar. Sempre calculado da base, nunca do tamanho ja escalado.
+    static double scaledSize(double base, int percent);
+    // O tamanho da fonte geral na escala `percent`, para a previa (mesma conta do Aplicar).
+    Q_INVOKABLE double previewPointSize(int percent) const;
+
+    // O que fica guardado em ~/.config/danos-settings-textscalerc para a escala ser reversivel: a escala aplicada, a
+    // base e o tamanho aplicado de cada fonte (na ordem de kRoles). Tamanho -1: fonte opcional ausente; 0: fonte
+    // que a pagina nao escala (tamanho em pixels ou ilegivel).
+    struct SavedState {
+        bool exists = false;
+        int percent = 0;
+        QList<double> base;
+        QList<double> applied;
+    };
 
 Q_SIGNALS:
     void percentChanged();
@@ -92,5 +109,9 @@ private:
     bool m_pending = false;
     QString m_error;
     QTimer m_ticker;
+    // Tamanho da fonte geral a 100% (ver basePointSize).
+    double m_basePoint = kBasePointSize;
+    // Estado de antes da primeira mudanca da sequencia: o texto de cada fonte no arquivo do usuario e a base guardada.
     QList<std::optional<QString>> m_snapshot;
+    SavedState m_stateSnapshot;
 };

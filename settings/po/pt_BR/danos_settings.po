@@ -770,8 +770,8 @@ msgid "Open the trademark notice (TRADEMARKS.md)"
 msgstr "Abrir o aviso de marcas (TRADEMARKS.md)"
 
 #: ui/TextSizePage.qml
-msgid "The text sizes are not set to one of these values. Applying a size here sets all of them."
-msgstr "Os tamanhos do texto não estão em um destes valores. Aplicar um tamanho aqui ajusta todos eles."
+msgid "The text sizes were set one by one in System Settings. They count as 100% here, and the other sizes make each one bigger or smaller."
+msgstr "Os tamanhos do texto foram ajustados um a um nas Configurações do Sistema. Aqui eles valem 100%, e os outros tamanhos deixam cada um maior ou menor."
 
 #: ui/TextSizePage.qml
 msgid "Make the text on the screen bigger or smaller. Some programs may only change when they are opened again."
