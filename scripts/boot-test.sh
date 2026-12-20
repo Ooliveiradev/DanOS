@@ -130,16 +130,16 @@ if [ "$RESULT" = ok ]; then
   esac
 fi
 # Pacotes proprios (#138): o probe escreve DANOS-PACOTES antes de DANOS-SESSION. Aprovado = os dois
-# pacotes instalados (dpkg-query, a mesma base do dpkg -l), o .desktop do app de Configuracoes e o
-# plugin do modulo de Aparencia presentes. O .desktop do modulo e o kcmshell6 --list vao ao log como
-# informacao.
+# pacotes instalados (dpkg-query, a mesma base do dpkg -l), o .desktop do app de Configuracoes, o plugin
+# e o .desktop do modulo de Aparencia presentes (o .deb do modulo traz os dois, conferido em build-kcm.sh).
+# O kcmshell6 --list vai ao log como informacao: a sonda roda fora da sessao grafica e pode nao listar.
 if [ "$RESULT" = ok ]; then
   PACOTES="$(grep -a -o 'DANOS-PACOTES [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
   echo "pacotes: ${PACOTES:-sem resposta da sonda}"
   case "$PACOTES" in
     "") RESULT="pacotes-sem-sonda" ;;
     *"danos-appearance-kcm=ausente"* | *"danos-settings=ausente"*) RESULT="pacotes-ausentes" ;;
-    *"desktop-app=ausente"* | *"plugin-kcm=ausente"*) RESULT="pacotes-sem-arquivos" ;;
+    *"desktop-app=ausente"* | *"plugin-kcm=ausente"* | *"desktop-kcm=ausente"*) RESULT="pacotes-sem-arquivos" ;;
   esac
 fi
 if [ "$RESULT" = ok ]; then
