@@ -66,6 +66,14 @@ bool ModuleHost::open(const QString &idOrPath)
     connect(m_module, &KAbstractConfigModule::needsSaveChanged, this, &ModuleHost::stateChanged);
     connect(m_module, &KAbstractConfigModule::representsDefaultsChanged, this, &ModuleHost::stateChanged);
     connect(m_module, &KAbstractConfigModule::buttonsChanged, this, &ModuleHost::stateChanged);
+    connect(m_module, &KQuickConfigModule::pagePushed, this, [this](QQuickItem *page) {
+        Q_EMIT subPagePushed(page);
+        Q_EMIT subPagesChanged();
+    });
+    connect(m_module, &KQuickConfigModule::pageRemoved, this, [this] {
+        Q_EMIT subPageRemoved();
+        Q_EMIT subPagesChanged();
+    });
 
     // mainUi() cria a pagina QML; se falhar, errorString() diz por que.
     if (!m_module->mainUi()) {
@@ -95,6 +103,7 @@ void ModuleHost::close()
     QObject *old = m_module;
     m_module = nullptr;
     Q_EMIT moduleChanged();
+    Q_EMIT subPagesChanged();
     delete old;
 }
 
@@ -107,6 +116,19 @@ void ModuleHost::setError(const QString &error)
 QQuickItem *ModuleHost::mainUi() const
 {
     return m_module ? m_module->mainUi() : nullptr;
+}
+
+int ModuleHost::depth() const
+{
+    return m_module ? m_module->depth() : 0;
+}
+
+QQuickItem *ModuleHost::subPage(int index) const
+{
+    if (!m_module || index < 0 || index >= m_module->depth() - 1) {
+        return nullptr;
+    }
+    return m_module->subPage(index);
 }
 
 bool ModuleHost::needsSave() const

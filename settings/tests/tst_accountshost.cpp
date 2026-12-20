@@ -80,9 +80,11 @@ private Q_SLOTS:
     void creatingAUserListsItAndRemovingItTakesItOut();
     void onlineAccountsOpensWithoutPendingChange();
     void automaticLoginIsWrittenAndRemovedAndReadBackIndependently();
+    void subPagesOfTheModulesAreShownInTheWindow();
     void capturesThePagesWhenAskedTo();
 
 private:
+    QQuickWindow *openWindow(const QString &pageId);
     void requireRealSystem();
     void startApp(const QString &pageId);
 
@@ -396,6 +398,49 @@ void TstAccountsHost::automaticLoginIsWrittenAndRemovedAndReadBackIndependently(
     QTRY_COMPARE_WITH_TIMEOUT(autologinUser(), QString(), 20000);
 }
 
+QQuickWindow *TstAccountsHost::openWindow(const QString &pageId)
+{
+    startApp(pageId);
+    m_engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(m_shell.get())}});
+    m_engine->load(QUrl::fromLocalFile(QStringLiteral(UI_DIR "/Main.qml")));
+    if (m_engine->rootObjects().isEmpty()) {
+        return nullptr;
+    }
+    auto *win = qobject_cast<QQuickWindow *>(m_engine->rootObjects().first());
+    return win && QTest::qWaitForWindowExposed(win) ? win : nullptr;
+}
+
+// As tarefas das Contas ficam em SUBPAGINAS dos modulos (kcm.push): os detalhes do usuario (nome, foto, senha, tipo de
+// conta) no kcm_users e o "Comportamento" (login automatico) no kcm_sddm. A janela as mostra na pilha, depois da
+// principal, e as tira quando o modulo faz kcm.pop(); sem isso a troca de senha e o login automatico nao teriam tela.
+void TstAccountsHost::subPagesOfTheModulesAreShownInTheWindow()
+{
+    requireRealSystem();
+    QQuickWindow *win = openWindow(QStringLiteral("users"));
+    QVERIFY(win);
+    QTRY_COMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
+    // O kcm_users ja abre os detalhes do usuario atual ao carregar.
+    QTRY_COMPARE(win->property("pageDepth").toInt(), 2);
+    QCOMPARE(m_shell->host()->depth(), 2);
+    QObject *details = m_shell->host()->subPage(0);
+    QVERIFY(details);
+    QObject *user = details->property("user").value<QObject *>();
+    QVERIFY2(user, "a pagina de detalhes abriu sem usuario");
+    QCOMPARE(user->property("name").toString(), QStringLiteral("alice"));
+    QVERIFY(!m_shell->host()->needsSave());
+
+    // kcm_sddm: o botao "Comportamento" chama kcm.push("Advanced.qml"); kcm.pop() volta.
+    QVERIFY(m_shell->openPage(QStringLiteral("login-screen")));
+    QTRY_COMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
+    QCOMPARE(win->property("pageDepth").toInt(), 1);
+    QObject *module = m_shell->host()->module();
+    QVERIFY(QMetaObject::invokeMethod(module, "push", Q_ARG(QString, QStringLiteral("Advanced.qml")), Q_ARG(QVariantMap, {})));
+    QTRY_COMPARE(win->property("pageDepth").toInt(), 2);
+    QVERIFY(QMetaObject::invokeMethod(module, "pop"));
+    QTRY_COMPARE(win->property("pageDepth").toInt(), 1);
+    QVERIFY(!m_shell->host()->needsSave());
+}
+
 // So quando pedido: com DANOS_SETTINGS_SHOT_ACCESS=1 (a opcao "capturas" do workflow settings) e DANOS_SETTINGS_SHOT_DIR,
 // grava uma captura offscreen da janela com cada pagina de Contas aberta (evidencia visual do PR, nao e a VM com 3D).
 void TstAccountsHost::capturesThePagesWhenAskedTo()
@@ -405,20 +450,24 @@ void TstAccountsHost::capturesThePagesWhenAskedTo()
         QSKIP("capturas nao pedidas (DANOS_SETTINGS_SHOT_ACCESS=1 e DANOS_SETTINGS_SHOT_DIR)");
     }
     requireRealSystem();
-    startApp(QStringLiteral("users"));
-    m_engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(m_shell.get())}});
-    m_engine->load(QUrl::fromLocalFile(QStringLiteral(UI_DIR "/Main.qml")));
-    QVERIFY(!m_engine->rootObjects().isEmpty());
-    auto *win = qobject_cast<QQuickWindow *>(m_engine->rootObjects().first());
+    QQuickWindow *win = openWindow(QStringLiteral("users"));
     QVERIFY(win);
-    QVERIFY(QTest::qWaitForWindowExposed(win));
-    for (const char *page : {"users", "login-screen", "online-accounts"}) {
-        QVERIFY2(m_shell->openPage(QString::fromLatin1(page)), page);
-        QTRY_COMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
+    win->resize(1280, 720); // largura para a pagina principal e a subpagina lado a lado, como no systemsettings
+    const auto save = [&](const QString &name) {
         QTest::qWait(500); // as imagens (fotos dos usuarios, tema do SDDM) carregam de forma assincrona
         const QImage shot = win->grabWindow();
         QVERIFY(!shot.isNull());
-        QVERIFY2(shot.save(dir + QStringLiteral("/contas-") + QString::fromLatin1(page) + QStringLiteral(".png")), page);
+        QVERIFY2(shot.save(dir + QStringLiteral("/contas-") + name + QStringLiteral(".png")), qPrintable(name));
+    };
+    for (const char *page : {"users", "login-screen", "online-accounts"}) {
+        QVERIFY2(m_shell->openPage(QString::fromLatin1(page)), page);
+        QTRY_COMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
+        save(QString::fromLatin1(page));
+        if (QByteArray(page) == "login-screen") {
+            QVERIFY(QMetaObject::invokeMethod(m_shell->host()->module(), "push", Q_ARG(QString, QStringLiteral("Advanced.qml")), Q_ARG(QVariantMap, {})));
+            QTRY_COMPARE(win->property("pageDepth").toInt(), 2);
+            save(QStringLiteral("login-screen-comportamento"));
+        }
     }
 }
 

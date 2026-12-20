@@ -80,6 +80,13 @@ Kirigami.ApplicationWindow {
             if (shell.pageKind === "kcm") {
                 if (shell.host.mainUi) {
                     pageStack.push(shell.host.mainUi)
+                    // Subpaginas que o modulo ja empilhou ao abrir (o kcm_users abre os detalhes do usuario atual).
+                    for (let i = 0; i < shell.host.depth - 1; ++i) {
+                        const sub = shell.host.subPage(i)
+                        if (sub) {
+                            pageStack.push(sub)
+                        }
+                    }
                     shownKind = "kcm"
                     return
                 }
@@ -101,6 +108,21 @@ Kirigami.ApplicationWindow {
             }
         }
         showMessage()
+    }
+
+    // kcm.push() e kcm.pop() do modulo hospedado depois de aberto (ADR 0006, item 7).
+    Connections {
+        target: win.shell.host
+        function onSubPagePushed(page) {
+            if (win.shownKind === "kcm" && page) {
+                win.pageStack.push(page)
+            }
+        }
+        function onSubPageRemoved() {
+            if (win.shownKind === "kcm" && win.pageStack.depth > 1) {
+                win.pageStack.pop()
+            }
+        }
     }
 
     function focusSidebar() {
