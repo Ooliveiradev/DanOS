@@ -56,6 +56,9 @@ fi
 ARGS=(-m 4096 -smp 2 -display none -vga std -no-reboot
       -serial "file:$SERIAL" -cdrom "$ISO" -boot d "${ACCEL[@]}"
       -qmp "unix:$DIR/qmp.sock,server=on,wait=off")
+# Audio (#24, RF34): placa de som HDA sem saida real (-audiodev none), so para o WirePlumber ter uma saida e a sonda DANOS-REDE-AUDIO
+# conferir o servidor PipeWire e a saida padrao. Sem isso o PipeWire so teria a saida de mentira (auto_null).
+ARGS+=(-audiodev "none,id=snd0" -device intel-hda -device "hda-duplex,audiodev=snd0")
 # Rede (F1, #62): mesmo NIC padrao do QEMU (e1000, modo usuario), agora com captura pcap do que a VM manda e recebe,
 # para a auditoria de destinos no fim do teste. A captura vale desde o inicio do QEMU (o filter-dump liga com o QEMU),
 # nos dois sentidos, e maxlen=2048 corta so os quadros agrupados (TSO/GRO); quadro normal (ate 1514 bytes) vai inteiro. O pcap fica
@@ -224,6 +227,33 @@ if [ "$RESULT" = ok ]; then
   if [ "$RESULT" = ok ] && [[ "$NAVEGADOR" != *"abre=ok"* ]]; then RESULT="firefox-nao-abre"; fi
   FIREFOX_VERSAO="$(printf '%s' "$NAVEGADOR" | sed -n 's/.*firefox=\([^ ]*\).*/\1/p')"
 fi
+# >>> rede-audio-bluetooth
+# Rede, audio e Bluetooth (#24, RF30, RF34): a sonda danos-boot-rede-audio-probe escreve DANOS-REDE-AUDIO (espera a rede conectar). Aprovado =
+# todos os campos abaixo com o valor esperado: NetworkManager ativo e conectado, applet e plugins de VPN, WireGuard, PipeWire como servidor
+# de audio com WirePlumber ativo e uma saida, sem PulseAudio, BlueZ habilitado (ativo se houver adaptador) com o applet e sem AutoEnable=false.
+# O primeiro campo que falhar vira o RESULT.
+REDE_AUDIO_LIMIT="${DANOS_REDE_AUDIO_LIMIT:-240}"
+if [ "${ACCEL_NAME:-}" = tcg ]; then REDE_AUDIO_LIMIT=$((REDE_AUDIO_LIMIT * 4)); fi
+if [ "$RESULT" = ok ]; then
+  log "Aguardando a sonda de rede, audio e Bluetooth (ate ${REDE_AUDIO_LIMIT}s)"
+  T0=$(date +%s)
+  while ! grep -aq 'DANOS-REDE-AUDIO ' "$SERIAL" && [ $(( $(date +%s) - T0 )) -lt "$REDE_AUDIO_LIMIT" ] \
+        && kill -0 "$QPID" 2>/dev/null; do
+    sleep 5
+  done
+  REDE_AUDIO="$(grep -a -o 'DANOS-REDE-AUDIO [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  echo "rede-audio: ${REDE_AUDIO:-sem resposta da sonda}"
+  if [ -z "$REDE_AUDIO" ]; then
+    RESULT="rede-audio-sem-sonda"
+  else
+    for par in nm=ativo:nm-inativo conexao=ok:sem-rede plasma-nm=ok:plasma-nm-ausente vpn=ok:vpn-sem-plugin wireguard=ok:wireguard-ausente \
+               pipewire=ok:sem-pipewire saida=ok:sem-saida-de-audio wireplumber=ativo:wireplumber-inativo pulseaudio=ausente:pulseaudio-presente \
+               plasma-pa=ok:plasma-pa-ausente bluez=ok:bluetooth-fora bluedevil=ok:bluedevil-ausente autoenable=ok:bluetooth-desligado-no-boot; do
+      case " $REDE_AUDIO " in *" ${par%%:*} "*) ;; *) RESULT="${par#*:}"; echo "rede-audio: esperado ${par%%:*}"; break ;; esac
+    done
+  fi
+fi
+# <<< rede-audio-bluetooth
 if [ "$RESULT" = ok ]; then
   log "Aguardando ${SETTLE}s para o desktop aparecer"
   sleep "$SETTLE"
