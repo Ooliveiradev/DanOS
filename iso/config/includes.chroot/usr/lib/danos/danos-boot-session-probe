@@ -12,6 +12,20 @@ while [ "$i" -lt "$LIMITE" ]; do
   sleep 2
   i=$((i + 2))
 done
+# Pacotes proprios (#138): prova no log serial que o app de Configuracoes e o modulo de Aparencia
+# estao instalados (dpkg) e que os .desktop existem. Escrito antes de DANOS-SESSION, que e o que o
+# boot-test espera.
+versao() {
+  dpkg-query -W -f='${db:Status-Abbrev} ${Version}\n' "$1" 2> /dev/null | awk '$1 == "ii" {print $2; achou = 1} END {if (!achou) print "ausente"}'
+}
+arquivo() { if [ -f "$1" ]; then echo ok; else echo ausente; fi; }
+plugin=ausente
+if [ -n "$(find /usr/lib -name kcm_danos_appearance.so -print -quit 2> /dev/null)" ]; then plugin=ok; fi
+kcmshell="n/d"
+if command -v kcmshell6 > /dev/null 2>&1; then
+  if timeout 60 kcmshell6 --list 2> /dev/null | grep -q kcm_danos_appearance; then kcmshell=ok; else kcmshell=ausente; fi
+fi
+echo "DANOS-PACOTES danos-appearance-kcm=$(versao danos-appearance-kcm) danos-settings=$(versao danos-settings) desktop-app=$(arquivo /usr/share/applications/org.danos.settings.desktop) plugin-kcm=$plugin desktop-kcm=$(arquivo /usr/share/applications/kcm_danos_appearance.desktop) kcmshell6-list=$kcmshell"
 plasma=0
 prompt=0
 if pgrep -x plasmashell > /dev/null 2>&1; then plasma=1; fi

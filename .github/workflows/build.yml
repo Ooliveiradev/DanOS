@@ -15,6 +15,16 @@ on:
       - "packages/danos-theme/**"
       - "scripts/brand-tree.sh"
       - "scripts/check-brand.sh"
+      - "settings/**"
+      - "kcm/**"
+      - "design/tokens.json"
+      - "cmake/**"
+      - "scripts/build-kcm.sh"
+      - "scripts/build-settings.sh"
+      - "scripts/check-settings-installed.sh"
+      - "scripts/check-package-docs.sh"
+      - "scripts/lintian-gate.sh"
+      - "scripts/gate-debs-proprios.sh"
       - ".github/workflows/build.yml"
   push:
     branches: [main]
@@ -26,6 +36,16 @@ on:
       - "packages/danos-theme/**"
       - "scripts/brand-tree.sh"
       - "scripts/check-brand.sh"
+      - "settings/**"
+      - "kcm/**"
+      - "design/tokens.json"
+      - "cmake/**"
+      - "scripts/build-kcm.sh"
+      - "scripts/build-settings.sh"
+      - "scripts/check-settings-installed.sh"
+      - "scripts/check-package-docs.sh"
+      - "scripts/lintian-gate.sh"
+      - "scripts/gate-debs-proprios.sh"
       - ".github/workflows/build.yml"
 
 permissions:
@@ -47,8 +67,30 @@ jobs:
       - name: Conferir as listas de pacotes contra o indice da base
         run: scripts/check-packages.sh
 
+  # Pacotes proprios (#138): os .deb entram na ISO do mesmo commit, construidos pelos mesmos scripts
+  # dos workflows kcm e settings (com testes e lintian). Sem isso a ISO nao e gerada.
+  debs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construir o modulo de Aparencia (.deb)
+        run: scripts/build-kcm.sh
+      - name: Construir o app de Configuracoes (.deb)
+        run: scripts/build-settings.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: danos-debs
+          path: |
+            .build/kcm/*.deb
+            .build/settings/*.deb
+          retention-days: 14
+          if-no-files-found: error
+
   build:
-    needs: packages
+    needs: [packages, debs]
     runs-on: ubuntu-24.04
     # Medido no spike: 13 a 16 min. 60 e folga ate a primeira medicao real.
     timeout-minutes: 60
@@ -56,6 +98,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Baixar os .deb proprios (mesmo commit)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: danos-debs
+          path: .build/debs
 
       - name: Disco antes
         run: df -h / /mnt
@@ -75,6 +123,7 @@ jobs:
           DANOS_BUILD_TEST_ISO: "1"
           DANOS_WORK_DIR: /mnt/danos-work
           DANOS_VERSION: ci-${{ github.run_number }}
+          DANOS_DEBS_DIR: .build/debs
         run: |
           sudo mkdir -p "$DANOS_WORK_DIR"
           sudo chown "$(id -u):$(id -g)" "$DANOS_WORK_DIR"
