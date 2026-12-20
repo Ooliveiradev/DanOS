@@ -87,17 +87,21 @@ mkdir -p "$ROOT/.build/settings"
     : > /out/metricas.txt
     # Barramento do SISTEMA e AccountsService reais no conteiner, e um usuario comum (`alice`) para rodar os testes de Contas:
     # o kcm_users lista o usuario do processo, que nao pode ser o root (o spike do ADR 0006 viu os TypeError por isso).
-    mkdir -p /run/dbus; dbus-daemon --system --fork; useradd -m -u 1001 alice; /usr/libexec/accounts-daemon & sleep 2
+    mkdir -p /run/dbus; dbus-daemon --system --fork; useradd -m -u 1001 alice; /usr/libexec/accounts-daemon > /tmp/accounts-daemon.log 2>&1 & sleep 2
     /usr/lib/polkit-1/polkitd --no-debug & sleep 2
     mkdir -p /etc/polkit-1/rules.d
     cat > /etc/polkit-1/rules.d/49-teste.rules <<EOF
-polkit.addRule(function(a, s) { if (s.user == "alice" && a.id.indexOf("org.kde.kcontrol.kcmsddm.") == 0) { return polkit.Result.YES; } });
+polkit.addRule(function(a, s) { if (s.user == "alice" && (a.id.indexOf("org.kde.kcontrol.kcmsddm.") == 0 || a.id.indexOf("org.freedesktop.accounts.") == 0)) { return polkit.Result.YES; } });
 EOF
     sleep 1
     mkdir -p /tmp/xdg-alice; chown alice /tmp/xdg-alice; chmod 700 /tmp/xdg-alice
-    runuser -u alice -- env HOME=/home/alice XDG_RUNTIME_DIR=/tmp/xdg-alice QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software DANOS_SETTINGS_ACCOUNTS_REAL=1 dbus-run-session -- /work/build/bin/tst_accountshost 2>&1 | tee /out/accounts-alice.log
+    senha_teste="Sen-ha-de-Teste-7Xq91-$$"
+    runuser -u alice -- env DANOS_TEST_PASSWORD="$senha_teste" HOME=/home/alice XDG_RUNTIME_DIR=/tmp/xdg-alice QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software DANOS_SETTINGS_ACCOUNTS_REAL=1 dbus-run-session -- /work/build/bin/tst_accountshost 2>&1 | tee /out/accounts-alice.log
     # Como usuario comum nada pode ser pulado: o teste do sistema real e o que prova as Contas.
     if grep -q "^SKIP" /out/accounts-alice.log; then echo "teste de Contas pulado como usuario comum" >&2; exit 1; fi
+    # RF26-23: a senha trocada pelo teste nao aparece em registro nenhum (log do teste e do accounts-daemon).
+    cp /tmp/accounts-daemon.log /out/accounts-daemon.log
+    if grep -qF -- "$senha_teste" /out/accounts-alice.log /out/accounts-daemon.log; then echo "a senha apareceu em um registro" >&2; exit 1; fi
     dbus-run-session -- ctest --test-dir build --output-on-failure -V 2>&1 | tee /out/ctest.log
 
     # Lint do QML e do lancador (o resultado do ctest acima ja cobre --page, a instancia unica

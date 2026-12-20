@@ -19,6 +19,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <memory>
@@ -76,6 +77,7 @@ private Q_SLOTS:
     void processIsNotAnAdministrator();
     void usersModuleLoadsWithoutErrorsAndListsTheUsers();
     void usersPageOpensInTheShellWithoutPendingChange();
+    void passwordChangeGoesToTheServiceAndNeverToTheLogs();
     void usersObjectProbe();
     void onlineAccountsOpensWithoutPendingChange();
     void automaticLoginIsWrittenAndRemovedAndReadBackIndependently();
@@ -239,6 +241,53 @@ void TstAccountsHost::usersPageOpensInTheShellWithoutPendingChange()
     QVERIFY(m_shell->pageMessage().isEmpty());
 }
 
+// RF26-23: trocar a senha chama o AccountsService (a resposta dele, `passwordSuccessfullyChanged`, e o que prova a chamada) e a
+// senha nao aparece em registro nenhum. Aqui: nas mensagens do Qt e do KDE durante a chamada; o script do CI procura o mesmo
+// texto nos registros do accounts-daemon e do proprio teste. O texto vem da variavel de ambiente, nunca do codigo.
+void TstAccountsHost::passwordChangeGoesToTheServiceAndNeverToTheLogs()
+{
+    requireRealSystem();
+    const QString password = qEnvironmentVariable("DANOS_TEST_PASSWORD");
+    QVERIFY2(password.size() >= 12, "defina DANOS_TEST_PASSWORD (o script do CI faz isso)");
+    g_previous = qInstallMessageHandler(collect);
+    QQmlEngine engine;
+    ModuleHost host(&engine);
+    const bool ok = host.open(QStringLiteral("kcm_users"));
+    QVERIFY2(ok, qPrintable(host.error()));
+    auto *model = host.module()->property("userModel").value<QAbstractItemModel *>();
+    QVERIFY(model);
+    const QHash<int, QByteArray> roles = model->roleNames();
+    int nameRole = -1;
+    int objectRole = -1;
+    for (auto it = roles.cbegin(); it != roles.cend(); ++it) {
+        if (it.value() == "name") {
+            nameRole = it.key();
+        } else if (it.value() == "userObject") {
+            objectRole = it.key();
+        }
+    }
+    QVERIFY(nameRole >= 0 && objectRole >= 0);
+    QObject *user = nullptr;
+    for (int row = 0; row < model->rowCount(); ++row) {
+        if (model->index(row, 0).data(nameRole).toString() == QLatin1String("alice")) {
+            user = model->index(row, 0).data(objectRole).value<QObject *>();
+        }
+    }
+    QVERIFY2(user, "o AccountsService nao listou o usuario `alice`");
+    QSignalSpy changed(user, SIGNAL(passwordSuccessfullyChanged()));
+    QSignalSpy failed(user, SIGNAL(applyError(QString)));
+    QVERIFY(changed.isValid() && failed.isValid());
+    QVERIFY(QMetaObject::invokeMethod(user, "setPassword", Q_ARG(QString, password)));
+    QTRY_VERIFY_WITH_TIMEOUT(!changed.isEmpty() || !failed.isEmpty(), 20000);
+    qInstallMessageHandler(g_previous);
+    QVERIFY2(failed.isEmpty(), qPrintable(failed.value(0).value(0).toString()));
+    QCOMPARE(changed.count(), 1);
+    // Nenhuma mensagem do periodo traz a senha (nem em pedaco: o texto inteiro).
+    for (const QString &m : g_messages) {
+        QVERIFY2(!m.contains(password), "a senha apareceu em uma mensagem");
+    }
+}
+
 // SONDA PROVISORIA: o que o objeto de usuario do kcm_users expoe (para o teste da senha).
 void TstAccountsHost::usersObjectProbe()
 {
@@ -248,6 +297,14 @@ void TstAccountsHost::usersObjectProbe()
     QVERIFY(host.open(QStringLiteral("kcm_users")));
     auto *model = host.module()->property("userModel").value<QAbstractItemModel *>();
     QVERIFY(model);
+    for (QObject *o : {host.module(), static_cast<QObject *>(model)}) {
+        const QMetaObject *mo = o->metaObject();
+        QStringList m;
+        for (int i = mo->methodOffset(); i < mo->methodCount(); ++i) {
+            m << QString::fromLatin1(mo->method(i).methodSignature());
+        }
+        fprintf(stderr, "PROBE object %s methods %s\n", mo->className(), qPrintable(m.join(QLatin1Char(';'))));
+    }
     QStringList roles;
     const auto names = model->roleNames();
     for (auto it = names.cbegin(); it != names.cend(); ++it) {
@@ -311,11 +368,20 @@ void TstAccountsHost::automaticLoginIsWrittenAndRemovedAndReadBackIndependently(
     host.apply();
     QTRY_COMPARE_WITH_TIMEOUT(autologinUser(), QStringLiteral("alice"), 20000);
     QTRY_VERIFY_WITH_TIMEOUT(!host.needsSave(), 20000);
+    host.close();
+
+    // Uma pagina nova (como abrir as Configuracoes de novo) ja mostra o login automatico ligado, lido do arquivo.
+    ModuleHost again(&engine);
+    QVERIFY2(again.open(QStringLiteral("kcm_sddm")), qPrintable(again.error()));
+    QVERIFY(!again.needsSave());
+    QObject *reloaded = again.module()->property("sddmSettings").value<QObject *>();
+    QVERIFY(reloaded);
+    QCOMPARE(reloaded->property("user").toString(), QStringLiteral("alice"));
 
     // Desliga: o usuario sai do arquivo.
-    QVERIFY(settings->setProperty("user", QString()));
-    QTRY_VERIFY2(host.needsSave(), "o modulo nao marcou 'precisa salvar' ao desligar");
-    host.apply();
+    QVERIFY(reloaded->setProperty("user", QStringLiteral("")));
+    QTRY_VERIFY2(again.needsSave(), qPrintable(QStringLiteral("o modulo nao marcou precisa salvar ao desligar; user=[%1]").arg(reloaded->property("user").toString())));
+    again.apply();
     QTRY_COMPARE_WITH_TIMEOUT(autologinUser(), QString(), 20000);
 }
 
