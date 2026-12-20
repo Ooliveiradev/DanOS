@@ -71,5 +71,5 @@ Aprovado quando, em 10 minutos ocioso, só aparecem repositórios `apt` e destin
 ## Próximos passos (fora desta página)
 
 - Remover `ubuntu-report`, `popularity-contest`, `whoopsie`, `apport` e `motd-news-config` da imagem, depois de verificar dependências reversas no sistema real (`scripts/inventory.sh` e `apt-cache rdepends`), via `iso/config/purge.list`. O hook 0130 já desliga o `motd-news`.
-- `docs/privacidade.md`: tabela pública final, conferida por captura real. Os coletores do KDE (KUserFeedback) estão em `docs/privacidade-coletores.md` (PR #199).
+- `docs/privacidade.md`: tabela pública final, conferida por captura real. Os coletores do KDE (KUserFeedback) estão em [privacidade-coletores.md](privacidade-coletores.md).
 - Ligar `DANOS_REDE_ESTRITO=1` no workflow depois de 1 ou 2 rodadas de medição.
