@@ -60,6 +60,45 @@ DanOS/
 └── scripts/                 # build-iso.sh, check-packages.sh, boot-test.sh, brand-tree.sh, check-brand.sh
 ```
 
+## Plasma leve: Baloo, KDE Connect e Akonadi (#23, RNF01)
+
+A meta é menos de 700 MiB de RAM em repouso (RNF01). A base (Kubuntu 26.04.1, Plasma 6.6.6) foi conferida contra o `.manifest` oficial da ISO: ela traz o **Baloo** (`baloo6`) e o **KDE Connect** (`kdeconnect`), e **não** traz Akonadi, KMail, KOrganizer nem KAddressBook. A issue citava `baloo-kf5`; no Plasma 6 o pacote se chama `baloo6` e o comando é `balooctl6`.
+
+### O que muda e como
+
+| Peça | Decisão | Como | Onde |
+|---|---|---|---|
+| Baloo (`baloo_file`, indexador de arquivos) | Fica instalado, **desligado** por padrão | `Indexing-Enabled=false` em `[Basic Settings]` | `/etc/xdg/baloofilerc` (padrão do sistema, vale também para quem já tem conta) e `/etc/skel/.config/baloofilerc` (contas novas, como pede a issue) |
+| KDE Connect (`kdeconnect`, `kdeconnectd`) | **Removido** da ISO | `purge.list`; sai junto o `qml6-module-org-kde-kdeconnect`. Continua no Discover | `iso/config/purge.list` |
+| Akonadi (`akonadi*`), KMail, KOrganizer, KAddressBook, Kontact | **Não instalados** (a base já não os traz) | `purge.list` só os mantém fora se a base mudar | `iso/config/purge.list` |
+
+O Baloo **não** é removido: o Dolphin, o KRunner e as bibliotecas `libkf6baloo*` dependem do pacote, e remover quebraria a busca de arquivos que o usuário espera. Desligar a indexação tira o processo `baloo_file` e o índice em disco, e deixa as bibliotecas (poucos MiB).
+
+### Conferência na build (reprova se faltar)
+
+- Hook `iso/config/hooks/normal/0180-plasma-leve.hook.chroot`: dentro do chroot, depois de tudo instalado, falha se `kdeconnect`, `akonadi*`, `kmail`, `korganizer`, `kaddressbook` ou `kontact` estiverem instalados, se existir o lançador do `kdeconnectd` no autostart ou o serviço D-Bus do KDE Connect/Akonadi, ou se os dois `baloofilerc` não trouxerem `Indexing-Enabled=false`.
+- `scripts/build-iso.sh` roda o mesmo hook de novo sobre o **rootfs final** (o que vira squashfs) e grava `inventario-pacotes.md` no artefato da ISO.
+- Testes: `tests/iso/plasma-leve.bats` (hook, `purge.list`, arquivos entregues) e `tests/iso/inventory.bats`, no workflow `tests`.
+
+### Reativar a indexação
+
+Pelas Configurações do Plasma: **Pesquisa > Pesquisa de arquivos** (módulo `kcm_baloofile`), ligar "Habilitar pesquisa de arquivos". O módulo grava `Indexing-Enabled=true` em `~/.config/baloofilerc`, que vale sobre o padrão do sistema. Em terminal: `balooctl6 enable`. Para desligar de novo: `balooctl6 disable`.
+
+### Serviços verificados após o login
+
+| Serviço | Estado | Decisão |
+|---|---|---|
+| `baloo_file` (`kde-baloo.service`) | Sem indexação (config acima) | Desativar |
+| `akonadi*` | Pacote ausente | Remover (já fora) |
+| `kdeconnectd` | Pacote removido | Remover |
+| `plasma-discover-notifier` | Ativo no autostart: avisa de atualizações | Manter (função esperada). Sem mudança nesta entrega |
+| Módulos do `kded6` | Não medidos aqui | Medir na máquina real e no teste de RAM (#75) |
+
+`scripts/inventory.sh rootfs <dir>` (build) e `scripts/inventory.sh sessao` (sistema logado) listam os 40 maiores pacotes, o que sobe no login e, na sessão, reprovam se `baloo_file`, `akonadi*` ou `kdeconnectd` estiverem rodando.
+
+### Pendente (precisa de máquina real)
+
+Confirmar com `balooctl6 status` que a chave desliga o indexador, medir a RAM em repouso antes e depois (método do #75) e registrar na issue #23. Roteiro: `docs/testes/plasma-leve.md`.
 ## Aparência: como funciona `danos-appearance`
 - `dark` / `light`: `plasma-apply-colorscheme` (cores) e `plasma-apply-desktoptheme` (shell). Usa variantes `DanOSDark` e `DanOSLight` do tema.
 - `blur on` / `blur off`: grava `blurEnabled` em `kwinrc`, `kwriteconfig6`, e chama `org.kde.KWin /KWin reconfigure` por D-Bus. Também alterna o tema do Plasma entre a variante translúcida e a opaca.
