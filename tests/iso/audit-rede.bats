@@ -253,3 +253,18 @@ PY
   [[ "$stderr" != *"52.9.9.9"* ]]
   [[ "$output" == *"Destinos distintos: 2"* ]]
 }
+@test "T-REDE-17: a checagem de conectividade esta na lista com o motivo (portal cativo, decisao do dono), sem pendencia" {
+  linha="$(grep -E '^connectivity-check\.ubuntu\.com \|' "$CONF_REAL")"
+  [[ "$linha" == *"NetworkManager"* ]]
+  [[ "$linha" == *"portal cativo"* ]]
+  [[ "$linha" == *"decisao do dono"* ]]
+  [[ "$linha" != *"em aberto"* ]]
+}
+
+@test "T-REDE-18: a geolocalizacao do Firefox (beacondb) e o changelogs.ubuntu.com seguem como NOVO na lista real" {
+  mkpcap dns:api.beacondb.net:- dns:changelogs.ubuntu.com:-
+  run --separate-stderr "$AUD" "$PCAP" "$CONF_REAL"
+  [ "$status" -eq 10 ]
+  [[ "$stderr" == *"novo: api.beacondb.net"* ]]
+  [[ "$stderr" == *"novo: changelogs.ubuntu.com"* ]]
+}

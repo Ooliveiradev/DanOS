@@ -148,6 +148,36 @@ EOF
   if command -v jq > /dev/null 2>&1; then jq -e . "$POLITICAS_REAIS" > /dev/null; fi
 }
 
+@test "T-FFMOZ-15: as politicas reais desligam e travam a geolocalizacao (geo.enabled)" {
+  run jq -e '.policies.Preferences["geo.enabled"] | .Value == false and .Status == "locked"' "$POLITICAS_REAIS"
+  [ "$status" -eq 0 ]
+}
+
+@test "T-FFMOZ-16: sem a politica geo.enabled a build reprova" {
+  printf '{"policies": {"DisableTelemetry": true, "DisableFirefoxStudies": true, "DisableAppUpdate": true}}\n' > "$RF/etc/firefox/policies/policies.json"
+  run sh "$HOOK"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"geo.enabled nao esta desligada e travada"* ]]
+}
+
+@test "T-FFMOZ-17: geo.enabled ligada ou sem trava reprova" {
+  local base='"DisableTelemetry": true, "DisableFirefoxStudies": true, "DisableAppUpdate": true'
+  printf '{"policies": {%s, "Preferences": {"geo.enabled": {"Value": true, "Status": "locked"}}}}\n' "$base" > "$RF/etc/firefox/policies/policies.json"
+  run sh "$HOOK"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"geo.enabled nao esta desligada e travada"* ]]
+  printf '{"policies": {%s, "Preferences": {"geo.enabled": {"Value": false, "Status": "default"}}}}\n' "$base" > "$RF/etc/firefox/policies/policies.json"
+  run sh "$HOOK"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"geo.enabled nao esta desligada e travada"* ]]
+}
+
+@test "T-FFMOZ-18: a sonda do boot so diz politicas=ok com geo.enabled travada" {
+  local sonda="$BATS_TEST_DIRNAME/../../iso/config/includes.chroot/usr/lib/danos/danos-boot-session-probe"
+  grep -Fq '"geo\.enabled"' "$sonda"
+  grep -Fq 'Status"[[:space:]]*:[[:space:]]*"locked"' "$sonda"
+}
+
 @test "T-FFMOZ-12: listas de pacotes do Ubuntu seguem sem firefox e sem snapd" {
   run grep -rxE 'firefox|snapd' "$BATS_TEST_DIRNAME/../../iso/config/package-lists"
   [ "$status" -eq 1 ]
