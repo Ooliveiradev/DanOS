@@ -354,6 +354,33 @@
             { "id": "battery-health", "title": "Battery health", "keywords": ["saude da bateria", "capacidade da bateria", "desgaste", "ciclos de carga", "battery health", "battery capacity", "wear", "charge cycles"], "toConfirm": true },
             { "id": "energy-history", "title": "Energy use history", "keywords": ["historico de energia", "historico da bateria", "consumo", "gasto de energia", "energy history", "battery history", "energy consumption"], "toConfirm": true }
           ]
+        },
+        {
+          "id": "about",
+          "title": "About",
+          "icon": "ktip",
+          "description": "DanOS version, base system, Plasma, kernel and system details",
+          "keywords": ["sobre", "sobre o sistema", "sobre o danos", "informacoes do sistema", "versao", "versao do sistema", "danos", "base", "kernel", "plasma", "about", "about this system", "about danos", "system information", "system info", "version", "winver"],
+          "source": { "type": "kcm", "id": "kcm_about-distro" },
+          "options": [
+            { "id": "danos-version", "title": "DanOS version", "keywords": ["versao do danos", "versao do sistema", "qual a versao", "que versao", "danos version", "which version", "what version", "os version", "system version"], "toConfirm": true },
+            { "id": "base-system", "title": "Base system and Plasma", "keywords": ["sistema base", "base do sistema", "versao do plasma", "plasma", "kde frameworks", "qt", "base system", "plasma version", "based on", "baseado em"], "toConfirm": true },
+            { "id": "kernel-version", "title": "Kernel version", "keywords": ["versao do kernel", "kernel", "linux", "nucleo", "kernel version"], "toConfirm": true },
+            { "id": "copy-system-info", "title": "Copy system information", "keywords": ["copiar informacoes", "copiar detalhes", "relatar problema", "relatar um problema", "reportar bug", "copy details", "copy information", "copy system info", "report a problem", "bug report"], "toConfirm": true }
+          ]
+        },
+        {
+          "id": "legal",
+          "title": "Licenses and trademarks",
+          "icon": "help-about",
+          "description": "Project license, third-party components and trademark notices",
+          "keywords": ["licencas", "licenca", "direitos autorais", "marcas", "marca registrada", "avisos legais", "terceiros", "nao afiliado", "canonical", "licenses", "license", "copyright", "trademarks", "trademark", "legal", "third party", "not affiliated", "affiliation"],
+          "source": { "type": "qml", "url": "qrc:/qt/qml/Danos/Settings/ui/LegalPage.qml" },
+          "options": [
+            { "id": "project-license", "title": "DanOS license", "anchor": "licenseButton", "keywords": ["licenca do danos", "licenca mit", "codigo aberto", "mit license", "open source", "danos license"] },
+            { "id": "third-party", "title": "Third-party components", "anchor": "thirdPartyButton", "keywords": ["componentes de terceiros", "licencas de terceiros", "software livre", "third party", "third-party licenses", "components", "credits"] },
+            { "id": "trademarks", "title": "Trademark notice", "anchor": "trademarksButton", "keywords": ["aviso de marcas", "marcas registradas", "nao afiliado a canonical", "baseado em ubuntu", "trademark notice", "not affiliated with canonical", "based on ubuntu", "canonical"] }
+          ]
         }
       ]
     },

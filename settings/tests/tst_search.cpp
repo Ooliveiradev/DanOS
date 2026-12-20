@@ -96,6 +96,9 @@ private Q_SLOTS:
     void productionKeyboardLayoutOptionsStayOnTheKeyboardPage();
     void productionAccountEntriesAreFoundInPortugueseAndEnglish_data();
     void productionAccountEntriesAreFoundInPortugueseAndEnglish();
+    void productionAboutEntriesAreFoundInPortugueseAndEnglish_data();
+    void productionAboutEntriesAreFoundInPortugueseAndEnglish();
+    void productionLegalAnchorsExistInTheLegalPage();
     void productionSynonymsAreValid();
     void badSynonymsAreRejected();
     void performanceWith300Entries();
@@ -692,6 +695,82 @@ void TstSearch::productionAccountEntriesAreFoundInPortugueseAndEnglish()
         const SearchEntry *e = index.entry(entry);
         QVERIFY2(e->toConfirm, qPrintable(entry));
         QVERIFY2(e->anchor.isEmpty(), qPrintable(entry));
+    }
+}
+
+// CF20 (#144): Sobre (versao, base, kernel, copiar) e Licencas e marca, por palavras em pt-BR e en-US, com e sem acento. As
+// opcoes do Sobre (modulo do KDE) ficam "a confirmar" e levam so a pagina; as de Licencas e marca apontam para um botao.
+void TstSearch::productionAboutEntriesAreFoundInPortugueseAndEnglish_data()
+{
+    QTest::addColumn<QString>("query");
+    QTest::addColumn<QString>("entry");
+    const auto row = [](const char *name, const char *query, const char *entry) {
+        QTest::newRow(name) << QString::fromUtf8(query) << QString::fromUtf8(entry);
+    };
+    row("pt sobre", "sobre", "about");
+    row("pt sobre o sistema", "sobre o sistema", "about");
+    row("pt sobre o danos", "sobre o danos", "about");
+    row("en about", "about", "about");
+    row("en about this system", "about this system", "about");
+    row("pt versao com acento", "versão", "about");
+    row("en version", "version", "about");
+    row("pt versao do danos", "versão do danos", "about/danos-version");
+    row("en danos version", "danos version", "about/danos-version");
+    row("pt qual a versao", "qual a versão", "about/danos-version");
+    row("en what version", "what version", "about/danos-version");
+    row("pt versao do plasma", "versão do plasma", "about/base-system");
+    row("en plasma version", "plasma version", "about/base-system");
+    row("pt sistema base", "sistema base", "about/base-system");
+    row("pt versao do kernel", "versão do kernel", "about/kernel-version");
+    row("en kernel version", "kernel version", "about/kernel-version");
+    row("pt copiar informacoes", "copiar informações", "about/copy-system-info");
+    row("pt relatar problema", "relatar problema", "about/copy-system-info");
+    row("en copy details", "copy details", "about/copy-system-info");
+    row("en report a problem", "report a problem", "about/copy-system-info");
+    row("pt licencas com acento", "licenças", "legal");
+    row("en licenses", "licenses", "legal");
+    row("pt marcas", "marcas", "legal");
+    row("en trademarks", "trademarks", "legal");
+    row("pt avisos legais", "avisos legais", "legal");
+    row("en legal", "legal", "legal");
+    row("pt licenca do danos", "licença do danos", "legal/project-license");
+    row("en mit license", "mit license", "legal/project-license");
+    row("pt componentes de terceiros", "componentes de terceiros", "legal/third-party");
+    row("en third party", "third party", "legal/third-party");
+    row("pt nao afiliado", "não afiliado", "legal/trademarks");
+    row("en not affiliated with canonical", "not affiliated with canonical", "legal/trademarks");
+    row("pt baseado em ubuntu", "baseado em ubuntu", "legal/trademarks");
+    row("en canonical", "canonical", "legal/trademarks");
+}
+
+void TstSearch::productionAboutEntriesAreFoundInPortugueseAndEnglish()
+{
+    QFETCH(QString, query);
+    QFETCH(QString, entry);
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const SearchIndex index = buildIndex(c);
+    const SearchEntry *e = index.entry(entry);
+    QVERIFY2(e, qPrintable(entry));
+    QVERIFY2(ids(index.search(query)).contains(entry), qPrintable(query));
+    if (entry.startsWith(QLatin1String("about/"))) {
+        QVERIFY2(e->toConfirm && e->anchor.isEmpty(), qPrintable(entry));
+    } else if (entry.startsWith(QLatin1String("legal/"))) {
+        QVERIFY2(!e->toConfirm && !e->anchor.isEmpty(), qPrintable(entry));
+    }
+}
+
+// As ancoras das opcoes de Licencas e marca existem como objectName na pagina QML do app.
+void TstSearch::productionLegalAnchorsExistInTheLegalPage()
+{
+    const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
+    const CatalogPage *page = c.page(QStringLiteral("legal"));
+    QVERIFY(page);
+    const QString qml = QString::fromUtf8(readAll(QStringLiteral(LEGAL_PAGE)));
+    QVERIFY2(!qml.isEmpty(), "LegalPage.qml nao encontrada");
+    QCOMPARE(page->options.size(), 3);
+    for (const CatalogOption &o : page->options) {
+        QVERIFY2(!o.anchor.isEmpty(), qPrintable(o.id));
+        QVERIFY2(qml.contains(QStringLiteral("objectName: \"%1\"").arg(o.anchor)), qPrintable(o.anchor));
     }
 }
 

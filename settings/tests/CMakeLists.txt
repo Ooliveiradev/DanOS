@@ -10,7 +10,8 @@ add_executable(tst_catalog tst_catalog.cpp)
 target_compile_definitions(tst_catalog PRIVATE
     CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json"
     PO_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../po/pt_BR/danos_settings.po"
-    SOURCE_DIRS="${CMAKE_CURRENT_SOURCE_DIR}/../src|${CMAKE_CURRENT_SOURCE_DIR}/../ui|${CMAKE_CURRENT_SOURCE_DIR}/../ui/pages")
+    SOURCE_DIRS="${CMAKE_CURRENT_SOURCE_DIR}/../src|${CMAKE_CURRENT_SOURCE_DIR}/../ui|${CMAKE_CURRENT_SOURCE_DIR}/../ui/pages"
+    SETTINGS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_link_libraries(tst_catalog PRIVATE danos_settings_core Qt6::Test)
 add_test(NAME catalog COMMAND tst_catalog)
 set_tests_properties(catalog PROPERTIES ENVIRONMENT "${_offscreen}")
@@ -23,7 +24,8 @@ add_executable(tst_search tst_search.cpp)
 target_compile_definitions(tst_search PRIVATE
     CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json"
     SYNONYMS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/synonyms.json"
-    APPEARANCE_PAGE="${DANOS_SETTINGS_APPEARANCE_PAGE}")
+    APPEARANCE_PAGE="${DANOS_SETTINGS_APPEARANCE_PAGE}"
+    LEGAL_PAGE="${CMAKE_CURRENT_SOURCE_DIR}/../ui/LegalPage.qml")
 target_link_libraries(tst_search PRIVATE danos_settings_search Qt6::Test)
 add_test(NAME search COMMAND tst_search)
 set_tests_properties(search PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 120)
@@ -63,6 +65,19 @@ if(DANOS_SETTINGS_APPEARANCE_KCM)
 else()
     message(STATUS "DANOS_SETTINGS_APPEARANCE_KCM vazio: testes da Aparencia hospedada pulados")
 endif()
+
+# Pagina Licencas e marca (CF20, #144): pagina QML propria do app, aberta pela janela real em offscreen. Nao carrega KCM do KDE.
+# O TRADEMARKS.md fica fora de settings/ (o conteiner do CI o monta a parte, build-settings.sh).
+set(DANOS_SETTINGS_TRADEMARKS_FILE "${CMAKE_CURRENT_SOURCE_DIR}/../../TRADEMARKS.md" CACHE FILEPATH "TRADEMARKS.md do repositorio (confere a nota da pagina)")
+add_executable(tst_legalpage tst_legalpage.cpp)
+target_compile_definitions(tst_legalpage PRIVATE
+    UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui"
+    CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json"
+    PO_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../po/pt_BR/danos_settings.po"
+    TRADEMARKS_FILE="${DANOS_SETTINGS_TRADEMARKS_FILE}")
+target_link_libraries(tst_legalpage PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami)
+add_test(NAME legalpage COMMAND tst_legalpage)
+set_tests_properties(legalpage PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 120)
 
 # Servicos de que as paginas dependem (CF25, #152): sondas do PipeWire e do KWin, `needs` do catalogo e a
 # pagina indisponivel com o motivo. Nao carrega KCM do KDE. A sonda do compositor usa o barramento de
@@ -120,6 +135,20 @@ if(DANOS_SETTINGS_POWER_KCMS)
     target_link_libraries(tst_powerhost PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami KF6::ConfigCore)
     add_test(NAME powerhost COMMAND tst_powerhost)
     set_tests_properties(powerhost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
+
+    # Pagina Sobre (CF20, #144): kcm_about-distro tambem e do kinfocenter, entao o teste mora aqui. O kcm-about-distrorc vem do
+    # hook REAL da ISO (0130-marca) rodado sobre um rootfs de mentira; os dois arquivos ficam fora de settings/ e o conteiner
+    # do CI os monta a parte (build-settings.sh).
+    set(DANOS_SETTINGS_MARCA_HOOK "${CMAKE_CURRENT_SOURCE_DIR}/../../iso/config/hooks/normal/0130-marca.hook.chroot" CACHE FILEPATH "Hook 0130-marca da ISO")
+    set(DANOS_SETTINGS_BRANDING_CONF "${CMAKE_CURRENT_SOURCE_DIR}/../../iso/branding.conf" CACHE FILEPATH "iso/branding.conf")
+    add_executable(tst_abouthost tst_abouthost.cpp)
+    target_compile_definitions(tst_abouthost PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json"
+        UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui"
+        MARCA_HOOK="${DANOS_SETTINGS_MARCA_HOOK}"
+        BRANDING_CONF="${DANOS_SETTINGS_BRANDING_CONF}")
+    target_link_libraries(tst_abouthost PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami)
+    add_test(NAME abouthost COMMAND tst_abouthost)
+    set_tests_properties(abouthost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
 endif()
 # KCMs de Acessibilidade (CF33, #160): so com plasma-desktop, plasma-workspace e kwin-common instalados (o conteiner
 # do CI os instala em build-settings.sh). Fora dele, o teste fica de fora.

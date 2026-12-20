@@ -21,7 +21,8 @@ mkdir -p "$ROOT/.build/settings"
 # shellcheck disable=SC2016
 "$ENGINE" run --rm \
   -e "DANOS_SETTINGS_SHOT_ACCESS=${DANOS_SETTINGS_SHOT_ACCESS:-}" \
-  -v "$ROOT/cmake:/cmake:ro" \
+  -v "$ROOT/cmake:/cmake:ro" -v "$ROOT/TRADEMARKS.md:/trademarks/TRADEMARKS.md:ro" \
+  -v "$ROOT/iso/config/hooks/normal/0130-marca.hook.chroot:/iso/0130-marca.hook.chroot:ro" -v "$ROOT/iso/branding.conf:/iso/branding.conf:ro" \
   -v "$ROOT/settings:/src:ro" -v "$ROOT/kcm/appearance:/kcm-appearance:ro" -v "$ROOT/design:/design:ro" -v "$ROOT/.build/settings:/out" \
   -v "$ROOT/scripts/check-settings-installed.sh:/check-installed.sh:ro" \
   -v "$ROOT/scripts/gate-debs-proprios.sh:/gate-debs.sh:ro" \
@@ -94,6 +95,8 @@ mkdir -p "$ROOT/.build/settings"
       -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
       -DDANOS_SETTINGS_APPEARANCE_PAGE=/kcm-appearance/ui/AppearancePage.qml \
       -DDANOS_SETTINGS_APPEARANCE_KCM="$kcm_so" -DDANOS_SETTINGS_APPEARANCE_TOKENS=/design/tokens.json \
+      -DDANOS_SETTINGS_TRADEMARKS_FILE=/trademarks/TRADEMARKS.md \
+      -DDANOS_SETTINGS_MARCA_HOOK=/iso/0130-marca.hook.chroot -DDANOS_SETTINGS_BRANDING_CONF=/iso/branding.conf \
         -DDANOS_SETTINGS_SYSTEM_KCMS=ON -DDANOS_SETTINGS_DEVICE_KCMS=ON -DDANOS_SETTINGS_POWER_KCMS=ON -DDANOS_SETTINGS_ACCESS_KCMS=ON -DDANOS_SETTINGS_ACCOUNTS_KCMS=ON
     cmake --build build
     # Id do app (servico D-Bus, .desktop) e executavel: vem do CMake, um lugar so.

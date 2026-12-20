@@ -270,3 +270,54 @@ aplicar_hook() { DANOS_BRANDING_ROOT="$RF" sh "$HOOK"; }
   run bash "$CHECK" rootfs "$RF"
   [ "$status" -eq 0 ]
 }
+
+@test "T-MARCA-19: Sobre (kcm-about-distrorc) traz nome, versao do DanOS, base e site, sem logo, e passa no check-brand" {
+  printf '0.2.0\n' > "$RF/usr/share/danos/version"
+  aplicar_hook
+  local rc="$RF/etc/xdg/kcm-about-distrorc"
+  grep -qx '\[General\]' "$rc"
+  grep -qx 'Name=DanOS' "$rc"
+  grep -qx 'Version=0.2.0' "$rc"
+  grep -qx 'Variant=Base: Kubuntu 26.04.1 LTS' "$rc"
+  grep -qx 'Website=https://github.com/Ooliveiradev/DanOS' "$rc"
+  # Sem logo nem arte (#40): nada de LogoPath.
+  if grep -q 'LogoPath' "$rc"; then false; fi
+  # A versao do DanOS esta no os-release (campo proprio) e o VERSION_ID continua o da base.
+  grep -qx 'DANOS_VERSION="0.2.0"' "$RF/etc/os-release"
+  grep -qx 'VERSION_ID="26.04"' "$RF/etc/os-release"
+  run bash "$CHECK" rootfs "$RF"
+  [ "$status" -eq 0 ]
+}
+
+@test "T-MARCA-20: sem arquivo de versao o Sobre nao inventa versao" {
+  aplicar_hook
+  if grep -q '^Version=' "$RF/etc/xdg/kcm-about-distrorc"; then false; fi
+  if grep -q '^DANOS_VERSION=' "$RF/etc/os-release"; then false; fi
+  run bash "$CHECK" rootfs "$RF"
+  [ "$status" -eq 0 ]
+}
+
+@test "T-MARCA-20b: versao com caractere fora do padrao (injecao de campo) e descartada" {
+  printf '1.0";ID=x\n' > "$RF/usr/share/danos/version"
+  aplicar_hook
+  if grep -q '^Version=' "$RF/etc/xdg/kcm-about-distrorc"; then false; fi
+  if grep -q '^DANOS_VERSION=' "$RF/etc/os-release"; then false; fi
+  grep -qx 'ID=danos' "$RF/etc/os-release"
+}
+@test "T-MARCA-21: licencas e marca (TRADEMARKS, THIRD-PARTY, LICENSE) vao para /usr/share/doc/danos, iguais aos do repositorio" {
+  cp "$REPO/THIRD-PARTY.md" "$RF/usr/share/danos/THIRD-PARTY.md"
+  cp "$REPO/LICENSE" "$RF/usr/share/danos/LICENSE"
+  aplicar_hook
+  for doc in TRADEMARKS.md THIRD-PARTY.md LICENSE; do
+    cmp "$REPO/$doc" "$RF/usr/share/doc/danos/$doc"
+  done
+  grep -q 'afiliado' "$RF/usr/share/doc/danos/TRADEMARKS.md"
+}
+
+@test "T-MARCA-22: o Variant do Sobre so passa no check-brand com a forma 'Base: Kubuntu <versao>'" {
+  aplicar_hook
+  printf 'Variant=Kubuntu Linux\n' >> "$RF/etc/xdg/kcm-about-distrorc"
+  run bash "$CHECK" rootfs "$RF"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"PROIBIDO: etc/xdg/kcm-about-distrorc"* ]]
+}

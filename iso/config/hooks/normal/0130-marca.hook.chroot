@@ -22,6 +22,17 @@ VERSION_ID="$(base_valor VERSION_ID)"
 CODENAME="$(base_valor VERSION_CODENAME)"
 UBUNTU_CN="$(base_valor UBUNTU_CODENAME)"
 [ -n "$UBUNTU_CN" ] || UBUNTU_CN="$CODENAME"
+# Versao da base ("26.04.1 LTS", sem o codinome entre parenteses), so para o "Sobre" (CF20, #144).
+BASE_VERSION="$(base_valor VERSION | sed 's/ *(.*$//')"
+case "$BASE_VERSION" in *[!A-Za-z0-9.' ']*) BASE_VERSION="" ;; esac
+# Versao do DanOS: scripts/build-iso.sh grava a da ISO em /usr/share/danos/version (padrao "dev"). Fica em
+# DANOS_VERSION do os-release (campo proprio: o VERSION_ID continua sendo o da base, que o apt e as ferramentas do
+# Ubuntu leem) e no Version do "Sobre". Sem arquivo ou com caracteres fora do padrao, nao ha versao propria.
+DANOS_VERSION=""
+if [ -r "$R/usr/share/danos/version" ]; then
+  DANOS_VERSION="$(head -n 1 "$R/usr/share/danos/version" | tr -d '[:space:]')"
+  case "$DANOS_VERSION" in '' | *[!A-Za-z0-9._+-]*) DANOS_VERSION="" ;; esac
+fi
 
 # Grava o conteudo de stdin em $1. Se o arquivo pertence a um pacote, desvia o original.
 gravar() {
@@ -46,6 +57,7 @@ SUPPORT_URL="$DANOS_HOME_URL"
 BUG_REPORT_URL="$DANOS_BUG_URL"
 UBUNTU_CODENAME=$UBUNTU_CN
 EOF
+[ -z "$DANOS_VERSION" ] || printf 'DANOS_VERSION="%s"\n' "$DANOS_VERSION" >> "$R/usr/lib/os-release"
 # /etc/os-release e um link para ../usr/lib/os-release; se a base trouxer arquivo, vira link.
 if [ ! -L "$R/etc/os-release" ]; then
   rm -f "$R/etc/os-release"
@@ -95,12 +107,14 @@ if [ -f "$R/etc/update-motd.d/10-help-text" ]; then
 fi
 printf 'ENABLED=0\n' | gravar /etc/default/motd-news
 
-# "Sobre" do Plasma (kcm_about_distro): so o nome e o endereco, sem LogoPath.
-gravar /etc/xdg/kcm-about-distrorc << EOF
-[General]
-Name=$DANOS_NAME
-Website=$DANOS_HOME_URL
-EOF
+# "Sobre" do Plasma (kcm_about-distro, hospedado na pagina Sobre das Configuracoes, CF20, #144): nome, versao do DanOS,
+# base e endereco, sem LogoPath (logo e arte ficam na #40). O Variant e a linha abaixo do nome: so a relacao de origem.
+{
+  printf '[General]\nName=%s\n' "$DANOS_NAME"
+  [ -z "$DANOS_VERSION" ] || printf 'Version=%s\n' "$DANOS_VERSION"
+  [ -z "$BASE_VERSION" ] || printf 'Variant=Base: Kubuntu %s\n' "$BASE_VERSION"
+  printf 'Website=%s\n' "$DANOS_HOME_URL"
+} | gravar /etc/xdg/kcm-about-distrorc
 
 # Calamares: so os textos de branding.desc e dos QML do slideshow. Os nomes de pasta
 # (componentName) e as imagens ficam: a configuracao propria e a arte vem na #46 e na #40.
@@ -151,9 +165,12 @@ for f in "$R"/usr/share/applications/*.desktop "$R"/usr/share/wayland-sessions/*
   gravar "$rel" < "$tmp"
   rm -f "$tmp"
 done
-# Aviso de marcas do projeto junto da documentacao do sistema (baseado em Ubuntu, sem afiliacao).
-if [ -f "$R/usr/share/danos/TRADEMARKS.md" ]; then
-  mkdir -p "$R/usr/share/doc/danos"
-  cp "$R/usr/share/danos/TRADEMARKS.md" "$R/usr/share/doc/danos/TRADEMARKS.md"
-fi
+# Aviso de marcas, componentes de terceiros e licenca do projeto junto da documentacao do sistema (baseado em Ubuntu, sem
+# afiliacao): a pagina "Licencas e marca" das Configuracoes abre estes tres arquivos (CF20, #144).
+for doc in TRADEMARKS.md THIRD-PARTY.md LICENSE; do
+  if [ -f "$R/usr/share/danos/$doc" ]; then
+    mkdir -p "$R/usr/share/doc/danos"
+    cp "$R/usr/share/danos/$doc" "$R/usr/share/doc/danos/$doc"
+  fi
+done
 echo "marca em texto: $DANOS_NAME"
