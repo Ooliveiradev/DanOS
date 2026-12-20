@@ -21,6 +21,9 @@ on:
       - "scripts/check-settings-installed.sh"
       - "scripts/check-package-docs.sh"
       - "scripts/lintian-gate.sh"
+      - "TRADEMARKS.md"
+      - "iso/branding.conf"
+      - "iso/config/hooks/normal/0130-marca.hook.chroot"
       - "cmake/**"
       - ".github/workflows/settings.yml"
   pull_request:
@@ -32,6 +35,9 @@ on:
       - "scripts/check-settings-installed.sh"
       - "scripts/check-package-docs.sh"
       - "scripts/lintian-gate.sh"
+      - "TRADEMARKS.md"
+      - "iso/branding.conf"
+      - "iso/config/hooks/normal/0130-marca.hook.chroot"
       - "cmake/**"
       - ".github/workflows/settings.yml"
 
