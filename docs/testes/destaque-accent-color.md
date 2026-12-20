@@ -64,6 +64,30 @@ Os testes bats (`tests/appearance/motor.bats`, stubs) conferem a sequência exat
    Sem o `plasma-apply-colorscheme` no PATH, o motor para antes de mudar qualquer coisa e diz qual pacote instalar.
 8. Se o `kdeglobals` não puder ser gravado, o motor avisa em pt-BR, ainda aplica o destaque e o resto do tema.
 
+## Retorno do R17-1: janelas abertas e blur na sessão aberta
+
+Defeitos D1 e D2 do teste real na VM com 3D (Plasma 6.6.6 Wayland), corrigidos no `danos-appearance`:
+
+- **D1, janelas abertas com a cor anterior.** O `plasma-apply-colorscheme` avisa os apps com o sinal de D-Bus
+  `org.kde.KGlobalSettings.notifyChange(int mudança, int arg)` em `/KGlobalSettings`, com `PaletteChanged` (0)
+  (`kcms/kcms-common.cpp`, ramo Plasma/6.6). O motor grava o `AccentColor` à mão depois do primeiro aviso, e os
+  apps não releem o `kdeglobals` sem outro. Agora, ao fim das 3 chamadas (esquema, `AccentColor`, `--accent-color`,
+  nessa ordem, sem mudança), o motor emite o mesmo sinal com `dbus-send --type=signal`. A causa exata não foi
+  provada no código do Plasma; a prova é o reteste abaixo.
+- **D2, blur só vale depois de reconfigurar.** Depois de gravar o `kwinrc` e do `org.kde.KWin.reconfigure` de
+  antes, o motor chama a interface `org.kde.kwin.Effects` em `/Effects` (nomes conferidos em `effecthandler.h`, Plasma/6.6):
+  `loadEffect blur` e `reconfigureEffect blur` com o vidro ligado, `unloadEffect blur` com o vidro desligado. `loadEffect`
+  num efeito já carregado não faz nada. Sem KWin, cada chamada só avisa em pt-BR e o comando termina com 0.
+
+Roteiro curto de reteste na VM com 3D:
+
+1. D1: abra Configurações do Sistema e o Dolphin. Rode `danos-appearance accent pink` (ou clique num círculo do
+   KCM e em Manter). Esperado: a seleção da barra lateral e o destaque nas janelas **já abertas** ficam rosa sem reabri-las.
+   Repita com `light`/`dark` e com o Reverter dos 10 s.
+2. D2, intensidade: Konsole com fundo translúcido e blur; `danos-appearance blur-strength 4`, capture; `12`, capture.
+   Esperado: as capturas diferem sem rodar `qdbus6 ... reconfigureEffect`.
+3. D2, liga/desliga: `danos-appearance blur off`; `qdbus6 org.kde.KWin /Effects isEffectLoaded blur` devolve `false` e o
+   fundo fica nítido. `danos-appearance blur on`: devolve `true` e o desfoque volta.
 ## Versão do Plasma (a confirmar)
 
 O dono reproduziu o bug no Plasma 6.6.6 (VM). O job `appearance-plasma` roda o 6.6.7 (pacote do Ubuntu 26.04).

@@ -516,3 +516,93 @@ JSON
   chamou 'AccentColor'
   chamou 'BlurStrength 8'
 }
+
+# R17-1 (D1): depois das 3 chamadas, avisa os apps abertos com o sinal que o KCM de Cores envia.
+@test "R17-1: accent emite o sinal KGlobalSettings notifyChange (paleta, 0 0) depois das 3 chamadas" {
+  export STUB_AVAILABLE="DanOSDark DanOSLight"
+  run danos accent pink
+  [ "$status" -eq 0 ]
+  local sinal="dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0"
+  [ "$(grep -cxF "$sinal" "$STUB_LOG")" -eq 1 ]
+  local l_esquema l_kw l_accent l_sinal
+  l_esquema=$(grep -n '^plasma-apply-colorscheme DanOSDark$' "$STUB_LOG" | tail -1 | cut -d: -f1)
+  l_kw=$(grep -n 'kwriteconfig6 --file kdeglobals --group General --key AccentColor' "$STUB_LOG" | cut -d: -f1)
+  l_accent=$(grep -n '^plasma-apply-colorscheme --accent-color' "$STUB_LOG" | cut -d: -f1)
+  l_sinal=$(grep -nxF "$sinal" "$STUB_LOG" | cut -d: -f1)
+  [ "$l_esquema" -lt "$l_kw" ]
+  [ "$l_kw" -lt "$l_accent" ]
+  [ "$l_accent" -lt "$l_sinal" ]
+}
+
+@test "R17-1: sem destaque a aplicar (tokens ilegiveis) nao emite o sinal de paleta" {
+  export DANOS_TOKENS="$BATS_TEST_TMPDIR/nao-existe.json"
+  run danos apply
+  [ "$status" -eq 0 ]
+  nao_chamou 'org.kde.KGlobalSettings.notifyChange'
+}
+
+@test "R17-1: falha ao emitir o sinal avisa em pt-BR e o resto segue aplicado" {
+  export STUB_AVAILABLE="DanOSDark DanOSLight"
+  export STUB_DBUS_FALHA="KGlobalSettings"
+  run danos accent green
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"não foi possível avisar os aplicativos abertos"* ]]
+  chamou 'BlurStrength 8'
+  chamou 'org.kde.kwin.Effects.reconfigureEffect string:blur'
+  grep -qx 'ACCENT=green' "$CONF"
+}
+
+# R17-1 (D2): o KWin 6.6.6 so aplica o blur depois de reconfigurar/carregar o efeito.
+@test "R17-1: blur-strength grava o kwinrc e depois chama loadEffect e reconfigureEffect blur, nessa ordem" {
+  run danos blur-strength 12
+  [ "$status" -eq 0 ]
+  local l_kw l_rec l_load l_reconf
+  l_kw=$(grep -n 'kwriteconfig6 --file kwinrc --group Effect-blur --key BlurStrength 12' "$STUB_LOG" | cut -d: -f1)
+  l_rec=$(grep -n 'org.kde.KWin.reconfigure$' "$STUB_LOG" | cut -d: -f1)
+  l_load=$(grep -nxF 'dbus-send --session --dest=org.kde.KWin --type=method_call --print-reply /Effects org.kde.kwin.Effects.loadEffect string:blur' "$STUB_LOG" | cut -d: -f1)
+  l_reconf=$(grep -nxF 'dbus-send --session --dest=org.kde.KWin --type=method_call --print-reply /Effects org.kde.kwin.Effects.reconfigureEffect string:blur' "$STUB_LOG" | cut -d: -f1)
+  [ "$l_kw" -lt "$l_rec" ]
+  [ "$l_rec" -lt "$l_load" ]
+  [ "$l_load" -lt "$l_reconf" ]
+  nao_chamou 'unloadEffect'
+}
+
+@test "R17-1: blur off grava o kwinrc e descarrega o efeito blur, sem reconfigurar" {
+  run danos blur off
+  [ "$status" -eq 0 ]
+  local l_kw l_un
+  l_kw=$(grep -n 'kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled false' "$STUB_LOG" | cut -d: -f1)
+  l_un=$(grep -nxF 'dbus-send --session --dest=org.kde.KWin --type=method_call --print-reply /Effects org.kde.kwin.Effects.unloadEffect string:blur' "$STUB_LOG" | cut -d: -f1)
+  [ "$l_kw" -lt "$l_un" ]
+  nao_chamou 'loadEffect'
+  nao_chamou 'reconfigureEffect'
+}
+
+@test "R17-1: blur on carrega o efeito blur e reconfigura" {
+  run danos blur off
+  : > "$STUB_LOG"
+  run danos blur on
+  [ "$status" -eq 0 ]
+  chamou 'org.kde.kwin.Effects.loadEffect string:blur'
+  chamou 'org.kde.kwin.Effects.reconfigureEffect string:blur'
+  nao_chamou 'unloadEffect'
+}
+
+@test "R17-1: sem KWin, as chamadas de efeito so avisam em pt-BR e o comando termina com 0" {
+  export STUB_DBUS_FALHA="/Effects"
+  run danos blur-strength 4
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"não foi possível ligar o vidro fosco agora"* ]]
+  [[ "$output" == *"não foi possível aplicar a intensidade do blur agora"* ]]
+  [[ "$output" == *"vale no próximo login"* ]]
+  grep -qx 'BLUR_STRENGTH=4' "$CONF"
+  run danos blur off
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"não foi possível desligar o vidro fosco agora"* ]]
+  grep -qx 'BLUR=off' "$CONF"
+}
+
+@test "R17-1: o status --json segue com os mesmos 6 campos depois das mudancas" {
+  run danos blur-strength 12
+  [ "$(json | jq -c 'keys_unsorted')" = '["version","theme","blur","accent","blur_strength","auto_blur_disabled"]' ]
+}
