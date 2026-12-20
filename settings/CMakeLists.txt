@@ -145,7 +145,10 @@ set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-org-kde-kirigami, qml6-module-qtqu
 # As paginas de dispositivos (CF29, #156) vem de bluedevil (Bluetooth, com o bluez como motor), print-manager
 # (impressoras, com o cups como motor) e plasma-desktop (mouse, teclado, atalhos, tablet, toque, controles de jogo
 # e acoes de dispositivos): tambem so recomendados, pela mesma razao.
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop")
+# As paginas Energia e Bateria (CF27, #154) vem de powerdevil (kcm_powerdevilprofilesconfig) e kinfocenter
+# (kcm_energyinfo); o upower e o motor da pagina Bateria. O power-profiles-daemon entra por Recommends do proprio
+# powerdevil. Os quatro ja vem na ISO base; so recomendados, pela mesma razao.
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "danos-appearance-kcm, kscreen, plasma-pa, plasma-workspace, bluedevil, bluez, print-manager, cups, plasma-desktop, powerdevil, upower, kinfocenter")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)
 

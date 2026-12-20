@@ -89,6 +89,12 @@ QString serviceReason(const QString &service)
     if (service == QLatin1String("cups")) {
         return i18n("The printing service (CUPS) is not running.");
     }
+    if (service == QLatin1String("upower")) {
+        return i18n("The battery service (UPower) is not running.");
+    }
+    if (service == QLatin1String("powerdevil")) {
+        return i18n("The power management service (PowerDevil) is not running.");
+    }
     return i18n("A service this page needs is not running.");
 }
 } // namespace

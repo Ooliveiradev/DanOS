@@ -86,7 +86,7 @@ void TstCatalog::productionCatalogIsValid()
             }
         }
     }
-    QCOMPARE(system, (QStringList{"display", "sound", "notifications"}));
+    QCOMPARE(system, (QStringList{"display", "sound", "notifications", "power", "battery"}));
     const CatalogPage *appearance = c.page(QStringLiteral("appearance"));
     QVERIFY(appearance);
     QCOMPARE(appearance->source.type, PageSource::Kcm);

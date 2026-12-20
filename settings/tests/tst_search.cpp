@@ -364,6 +364,34 @@ void TstSearch::productionSystemEntriesAreFoundInPortugueseAndEnglish_data()
     QTest::newRow("pt nao perturbe") << QStringLiteral("n\u00e3o perturbe") << QStringLiteral("notifications/do-not-disturb");
     QTest::newRow("pt nao incomodar") << QStringLiteral("nao incomodar") << QStringLiteral("notifications/do-not-disturb");
     QTest::newRow("en do not disturb") << QStringLiteral("do not disturb") << QStringLiteral("notifications/do-not-disturb");
+    // Energia e Bateria (CF27, #154). O sinonimo aprovado energia/power/bateria/battery liga as duas paginas.
+    QTest::newRow("pt energia") << QStringLiteral("energia") << QStringLiteral("power");
+    QTest::newRow("en power") << QStringLiteral("power") << QStringLiteral("power");
+    QTest::newRow("pt economia de energia") << QStringLiteral("economia de energia") << QStringLiteral("power/power-mode");
+    QTest::newRow("en power saver") << QStringLiteral("power saver") << QStringLiteral("power/power-mode");
+    QTest::newRow("pt desempenho") << QStringLiteral("desempenho") << QStringLiteral("power/power-mode");
+    QTest::newRow("en performance") << QStringLiteral("performance") << QStringLiteral("power/power-mode");
+    QTest::newRow("pt apagar a tela") << QStringLiteral("apagar a tela") << QStringLiteral("power/screen-off");
+    QTest::newRow("en screen off") << QStringLiteral("screen off") << QStringLiteral("power/screen-off");
+    QTest::newRow("pt suspender") << QStringLiteral("suspender") << QStringLiteral("power/sleep-timer");
+    QTest::newRow("en sleep") << QStringLiteral("sleep") << QStringLiteral("power/sleep-timer");
+    QTest::newRow("pt fechar a tampa") << QStringLiteral("fechar a tampa") << QStringLiteral("power/lid-action");
+    QTest::newRow("en lid") << QStringLiteral("lid") << QStringLiteral("power/lid-action");
+    QTest::newRow("pt botao de energia com acento") << QStringLiteral("bot\u00e3o de energia") << QStringLiteral("power/power-button-action");
+    QTest::newRow("en power button") << QStringLiteral("power button") << QStringLiteral("power/power-button-action");
+    QTest::newRow("pt na tomada") << QStringLiteral("na tomada") << QStringLiteral("power/on-battery");
+    QTest::newRow("en plugged in") << QStringLiteral("plugged in") << QStringLiteral("power/on-battery");
+    QTest::newRow("pt bateria") << QStringLiteral("bateria") << QStringLiteral("battery");
+    QTest::newRow("en battery") << QStringLiteral("battery") << QStringLiteral("battery");
+    QTest::newRow("pt nivel da bateria") << QStringLiteral("n\u00edvel da bateria") << QStringLiteral("battery/charge-level");
+    QTest::newRow("en charge level") << QStringLiteral("charge level") << QStringLiteral("battery/charge-level");
+    QTest::newRow("pt saude da bateria") << QStringLiteral("sa\u00fade da bateria") << QStringLiteral("battery/battery-health");
+    QTest::newRow("en battery health") << QStringLiteral("battery health") << QStringLiteral("battery/battery-health");
+    QTest::newRow("pt historico de energia") << QStringLiteral("hist\u00f3rico de energia") << QStringLiteral("battery/energy-history");
+    QTest::newRow("en energy history") << QStringLiteral("energy history") << QStringLiteral("battery/energy-history");
+    // O sinonimo aprovado: quem busca "bateria" tambem acha a pagina de energia, e "power" acha a de bateria.
+    QTest::newRow("synonym bateria to power") << QStringLiteral("bateria") << QStringLiteral("power");
+    QTest::newRow("synonym power to battery") << QStringLiteral("power") << QStringLiteral("battery");
 }
 
 void TstSearch::productionSystemEntriesAreFoundInPortugueseAndEnglish()
@@ -382,7 +410,7 @@ void TstSearch::productionSystemOptionsAreToConfirmAndOpenOnlyThePage()
     const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
     const SearchIndex index = buildIndex(c);
     int checked = 0;
-    for (const char *pageId : {"display", "sound", "notifications"}) {
+    for (const char *pageId : {"display", "sound", "notifications", "power", "battery"}) {
         const CatalogPage *page = c.page(QString::fromLatin1(pageId));
         QVERIFY2(page, pageId);
         for (const CatalogOption &o : page->options) {
@@ -394,7 +422,7 @@ void TstSearch::productionSystemOptionsAreToConfirmAndOpenOnlyThePage()
             ++checked;
         }
     }
-    QCOMPARE(checked, 13);
+    QCOMPARE(checked, 22);
 }
 
 // CF29 (#156): Bluetooth, impressoras, mouse, touchpad, teclado e demais dispositivos, por palavras em pt-BR

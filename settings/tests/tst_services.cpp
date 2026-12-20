@@ -78,6 +78,8 @@ private Q_SLOTS:
     void pipewireSocketPathIsEmptyWithoutAnyDirectory();
     void compositorFollowsTheKWinName();
     void bluezFollowsTheSystemBusName();
+    void upowerFollowsTheSystemBusName();
+    void powerdevilFollowsTheSessionBusName();
     void cupsFollowsTheSocket();
 
     void catalogReadsNeeds();
@@ -85,6 +87,7 @@ private Q_SLOTS:
     void catalogRejectsBadNeeds();
     void productionPagesDeclareWhatTheyNeed();
     void productionDevicePagesAreUnavailableWithoutBluezOrCups();
+    void productionEnergyPagesAreUnavailableWithoutPowerdevilOrUpower();
     void productionShellStartsOnTheDefaultPage();
     void noPageAsksTheUserForATerminal();
 
@@ -249,6 +252,59 @@ void TstServices::bluezFollowsTheSystemBusName()
     }
 }
 
+// UPower: o nome org.freedesktop.UPower no barramento do SISTEMA (como o BlueZ: dono ou ativavel por D-Bus).
+void TstServices::upowerFollowsTheSystemBusName()
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        QSKIP("sem barramento de sessao (use dbus-run-session)");
+    }
+    const QString name = QStringLiteral("org.freedesktop.UPower");
+    if (bus.interface()->isServiceRegistered(name).value()) {
+        QSKIP("ha um UPower de verdade nesta sessao");
+    }
+    const QByteArray saved = qgetenv("DBUS_SYSTEM_BUS_ADDRESS");
+    qputenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=" + m_runtime.filePath(QStringLiteral("nao-existe")).toLocal8Bit());
+    QElapsedTimer clock;
+    clock.start();
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("upower")));
+    QVERIFY2(clock.elapsed() < 1000, qPrintable(QString::number(clock.elapsed())));
+    qputenv("DBUS_SYSTEM_BUS_ADDRESS", qgetenv("DBUS_SESSION_BUS_ADDRESS"));
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("upower")));
+    // Outro nome do mesmo barramento nao basta: a sonda do UPower olha o nome do UPower.
+    const QString other = QStringLiteral("org.danos.TesteOutroServico");
+    QVERIFY2(bus.registerService(other), "nao registrou o nome de teste");
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("upower")));
+    QVERIFY(bus.unregisterService(other));
+    QVERIFY2(bus.registerService(name), "nao registrou o nome de teste");
+    QVERIFY(ServiceCheck::isRunning(QStringLiteral("upower")));
+    QVERIFY(bus.unregisterService(name));
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("upower")));
+    if (saved.isEmpty()) {
+        qunsetenv("DBUS_SYSTEM_BUS_ADDRESS");
+    } else {
+        qputenv("DBUS_SYSTEM_BUS_ADDRESS", saved);
+    }
+}
+
+// PowerDevil: o nome org.kde.Solid.PowerManagement no barramento de SESSAO (o servico da sessao do Plasma).
+void TstServices::powerdevilFollowsTheSessionBusName()
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        QSKIP("sem barramento de sessao (use dbus-run-session)");
+    }
+    const QString name = QStringLiteral("org.kde.Solid.PowerManagement");
+    if (bus.interface()->isServiceRegistered(name).value()) {
+        QSKIP("ha um PowerDevil de verdade nesta sessao");
+    }
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("powerdevil")));
+    QVERIFY2(bus.registerService(name), "nao registrou o nome de teste");
+    QVERIFY(ServiceCheck::isRunning(QStringLiteral("powerdevil")));
+    QVERIFY(bus.unregisterService(name));
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("powerdevil")));
+}
+
 // CUPS: o soquete do cupsd (CUPS_SERVER com um caminho, ou /run/cups/cups.sock). Servidor de rede nao se confere.
 void TstServices::cupsFollowsTheSocket()
 {
@@ -287,7 +343,7 @@ void TstServices::catalogReadsNeeds()
     QCOMPARE(c.page(QStringLiteral("p"))->needs, (QStringList{"pipewire", "compositor"})); // sem repetidos
     const Catalog none = Catalog::fromJson(catalogWith(""), &error);
     QVERIFY(none.page(QStringLiteral("p"))->needs.isEmpty());
-    QCOMPARE(Catalog::knownServices(), (QStringList{"pipewire", "compositor", "bluez", "cups"}));
+    QCOMPARE(Catalog::knownServices(), (QStringList{"pipewire", "compositor", "bluez", "cups", "upower", "powerdevil"}));
 }
 
 void TstServices::catalogRejectsBadNeeds_data()
@@ -332,6 +388,10 @@ void TstServices::productionPagesDeclareWhatTheyNeed()
         {"bluetooth", "connectivity", "kcm_bluetooth", {"bluez"}},
         {"printers", "connectivity", "kcm_printer_manager", {"cups"}},
         {"mouse", "connectivity", "kcm_mouse", {}},
+        // CF27 (#154): a pagina Energia grava no powerdevil (que precisa estar rodando para valer) e a Bateria le o UPower. O
+        // power-profiles-daemon nao e `needs`: sem ele o proprio modulo esconde so o campo do modo de energia.
+        {"power", "system", "kcm_powerdevilprofilesconfig", {"powerdevil"}},
+        {"battery", "system", "kcm_energyinfo", {"upower"}},
     };
     for (const Expected &e : expected) {
         const CatalogPage *page = c.page(QString::fromLatin1(e.id));
@@ -364,6 +424,28 @@ void TstServices::productionDevicePagesAreUnavailableWithoutBluezOrCups()
     QVERIFY(!m_shell->host()->mainUi());
     QCOMPARE(asked, (QStringList{"bluez", "cups"}));
 }
+// Energia e Bateria (CF27, #154): sem o PowerDevil ou sem o UPower a pagina fica indisponivel com o motivo e o modulo nem e carregado.
+void TstServices::productionEnergyPagesAreUnavailableWithoutPowerdevilOrUpower()
+{
+    QFile file(QStringLiteral(CATALOG_FILE));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    makeShell(file.readAll());
+    QStringList asked;
+    m_shell->setServiceProbe([&asked](const QString &name) {
+        asked << name;
+        return false;
+    });
+    QVERIFY(m_shell->openPage(QStringLiteral("power")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
+    QVERIFY2(m_shell->pageMessage().contains(QStringLiteral("PowerDevil")), qPrintable(m_shell->pageMessage()));
+    QVERIFY(!m_shell->host()->mainUi());
+    QVERIFY(m_shell->openPage(QStringLiteral("battery")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
+    QVERIFY2(m_shell->pageMessage().contains(QStringLiteral("UPower")), qPrintable(m_shell->pageMessage()));
+    QVERIFY(!m_shell->host()->mainUi());
+    QCOMPARE(asked, (QStringList{"powerdevil", "upower"}));
+}
+
 // O shell de producao, sem --page, abre na pagina inicial do catalogo (Aparencia), nao na primeira da barra lateral
 // (Bluetooth): a ordem dos grupos nao decide em que pagina o app abre.
 void TstServices::productionShellStartsOnTheDefaultPage()
@@ -441,8 +523,8 @@ void TstServices::noPageAsksTheUserForATerminal()
     static const QRegularExpression terminal(QStringLiteral("konsole|xterm|x-terminal-emulator|terminal|\\bcomando\\b|\\bcommand\\b"),
                                              QRegularExpression::CaseInsensitiveOption);
     const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
-    for (const char *id : {"display", "sound", "notifications", "bluetooth", "printers", "mouse", "touchpad", "keyboard", "shortcuts", "tablet",
-                           "touchscreen", "game-controllers", "device-actions"}) {
+    for (const char *id : {"display", "sound", "notifications", "power", "battery", "bluetooth", "printers", "mouse", "touchpad", "keyboard",
+                           "shortcuts", "tablet", "touchscreen", "game-controllers", "device-actions"}) {
         const CatalogPage *page = c.page(QString::fromLatin1(id));
         QVERIFY2(page, id);
         QStringList texts{page->title, page->description};

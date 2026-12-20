@@ -12,6 +12,10 @@ bluez
 bluedevil
 print-manager
 cups
+powerdevil
+upower
+power-profiles-daemon
+kinfocenter
 network-manager
 konsole
 dolphin

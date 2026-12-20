@@ -264,6 +264,58 @@ msgstr "Notificações por aplicativo"
 msgid "Do Not Disturb"
 msgstr "Não perturbe"
 
+#: data/catalog.json
+msgid "Power"
+msgstr "Energia"
+
+#: data/catalog.json
+msgid "Power mode, screen off and sleep times, lid and power button"
+msgstr "Modo de energia, tempo para apagar a tela e suspender, tampa e botão de energia"
+
+#: data/catalog.json
+msgid "Power mode"
+msgstr "Modo de energia"
+
+#: data/catalog.json
+msgid "Turn off the screen"
+msgstr "Apagar a tela"
+
+#: data/catalog.json
+msgid "Sleep after"
+msgstr "Suspender após"
+
+#: data/catalog.json
+msgid "When the lid is closed"
+msgstr "Ao fechar a tampa"
+
+#: data/catalog.json
+msgid "When the power button is pressed"
+msgstr "Ao apertar o botão de energia"
+
+#: data/catalog.json
+msgid "On battery or plugged in"
+msgstr "Na bateria ou na tomada"
+
+#: data/catalog.json
+msgid "Battery"
+msgstr "Bateria"
+
+#: data/catalog.json
+msgid "Charge level, battery health and energy use"
+msgstr "Nível de carga, saúde da bateria e consumo de energia"
+
+#: data/catalog.json
+msgid "Charge level"
+msgstr "Nível de carga"
+
+#: data/catalog.json
+msgid "Battery health"
+msgstr "Saúde da bateria"
+
+#: data/catalog.json
+msgid "Energy use history"
+msgstr "Histórico de consumo de energia"
+
 #: src/shell.cpp
 #, kde-format
 msgid "The sound service (PipeWire) is not running."
@@ -411,6 +463,16 @@ msgstr "O serviço Bluetooth (BlueZ) não está em execução."
 #, kde-format
 msgid "The printing service (CUPS) is not running."
 msgstr "O serviço de impressão (CUPS) não está em execução."
+
+#: src/shell.cpp
+#, kde-format
+msgid "The battery service (UPower) is not running."
+msgstr "O serviço de bateria (UPower) não está em execução."
+
+#: src/shell.cpp
+#, kde-format
+msgid "The power management service (PowerDevil) is not running."
+msgstr "O serviço de gerenciamento de energia (PowerDevil) não está em execução."
 
 #: src/shell.cpp
 #, kde-format
