@@ -146,6 +146,30 @@ if [ "$RESULT" = ok ]; then
     *"desktop-app=ausente"* | *"plugin-kcm=ausente"* | *"desktop-kcm=ausente"*) RESULT="pacotes-sem-arquivos" ;;
   esac
 fi
+# Firewall (F2, #63): a sonda escreve DANOS-FIREWALL antes de DANOS-SESSION. Aprovado = ufw instalado e ativo, entrada negada
+# (deny ou reject) e saida liberada, com o servico habilitado. Reprova com `porta-aberta` se algo escutar fora de localhost alem do mDNS do avahi (udp 5353); a lista vai ao log e ao resumo.
+FIREWALL_ESCUTANDO="n/d"
+if [ "$RESULT" = ok ]; then
+  FIREWALL="$(grep -a -o 'DANOS-FIREWALL [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  echo "firewall: ${FIREWALL:-sem resposta da sonda}"
+  case "$FIREWALL" in
+    "") RESULT="firewall-sem-sonda" ;;
+    *"ufw=ativo entrada=deny saida=allow servico=enabled"* | *"ufw=ativo entrada=reject saida=allow servico=enabled"*) ;;
+    *) RESULT="firewall-desligado" ;;
+  esac
+  FIREWALL_ESCUTANDO="$(printf '%s' "$FIREWALL" | sed -n 's/.*escutando=\(.*\)$/\1/p')"
+  echo "escutando fora de localhost: ${FIREWALL_ESCUTANDO:-n/d}"
+  # A sonda sempre escreve o campo (nenhuma, ss-ausente ou a lista): campo vazio e sonda quebrada, nao e aprovacao.
+  if [ "$RESULT" = ok ] && [ -z "$FIREWALL_ESCUTANDO" ]; then RESULT="firewall-sem-sonda"; fi
+  # Nenhuma porta fora de localhost, exceto o documentado: mDNS do avahi (udp 5353, em IPv4 e IPv6; docs/firewall.md).
+  if [ "$RESULT" = ok ]; then
+    INESPERADAS="$(printf '%s\n' "$FIREWALL_ESCUTANDO" | tr ',' '\n' | grep -Ev '^(udp:0\.0\.0\.0:5353|udp:\[::\]:5353|nenhuma)$' || true)"
+    if [ -n "$INESPERADAS" ]; then
+      echo "porta escutando fora de localhost e nao documentada:"; echo "$INESPERADAS"
+      RESULT="porta-aberta"
+    fi
+  fi
+fi
 # Navegador sem Snap (#22): a sonda escreve DANOS-NAVEGADOR depois de DANOS-SESSION (abrir o Firefox leva
 # tempo). Aprovado = Firefox instalado, do repositorio da Mozilla (mantenedor), sem o comando snap nem o
 # pacote snapd, padrao para https, politicas sem telemetria e o Firefox abre (captura em modo headless).
@@ -246,7 +270,7 @@ tail -n 25 "$SERIAL"
 echo "linhas no log: $(wc -l < "$SERIAL")"
 echo "saida do QEMU:"; sed -n '1,10p' "$DIR/qemu.out"
 
-LINE="RESULT mode=$MODE accel=$ACCEL_NAME result=$RESULT firefox=${FIREFOX_VERSAO:-n/d} boot=${BOOT_TIME}s pixels=${PIXELS}% secure_boot_no_kernel=$SB"
+LINE="RESULT mode=$MODE accel=$ACCEL_NAME result=$RESULT firefox=${FIREFOX_VERSAO:-n/d} escutando=${FIREWALL_ESCUTANDO:-n/d} boot=${BOOT_TIME}s pixels=${PIXELS}% secure_boot_no_kernel=$SB"
 echo "$LINE"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "- $LINE" >> "$GITHUB_STEP_SUMMARY"; fi
 [ "$RESULT" = ok ]

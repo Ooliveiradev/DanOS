@@ -29,6 +29,7 @@
 | [hardware.md](hardware.md) | Matriz de hardware testado e guia de relato. |
 | [configuracoes-paginas.md](configuracoes-paginas.md) | App de Configurações: o que cada página cobre, como cumpre sem terminal e as 35 tarefas do RF26. |
 | [firefox.md](firefox.md) | Firefox sem Snap: repositório da Mozilla, chave por impressão digital, navegador padrão, telemetria, Flatpak e roteiro de teste. |
+| [firewall.md](firewall.md) | Firewall ativo por padrão (ufw): política, hook, testes, como liberar porta, Docker e roteiro de teste. |
 
 ## Decisões e issues
 - [ADR 0001: boot e Secure Boot para dual boot](decisoes/0001-dual-boot-boot-e-secure-boot.md)
