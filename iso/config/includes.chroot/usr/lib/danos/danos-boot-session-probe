@@ -33,3 +33,34 @@ if pgrep -f installer-prompt > /dev/null 2>&1; then prompt=1; fi
 # Sessao do login automatico (escrita pelo casper no boot), para diagnostico.
 sessao="$(grep -hs '^Session=' /etc/sddm.conf /etc/sddm.conf.d/*.conf | tail -n 1)"
 echo "DANOS-SESSION plasmashell=$plasma prompt=$prompt sddm=${sessao:-nenhuma} espera=${i}s"
+# Navegador sem Snap (#22, RF31, RF32, T-BLD-04): depois do DANOS-SESSION, porque abrir o Firefox leva tempo
+# (o boot-test espera esta linha por conta propria). O Firefox so e iniciado em modo headless, com HOME temporario.
+# snap=presente se existe o comando snap; snapd=<versao> se o pacote esta instalado; mantenedor vem do dpkg
+# (o pacote da Mozilla diz Mozilla, o do Ubuntu diria Ubuntu); padrao e o aplicativo de x-scheme-handler/https;
+# politicas=ok com DisableTelemetry e DisableFirefoxStudies ligadas; abre=ok se o Firefox gerou uma captura.
+snap=ausente
+if command -v snap > /dev/null 2>&1 || [ -e /usr/bin/snap ]; then snap=presente; fi
+ffversao=ausente
+ffmantenedor=n/d
+abre=nao
+if command -v firefox > /dev/null 2>&1; then
+  casa="$(mktemp -d)"
+  ffversao="$(HOME="$casa" timeout 120 firefox --version 2> /dev/null | awk '{print $NF}')"
+  ffversao="${ffversao:-ausente}"
+  # shellcheck disable=SC2016  # ${Maintainer} e campo do dpkg-query, nao do shell.
+  ffmantenedor="$(dpkg-query -W -f='${Maintainer}' firefox 2> /dev/null | awk '{print $1}')"
+  ffmantenedor="${ffmantenedor:-n/d}"
+  if HOME="$casa" MOZ_CRASHREPORTER_DISABLE=1 timeout 180 firefox --headless --screenshot "$casa/abrir.png" about:blank > /dev/null 2>&1 \
+     && [ -s "$casa/abrir.png" ]; then
+    abre=ok
+  fi
+  rm -rf "$casa"
+fi
+padrao="$(xdg-mime query default x-scheme-handler/https 2> /dev/null || true)"
+politicas=ausente
+pol=/etc/firefox/policies/policies.json
+if grep -Eq '"DisableTelemetry"[[:space:]]*:[[:space:]]*true' "$pol" 2> /dev/null \
+   && grep -Eq '"DisableFirefoxStudies"[[:space:]]*:[[:space:]]*true' "$pol" 2> /dev/null; then
+  politicas=ok
+fi
+echo "DANOS-NAVEGADOR firefox=$ffversao mantenedor=$ffmantenedor snap=$snap snapd=$(versao snapd) padrao=${padrao:-nenhum} politicas=$politicas abre=$abre"
