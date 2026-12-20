@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "DanOS contributors"
+            }
+        ],
+        "Description": "Tema claro do DanOS: esquema de cores, Plasma Style de vidro fosco, fontes e layout padr\u00e3o do painel.",
+        "Description[en]": "DanOS light theme: color scheme, frosted-glass Plasma Style, fonts and the default panel layout.",
+        "Id": "org.danos.light",
+        "License": "MIT",
+        "Name": "DanOS Claro",
+        "Name[en]": "DanOS Light",
+        "Version": "0.1.0"
+    }
+}

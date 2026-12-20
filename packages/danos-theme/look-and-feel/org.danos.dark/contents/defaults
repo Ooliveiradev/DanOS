@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: 2026 DanOS contributors
+# SPDX-License-Identifier: MIT
+#
+# Look and Feel org.danos.dark (C4, #32). As chaves e os grupos seguem o Look and Feel do Breeze
+# (org.kde.breezedark, plasma-workspace 6.6): "[arquivo][Grupo]" e o que o KLookAndFeelManager le.
+# Valores do DanOS: design/tokens.json e docs/05-design-visual.md. Icones, cursor e papel de
+# parede ainda nao tem decisao propria do dono e ficam como o padrao atual do sistema (ver
+# packages/danos-theme/README.md, "Pendencias do dono").
+
+[kdeglobals][KDE]
+widgetStyle=Breeze
+
+[kdeglobals][General]
+ColorScheme=DanOSDark
+# Interface: Inter 10 pt (docs/05, Tipografia). Terminal e codigo: JetBrains Mono 11 pt.
+font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+fixed=JetBrains Mono,11,-1,5,400,0,0,0,1,0,0,0,0,0,0,1
+
+[kdeglobals][WM]
+# Titulos de janela: Inter Semibold 10 pt (docs/05).
+activeFont=Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1,SemiBold
+
+[kdeglobals][Icons]
+Theme=breeze-dark
+
+[plasmarc][Theme]
+name=danos-glass-dark
+
+[Wallpaper]
+Image=Kubuntu
+
+[kcminputrc][Mouse]
+cursorTheme=breeze_cursors
+
+[kwinrc][WindowSwitcher]
+LayoutName=org.kde.breeze.desktop
+
+[kwinrc][DesktopSwitcher]
+LayoutName=org.kde.breeze.desktop
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.breeze
+theme=Breeze
+
+[ksplashrc][KSplash]
+Theme=None

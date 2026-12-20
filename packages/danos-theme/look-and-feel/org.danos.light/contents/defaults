@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 DanOS contributors
+# SPDX-License-Identifier: MIT
+#
+# Look and Feel org.danos.light (C4, #32). Mesma estrutura de org.danos.dark; muda so o esquema
+# de cores, o tema de icones e o Plasma Style (ver o comentario daquele arquivo).
+
+[kdeglobals][KDE]
+widgetStyle=Breeze
+
+[kdeglobals][General]
+ColorScheme=DanOSLight
+# Interface: Inter 10 pt (docs/05, Tipografia). Terminal e codigo: JetBrains Mono 11 pt.
+font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+fixed=JetBrains Mono,11,-1,5,400,0,0,0,1,0,0,0,0,0,0,1
+
+[kdeglobals][WM]
+# Titulos de janela: Inter Semibold 10 pt (docs/05).
+activeFont=Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1,SemiBold
+
+[kdeglobals][Icons]
+Theme=breeze
+
+[plasmarc][Theme]
+name=danos-glass-light
+
+[Wallpaper]
+Image=Kubuntu
+
+[kcminputrc][Mouse]
+cursorTheme=breeze_cursors
+
+[kwinrc][WindowSwitcher]
+LayoutName=org.kde.breeze.desktop
+
+[kwinrc][DesktopSwitcher]
+LayoutName=org.kde.breeze.desktop
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.breeze
+theme=Breeze
+
+[ksplashrc][KSplash]
+Theme=None

@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "DanOS contributors"
+            }
+        ],
+        "Description": "Tema escuro do DanOS: esquema de cores, Plasma Style de vidro fosco, fontes e layout padr\u00e3o do painel.",
+        "Description[en]": "DanOS dark theme: color scheme, frosted-glass Plasma Style, fonts and the default panel layout.",
+        "Id": "org.danos.dark",
+        "License": "MIT",
+        "Name": "DanOS Escuro",
+        "Name[en]": "DanOS Dark",
+        "Version": "0.1.0"
+    }
+}
