@@ -20,10 +20,10 @@ EOF
 }
 
 # mkpcap <eventos...>: dns:nome:ip (consulta e resposta; ip "-" sem resposta), syn:ip:porta, sni:ip:nome (SYN e
-# ClientHello), udp:ip:porta, dhcp e mdns (devem ser ignorados).
+# ClientHello), v6syn:ip_v6:porta (SYN IPv6 e um mDNS IPv6 que deve ser ignorado), udp:ip:porta, dhcp e mdns (devem ser ignorados).
 mkpcap() {
   python3 - "$PCAP" "$@" << 'PY'
-import struct, sys
+import ipaddress, struct, sys
 
 out, eventos = sys.argv[1], sys.argv[2:]
 GUEST, RES = "10.0.2.15", "10.0.2.3"
@@ -34,7 +34,13 @@ def ip4(s):
 
 
 def eth(p):
-    return b"\x52\x54\x00\x12\x34\x56\x52\x55\x0a\x00\x02\x02" + b"\x08\x00" + p
+    tipo = b"\x86\xdd" if p[0] >> 4 == 6 else b"\x08\x00"
+    return b"\x52\x54\x00\x12\x34\x56\x52\x55\x0a\x00\x02\x02" + tipo + p
+
+
+def ipv6(src, dst, nxt, l4):
+    return (struct.pack(">IHBB", 0x60000000, len(l4), nxt, 64) + ipaddress.ip_address(src).packed
+            + ipaddress.ip_address(dst).packed + l4)
 
 
 def ipv4(src, dst, proto, l4):
@@ -82,6 +88,9 @@ for ev in eventos:
             pk.append(ipv4(RES, GUEST, 17, udp(53, 40000, dnsr(a[0], a[1]))))
     elif t == "syn":
         pk.append(ipv4(GUEST, a[0], 6, tcp(40001, int(a[1]), 0x02)))
+    elif t == "v6syn":  # endereco IPv6 com _ no lugar de :
+        pk.append(ipv6("fec0::15", a[0].replace("_", ":"), 6, tcp(40004, int(a[1]), 0x02)))
+        pk.append(ipv6("fe80::1", "ff02::fb", 17, udp(5353, 5353, b"x" * 8)))
     elif t == "sni":
         pk.append(ipv4(GUEST, a[0], 6, tcp(40002, 443, 0x02)))
         pk.append(ipv4(GUEST, a[0], 6, tcp(40002, 443, 0x18, hello(a[1]))))
@@ -190,4 +199,12 @@ PY
   [[ "$stderr" == *"novo: daisy.ubuntu.com"* ]]
   [[ "$stderr" == *"novo: popcon.ubuntu.com"* ]]
   [[ "$stderr" == *"novo: motd.ubuntu.com"* ]]
+}
+
+@test "T-REDE-12: conexao IPv6 sem nome e novo (e o multicast IPv6 nao conta)" {
+  mkpcap v6syn:2606_4700__1111:443
+  run --separate-stderr "$AUD" "$PCAP" "$CONF"
+  [ "$status" -eq 10 ]
+  [[ "$stderr" == *"novo: 2606:4700::1111:443"* ]]
+  [[ "$output" == *"Destinos distintos: 1"* ]]
 }
