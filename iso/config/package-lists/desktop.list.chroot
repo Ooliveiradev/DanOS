@@ -38,3 +38,7 @@ orca
 accountsservice
 kde-config-sddm
 kaccounts-integration
+# zram como swap padrao (#27, RNF01): swap comprimido em RAM para maquinas com 2 a 4 GiB. O pacote traz so o gerador do
+# systemd (binario em /usr/lib/systemd/system-generators, sem daemon e sem porta de rede); a configuracao e o sysctl vem de
+# includes.chroot e o hook 0161-zram confere tudo. Medicao de tamanho: docs/zram.md.
+systemd-zram-generator
