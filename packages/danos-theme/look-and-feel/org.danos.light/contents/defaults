@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 DanOS contributors
+# SPDX-License-Identifier: MIT
+#
+# Look and Feel org.danos.light (C4, #32). Mesma estrutura de org.danos.dark; muda so o esquema
+# de cores, o tema de icones e o Plasma Style (ver o comentario daquele arquivo).
+
+[kdeglobals][KDE]
+widgetStyle=Breeze
+
+[kdeglobals][General]
+ColorScheme=DanOSLight
+
+[kdeglobals][Icons]
+Theme=breeze
+
+[plasmarc][Theme]
+name=danos-glass-light
+
+[Wallpaper]
+Image=Kubuntu
+
+[kcminputrc][Mouse]
+cursorTheme=breeze_cursors
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.breeze
+theme=Breeze
+
+[ksplashrc][KSplash]
+Theme=None

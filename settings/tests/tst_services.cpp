@@ -600,7 +600,8 @@ void TstServices::noPageAsksTheUserForATerminal()
     const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
     for (const char *id : {"display", "sound", "notifications", "power", "battery", "bluetooth", "printers", "mouse", "touchpad", "keyboard",
                            "shortcuts", "tablet", "touchscreen", "game-controllers", "device-actions", "accessibility", "text-size", "cursor-size",
-                           "contrast", "reduce-motion", "on-screen-keyboard", "date-time", "language-region", "users", "login-screen", "online-accounts", "about", "legal"}) {
+                           "contrast", "reduce-motion", "on-screen-keyboard", "date-time", "language-region", "users", "login-screen", "online-accounts", "about", "legal",
+                           "privacy", "feedback"}) {
         const CatalogPage *page = c.page(QString::fromLatin1(id));
         QVERIFY2(page, id);
         QStringList texts{page->title, page->description};

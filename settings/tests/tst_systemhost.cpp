@@ -11,7 +11,9 @@
 
 #include <KLocalizedContext>
 #include <KPluginMetaData>
+#include <KQuickConfigModule>
 
+#include <QFileInfo>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
@@ -50,6 +52,7 @@ private Q_SLOTS:
     void shellOpensEachPageWhenTheServicesAreUp();
     void shellKeepsWorkingAcrossTheThreePagesTwice();
     void withoutServicesTheTwoServicePagesAreUnavailableAndNotificationsStillOpens();
+    void feedbackPageOpensAtTheDefaultAndWritesNothing();
 
 private:
     std::unique_ptr<QQmlApplicationEngine> m_engine;
@@ -186,6 +189,38 @@ void TstSystemHost::withoutServicesTheTwoServicePagesAreUnavailableAndNotificati
     QVERIFY(m_shell->openPage(QStringLiteral("notifications")));
     QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
     QVERIFY(m_shell->host()->mainUi());
+}
+
+// CF18 (#142): o kcm_feedback (KUserFeedback, pacote plasma-workspace) e um modulo QML, carrega pelo ModuleHost e, sem
+// configuracao do usuario, abre no padrao do codigo (FeedbackLevel = NoTelemetry = 0, kcms/feedback/feedbacksettings.kcfg).
+// Abrir nao grava nada: o arquivo PlasmaUserFeedback nao aparece. A pagina mostra a coleta desligada, nao a esconde.
+void TstSystemHost::feedbackPageOpensAtTheDefaultAndWritesNothing()
+{
+    QTemporaryDir config;
+    QVERIFY(config.isValid());
+    qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
+    const CatalogPage *page = m_catalog.page(QStringLiteral("feedback"));
+    QVERIFY(page);
+    QCOMPARE(page->groupId, QStringLiteral("privacy"));
+    QCOMPARE(page->source.type, PageSource::Kcm);
+    QVERIFY2(KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings"), page->source.value).isValid(),
+             "kcm_feedback nao esta instalado como modulo QML (pacote plasma-workspace)");
+    QVERIFY(m_shell->openPage(QStringLiteral("feedback")));
+    QVERIFY2(m_shell->pageState() == QLatin1String("ready"), qPrintable(m_shell->pageMessage()));
+    QCOMPARE(m_shell->pageKind(), QStringLiteral("kcm"));
+    QVERIFY(m_shell->host()->mainUi());
+    QVERIFY(!m_shell->host()->needsSave());
+    // O nivel de coleta que a pagina mostra: o modulo expoe as configuracoes (feedbackSettings.feedbackLevel).
+    QObject *module = m_shell->host()->module();
+    QVERIFY(module);
+    QObject *settings = qvariant_cast<QObject *>(module->property("feedbackSettings"));
+    QVERIFY2(settings, "o kcm_feedback nao expoe feedbackSettings");
+    const QVariant level = settings->property("feedbackLevel");
+    QVERIFY2(level.isValid(), "feedbackSettings sem feedbackLevel");
+    QCOMPARE(level.toInt(), 0); // KUserFeedback::Provider::NoTelemetry
+    QCoreApplication::processEvents();
+    QVERIFY(!QFileInfo::exists(config.filePath(QStringLiteral("PlasmaUserFeedback"))));
+    qunsetenv("XDG_CONFIG_HOME");
 }
 
 QTEST_MAIN(TstSystemHost)

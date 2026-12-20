@@ -1,0 +1,40 @@
+#!/bin/sh
+# Medicao do CI (#17, RNF01, RNF03): roda na VM do teste de boot (scripts/boot-test.sh), espera a sonda
+# da sessao terminar (ela abre o Firefox e fecha), espera mais 2 minutos de repouso e escreve no console
+# serial uma linha DANOS-MEDICAO com JSON: RAM usada (`free -m`, coluna used; mediana de 3 amostras),
+# tempo ate graphical.target, as 5 unidades mais lentas e os 10 processos de maior RSS. scripts/measure.sh monta o measure.json
+# a partir dessa linha. So roda com danos.boot-test no kernel (veja danos-boot-measure.service).
+# Variaveis: DANOS_MEASURE_IDLE (padrao 120, segundos de repouso), DANOS_MEASURE_SAMPLES (padrao 3).
+IDLE="${DANOS_MEASURE_IDLE:-120}"
+AMOSTRAS="${DANOS_MEASURE_SAMPLES:-3}"
+sleep "$IDLE"
+
+# `free -m`: coluna used da linha Mem. Mediana das amostras, 10 s entre elas.
+i=0
+lista=""
+while [ "$i" -lt "$AMOSTRAS" ]; do
+  usado="$(free -m | awk '/^Mem:/ {print $3}')"
+  lista="$lista${lista:+
+}$usado"
+  i=$((i + 1))
+  if [ "$i" -lt "$AMOSTRAS" ]; then sleep 10; fi
+done
+ram_used="$(printf '%s\n' "$lista" | sort -n | awk '{v[NR] = $1} END {print v[int((NR + 1) / 2)]}')"
+ram_total="$(free -m | awk '/^Mem:/ {print $2}')"
+ram_amostras="$(printf '%s\n' "$lista" | paste -sd, -)"
+
+# Tempo ate graphical.target (RNF03), em ms desde o inicio do kernel, e as 5 unidades mais lentas do boot
+# (`systemd-analyze blame`; `systemd-analyze time` nao serve aqui: o boot so "termina" quando esta propria unidade acaba).
+ativou="$(systemctl show graphical.target -p ActiveEnterTimestampMonotonic --value 2> /dev/null || true)"
+case "$ativou" in
+  '' | *[!0-9]*) boot_ms=null ;;
+  *) boot_ms=$((ativou / 1000)) ;;
+esac
+blame="$(systemd-analyze blame --no-pager 2> /dev/null | head -n 5 \
+  | awk '{l = $0; gsub(/[^A-Za-z0-9 .@_:-]/, "", l); sub(/^ +/, "", l); printf "%s\"%s\"", (NR > 1 ? "," : ""), l}')"
+
+# Top 10 por RSS (KiB). O nome do processo so entra com caracteres seguros para JSON.
+top="$(ps -eo rss=,comm= --sort=-rss 2> /dev/null | head -n 10 \
+  | awk '{n = $2; gsub(/[^A-Za-z0-9._+:-]/, "", n); printf "%s{\"comm\":\"%s\",\"rss_kib\":%d}", (NR > 1 ? "," : ""), n, $1}')"
+
+echo "DANOS-MEDICAO {\"ram_used_mib\":${ram_used:-null},\"ram_total_mib\":${ram_total:-null},\"ram_samples_mib\":[${ram_amostras}],\"idle_s\":${IDLE},\"graphical_ms\":${boot_ms},\"blame\":[${blame}],\"top_rss\":[${top}]}"

@@ -1,0 +1,9 @@
+{
+  "_comentario": "Limites da medicao do CI (#17, scripts/measure.sh). So iso_max_bytes e ram_regression_pct reprovam o job. As metas de RAM e boot (#75, #76) valem em hardware real: o CI so mostra a tendencia contra a main. Veja docs/medicao.md.",
+  "iso_max_bytes": 3758096384,
+  "ram_regression_pct": 5,
+  "boot_warn_pct": 25,
+  "goal_ram_mib": 700,
+  "goal_boot_s": 20,
+  "goal_iso_gib": 3.5
+}

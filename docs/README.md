@@ -32,6 +32,8 @@
 | [flathub.md](flathub.md) | Flatpak e Flathub: remoto no primeiro boot (unit), origem e hash do `.flatpakrepo`, backend do Discover, tamanho, outros remotos e roteiro de teste na VM. |
 | [firewall.md](firewall.md) | Firewall ativo por padrão (ufw): política, hook, testes, como liberar porta, Docker e roteiro de teste. |
 
+| [medicao.md](medicao.md) | Medição de RAM em repouso, boot e tamanho da ISO no CI: limites, linha de base da `main` e diferenças para hardware real. |
+
 ## Decisões e issues
 - [ADR 0001: boot e Secure Boot para dual boot](decisoes/0001-dual-boot-boot-e-secure-boot.md)
 - [ADR 0004: Configurações do DanOS (estilo B, KCMs em fases)](decisoes/0004-configuracoes-estilo-b-e-kcms.md) (histórico, substituído em parte pelo 0005)

@@ -85,7 +85,7 @@ if [ "$INSTALAR" -eq 1 ]; then
     [ -d "$tema" ] || continue
     rodar cp -a "$tema" "$HOME/.local/share/plasma/desktoptheme/"
   done
-  for esquema in "$ROOT"/iso/config/includes.chroot/usr/share/color-schemes/DanOS*.colors; do
+  for esquema in "$ROOT"/packages/danos-theme/color-schemes/DanOS*.colors; do
     [ -f "$esquema" ] || continue
     rodar cp -a "$esquema" "$HOME/.local/share/color-schemes/"
   done

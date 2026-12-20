@@ -383,6 +383,35 @@
           ]
         }
       ]
+    },
+    {
+      "id": "privacy",
+      "title": "Privacy and security",
+      "pages": [
+        {
+          "id": "privacy",
+          "title": "Privacy",
+          "icon": "preferences-security",
+          "description": "Programs that collect data, what each one sends and whether it is on",
+          "keywords": ["privacidade", "coletores", "coleta de dados", "dados de uso", "telemetria", "relatorios de erro", "relatorios de falha", "estatisticas de uso", "rastreamento", "desligar tudo", "privacy", "collectors", "data collection", "usage data", "telemetry", "tracking", "crash reports", "error reports", "turn off all"],
+          "source": { "type": "qml", "url": "qrc:/qt/qml/Danos/Settings/ui/pages/PrivacyPage.qml" },
+          "options": [
+            { "id": "collectors", "title": "Data collectors", "anchor": "collectorList", "keywords": ["coletores", "coleta de dados", "telemetria", "o que e enviado", "data collectors", "telemetry", "what is sent"] },
+            { "id": "turn-off-all", "title": "Turn off all collectors", "anchor": "disableAllButton", "keywords": ["desligar tudo", "desligar todos os coletores", "desativar telemetria", "turn off all", "disable all collectors", "disable telemetry"] }
+          ]
+        },
+        {
+          "id": "feedback",
+          "title": "Usage feedback",
+          "icon": "preferences-desktop-feedback",
+          "description": "Whether Plasma sends usage statistics to KDE",
+          "keywords": ["feedback de uso", "comentarios de uso", "estatisticas do plasma", "kuserfeedback", "usage feedback", "user feedback", "plasma statistics", "kde statistics"],
+          "source": { "type": "kcm", "id": "kcm_feedback" },
+          "options": [
+            { "id": "collection-level", "title": "Usage data collection level", "keywords": ["nivel de coleta", "enviar estatisticas", "enviar dados de uso", "collection level", "send statistics", "send usage data"], "toConfirm": true }
+          ]
+        }
+      ]
     }
   ]
 }

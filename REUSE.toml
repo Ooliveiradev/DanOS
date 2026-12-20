@@ -28,3 +28,12 @@ path = "packages/danos-theme/**/*.svg"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 DanOS contributors"
 SPDX-License-Identifier = "LGPL-2.0-or-later"
+
+# Miniaturas PROVISORIAS do Look and Feel (capturas da VM com 3D do PR #189, enquadradas). Mostram o
+# papel de parede e os icones atuais (Kubuntu/Breeze, de terceiros; ver THIRD-PARTY.md): saem quando a
+# #38, a #39 e a #40 trouxerem arte propria. Sem arte nova.
+[[annotations]]
+path = "packages/danos-theme/look-and-feel/*/contents/previews/*"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 DanOS contributors"
+SPDX-License-Identifier = "CC-BY-SA-4.0"

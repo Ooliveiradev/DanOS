@@ -13,7 +13,7 @@
 #   DANOS_VERSION          versao no nome da ISO (padrao: dev)
 #   DANOS_OUT_DIR          onde ficam a ISO e os relatorios (padrao: .build)
 #   DANOS_WORK_DIR         diretorio de trabalho, precisa de ~25 GiB (padrao: .build/work)
-#   DANOS_DEBS_DIR         pasta com os .deb do CI (danos-appearance-kcm e danos-settings), do mesmo commit da ISO (#138)
+#   DANOS_DEBS_DIR         pasta com os .deb do CI (danos-appearance-kcm, danos-settings e danos-theme), do mesmo commit da ISO (#138)
 #   DANOS_BUILD_TEST_ISO   1 gera tambem .build/test/danos-boot-test.iso (so para o teste de boot)
 #   DANOS_ALLOW_LOCAL      1 permite rodar fora do CI
 set -euo pipefail
@@ -32,10 +32,10 @@ ISO_NAME="danos-$VERSION-amd64.iso"
 # O boot nao depende do rotulo (casper acha a midia por /casper); o boot-test confirma.
 VOLUME_ID="$(printf '%s %s amd64' "$DANOS_NAME" "$VERSION" | cut -c1-32)"
 CONFIG="$ROOT/iso/config"
-# Pacotes proprios (#138): construidos pelo CI no mesmo commit (scripts/build-kcm.sh e build-settings.sh),
+# Pacotes proprios (#138, #19): construidos pelo CI no mesmo commit (scripts/build-kcm.sh, build-settings.sh e build-debs.sh),
 # fora do indice do Ubuntu. Entram no chroot por caminho de arquivo, para o apt resolver o Depends.
 DEBS_DIR="${DANOS_DEBS_DIR:-}"
-PACOTES_PROPRIOS=(danos-appearance-kcm danos-settings)
+PACOTES_PROPRIOS=(danos-appearance-kcm danos-settings danos-theme)
 # RNF02: ISO menor que 3,5 GiB (3,5 * 1024^3 bytes).
 LIMITE_ISO=3758096384
 
@@ -173,7 +173,7 @@ chroot_customize() {
   # Garantias: tudo que as listas pedem esta instalado e o kernel da ISO nao mudou
   # (o vmlinuz e o initrd da ISO vem da base e precisam combinar com o rootfs).
   # firefox e firefox-l10n-pt-br vem do repositorio da Mozilla (hook 0105-firefox-mozilla), fora das listas do Ubuntu.
-  for pacote in "${instalar[@]}" danos-appearance-kcm danos-settings firefox firefox-l10n-pt-br; do
+  for pacote in "${instalar[@]}" danos-appearance-kcm danos-settings danos-theme firefox firefox-l10n-pt-br; do
     if [ "$(dpkg-query -W -f='${db:Status-Abbrev}' "$pacote" 2> /dev/null | cut -c1-2)" != ii ]; then
       echo "ERRO: $pacote nao ficou instalado" >&2
       return 1
@@ -252,9 +252,6 @@ extrair_e_personalizar() {
   "${SUDO[@]}" install -D -m 0644 -o root -g root "$WORK/packages.mozilla.org.asc" rootfs/etc/apt/keyrings/packages.mozilla.org.asc
   # Fonte única das cores de destaque para o danos-appearance (CF10): copia, não duplica.
   "${SUDO[@]}" install -D -m 0644 "$ROOT/design/tokens.json" rootfs/usr/share/danos/tokens.json
-  # Temas do Plasma danos-glass-{dark,light} e danos-solid-{dark,light} (C2, C3): gerados por tools/gen-plasma-theme.py.
-  "${SUDO[@]}" mkdir -p rootfs/usr/share/plasma/desktoptheme
-  "${SUDO[@]}" cp -a --no-preserve=ownership "$ROOT"/packages/danos-theme/danos-glass-* "$ROOT"/packages/danos-theme/danos-solid-* rootfs/usr/share/plasma/desktoptheme/
   # Marca em texto: a fonte unica (iso/branding.conf) e o aviso de marcas vao para o hook 0130-marca.
   "${SUDO[@]}" install -D -m 0644 "$ROOT/iso/branding.conf" rootfs/usr/share/danos/branding.conf
   "${SUDO[@]}" install -D -m 0644 "$ROOT/TRADEMARKS.md" rootfs/usr/share/danos/TRADEMARKS.md
