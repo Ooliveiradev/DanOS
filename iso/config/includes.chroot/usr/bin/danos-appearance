@@ -154,7 +154,28 @@ has_scheme() {
   grep -qwF -- "$1" <<<"$lista"
 }
 
+# $1 = id. Verdadeiro se o plasma-apply-lookandfeel existe e lista o Look and Feel.
+has_lookandfeel() {
+  local lista
+  command -v plasma-apply-lookandfeel >/dev/null 2>&1 || return 1
+  lista=$(plasma-apply-lookandfeel --list 2>/dev/null) || return 1
+  grep -qwF -- "$1" <<<"$lista"
+}
+
+# Troca o tema inteiro de uma vez (cores, Plasma Style, icones, cursor, fontes e estilo dos
+# widgets) com o Look and Feel org.danos.dark ou org.danos.light (C4, #32). So os comandos
+# dark e light o chamam: o apply do login e os demais nao reaplicam icones nem fontes que o
+# usuario mudou. Sem o plasma-apply-lookandfeel ou sem o pacote danos-theme, nada acontece e
+# o caminho antigo (esquema, destaque e Plasma Style, abaixo) segue sozinho.
+apply_lookandfeel() {
+  local id=org.danos.$THEME
+  has_lookandfeel "$id" || return 0
+  plasma-apply-lookandfeel --apply "$id" >/dev/null \
+    || erro "nao foi possivel aplicar o Look and Feel $id; o tema foi aplicado so com o esquema de cores e o tema do shell."
+}
+
 apply() {
+  [ "${1:-}" != full ] || apply_lookandfeel
   # Esquema de cores: usa o do DanOS se instalado, senão o Breeze.
   local scheme fallback shell
   if [ "$THEME" = dark ]; then scheme=DanOSDark; fallback=BreezeDark; else scheme=DanOSLight; fallback=BreezeLight; fi
@@ -242,7 +263,7 @@ kwin_efeito() {
 }
 
 case "${1:-}" in
-  dark|light) load_state; THEME=$1; check_deps; save; apply ;;
+  dark|light) load_state; THEME=$1; check_deps; save; apply full ;;
   blur)
     case "${2:-}" in
       on|off) load_state; BLUR=$2; check_deps; save; apply ;;
