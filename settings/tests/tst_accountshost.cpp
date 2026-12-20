@@ -3,7 +3,7 @@
 // (kaccounts-integration) e kcm_sddm (kde-config-sddm), com o AccountsService, o polkit e o helper do KAuth reais rodando
 // no barramento do SISTEMA do conteiner do CI (scripts/build-settings.sh). Os testes que mexem no sistema rodam so
 // quando DANOS_SETTINGS_ACCOUNTS_REAL=1 e o processo NAO e administrador (UID diferente de 0): o conteiner os executa
-// como o usuario comum `alice`, com uma regra do polkit so para o kcm_sddm. Fora disso (a execucao geral do ctest, como
+// como o usuario comum `alice`, com uma regra do polkit so para ele e so para as acoes do kcm_sddm e do AccountsService. Fora disso (a execucao geral do ctest, como
 // root, ou a maquina de quem desenvolve) eles sao pulados e nada em /etc e tocado.
 #include "catalog.h"
 #include "modulehost.h"
@@ -30,11 +30,10 @@ namespace
 QStringList g_messages;
 QtMessageHandler g_previous = nullptr;
 
+// Guarda TODAS as mensagens (inclusive as de depuracao): a busca pela senha precisa ver tudo o que o Qt e o KDE registram.
 void collect(QtMsgType type, const QMessageLogContext &context, const QString &message)
 {
-    if (type != QtDebugMsg && type != QtInfoMsg) {
-        g_messages << message;
-    }
+    g_messages << message;
     if (g_previous) {
         g_previous(type, context, message);
     }
