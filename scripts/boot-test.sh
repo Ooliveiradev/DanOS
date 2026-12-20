@@ -261,6 +261,18 @@ if [ "$RESULT" = ok ]; then
     *) RESULT="hardening-sysctl" ;;
   esac
 fi
+# Servico de segredos (#60): a sonda escreve DANOS-SEGREDOS antes do DANOS-HARDENING, entao ja esta no log. Aprovado = o ativador
+# D-Bus do org.freedesktop.secrets esta na imagem, o barramento da sessao o lista e OpenSession responde (o ksecretd sobe).
+if [ "$RESULT" = ok ]; then
+  SEGREDOS="$(grep -a -o 'DANOS-SEGREDOS [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  echo "segredos: ${SEGREDOS:-sem resposta da sonda}"
+  case "$SEGREDOS" in
+    "") RESULT="segredos-sem-sonda" ;;
+    *"servico=ok ativavel=ok sessao=ok"*) ;;
+    *"servico=ok"*) RESULT="segredos-sem-sessao" ;;
+    *) RESULT="segredos-sem-servico" ;;
+  esac
+fi
 if [ "$RESULT" = ok ]; then
   log "Aguardando ${SETTLE}s para o desktop aparecer"
   sleep "$SETTLE"

@@ -43,7 +43,9 @@ jobs:
             iso/config/hooks/normal/*.hook.chroot \
             iso/config/includes.chroot/usr/lib/danos/danos-boot-session-probe \
             iso/config/includes.chroot/usr/lib/danos/danos-boot-measure \
-            iso/config/includes.chroot/usr/lib/danos/danos-hardening-probe
+            iso/config/includes.chroot/usr/lib/danos/danos-hardening-probe \
+            iso/config/includes.chroot/usr/lib/danos/danos-secrets-probe \
+            tests/segredos/ativacao-real.sh
 
   workflows:
     runs-on: ubuntu-24.04

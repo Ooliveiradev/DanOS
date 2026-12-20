@@ -22,3 +22,5 @@ gnupg
 gpg-agent
 pinentry-qt
 ksshaskpass
+# Servico de segredos (#60): traz o ksecretd, que responde por org.freedesktop.secrets (o ativador D-Bus vem em includes.chroot).
+kwallet6

@@ -24,8 +24,16 @@ Chaves que já existem **nunca são trocadas**. Se uma delas não tiver senha, o
 | Agente de usuário no socket `$XDG_RUNTIME_DIR/danos-ssh-agent.socket` | `usr/lib/systemd/user/danos-ssh-agent.service`, habilitado por `systemctl --global enable` no hook `0110-git-ssh-gpg.hook.chroot` |
 | `SSH_AUTH_SOCK`, `SSH_ASKPASS=ksshaskpass`, `SSH_ASKPASS_REQUIRE=prefer` (a janela aparece também para pedidos feitos no terminal) | `etc/xdg/plasma-workspace/env/50-danos-ssh-agent.sh` (lido pelo `startplasma`, que também procura em `XDG_CONFIG_DIRS`) |
 | `AddKeysToAgent yes` | `etc/ssh/ssh_config.d/50-danos.conf` |
+| Serviço de segredos `org.freedesktop.secrets` (o que o `ksshaskpass` usa para lembrar a senha) | `usr/share/dbus-1/services/org.freedesktop.secrets.service` (ativador D-Bus que inicia o `/usr/bin/ksecretd`), conferido pelo hook `0240-segredos.hook.chroot` |
 
 Fluxo: no primeiro `ssh`, `git clone git@...` ou `git push`, o `ksshaskpass` abre uma janela pedindo a senha da chave. A chave entra no agente e fica desbloqueada até o fim da sessão. Se você marcar a opção de lembrar, a senha vai para o KWallet e as próximas sessões desbloqueiam sem digitar, desde que o KWallet abra no login (PAM, com a mesma senha da conta). Caso contrário, ele pede a senha da carteira uma vez por sessão.
+
+## Serviço de segredos (KWallet) e o "lembrar a senha"
+O `ksshaskpass` guarda a senha pelo QtKeychain, que fala com o nome D-Bus `org.freedesktop.secrets` (API Secret Service). No Plasma 6.6 do Kubuntu 26.04 o pacote `kwallet6` traz o `/usr/bin/ksecretd`, que registra esse nome quando roda (`kwalletrc`, grupo `[org.freedesktop.secrets]`, `apiEnabled` já é `true` por padrão), mas só entrega ativadores D-Bus para `org.kde.kwalletd5/6`, `org.kde.secretservicecompat` e o portal. Nenhum é para `org.freedesktop.secrets`, e o PAM só inicia o `ksecretd` no login com senha. O resultado, medido na VM (issue #60, passo 4): o `ksshaskpass` mostrava `The name org.freedesktop.secrets was not provided by any .service files` e a senha não era guardada.
+
+A correção é só configuração de sistema, sem pacote novo: a ISO leva o ativador `org.freedesktop.secrets.service` (`Exec=/usr/bin/ksecretd`). O primeiro pedido de senha na sessão (ou o `ksshaskpass` com "Lembrar") inicia o `ksecretd` pelo D-Bus. Na primeira vez o KDE abre o assistente da carteira (`kdewallet`); use a **mesma senha da conta** para ela abrir sozinha nos próximos logins. Com login automático (sessão live) não há senha para o PAM e o KWallet pergunta a senha da carteira uma vez por sessão.
+
+Conferências automáticas: hook `0240-segredos` (reprova a build sem ativador, com `Exec` errado, com nome duplicado ou com `kwalletrc` desligando a API), `tests/iso/segredos.bats`, o workflow `secrets-plasma` (sobe o `ksecretd` real numa sessão D-Bus: sem o ativador falha como na VM, com ele `OpenSession` responde) e a sonda `DANOS-SEGREDOS` do teste de boot (ativador na imagem, nome ativável e `OpenSession` na sessão do usuário). O desbloqueio da carteira no login com a senha da conta (PAM) depende de sessão real: roteiro abaixo (passo 4).
 
 Ainda não foi conferido se a base Ubuntu já traz uma unidade de usuário do `ssh-agent`. O DanOS leva a sua, com nome e socket próprios (`danos-ssh-agent`), para não conflitar com uma eventual unidade da base. Conferir na primeira ISO (ver *Roteiro de teste*).
 
@@ -61,6 +69,7 @@ Para GitLab por HTTPS use um *personal access token* no lugar da senha.
 | `gnupg`, `gpg-agent` | assinatura de commits (já costumam vir na base; explícitos para não depender disso) | nenhum extra |
 | `pinentry-qt` | pedido de senha integrado ao Plasma | pequeno, libs Qt já presentes |
 | `ksshaskpass` | pede a senha da chave SSH e guarda no KWallet | pequeno, libs KDE já presentes |
+| `kwallet6` | traz o `ksecretd` (serviço `org.freedesktop.secrets`); já vem na base, declarado para não depender disso (#60) | nenhum extra |
 
 ## Testes
 - Automáticos: `bats tests/gitsetup/` (HOME temporário, sem rede, `ssh-keygen` e `gpg` reais com senha injetada por stubs). Cobrem arquivos gerados, permissões, recusa de chave sem senha, commit assinado e verificável, e a configuração da ISO.
@@ -68,7 +77,7 @@ Para GitLab por HTTPS use um *personal access token* no lugar da senha.
   1. Login novo. `echo $SSH_AUTH_SOCK` mostra `/run/user/<uid>/danos-ssh-agent.socket` e `systemctl --user status danos-ssh-agent` está ativo. Se o `startplasma` não ler `/etc/xdg/plasma-workspace/env`, copiar o script para `/etc/skel/.config/plasma-workspace/env/`.
   2. Na sessão Wayland: `ssh-add -l` responde (sem chaves) e não "Could not open a connection".
   3. `danos-git-setup`, senha forte, adicionar a chave no GitHub. `ssh -T git@github.com` abre a janela do `ksshaskpass`, marcar *lembrar*.
-  4. `git clone git@github.com:<seu-repo-privado>` sem pedir a senha de novo. Sair e entrar: continua sem pedir (KWallet abre no login). Sem o KWallet aberto, ele pergunta a senha da carteira uma vez.
+  4. `git clone git@github.com:<seu-repo-privado>` sem pedir a senha de novo. Antes, `busctl --user call org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.Secret.Service OpenSession sv plain s ""` responde (inicia o `ksecretd`) e `busctl --user list --activatable | grep secrets` lista o nome. Sair e entrar: continua sem pedir (KWallet abre no login com a senha da conta, e a carteira foi criada com ela). Sem o KWallet aberto, ele pergunta a senha da carteira uma vez. Em hardware real, repetir com login por senha (não automático).
   5. `danos-git-setup --gpg`, `git commit --allow-empty -m teste -S`, `git log --show-signature -1` mostra *Good signature*. A janela do `pinentry-qt` aparece.
   6. `gh auth setup-git` e um `git clone https://...` privado; depois testar `core.askPass ksshaskpass` e anotar o resultado aqui.
   7. `ls -ld ~/.ssh ~/.gnupg` (700), `ls -l ~/.ssh/id_ed25519` (600), `ssh-keygen -y -P '' -f ~/.ssh/id_ed25519` falha.
