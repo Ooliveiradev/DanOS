@@ -25,7 +25,8 @@ target_compile_definitions(tst_search PRIVATE
     CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json"
     SYNONYMS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/synonyms.json"
     APPEARANCE_PAGE="${DANOS_SETTINGS_APPEARANCE_PAGE}"
-    LEGAL_PAGE="${CMAKE_CURRENT_SOURCE_DIR}/../ui/LegalPage.qml")
+    LEGAL_PAGE="${CMAKE_CURRENT_SOURCE_DIR}/../ui/LegalPage.qml"
+    UPDATES_PAGE="${CMAKE_CURRENT_SOURCE_DIR}/../ui/UpdatesPage.qml")
 target_link_libraries(tst_search PRIVATE danos_settings_search Qt6::Test)
 add_test(NAME search COMMAND tst_search)
 set_tests_properties(search PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 120)
@@ -200,6 +201,30 @@ target_compile_definitions(tst_textscale PRIVATE
 target_link_libraries(tst_textscale PRIVATE danos_settings_core Qt6::Test Qt6::DBus Qt6::QuickControls2 KF6::Kirigami KF6::ConfigCore)
 add_test(NAME textscale COMMAND tst_textscale)
 set_tests_properties(textscale PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
+
+# Pagina Atualizacoes (CF35, #162): o UpdatesBackend sozinho (so Qt Core: o teste confere que Qt Network nao e carregada).
+add_executable(tst_updatesbackend tst_updatesbackend.cpp)
+target_link_libraries(tst_updatesbackend PRIVATE danos_settings_updates Qt6::Test)
+add_test(NAME updatesbackend COMMAND tst_updatesbackend)
+set_tests_properties(updatesbackend PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 120)
+
+# A pagina Atualizacoes na janela real (Discover de teste) e, com o pacote kde-config-updates instalado (o conteiner do CI o
+# instala em build-settings.sh), o plugin real kcm_updates das opcoes de atualizacao. Fora do CI a opcao fica desligada.
+option(DANOS_SETTINGS_UPDATES_KCMS "Testa o plugin real kcm_updates (exige o pacote kde-config-updates instalado)" OFF)
+add_executable(tst_updates tst_updates.cpp)
+target_compile_definitions(tst_updates PRIVATE
+    UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui"
+    CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json"
+    CMAKE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../CMakeLists.txt"
+    MAIN_CPP="${CMAKE_CURRENT_SOURCE_DIR}/../src/main.cpp")
+if(DANOS_SETTINGS_UPDATES_KCMS)
+    target_compile_definitions(tst_updates PRIVATE UPDATES_KCM=1)
+else()
+    message(STATUS "DANOS_SETTINGS_UPDATES_KCMS desligado: o teste do plugin real kcm_updates fica pulado")
+endif()
+target_link_libraries(tst_updates PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami)
+add_test(NAME updates COMMAND tst_updates)
+set_tests_properties(updates PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
 
 add_executable(tst_launch tst_launch.cpp)
 target_compile_definitions(tst_launch PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")

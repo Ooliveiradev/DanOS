@@ -83,8 +83,9 @@ void TstCatalog::productionCatalogIsValid()
                 QVERIFY2(!p.options.isEmpty(), qPrintable(p.id));
                 for (const CatalogOption &o : p.options) {
                     if (p.source.type == PageSource::Qml) {
-                        // Pagina QML propria (Licencas e marca, CF20): a ancora e o objectName de um botao da pagina.
-                        QVERIFY2(!o.toConfirm && !o.anchor.isEmpty(), qPrintable(p.id + QLatin1Char('/') + o.id));
+                        // Pagina QML propria (Licencas e marca, CF20; Atualizacoes, CF35): o controle e nosso, entao a opcao nao fica
+                        // a confirmar; a ancora (objectName de um botao) e conferida pelos testes de busca de cada pagina.
+                        QVERIFY2(!o.toConfirm, qPrintable(p.id + QLatin1Char('/') + o.id));
                     } else {
                         // Controles de KCM do KDE: sem ancora conferida, a opcao leva so a pagina e fica a confirmar.
                         QVERIFY2(o.toConfirm && o.anchor.isEmpty(), qPrintable(p.id + QLatin1Char('/') + o.id));
@@ -93,7 +94,7 @@ void TstCatalog::productionCatalogIsValid()
             }
         }
     }
-    QCOMPARE(system, (QStringList{"display", "sound", "notifications", "power", "battery", "about", "legal"}));
+    QCOMPARE(system, (QStringList{"display", "sound", "notifications", "power", "battery", "about", "legal", "updates", "update-options"}));
     // Privacidade (CF18, #142): a pagina propria (QML, sem backend) e o KCM de feedback do KDE, nessa ordem. A pagina
     // propria vem do recurso do app; as opcoes dela apontam para controles que existem (conferido no tst_privacy).
     const CatalogPage *privacy = c.page(QStringLiteral("privacy"));

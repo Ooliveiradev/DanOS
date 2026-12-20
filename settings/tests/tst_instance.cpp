@@ -82,6 +82,7 @@ private Q_SLOTS:
     // CF24 (#151): o app de verdade, com o plugin real da Aparencia e o duble do CLI.
     void privacyPageOpensFromTheAppResources();
     void appearancePageLoadsTheKcmAndReadsTheCliState();
+    void updatesPageLoadsFromTheAppResources();
 
 private:
     std::unique_ptr<QProcess> start(const QStringList &arguments);
@@ -358,6 +359,22 @@ void TstInstance::appearancePageLoadsTheKcmAndReadsTheCliState()
 #else
     QSKIP("sem o plugin do KCM de Aparencia (veja DANOS_SETTINGS_APPEARANCE_KCM)");
 #endif
+}
+
+// CF35 (#162): o app de verdade abre a pagina Atualizacoes pelo endereco qrc do catalogo de producao e o
+// `updatesBackend` do main.cpp chega a ela. Sem o Discover (o conteiner nao o tem) ela fica indisponivel, sem erro de carga.
+void TstInstance::updatesPageLoadsFromTheAppResources()
+{
+    m_first = start({QStringLiteral("--page"), QStringLiteral("updates")});
+    waitForRegistration(true);
+    QTest::qWait(3000); // so a janela abrir a pagina; a afirmacao e que nada falhou nesse tempo
+    askToQuit();
+    QVERIFY(m_first->waitForFinished(30000));
+    waitForRegistration(false);
+    const QString err = QString::fromUtf8(m_first->readAllStandardError());
+    QVERIFY2(!err.contains(QStringLiteral("failed to load")), qPrintable(err));
+    QVERIFY2(!err.contains(QStringLiteral("updatesBackend")), qPrintable(err));
+    QVERIFY2(!err.contains(QStringLiteral("ReferenceError")), qPrintable(err));
 }
 
 QTEST_MAIN(TstInstance)

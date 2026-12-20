@@ -101,6 +101,9 @@ QString serviceReason(const QString &service)
     if (service == QLatin1String("accountsservice")) {
         return i18n("The accounts service (AccountsService) is not running.");
     }
+    if (service == QLatin1String("packagekit")) {
+        return i18n("The update service (PackageKit) is not running.");
+    }
     return i18n("A service this page needs is not running.");
 }
 } // namespace

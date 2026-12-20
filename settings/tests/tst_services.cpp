@@ -80,6 +80,7 @@ private Q_SLOTS:
     void bluezFollowsTheSystemBusName();
     void upowerFollowsTheSystemBusName();
     void accountsserviceFollowsTheSystemBusName();
+    void packagekitFollowsTheSystemBusName();
     void powerdevilFollowsTheSessionBusName();
     void cupsFollowsTheSocket();
 
@@ -90,6 +91,7 @@ private Q_SLOTS:
     void productionDevicePagesAreUnavailableWithoutBluezOrCups();
     void productionEnergyPagesAreUnavailableWithoutPowerdevilOrUpower();
     void productionUsersPageIsUnavailableWithoutAccountsService();
+    void productionUpdateSettingsPageIsUnavailableWithoutPackagekit();
     void productionShellStartsOnTheDefaultPage();
     void noPageAsksTheUserForATerminal();
 
@@ -380,7 +382,7 @@ void TstServices::catalogReadsNeeds()
     QCOMPARE(c.page(QStringLiteral("p"))->needs, (QStringList{"pipewire", "compositor"})); // sem repetidos
     const Catalog none = Catalog::fromJson(catalogWith(""), &error);
     QVERIFY(none.page(QStringLiteral("p"))->needs.isEmpty());
-    QCOMPARE(Catalog::knownServices(), (QStringList{"pipewire", "compositor", "bluez", "cups", "upower", "powerdevil", "accountsservice"}));
+    QCOMPARE(Catalog::knownServices(), (QStringList{"pipewire", "compositor", "bluez", "cups", "upower", "powerdevil", "accountsservice", "packagekit"}));
 }
 
 void TstServices::catalogRejectsBadNeeds_data()
@@ -592,6 +594,60 @@ void TstServices::pageWithoutNeedsNeverAsksForServices()
     QVERIFY(m_shell->pageMessage().contains(QStringLiteral("PipeWire")));
 }
 
+// PackageKit (CF35, #162): o nome org.freedesktop.PackageKit no barramento do SISTEMA, dono ou ativavel por D-Bus (o
+// pacote traz org.freedesktop.PackageKit.service: o daemon so sobe quando alguem o chama).
+void TstServices::packagekitFollowsTheSystemBusName()
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        QSKIP("sem barramento de sessao (use dbus-run-session)");
+    }
+    const QString name = QStringLiteral("org.freedesktop.PackageKit");
+    if (bus.interface()->isServiceRegistered(name).value()) {
+        QSKIP("ha um PackageKit de verdade nesta sessao");
+    }
+    const QByteArray saved = qgetenv("DBUS_SYSTEM_BUS_ADDRESS");
+    qputenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=" + m_runtime.filePath(QStringLiteral("nao-existe")).toLocal8Bit());
+    QElapsedTimer clock;
+    clock.start();
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("packagekit")));
+    QVERIFY2(clock.elapsed() < 1000, qPrintable(QString::number(clock.elapsed())));
+    qputenv("DBUS_SYSTEM_BUS_ADDRESS", qgetenv("DBUS_SESSION_BUS_ADDRESS"));
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("packagekit")));
+    // Outro nome do mesmo barramento nao basta.
+    const QString other = QStringLiteral("org.danos.TesteOutroServico");
+    QVERIFY2(bus.registerService(other), "nao registrou o nome de teste");
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("packagekit")));
+    QVERIFY(bus.unregisterService(other));
+    QVERIFY2(bus.registerService(name), "nao registrou o nome de teste");
+    QVERIFY(ServiceCheck::isRunning(QStringLiteral("packagekit")));
+    QVERIFY(bus.unregisterService(name));
+    QVERIFY(!ServiceCheck::isRunning(QStringLiteral("packagekit")));
+    if (saved.isEmpty()) {
+        qunsetenv("DBUS_SYSTEM_BUS_ADDRESS");
+    } else {
+        qputenv("DBUS_SYSTEM_BUS_ADDRESS", saved);
+    }
+}
+
+// Opcoes de atualizacao (CF35, #162): sem o PackageKit a pagina fica indisponivel com o motivo e o modulo nem e carregado.
+void TstServices::productionUpdateSettingsPageIsUnavailableWithoutPackagekit()
+{
+    QFile file(QStringLiteral(CATALOG_FILE));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    makeShell(file.readAll());
+    QStringList asked;
+    m_shell->setServiceProbe([&asked](const QString &name) {
+        asked << name;
+        return false;
+    });
+    QVERIFY(m_shell->openPage(QStringLiteral("update-options")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
+    QVERIFY2(m_shell->pageMessage().contains(QStringLiteral("PackageKit")), qPrintable(m_shell->pageMessage()));
+    QVERIFY(!m_shell->host()->mainUi());
+    QCOMPARE(asked, QStringList{"packagekit"});
+}
+
 // RF26: nenhuma tarefa exige terminal. O catalogo das tres paginas nao cita terminal nem manda copiar comando.
 void TstServices::noPageAsksTheUserForATerminal()
 {
@@ -600,7 +656,7 @@ void TstServices::noPageAsksTheUserForATerminal()
     const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
     for (const char *id : {"display", "sound", "notifications", "power", "battery", "bluetooth", "printers", "mouse", "touchpad", "keyboard",
                            "shortcuts", "tablet", "touchscreen", "game-controllers", "device-actions", "accessibility", "text-size", "cursor-size",
-                           "contrast", "reduce-motion", "on-screen-keyboard", "date-time", "language-region", "users", "login-screen", "online-accounts", "about", "legal",
+                           "contrast", "reduce-motion", "on-screen-keyboard", "date-time", "language-region", "users", "login-screen", "online-accounts", "about", "legal", "updates", "update-options",
                            "privacy", "feedback"}) {
         const CatalogPage *page = c.page(QString::fromLatin1(id));
         QVERIFY2(page, id);
