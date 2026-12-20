@@ -69,7 +69,9 @@ primeiro_erro() {
   timeout 30 runuser -u "$usuario" -- env HOME="$casa" "$@" 2>&1 > /dev/null | head -n 1 | tr -c '[:alnum:] :._/-' '_' | cut -c1-120
 }
 echo "DANOS-USERNS-DIAG aa=$(cat /sys/module/apparmor/parameters/enabled 2> /dev/null || echo n/d) perfis=$(diag_perfis) bwrap=$(command -v bwrap || echo ausente) erro_unshare=$(primeiro_erro unshare --user true) erro_bwrap=$(primeiro_erro bwrap --unshare-user --ro-bind / / true)"
-CHAVE="$PROC/kernel/apparmor_restrict_unprivileged_userns"
+# Por que nenhum perfil esta carregado: pacote, arquivos dos perfis, estado da unidade e quantos perfis o kernel tem.
+total="$(grep -c . /sys/kernel/security/apparmor/profiles 2> /dev/null || echo n/d)"
+echo "DANOS-USERNS-DIAG apparmor: pacote=$(dpkg-query -W -f '${Status}' apparmor 2> /dev/null | tr ' ' _ || echo n/d) perfil_bwrap=$([ -e /etc/apparmor.d/bwrap-userns-restrict ] && echo arquivo || echo sem_arquivo) unidade=$(systemctl is-enabled apparmor.service 2> /dev/null || echo n/d)/$(systemctl is-active apparmor.service 2> /dev/null || echo n/d) perfis_carregados=$total cmdline=$(tr ' ' '\n' < /proc/cmdline | grep -E '^(apparmor|security|lsm)=' | tr '\n' ',')"CHAVE="$PROC/kernel/apparmor_restrict_unprivileged_userns"
 if [ -w "$CHAVE" ]; then
   anterior="$(tr -d '[:space:]' < "$CHAVE")"
   echo 0 > "$CHAVE" 2> /dev/null || true
