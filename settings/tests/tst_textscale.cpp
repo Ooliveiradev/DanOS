@@ -141,6 +141,7 @@ private Q_SLOTS:
     void applyOpensKeepRevertAndKeepStaysWritten();
     void revertButtonRestoresTheScale();
     void leavingThePageOrClosingTheWindowReverts();
+    void customSizesShowTheNoticeAndPreviewTheUserFont();
     void searchFocusesTheSlider();
     void keyboardMovesTheSliderAndNamesAreSet();
     void dialogIsTheSameAsTheAppearanceOne();
@@ -852,6 +853,35 @@ void TstTextScale::leavingThePageOrClosingTheWindowReverts()
     QCOMPARE(fileSize(kdeglobals(), kRoles[0]), 20.0);
     m_shell->shutdown();
     QVERIFY(!iniValue(kdeglobals(), QStringLiteral("General"), QStringLiteral("font")).has_value());
+}
+
+// Fontes ajustadas uma a uma fora da pagina: aviso visivel, barra em 100%, previa na fonte do usuario (11 pt) e o
+// primeiro Aplicar a 100% so adota esses tamanhos (nao grava fonte nenhuma nem abre Manter/Reverter).
+void TstTextScale::customSizesShowTheNoticeAndPreviewTheUserFont()
+{
+    writeGlobals(QStringLiteral("[General]\nfont=Noto Sans,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n"));
+    const QString before = readText(kdeglobals());
+    QVERIFY(loadWindow());
+    QObject *p = page();
+    QVERIFY(p);
+    auto *notice = p->findChild<QQuickItem *>(QStringLiteral("mixedSizesMessage"));
+    auto *slider = p->findChild<QQuickItem *>(QStringLiteral("textScaleSlider"));
+    auto *preview = p->findChild<QQuickItem *>(QStringLiteral("previewText"));
+    auto *apply = p->findChild<QQuickItem *>(QStringLiteral("applyButton"));
+    QVERIFY(notice && slider && preview && apply);
+    QVERIFY(p->property("mixedSizes").toBool());
+    QVERIFY(notice->isVisible());
+    QCOMPARE(slider->property("value").toInt(), 100);
+    QTRY_VERIFY(qAbs(preview->property("font").value<QFont>().pointSizeF() - 11.0) < 0.01);
+    QVERIFY(slider->setProperty("value", 150));
+    QTRY_VERIFY(qAbs(preview->property("font").value<QFont>().pointSizeF() - 16.5) < 0.01);
+    QVERIFY(slider->setProperty("value", 100));
+    QTRY_VERIFY(apply->isEnabled()); // 0 (tamanhos soltos) e diferente de 100
+    QVERIFY(QMetaObject::invokeMethod(apply, "click"));
+    QTRY_VERIFY(!notice->isVisible());
+    QVERIFY(!backend()->keepActive());
+    QCOMPARE(backend()->percent(), 100);
+    QCOMPARE(readText(kdeglobals()), before); // nada foi regravado
 }
 
 void TstTextScale::searchFocusesTheSlider()
