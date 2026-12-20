@@ -66,17 +66,25 @@ diag_perfis() {
 }
 primeiro_erro() {
   if [ -z "$usuario" ] || ! command -v runuser > /dev/null 2>&1; then echo "n/d"; return 0; fi
+  if ! command -v "$1" > /dev/null 2>&1; then echo ausente; return 0; fi
   timeout 30 runuser -u "$usuario" -- env HOME="$casa" "$@" 2>&1 > /dev/null | head -n 1 | tr -c '[:alnum:] :._/-' '_' | cut -c1-120
 }
 echo "DANOS-USERNS-DIAG aa=$(cat /sys/module/apparmor/parameters/enabled 2> /dev/null || echo n/d) perfis=$(diag_perfis) bwrap=$(command -v bwrap || echo ausente) erro_unshare=$(primeiro_erro unshare --user true) erro_bwrap=$(primeiro_erro bwrap --unshare-user --ro-bind / / true)"
 # Por que nenhum perfil esta carregado: pacote, arquivos dos perfis, estado da unidade e quantos perfis o kernel tem.
-total="$(grep -c . /sys/kernel/security/apparmor/profiles 2> /dev/null || echo n/d)"
-echo "DANOS-USERNS-DIAG apparmor: pacote=$(dpkg-query -W -f '${Status}' apparmor 2> /dev/null | tr ' ' _ || echo n/d) perfil_bwrap=$([ -e /etc/apparmor.d/bwrap-userns-restrict ] && echo arquivo || echo sem_arquivo) unidade=$(systemctl is-enabled apparmor.service 2> /dev/null || echo n/d)/$(systemctl is-active apparmor.service 2> /dev/null || echo n/d) perfis_carregados=$total cmdline=$(tr ' ' '\n' < /proc/cmdline | grep -E '^(apparmor|security|lsm)=' | tr '\n' ',')"CHAVE="$PROC/kernel/apparmor_restrict_unprivileged_userns"
-if [ -w "$CHAVE" ]; then
-  anterior="$(tr -d '[:space:]' < "$CHAVE")"
-  echo 0 > "$CHAVE" 2> /dev/null || true
+aa_pacote="$(dpkg-query -W -f '${Status}' apparmor 2> /dev/null | tr ' ' _)"
+aa_arquivo=sem_arquivo
+[ -e /etc/apparmor.d/bwrap-userns-restrict ] && aa_arquivo=arquivo
+aa_unidade="$(systemctl is-enabled apparmor.service 2> /dev/null || true)/$(systemctl is-active apparmor.service 2> /dev/null || true)"
+aa_total="$(grep -c . /sys/kernel/security/apparmor/profiles 2> /dev/null || true)"
+aa_motivo="$(systemctl status apparmor.service --no-pager 2> /dev/null | grep -i -E 'condition|skipped|failed' | head -n 2 | tr -c '[:alnum:] :._/=()-' '_' | cut -c1-200)"
+aa_cmdline="$({ cat /proc/cmdline 2> /dev/null || true; } | tr ' ' '\n' | grep -E '^(apparmor|security|lsm)=' | tr '\n' ',')"
+echo "DANOS-USERNS-DIAG apparmor: pacote=${aa_pacote:-n/d} perfil_bwrap=$aa_arquivo unidade=$aa_unidade perfis_carregados=${aa_total:-n/d} cmdline=${aa_cmdline:-nenhum} motivo=${aa_motivo:-n/d}"
+CHAVE_USERNS="$PROC/kernel/apparmor_restrict_unprivileged_userns"
+if [ -w "$CHAVE_USERNS" ]; then
+  anterior="$(tr -d '[:space:]' < "$CHAVE_USERNS")"
+  echo 0 > "$CHAVE_USERNS" 2> /dev/null || true
   sem="unshare=$(tentar unshare --user true) bwrap=$(tentar_se_existe bwrap --unshare-user --ro-bind / / true)"
-  echo "$anterior" > "$CHAVE" 2> /dev/null || true
+  echo "$anterior" > "$CHAVE_USERNS" 2> /dev/null || true
   echo "DANOS-USERNS-DIAG sem_restricao: $sem restaurado=$(valor kernel.apparmor_restrict_unprivileged_userns)"
 fi
 echo "DANOS-USERNS unshare=$(tentar unshare --user true) bwrap=$(tentar_se_existe bwrap --unshare-user --ro-bind / / true) podman=$(tentar_se_existe podman info)"
