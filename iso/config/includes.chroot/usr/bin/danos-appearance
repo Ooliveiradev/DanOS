@@ -186,12 +186,15 @@ apply() {
     # e só o aviso aparece, em vez de quebrar claro/escuro e o apply do login.
     plasma-apply-colorscheme --accent-color "$hex" >/dev/null \
       || erro "não foi possível aplicar a cor de destaque (exige o Plasma 6.1 ou mais novo); o tema foi aplicado sem ela."
-    # (R17-1) Janelas já abertas ficavam com a cor anterior: o AccentColor é gravado à mão
-    # depois do aviso de paleta do plasma-apply-colorscheme, e os apps releem o kdeglobals
-    # só quando recebem o aviso. Reemite o mesmo sinal que o plasma-apply-colorscheme e o KCM
-    # de Cores enviam (kcms-common.cpp, Plasma 6.6: notifyKcmChange(PaletteChanged), sinal
-    # org.kde.KGlobalSettings.notifyChange(int mudança, int arg) em /KGlobalSettings;
-    # PaletteChanged = 0), agora com o destaque já gravado. Falha vira aviso.
+    # (R17-1) Janelas já abertas ficavam com a cor anterior. Causa (código do Plasma 6.6):
+    # no ramo --accent-color, o plasma-apply-colorscheme chama applyScheme() e logo
+    # notifyKcmChange(PaletteChanged) SEM settings->save() (plasma-apply-colorscheme.cpp:148-149);
+    # o kdeglobals só vai ao disco quando o processo encerra. Os apps (plasma-integration,
+    # KHintsSettings::slotNotifyChange, khintssettings.cpp:232-254) fazem reparseConfiguration()
+    # ao receber o sinal e releem o kdeglobals ainda velho. Reemitir o mesmo sinal depois que o
+    # processo saiu (kdeglobals já gravado) corrige. Sinal: kcms-common.cpp:9-15, interface
+    # org.kde.KGlobalSettings, membro notifyChange(int, int) em /KGlobalSettings; PaletteChanged = 0
+    # (kcms-common_p.h). Os apps o ouvem em khintssettings.cpp:193-199. Falha vira aviso.
     dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange \
       int32:0 int32:0 \
       || erro "não foi possível avisar os aplicativos abertos da nova cor; eles a mostram ao serem reabertos."

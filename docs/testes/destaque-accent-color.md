@@ -70,12 +70,15 @@ Defeitos D1 e D2 do teste real na VM com 3D (Plasma 6.6.6 Wayland), corrigidos n
 
 - **D1, janelas abertas com a cor anterior.** O `plasma-apply-colorscheme` avisa os apps com o sinal de D-Bus
   `org.kde.KGlobalSettings.notifyChange(int mudança, int arg)` em `/KGlobalSettings`, com `PaletteChanged` (0)
-  (`kcms/kcms-common.cpp`, ramo Plasma/6.6). O motor grava o `AccentColor` à mão depois do primeiro aviso, e os
-  apps não releem o `kdeglobals` sem outro. Agora, ao fim das 3 chamadas (esquema, `AccentColor`, `--accent-color`,
-  nessa ordem, sem mudança), o motor emite o mesmo sinal com `dbus-send --type=signal`. A causa exata não foi
-  provada no código do Plasma; a prova é o reteste abaixo.
+  (`kcms/kcms-common.cpp:9-15` e `kcms-common_p.h`, ramo Plasma/6.6). Causa no código: no ramo `--accent-color` o
+  `plasma-apply-colorscheme` chama `applyScheme()` e `notifyKcmChange(PaletteChanged)` sem `settings->save()`
+  (`plasma-apply-colorscheme.cpp:148-149`); o `kdeglobals` só vai ao disco ao encerrar o processo. Os apps
+  (`plasma-integration`, `qt6/src/platformtheme/khintssettings.cpp:232-254`) fazem `reparseConfiguration()` ao receber o
+  sinal e leem o arquivo ainda velho. Ao fim das 3 chamadas (esquema, `AccentColor`, `--accent-color`, nessa ordem, sem
+  mudança), já com o `kdeglobals` gravado, o motor emite o mesmo sinal com `dbus-send --type=signal`.
+  O reteste abaixo confirma na VM.
 - **D2, blur só vale depois de reconfigurar.** Depois de gravar o `kwinrc` e do `org.kde.KWin.reconfigure` de
-  antes, o motor chama a interface `org.kde.kwin.Effects` em `/Effects` (nomes conferidos em `effecthandler.h`, Plasma/6.6):
+  antes, o motor chama a interface `org.kde.kwin.Effects` em `/Effects` (nomes e argumentos conferidos em `src/effect/effecthandler.h:1069-1073` e `org.kde.kwin.Effects.xml`, KWin v6.6.6; cada método recebe só o nome, tipo `s`):
   `loadEffect blur` e `reconfigureEffect blur` com o vidro ligado, `unloadEffect blur` com o vidro desligado. `loadEffect`
   num efeito já carregado não faz nada. Sem KWin, cada chamada só avisa em pt-BR e o comando termina com 0.
 
@@ -88,6 +91,7 @@ Roteiro curto de reteste na VM com 3D:
    Esperado: as capturas diferem sem rodar `qdbus6 ... reconfigureEffect`.
 3. D2, liga/desliga: `danos-appearance blur off`; `qdbus6 org.kde.KWin /Effects isEffectLoaded blur` devolve `false` e o
    fundo fica nítido. `danos-appearance blur on`: devolve `true` e o desfoque volta.
+
 ## Versão do Plasma (a confirmar)
 
 O dono reproduziu o bug no Plasma 6.6.6 (VM). O job `appearance-plasma` roda o 6.6.7 (pacote do Ubuntu 26.04).
