@@ -586,3 +586,51 @@ msgstr "Escolha o teclado mostrado na tela"
 #: data/catalog.json
 msgid "Virtual keyboard"
 msgstr "Teclado virtual"
+
+#: data/catalog.json
+msgid "Date and time"
+msgstr "Data e hora"
+
+#: data/catalog.json
+msgid "Time zone, automatic time and 12 or 24 hour clock"
+msgstr "Fuso horário, hora automática e relógio de 12 ou 24 horas"
+
+#: data/catalog.json
+msgid "Time zone"
+msgstr "Fuso horário"
+
+#: data/catalog.json
+msgid "Set the time automatically"
+msgstr "Acertar a hora automaticamente"
+
+#: data/catalog.json
+msgid "Set the date and time manually"
+msgstr "Acertar a data e a hora manualmente"
+
+#: data/catalog.json
+msgid "12 or 24 hour clock"
+msgstr "Relógio de 12 ou 24 horas"
+
+#: data/catalog.json
+msgid "Language and region"
+msgstr "Idioma e região"
+
+#: data/catalog.json
+msgid "System language, number, currency and date formats"
+msgstr "Idioma do sistema e formatos de número, moeda e data"
+
+#: data/catalog.json
+msgid "System language"
+msgstr "Idioma do sistema"
+
+#: data/catalog.json
+msgid "Regional formats"
+msgstr "Formatos regionais"
+
+#: data/catalog.json
+msgid "Add a keyboard layout"
+msgstr "Adicionar um layout de teclado"
+
+#: data/catalog.json
+msgid "Shortcut to switch the layout"
+msgstr "Atalho para trocar o layout"

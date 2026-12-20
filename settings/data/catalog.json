@@ -64,7 +64,9 @@
           "source": { "type": "kcm", "id": "kcm_keyboard" },
           "options": [
             { "id": "key-repeat", "title": "Key repeat", "toConfirm": true, "keywords": ["repetição de teclas", "repetição", "atraso", "key repeat", "repeat rate", "delay"] },
-            { "id": "keyboard-layout", "title": "Keyboard layout", "toConfirm": true, "keywords": ["layout do teclado", "idioma do teclado", "abnt2", "qwerty", "keyboard layout", "layouts"] }
+            { "id": "keyboard-layout", "title": "Keyboard layout", "toConfirm": true, "keywords": ["layout do teclado", "idioma do teclado", "abnt2", "qwerty", "keyboard layout", "layouts"] },
+            { "id": "add-keyboard-layout", "title": "Add a keyboard layout", "toConfirm": true, "keywords": ["adicionar layout", "adicionar teclado", "novo layout", "remover layout", "add layout", "add keyboard", "new layout", "remove layout"] },
+            { "id": "switch-layout-shortcut", "title": "Shortcut to switch the layout", "toConfirm": true, "keywords": ["atalho para trocar o layout", "trocar de teclado", "alternar layout", "alt shift", "switch layout", "layout shortcut", "switch keyboard"] }
           ]
         },
         {
@@ -126,6 +128,32 @@
             { "id": "accent-color", "title": "Accent color", "anchor": "accent-blue", "keywords": ["cor de destaque", "destaque", "accent", "color", "cor"] },
             { "id": "frosted-glass", "title": "Frosted glass", "anchor": "glassSwitch", "keywords": ["vidro fosco", "blur", "desfoque", "transparencia", "transparency", "translucent"] },
             { "id": "blur-intensity", "title": "Blur intensity", "anchor": "blurSlider", "keywords": ["intensidade do blur", "blur", "desfoque", "soft", "intense", "suave", "intenso"] }
+          ]
+        },
+        {
+          "id": "date-time",
+          "title": "Date and time",
+          "icon": "preferences-system-time",
+          "description": "Time zone, automatic time and 12 or 24 hour clock",
+          "keywords": ["data e hora", "data", "hora", "relogio", "fuso horario", "fuso", "hora automatica", "horario de verao", "date and time", "date", "time", "clock", "time zone", "timezone", "ntp", "automatic time"],
+          "source": { "type": "kcm", "id": "kcm_clock" },
+          "options": [
+            { "id": "time-zone", "title": "Time zone", "toConfirm": true, "keywords": ["fuso horario", "fuso", "sao paulo", "brasilia", "time zone", "timezone", "utc"] },
+            { "id": "automatic-time", "title": "Set the time automatically", "toConfirm": true, "keywords": ["hora automatica", "hora pela rede", "sincronizar hora", "ntp", "automatic time", "network time", "sync time", "sync clock"] },
+            { "id": "set-date-time", "title": "Set the date and time manually", "toConfirm": true, "keywords": ["acertar o relogio", "mudar a hora", "mudar a data", "hora manual", "set the time", "change the date", "change the time", "manual time"] },
+            { "id": "clock-format", "title": "12 or 24 hour clock", "toConfirm": true, "keywords": ["formato da hora", "24 horas", "12 horas", "am pm", "12 hour", "24 hour", "clock format", "time format"] }
+          ]
+        },
+        {
+          "id": "language-region",
+          "title": "Language and region",
+          "icon": "preferences-desktop-locale",
+          "description": "System language, number, currency and date formats",
+          "keywords": ["idioma", "lingua", "regiao", "pais", "formatos", "formato de data", "moeda", "portugues", "ingles", "pt-br", "en-us", "language", "region", "locale", "country", "formats", "currency", "portuguese", "english"],
+          "source": { "type": "kcm", "id": "kcm_regionandlang" },
+          "options": [
+            { "id": "system-language", "title": "System language", "toConfirm": true, "keywords": ["idioma do sistema", "mudar o idioma", "trocar o idioma", "idioma de exibicao", "portugues do brasil", "ingles", "system language", "display language", "change the language", "portuguese", "english"] },
+            { "id": "regional-formats", "title": "Regional formats", "toConfirm": true, "keywords": ["formatos regionais", "formato de numero", "formato de data", "moeda", "unidades de medida", "regional formats", "number format", "date format", "currency", "measurement units"] }
           ]
         },
         {
