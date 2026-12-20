@@ -97,5 +97,7 @@ if command -v apparmor_parser > /dev/null 2>&1 && [ -w /sys/kernel/security/appa
   com="unshare=$(tentar unshare --user true) bwrap=$(tentar_se_existe bwrap --unshare-user --ro-bind / / true) podman=$(tentar_se_existe podman info)"
   for perfil in $carregados; do apparmor_parser -R "/etc/apparmor.d/$perfil" > /dev/null 2>&1 || true; done
   echo "DANOS-USERNS-DIAG com_perfis:${carregados:- nenhum} $com"
-fiecho "DANOS-USERNS unshare=$(tentar unshare --user true) bwrap=$(tentar_se_existe bwrap --unshare-user --ro-bind / / true) podman=$(tentar_se_existe podman info)"
+fi
+
+echo "DANOS-USERNS unshare=$(tentar unshare --user true) bwrap=$(tentar_se_existe bwrap --unshare-user --ro-bind / / true) podman=$(tentar_se_existe podman info)"
 rm -rf "$casa"
