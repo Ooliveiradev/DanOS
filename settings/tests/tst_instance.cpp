@@ -80,6 +80,7 @@ private Q_SLOTS:
     void quitLeavesNoProcessBehind();
     void canStartAgainAfterQuit();
     // CF24 (#151): o app de verdade, com o plugin real da Aparencia e o duble do CLI.
+    void privacyPageOpensFromTheAppResources();
     void appearancePageLoadsTheKcmAndReadsTheCliState();
 
 private:
@@ -314,6 +315,23 @@ void TstInstance::canStartAgainAfterQuit()
     QVERIFY(m_first->waitForFinished(30000));
     waitForRegistration(false);
     QCOMPARE(runningInstances(), 0);
+}
+
+// CF18 (#142): `danos-settings --page privacy` abre a pagina QML propria do recurso do app (qrc:) e ela le a lista de
+// coletores do recurso. Uma URL errada do catalogo ou um recurso faltando aparece no erro padrao (o shell avisa "failed to
+// load" e a pagina avisa "coletores.json"). O teste so afirma a ausencia desses avisos depois de o app ficar de pe.
+void TstInstance::privacyPageOpensFromTheAppResources()
+{
+    m_first = start({QStringLiteral("--page"), QStringLiteral("privacy")});
+    waitForRegistration(true);
+    QTest::qWait(3000);
+    QCOMPARE(m_first->state(), QProcess::Running);
+    askToQuit();
+    QVERIFY(m_first->waitForFinished(30000));
+    waitForRegistration(false);
+    const QString err = QString::fromUtf8(m_firstErr) + QString::fromUtf8(m_first->readAllStandardError());
+    QVERIFY2(!err.contains(QStringLiteral("failed to load")), qPrintable(err));
+    QVERIFY2(!err.contains(QStringLiteral("coletores.json")), qPrintable(err));
 }
 
 void TstInstance::appearancePageLoadsTheKcmAndReadsTheCliState()

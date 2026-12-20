@@ -12,6 +12,7 @@
 #include <KLocalizedContext>
 #include <KPluginMetaData>
 
+#include <QFileInfo>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
@@ -50,6 +51,7 @@ private Q_SLOTS:
     void shellOpensEachPageWhenTheServicesAreUp();
     void shellKeepsWorkingAcrossTheThreePagesTwice();
     void withoutServicesTheTwoServicePagesAreUnavailableAndNotificationsStillOpens();
+    void feedbackPageOpensAtTheDefaultAndWritesNothing();
 
 private:
     std::unique_ptr<QQmlApplicationEngine> m_engine;
@@ -186,6 +188,31 @@ void TstSystemHost::withoutServicesTheTwoServicePagesAreUnavailableAndNotificati
     QVERIFY(m_shell->openPage(QStringLiteral("notifications")));
     QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
     QVERIFY(m_shell->host()->mainUi());
+}
+
+// CF18 (#142): o kcm_feedback (KUserFeedback, pacote plasma-workspace) e um modulo QML, carrega pelo ModuleHost e, sem
+// configuracao do usuario, abre no padrao do codigo (FeedbackLevel = NoTelemetry, kcms/feedback/feedbacksettings.kcfg).
+// Abrir nao grava nada: o arquivo PlasmaUserFeedback nao aparece. A pagina mostra a coleta desligada, nao a esconde.
+void TstSystemHost::feedbackPageOpensAtTheDefaultAndWritesNothing()
+{
+    QTemporaryDir config;
+    QVERIFY(config.isValid());
+    qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
+    const CatalogPage *page = m_catalog.page(QStringLiteral("feedback"));
+    QVERIFY(page);
+    QCOMPARE(page->groupId, QStringLiteral("privacy"));
+    QCOMPARE(page->source.type, PageSource::Kcm);
+    QVERIFY2(KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings"), page->source.value).isValid(),
+             "kcm_feedback nao esta instalado como modulo QML (pacote plasma-workspace)");
+    QVERIFY(m_shell->openPage(QStringLiteral("feedback")));
+    QVERIFY2(m_shell->pageState() == QLatin1String("ready"), qPrintable(m_shell->pageMessage()));
+    QCOMPARE(m_shell->pageKind(), QStringLiteral("kcm"));
+    QVERIFY(m_shell->host()->mainUi());
+    QVERIFY(!m_shell->host()->needsSave());
+    QVERIFY(m_shell->host()->representsDefaults());
+    QCoreApplication::processEvents();
+    QVERIFY(!QFileInfo::exists(config.filePath(QStringLiteral("PlasmaUserFeedback"))));
+    qunsetenv("XDG_CONFIG_HOME");
 }
 
 QTEST_MAIN(TstSystemHost)

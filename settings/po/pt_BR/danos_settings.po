@@ -699,3 +699,87 @@ msgstr "Adicionar uma conta online"
 #: data/catalog.json
 msgid "Remove an online account"
 msgstr "Remover uma conta online"
+
+#: data/catalog.json
+msgid "Privacy and security"
+msgstr "Privacidade e segurança"
+
+#: data/catalog.json
+msgid "Privacy"
+msgstr "Privacidade"
+
+#: data/catalog.json
+msgid "Programs that collect data, what each one sends and whether it is on"
+msgstr "Programas que coletam dados, o que cada um envia e se está ligado"
+
+#: data/catalog.json
+msgid "Data collectors"
+msgstr "Coletores de dados"
+
+#: data/catalog.json
+msgid "Turn off all collectors"
+msgstr "Desligar todos os coletores"
+
+#: data/catalog.json
+msgid "Usage feedback"
+msgstr "Feedback de uso"
+
+#: data/catalog.json
+msgid "Whether Plasma sends usage statistics to KDE"
+msgstr "Se o Plasma envia estatísticas de uso ao KDE"
+
+#: data/catalog.json
+msgid "Usage data collection level"
+msgstr "Nível de coleta de dados de uso"
+
+#: ui/pages/PrivacyPage.qml
+msgid "The list of data collectors could not be read."
+msgstr "Não foi possível ler a lista de coletores de dados."
+
+#: ui/pages/PrivacyPage.qml
+msgid "On"
+msgstr "Ligado"
+
+#: ui/pages/PrivacyPage.qml
+msgid "Off"
+msgstr "Desligado"
+
+#: ui/pages/PrivacyPage.qml
+msgid "Not installed"
+msgstr "Não instalado"
+
+#: ui/pages/PrivacyPage.qml
+msgid "Unknown"
+msgstr "Desconhecido"
+
+#: ui/pages/PrivacyPage.qml
+msgid "These programs can collect or send data about how you use the computer. DanOS ships all of them turned off."
+msgstr "Estes programas podem coletar ou enviar dados sobre como você usa o computador. O DanOS entrega todos desligados."
+
+#: ui/pages/PrivacyPage.qml
+msgid "The current state of each program is not read yet, so every state shows as Unknown. A program is only shown as Off after its state is read."
+msgstr "O estado atual de cada programa ainda não é lido, então todo estado aparece como Desconhecido. Um programa só aparece como Desligado depois que o estado dele é lido."
+
+#: ui/pages/PrivacyPage.qml
+msgid "Turn off all"
+msgstr "Desligar tudo"
+
+#: ui/pages/PrivacyPage.qml
+msgid "Turns off every collector that is on, then reads the states again. Not available yet."
+msgstr "Desliga todo coletor que está ligado e lê os estados de novo. Ainda não está disponível."
+
+#: ui/pages/PrivacyPage.qml
+msgid "Available when the current state can be read."
+msgstr "Disponível quando o estado atual puder ser lido."
+
+#: ui/pages/PrivacyPage.qml
+msgid "Default in this image: %1"
+msgstr "Padrão desta imagem: %1"
+
+#: ui/pages/PrivacyPage.qml
+msgid "State now: %1"
+msgstr "Estado agora: %1"
+
+#: ui/pages/PrivacyPage.qml
+msgid "Turning this off needs an administrator."
+msgstr "Para desligar, é preciso ser administrador."

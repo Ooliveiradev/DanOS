@@ -10,7 +10,7 @@ add_executable(tst_catalog tst_catalog.cpp)
 target_compile_definitions(tst_catalog PRIVATE
     CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json"
     PO_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../po/pt_BR/danos_settings.po"
-    SOURCE_DIRS="${CMAKE_CURRENT_SOURCE_DIR}/../src|${CMAKE_CURRENT_SOURCE_DIR}/../ui")
+    SOURCE_DIRS="${CMAKE_CURRENT_SOURCE_DIR}/../src|${CMAKE_CURRENT_SOURCE_DIR}/../ui|${CMAKE_CURRENT_SOURCE_DIR}/../ui/pages")
 target_link_libraries(tst_catalog PRIVATE danos_settings_core Qt6::Test)
 add_test(NAME catalog COMMAND tst_catalog)
 set_tests_properties(catalog PROPERTIES ENVIRONMENT "${_offscreen}")
@@ -146,6 +146,18 @@ if(DANOS_SETTINGS_ACCOUNTS_KCMS)
     add_test(NAME accountshost COMMAND tst_accountshost)
     set_tests_properties(accountshost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
 endif()
+# Pagina Privacidade (CF18, #142): so QML, com a lista de data/coletores.json. A pagina le o arquivo por XMLHttpRequest; no app
+# ele esta no recurso (qrc:), onde a leitura e permitida, e aqui esta em disco, por isso QML_XHR_ALLOW_FILE_READ=1 (so no teste).
+add_executable(tst_privacy tst_privacy.cpp)
+target_compile_definitions(tst_privacy PRIVATE
+    UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui"
+    FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+    CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json"
+    COLLECTORS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/coletores.json")
+target_link_libraries(tst_privacy PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami)
+add_test(NAME privacy COMMAND tst_privacy)
+set_tests_properties(privacy PROPERTIES ENVIRONMENT "${_offscreen};QML_XHR_ALLOW_FILE_READ=1" TIMEOUT 120)
+
 add_executable(tst_launch tst_launch.cpp)
 target_compile_definitions(tst_launch PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
 target_link_libraries(tst_launch PRIVATE danos_settings_core Qt6::Test)
@@ -178,3 +190,7 @@ add_test(NAME app-name
         -DDESKTOP=${CMAKE_BINARY_DIR}/${DANOS_SETTINGS_APP_ID}.desktop
         -DHEADER=${CMAKE_BINARY_DIR}/appinfo.h
         -P ${CMAKE_CURRENT_SOURCE_DIR}/check-app-name.cmake)
+
+# Os caminhos do recurso do app (paginas QML proprias e dados lidos por elas) que o catalogo e as paginas usam.
+add_test(NAME resources
+    COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/check-resources.cmake)
