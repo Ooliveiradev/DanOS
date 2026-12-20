@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "collectors": [
+    {
+      "id": "user-feedback",
+      "name": { "pt-BR": "Feedback de uso do KDE (KUserFeedback)", "en-US": "KDE usage feedback (KUserFeedback)" },
+      "sends": {
+        "pt-BR": "Dados do sistema e estatísticas de uso do Plasma, enviados ao KDE, só se o nível de coleta for maior que zero.",
+        "en-US": "System information and Plasma usage statistics, sent to KDE, only if the collection level is above zero."
+      },
+      "package": "plasma-workspace",
+      "page": "feedback",
+      "isoDefault": "off",
+      "needsAdmin": false,
+      "read": { "argv": ["kreadconfig6", "--file", "PlasmaUserFeedback", "--group", "Global", "--key", "FeedbackLevel", "--default", "0"], "on": ["1", "2", "3", "4"], "off": ["0"] },
+      "disable": { "argv": ["kwriteconfig6", "--file", "PlasmaUserFeedback", "--group", "Global", "--key", "FeedbackLevel", "0"] }
+    },
+    {
+      "id": "apport",
+      "name": { "pt-BR": "Relatórios de falha (apport)", "en-US": "Crash reports (apport)" },
+      "sends": {
+        "pt-BR": "Reúne um relatório local quando um programa falha. Só sai do computador se o serviço de envio estiver ligado e você aceitar.",
+        "en-US": "Gathers a local report when a program crashes. It only leaves the computer if the upload service is on and you agree."
+      },
+      "package": "apport",
+      "isoDefault": "off",
+      "needsAdmin": true,
+      "read": { "file": "/etc/default/apport", "key": "enabled", "on": ["1"], "off": ["0"], "missing": "on" },
+      "disable": { "argv": ["sed", "-i", "-e", "s/^enabled=.*/enabled=0/", "/etc/default/apport"] }
+    },
+    {
+      "id": "whoopsie",
+      "name": { "pt-BR": "Envio de relatórios de falha (whoopsie)", "en-US": "Crash report upload (whoopsie)" },
+      "sends": {
+        "pt-BR": "Envia os relatórios de falha ao Error Tracker da Canonical. O módulo do KDE (kcm_whoopsie) é Qt 5 e não carrega no Plasma 6.",
+        "en-US": "Uploads crash reports to Canonical's Error Tracker. The KDE module (kcm_whoopsie) is Qt 5 and does not load in Plasma 6."
+      },
+      "package": "whoopsie",
+      "isoDefault": "off",
+      "needsAdmin": true,
+      "read": { "argv": ["systemctl", "is-enabled", "whoopsie.path"], "on": ["enabled", "enabled-runtime", "static"], "off": ["disabled", "masked", "masked-runtime"] },
+      "disable": { "argv": ["systemctl", "mask", "whoopsie.path", "whoopsie.service"] }
+    },
+    {
+      "id": "popularity-contest",
+      "name": { "pt-BR": "Estatística de pacotes (popularity-contest)", "en-US": "Package statistics (popularity-contest)" },
+      "sends": {
+        "pt-BR": "Envia toda semana a lista de pacotes instalados e quais são usados.",
+        "en-US": "Sends the list of installed packages, and which ones are used, every week."
+      },
+      "package": "popularity-contest",
+      "isoDefault": "absent",
+      "needsAdmin": true,
+      "read": { "file": "/etc/popularity-contest.conf", "key": "PARTICIPATE", "fallbackFile": "/usr/share/popularity-contest/default.conf", "on": ["yes"], "off": ["no"], "missing": "off" },
+      "disable": { "argv": ["sed", "-i", "-e", "s/^PARTICIPATE=.*/PARTICIPATE=\"no\"/", "/etc/popularity-contest.conf"] }
+    },
+    {
+      "id": "ubuntu-report",
+      "name": { "pt-BR": "Relatório de hardware (ubuntu-report)", "en-US": "Hardware report (ubuntu-report)" },
+      "sends": {
+        "pt-BR": "Dados de hardware e do sistema, enviados à Canonical só depois que você aceita.",
+        "en-US": "Hardware and system data, sent to Canonical only after you agree."
+      },
+      "package": "ubuntu-report",
+      "isoDefault": "absent",
+      "needsAdmin": false,
+      "read": { "argv": ["systemctl", "--user", "is-enabled", "ubuntu-report.path"], "on": ["enabled", "enabled-runtime", "static"], "off": ["disabled", "masked", "masked-runtime"] },
+      "disable": { "argv": ["ubuntu-report", "send", "no"] }
+    },
+    {
+      "id": "motd-news",
+      "name": { "pt-BR": "Notícias no terminal (motd-news)", "en-US": "Terminal news (motd-news)" },
+      "sends": {
+        "pt-BR": "Busca mensagens em motd.ubuntu.com, o que revela o seu endereço de rede.",
+        "en-US": "Fetches messages from motd.ubuntu.com, which reveals your network address."
+      },
+      "package": "motd-news-config",
+      "isoDefault": "off",
+      "needsAdmin": true,
+      "read": { "file": "/etc/default/motd-news", "key": "ENABLED", "on": ["1"], "off": ["0"], "missing": "off" },
+      "disable": { "argv": ["sed", "-i", "-e", "s/^ENABLED=.*/ENABLED=0/", "/etc/default/motd-news"] }
+    },
+    {
+      "id": "apt-news",
+      "name": { "pt-BR": "Notícias do Ubuntu Pro no apt (apt-news)", "en-US": "Ubuntu Pro news in apt (apt-news)" },
+      "sends": {
+        "pt-BR": "No apt update, busca avisos em motd.ubuntu.com, no máximo uma vez por dia.",
+        "en-US": "During apt update, fetches notices from motd.ubuntu.com, at most once a day."
+      },
+      "package": "ubuntu-pro-client",
+      "isoDefault": "off",
+      "needsAdmin": true,
+      "read": { "file": "/etc/ubuntu-advantage/uaclient.conf", "key": "apt_news", "separator": ":", "on": ["true"], "off": ["false"], "missing": "on" },
+      "disable": { "argv": ["pro", "config", "set", "apt_news=false"] }
+    },
+    {
+      "id": "release-check",
+      "name": { "pt-BR": "Verificação de nova versão do Ubuntu (update-notifier)", "en-US": "New Ubuntu release check (update-notifier)" },
+      "sends": {
+        "pt-BR": "Toda semana consulta o servidor de versões da Canonical, para o aviso do terminal.",
+        "en-US": "Queries Canonical's release server every week, for the terminal notice."
+      },
+      "package": "update-notifier-common",
+      "isoDefault": "off",
+      "needsAdmin": true,
+      "read": { "argv": ["systemctl", "is-enabled", "update-notifier-motd.timer"], "on": ["enabled", "enabled-runtime", "static"], "off": ["disabled", "masked", "masked-runtime"] },
+      "disable": { "argv": ["systemctl", "mask", "update-notifier-motd.timer", "update-notifier-motd.service"] }
+    }
+  ]
+}

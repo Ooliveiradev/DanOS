@@ -45,6 +45,15 @@ mkdir -p "$ROOT/.build/settings"
     # pacotes que o .deb recomenda (kscreen, plasma-pa, plasma-workspace). Sem Recommends, como no spike do
     # ADR 0006: so o que o modulo exige. O conteiner nao tem PipeWire nem compositor (funcionamento a confirmar).
     apt-get install -y --no-install-recommends kscreen plasma-pa plasma-workspace
+    # Coletores de dados (CF18, #142): quais modulos de coleta o conteiner tem (os mesmos pacotes da ISO) e de que tipo.
+    # O kcm_feedback (KUserFeedback) vem no plasma-workspace, na pasta dos modulos QML. O kcm_whoopsie e um modulo Qt 5 do
+    # pacote kde-config-whoopsie (a imagem nem o traz): nenhuma pasta de plugins do Qt 6 o tem, entao a pagina dele nao existe.
+    find /usr/lib -name "kcm_*.so" 2> /dev/null | { grep -Ei "feedback|whoopsie|privacy|telemetry|crash|report|notificationhelper" || true; } | sort | tee /out/kcms-coleta.txt
+    test -f /usr/lib/*/qt6/plugins/plasma/kcms/systemsettings/kcm_feedback.so
+    if ls /usr/lib/*/qt*/plugins/plasma/kcms/*/kcm_whoopsie.so 2> /dev/null; then
+      echo "kcm_whoopsie apareceu no conteiner: rever a pagina do whoopsie (docs/privacidade-coletores.md)" >&2
+      exit 1
+    fi
     # Plugins reais dos KCMs de dispositivos (CF29, #156): o teste devicehost os carrega pelo ModuleHost.
     apt-get install -y --no-install-recommends bluedevil plasma-desktop print-manager
       # Plugins reais dos KCMs de energia (CF27, #154): kcm_powerdevilprofilesconfig (powerdevil) e kcm_energyinfo
@@ -141,7 +150,7 @@ EOF
 
     # Lint do QML e do lancador (o resultado do ctest acima ja cobre --page, a instancia unica
     # e o encerramento sem processo residente: testes launch, shell e instance).
-    /usr/lib/qt6/bin/qmllint ui/*.qml
+    /usr/lib/qt6/bin/qmllint ui/*.qml ui/pages/*.qml
     desktop-file-validate "build/${app_id}.desktop"
 
     # Instalacao em area de teste: o app, o lancador e o catalogo pt-BR precisam existir.

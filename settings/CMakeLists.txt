@@ -101,6 +101,11 @@ qt_add_qml_module(danos-settings
         ui/SearchBox.qml
         ui/Sidebar.qml
         ui/TextSizePage.qml
+        # Paginas QML proprias (so QML; backend so pelo contrato do ADR 0006). Privacidade (CF18, #142): a lista
+        # de coletores vem de data/coletores.json, no mesmo recurso do modulo (a pagina le "../../data/coletores.json").
+        ui/pages/PrivacyPage.qml
+    RESOURCES
+        data/coletores.json
 )
 qt_add_resources(danos-settings catalog_data
     PREFIX /danos/settings

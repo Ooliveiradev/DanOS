@@ -67,7 +67,7 @@ void TstCatalog::productionCatalogIsValid()
     for (const CatalogGroup &g : c.groups()) {
         groups << g.id;
     }
-    QCOMPARE(groups, (QStringList{"connectivity", "personal", "system"}));
+    QCOMPARE(groups, (QStringList{"connectivity", "personal", "system", "privacy"}));
     // Conectividade vem primeiro na barra lateral (docs/configuracoes-paginas.md), mas o app abre onde sempre abriu:
     // a pagina inicial e o campo "defaultPage" do catalogo (Aparencia, decisao do dono pendente), nao a ordem dos grupos.
     QCOMPARE(c.firstPageId(), QStringLiteral("bluetooth"));
@@ -94,6 +94,19 @@ void TstCatalog::productionCatalogIsValid()
         }
     }
     QCOMPARE(system, (QStringList{"display", "sound", "notifications", "power", "battery", "about", "legal"}));
+    // Privacidade (CF18, #142): a pagina propria (QML, sem backend) e o KCM de feedback do KDE, nessa ordem. A pagina
+    // propria vem do recurso do app; as opcoes dela apontam para controles que existem (conferido no tst_privacy).
+    const CatalogPage *privacy = c.page(QStringLiteral("privacy"));
+    QVERIFY(privacy);
+    QCOMPARE(privacy->groupId, QStringLiteral("privacy"));
+    QCOMPARE(privacy->source.type, PageSource::Qml);
+    QVERIFY(privacy->source.value.startsWith(QLatin1String("qrc:/qt/qml/Danos/Settings/ui/pages/")));
+    const CatalogPage *feedback = c.page(QStringLiteral("feedback"));
+    QVERIFY(feedback);
+    QCOMPARE(feedback->groupId, QStringLiteral("privacy"));
+    QCOMPARE(feedback->source.type, PageSource::Kcm);
+    QCOMPARE(feedback->source.value, QStringLiteral("kcm_feedback"));
+    QVERIFY(feedback->needs.isEmpty());
     const CatalogPage *appearance = c.page(QStringLiteral("appearance"));
     QVERIFY(appearance);
     QCOMPARE(appearance->source.type, PageSource::Kcm);
