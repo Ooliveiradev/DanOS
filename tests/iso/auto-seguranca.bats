@@ -105,9 +105,9 @@ setup() {
   p="$INC/usr/share/polkit-1/actions/org.danos.autoseguranca.policy"
   grep -q '<action id="org.danos.autoseguranca.alterar">' "$p"
   grep -q 'key="org.freedesktop.policykit.exec.path">/usr/bin/danos-auto-seguranca<' "$p"
-  # auth_admin_keep nos tres contextos, como a acao da Privacidade (R24-1): um mecanismo so (pkexec + exec.path)
-  grep -q '<allow_any>auth_admin_keep</allow_any>' "$p"
-  grep -q '<allow_inactive>auth_admin_keep</allow_inactive>' "$p"
+  # Senha de administrador so na sessao ativa e local, como a acao da Privacidade (R24-1): um mecanismo so (pkexec + exec.path)
+  grep -q '<allow_any>no</allow_any>' "$p"
+  grep -q '<allow_inactive>no</allow_inactive>' "$p"
   grep -q '<allow_active>auth_admin_keep</allow_active>' "$p"
   if grep -q 'yes</allow' "$p"; then false; fi
 }
@@ -131,6 +131,22 @@ setup() {
   run sh "$PROG" ligar
   [ "$status" -eq 1 ]
   [[ "$output" == *"DANOS_APT_CONF_DIR"* ]]
+}
+
+@test "T-SYS-03-opcao-n: ambiente do chamador nao vale (PATH, BASH_ENV, ENV, IFS, CDPATH, LC_ALL): nada do usuario e executado" {
+  mkdir "$BATS_TEST_TMPDIR/falso"
+  for p in sed grep tail mktemp chmod mv rm cat id; do
+    printf '#!/bin/sh\ntouch "%s/usado-%s"\nexit 1\n' "$BATS_TEST_TMPDIR" "$p" > "$BATS_TEST_TMPDIR/falso/$p"
+    chmod +x "$BATS_TEST_TMPDIR/falso/$p"
+  done
+  printf 'touch "%s/usado-env"\n' "$BATS_TEST_TMPDIR" > "$BATS_TEST_TMPDIR/env.sh"
+  hostil() { env PATH="$BATS_TEST_TMPDIR/falso:$PATH" BASH_ENV="$BATS_TEST_TMPDIR/env.sh" ENV="$BATS_TEST_TMPDIR/env.sh" IFS=x CDPATH="$BATS_TEST_TMPDIR" LC_ALL=xx_XX sh "$PROG" "$@"; }
+  run hostil ligar
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"ligadas"* ]]
+  run hostil estado
+  [ "$output" = ligado ]
+  [ -z "$(ls "$BATS_TEST_TMPDIR" | awk '/^usado-/')" ]
 }
 
 @test "T-SYS-03-opcao-k: o programa nao usa rede, systemctl, reboot nem apt" {
