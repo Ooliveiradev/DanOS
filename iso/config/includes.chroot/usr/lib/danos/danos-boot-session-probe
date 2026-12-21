@@ -101,7 +101,14 @@ if [ -n "$idusuario" ] && command -v runuser > /dev/null 2>&1 && command -v busc
   idkwin="$(runuser -u "$idusuario" -- env XDG_RUNTIME_DIR=/run/user/1000 timeout 20 busctl --user call org.kde.keyboard /Layouts org.kde.KeyboardLayouts getLayout 2> /dev/null | sed -n 's/^s "\(.*\)"$/\1/p')"
   idkwin="${idkwin:-n/d}"
 fi
-echo "DANOS-IDIOMA lang=$idlang locale=${idlocale:-n/d} kwin=$idkwin layout=${idlayout:-n/d}"
+# xkbenv: o XKB_DEFAULT_LAYOUT que o KWin recebeu do env 51-danos-teclado.sh (o KWin o usa quando o kxkbrc nao tem layout).
+kpid="$(pgrep -x kwin_wayland 2> /dev/null | head -n 1 || true)"
+idxkb=n/d
+if [ -n "$kpid" ] && [ -r "/proc/$kpid/environ" ]; then
+  idxkb="$(tr '\0' '\n' < "/proc/$kpid/environ" 2> /dev/null | sed -n 's/^XKB_DEFAULT_LAYOUT=//p' | head -n 1)"
+  idxkb="${idxkb:-n/d}"
+fi
+echo "DANOS-IDIOMA lang=$idlang locale=${idlocale:-n/d} xkbenv=$idxkb kwin=$idkwin layout=${idlayout:-n/d}"
 plasma=0
 prompt=0
 if pgrep -x plasmashell > /dev/null 2>&1; then plasma=1; fi
