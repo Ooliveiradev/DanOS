@@ -267,6 +267,7 @@ fi
 if [ "$RESULT" = ok ]; then
   SEGREDOS="$(grep -a -o 'DANOS-SEGREDOS [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
   echo "segredos: ${SEGREDOS:-sem resposta da sonda}"
+  grep -a -o 'DANOS-SEGREDOS-DIAG [^[:cntrl:]]*' "$SERIAL" | sed 's/^/segredos-diag: /' || true
   case "$SEGREDOS" in
     "") RESULT="segredos-sem-sonda" ;;
     *"servico=ok ativavel=ok sessao=ok"*) ;;
