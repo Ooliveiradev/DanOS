@@ -127,7 +127,7 @@ passo_sobras() {
 
 conferir() {
   # Sem ler as contas nao ha como provar que nenhuma esta sem senha: falha em vez de passar em silencio.
-  [ -r "$R/etc/shadow" ] && [ -r "$R/etc/passwd" ] || falha "nao consegui ler /etc/shadow e /etc/passwd para conferir as contas"
+  if [ ! -r "$R/etc/shadow" ] || [ ! -r "$R/etc/passwd" ]; then falha "nao consegui ler /etc/shadow e /etc/passwd para conferir as contas"; fi
   # Conta com shell e senha vazia (campo 2 do shadow vazio, ou o campo de senha vazio no passwd) entra sem senha.
   sem_senha="$({ awk -F: '$2 == "" { print $1 }' "$R/etc/shadow"; awk -F: '$2 == "" { print $1 }' "$R/etc/passwd"; } | sort -u | while IFS= read -r u; do
     sh_="$(awk -F: -v u="$u" '$1 == u { print $7 }' "$R/etc/passwd")"
