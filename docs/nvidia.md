@@ -21,7 +21,7 @@ Tudo vive em um script, `/usr/lib/danos/danos-gpu-setup` (`detectar`, `instalar 
 | Só há DKMS e o Secure Boot está **desligado** | Instala com `--include-dkms`. |
 | Só há DKMS e o Secure Boot está **ligado** | **Não instala** e avisa. O kernel recusaria o módulo não assinado e a placa ficaria sem driver e sem aviso do motivo; a placa segue com o driver livre (nouveau). |
 
-O último caso depende do fluxo MOK da #49 (chave, `mokutil --import` com senha de uso único, tela azul do MokManager), **que ainda não foi implementado**. Quando for, o `danos-gpu-setup` passa a chamá-lo em vez de avisar. Enquanto isso, quem quiser o driver DKMS com Secure Boot pode fazer o fluxo à mão:
+O último caso depende do fluxo MOK da #49 (chave, `mokutil --import` com senha de uso único, tela azul do MokManager), **que ainda não foi implementado**. Quando for, o `danos-gpu-setup` passa a chamá-lo em vez de avisar. Enquanto isso, quem quiser o driver DKMS com Secure Boot pode fazer o fluxo à mão (**[a confirmar em hardware]**: é o comportamento padrão do Ubuntu, não testado no DanOS):
 1. `sudo apt install dkms` e `sudo ubuntu-drivers install --include-dkms`. O Ubuntu pergunta uma senha de uso único para a chave MOK (`update-secureboot-policy`).
 2. Reinicie. Na tela azul (MokManager): **Enroll MOK**, **Continue**, **Yes**, digite a senha, **Reboot**.
 3. Confira com `mokutil --sb-state` (deve dizer `SecureBoot enabled`) e `nvidia-smi`.
@@ -44,7 +44,7 @@ Reinicie depois. Para voltar ao driver livre: `sudo apt purge '~nnvidia' && sudo
 
 ## Tamanho e rede
 - A ISO não leva driver: o hook `0290-nvidia-driver` **reprova a build** se aparecer pacote `nvidia-driver-*`, `nvidia-kernel-*`, `nvidia-dkms-*`, `linux-modules-nvidia-*`, `libnvidia-*` ou `nvidia-smi`.
-- Pacotes declarados em `desktop.list.chroot`: `ubuntu-drivers-common`, `pciutils` e `mokutil`. A base do Kubuntu já os traz; o relatório do `build-iso` do PR mostra o tamanho e a contagem de pacotes antes e depois (**medido no CI**, ver o corpo do PR).
+- Pacotes declarados em `desktop.list.chroot`: `ubuntu-drivers-common`, `pciutils` e `mokutil`. A base do Kubuntu já os traz. Medido no CI do PR #222: ISO de 3,39 GiB e 2308 pacotes, iguais aos da `main` (limite 3,5 GiB).
 - Nenhuma porta de rede aberta e nenhum serviço novo de rede. O `danos-gpu-setup.service` só faz o `apt` falar com o repositório do Ubuntu (e só quando há NVIDIA). O driver pesa algumas centenas de MiB no disco do sistema instalado.
 - Nada de telemetria. O `ubuntu-drivers` roda com `--no-oem` (não habilita repositório de OEM).
 
@@ -60,7 +60,7 @@ Reinicie depois. Para voltar ao driver livre: `sudo apt purge '~nnvidia' && sudo
 
 ## Testes
 - `tests/iso/nvidia-driver.bats` (CI, sem GPU): detecção com saídas do `lspci -Dnn` (`tests/iso/fixtures/lspci`: NVIDIA, híbrida com Intel e com AMD, AMD, Intel, VM; as linhas seguem o formato real e os IDs de PCI são reais, mas foram escritas à mão, não capturadas de máquinas), escolha do caminho com e sem Secure Boot, falhas que não derrubam o instalador, avisos, e conferência dos arquivos reais e do hook.
-- Hook `0290`, na build da ISO: `ubuntu-drivers list --include-dkms` com `UBUNTU_DRIVERS_SYS_DIR` apontando para um sysfs de mentira (GeForce RTX 4090, `10de:2684`, deve listar `nvidia-driver-N`; Intel UHD 630, não deve listar).
+- Hook `0290`, na build da ISO: `ubuntu-drivers list --include-dkms` com `UBUNTU_DRIVERS_SYS_DIR` apontando para um sysfs de mentira (GeForce RTX 4090, `10de:2684`, deve listar `nvidia-driver-N`; Intel UHD 630, não deve listar). Na base 26.04.1 do CI listou `nvidia-driver-620-open` para a RTX 4090 e nada para a Intel.
 
 ## Roteiro com NVIDIA real (não executado; lista única #212)
 Em máquina com NVIDIA, de preferência uma de mesa e um notebook híbrido, cada uma com Secure Boot ligado e desligado:

@@ -127,12 +127,12 @@ instalar() {
       ;;
   esac
 
-  # Em qualquer falha a saida e 0: o instalador nao pode parar por causa do driver, e o servico nao deve aparecer como falho no
-  # primeiro boot sem rede. O resultado fica no estado (e na notificacao).
   # Primeiro boot: o NetworkManager pode ainda estar conectando. So espera quem tem NVIDIA (o servico nao puxa o network-online.target).
   if [ "$modo" != --calamares ] && command -v nm-online > /dev/null 2>&1; then
     nm-online -q -t "${DANOS_GPU_ESPERA_REDE:-90}" || true
   fi
+  # Daqui em diante, qualquer falha sai com 0: o instalador nao pode parar por causa do driver, e o servico nao deve aparecer como
+  # falho num primeiro boot sem rede. O resultado fica no estado (e na notificacao).
   if ! tem_rede; then
     grava_estado pendente sem-rede
     exit 0

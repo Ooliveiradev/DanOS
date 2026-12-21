@@ -75,13 +75,17 @@ simula() {
   d="$(mktemp -d)"
   mkdir -p "$d/devices/pci0000:00/0000:00:02.0"
   printf '%s\n' "$1" > "$d/devices/pci0000:00/0000:00:02.0/modalias"
-  UBUNTU_DRIVERS_SYS_DIR="$d" ubuntu-drivers list --include-dkms 2> /dev/null || true
+  # shellcheck disable=SC2086 # $2 e vazio ou uma opcao so
+  UBUNTU_DRIVERS_SYS_DIR="$d" ubuntu-drivers list ${2:-} 2> /dev/null || true
   rm -rf "$d"
 }
 if [ -z "$R" ]; then
   # GeForce RTX 4090 (10de:2684) e uma Intel UHD 630 (8086:3e92).
-  com="$(simula 'pci:v000010DEd00002684sv00001458sd0000408Fbc03sc00i00')"
-  sem="$(simula 'pci:v00008086d00003E92sv000017AAsd00003A04bc03sc00i00')"
+  com="$(simula 'pci:v000010DEd00002684sv00001458sd0000408Fbc03sc00i00' --include-dkms)"
+  sem="$(simula 'pci:v00008086d00003E92sv000017AAsd00003A04bc03sc00i00' --include-dkms)"
+  # So informativo (nao reprova): sem DKMS a lista depende do kernel do chroot, que na build e o do runner e nao o da ISO.
+  puro="$(simula 'pci:v000010DEd00002684sv00001458sd0000408Fbc03sc00i00' | tr '\n' ';')"
+  echo "nvidia-driver: informativo: ubuntu-drivers list (sem DKMS, kernel da build) para a RTX 4090: ${puro:-vazio}"
   printf '%s\n' "$com" | grep -Eq '^nvidia-driver-[0-9]+' \
     || erro "o ubuntu-drivers nao listou nvidia-driver-N para uma RTX 4090 simulada (indice sem restricted?); saida: $com"
   ! printf '%s\n' "$sem" | grep -Eq '^nvidia-driver-[0-9]+' || erro "o ubuntu-drivers listou driver da NVIDIA para uma GPU Intel simulada: $sem"
