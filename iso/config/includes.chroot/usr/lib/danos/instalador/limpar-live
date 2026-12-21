@@ -16,6 +16,10 @@
 # Variaveis para teste: DANOS_LIMPEZA_ROOT (rootfs de mentira; sem ele vale "/") e DANOS_LIMPEZA_SIMULAR=1 (so a simulacao
 # do passo 1, sem alterar nada: o hook 0260 a roda na imagem da ISO para provar que a remocao nao leva nada essencial).
 set -eu
+# Roda como root: idioma e separador de campos fixos e sem ENV/BASH_ENV/CDPATH herdados, como o danos-auto-seguranca (R24-3).
+LC_ALL=C
+export LC_ALL
+unset IFS ENV BASH_ENV CDPATH
 
 R="${DANOS_LIMPEZA_ROOT:-}"
 SIMULAR="${DANOS_LIMPEZA_SIMULAR:-0}"
@@ -30,9 +34,12 @@ PERMITIDOS='casper|lupin-casper|calamares|calamares-.*|libcalamares.*|live-.*'
 
 # Pacotes dos padroes que ainda tem algo no sistema (instalado, ou removido com configuracao sobrando).
 pacotes_presentes() {
+  # Sem expansao de arquivos: os padroes sao do dpkg-query, nao do diretorio atual (calamares-* casaria com um arquivo la).
+  set -f
   # shellcheck disable=SC2016,SC2086 # ${...} sao campos do dpkg-query; os padroes sao separados por espaco de proposito
   dpkg-query -W -f '${Package}\t${db:Status-Status}\n' $PADROES 2> /dev/null |
     awk -F '\t' '$2 != "not-installed" && $2 != "" { print $1 }' | sort -u || true
+  set +f
 }
 
 passo_pacotes() {
@@ -66,7 +73,7 @@ passo_atalhos() {
     [ -d "$d" ] || continue
     for f in "$d"/*.desktop; do
       [ -f "$f" ] || [ -L "$f" ] || continue
-      case "$f" in
+      case "${f##*/}" in
         *calamares*) rm -f "$f" ;;
         *) if grep -Eq '^Exec=.*calamares' "$f" 2> /dev/null; then rm -f "$f"; fi ;;
       esac
@@ -104,8 +111,8 @@ passo_arquivos_live() {
   rm -f "$modelo" \
     "$R/usr/lib/systemd/system/danos-containers-live.service" \
     "$R/etc/systemd/system/multi-user.target.wants/danos-containers-live.service"
+  # Nao mexe em /home/*: o do live nunca vem para ca e uma /home reaproveitada (particao manual) e da pessoa.
   rm -f "$R/var/log/casper.log" "$R/var/log/installer/casper.log" "$R/root/.bash_history" "$R/etc/skel/.bash_history"
-  for h in "$R"/home/*/.bash_history; do rm -f "$h"; done
   rm -rf "$R/tmp/danos" "$R"/var/crash/*.crash
 }
 
@@ -119,8 +126,10 @@ passo_sobras() {
 }
 
 conferir() {
-  # Conta com shell e senha vazia (campo 2 do shadow vazio) entra sem senha.
-  sem_senha="$(awk -F: '$2 == "" { print $1 }' "$R/etc/shadow" | while IFS= read -r u; do
+  # Sem ler as contas nao ha como provar que nenhuma esta sem senha: falha em vez de passar em silencio.
+  [ -r "$R/etc/shadow" ] && [ -r "$R/etc/passwd" ] || falha "nao consegui ler /etc/shadow e /etc/passwd para conferir as contas"
+  # Conta com shell e senha vazia (campo 2 do shadow vazio, ou o campo de senha vazio no passwd) entra sem senha.
+  sem_senha="$({ awk -F: '$2 == "" { print $1 }' "$R/etc/shadow"; awk -F: '$2 == "" { print $1 }' "$R/etc/passwd"; } | sort -u | while IFS= read -r u; do
     sh_="$(awk -F: -v u="$u" '$1 == u { print $7 }' "$R/etc/passwd")"
     case "$sh_" in */nologin | */false) ;; *) echo "$u" ;; esac
   done)"
