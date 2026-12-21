@@ -83,6 +83,18 @@ for atn in apt-daily.timer apt-daily-upgrade.timer fwupd-refresh.timer update-no
   [ "$(systemctl is-enabled "$atn" 2> /dev/null || true)" = enabled ] || attimers="$attimers,$atn=desabilitado"
 done
 echo "DANOS-ATUALIZACOES periodico=${atper:-n/d} auto=${atauto:-n/d} origens=$atorig seguranca=$atseg reboot=${atreboot:-n/d} offline=${atoffline:-n/d} unattended=${atunatt:-n/d} notificador=$atnotif timers=$attimers"
+# Idioma e teclado do live (#25, RNF07): o menu de boot passa locale= e keyboard-configuration/layoutcode= ao casper (scripts/locale-tree.sh); a
+# primeira entrada (a do boot-test) e pt_BR com layout br. lang e o LANG que o plasmashell recebeu (a sessao de verdade), locale e o de
+# /etc/default/locale (gravado pelo casper), layout e o XKBLAYOUT de /etc/default/keyboard (idem). Escrito antes do DANOS-SESSION.
+psid="$(pgrep -x plasmashell 2> /dev/null | head -n 1 || true)"
+idlang=n/d
+if [ -n "$psid" ] && [ -r "/proc/$psid/environ" ]; then
+  idlang="$(tr '\0' '\n' < "/proc/$psid/environ" 2> /dev/null | sed -n 's/^LANG=//p' | head -n 1)"
+  idlang="${idlang:-n/d}"
+fi
+idlocale="$(sed -n 's/^LANG=//p' /etc/default/locale 2> /dev/null | tr -d '"' | head -n 1)"
+idlayout="$(sed -n 's/^XKBLAYOUT=//p' /etc/default/keyboard 2> /dev/null | tr -d '"' | head -n 1)"
+echo "DANOS-IDIOMA lang=$idlang locale=${idlocale:-n/d} layout=${idlayout:-n/d}"
 plasma=0
 prompt=0
 if pgrep -x plasmashell > /dev/null 2>&1; then plasma=1; fi
