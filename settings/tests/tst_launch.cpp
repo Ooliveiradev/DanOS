@@ -207,9 +207,9 @@ void TstLaunch::productionCatalogIsTheDefault()
     QString warning;
     QCOMPARE(Launch::resolvePage(c, QStringLiteral("appearance"), &warning), QStringLiteral("appearance"));
     QVERIFY(warning.isEmpty());
-    // As paginas do Sistema do CF25 (#152) e do CF27 (#154) tambem abrem por --page.
+    // As paginas do Sistema do CF25 (#152, com a Luz noturna do R24-5) e do CF27 (#154) tambem abrem por --page.
     // As do CF35 (#162, Atualizacoes e opcoes de atualizacao) tambem.
-    for (const char *id : {"display", "sound", "notifications", "power", "battery", "updates", "update-options"}) {
+    for (const char *id : {"display", "night-light", "sound", "notifications", "power", "battery", "updates", "update-options"}) {
         QCOMPARE(Launch::resolvePage(c, QString::fromLatin1(id), &warning), QString::fromLatin1(id));
         QVERIFY2(warning.isEmpty(), id);
     }

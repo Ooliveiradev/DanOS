@@ -354,8 +354,17 @@ void TstSearch::productionSystemEntriesAreFoundInPortugueseAndEnglish_data()
     QTest::newRow("en refresh rate") << QStringLiteral("refresh rate") << QStringLiteral("display/refresh-rate");
     QTest::newRow("pt segundo monitor") << QStringLiteral("segundo monitor") << QStringLiteral("display/multiple-monitors");
     QTest::newRow("en mirror") << QStringLiteral("mirror") << QStringLiteral("display/multiple-monitors");
-    QTest::newRow("pt luz noturna") << QStringLiteral("luz noturna") << QStringLiteral("display/night-light");
-    QTest::newRow("en night light") << QStringLiteral("night light") << QStringLiteral("display/night-light");
+    // Luz noturna (R24-5, #152): pagina propria do kcm_nightlight, logo depois da Tela no grupo Sistema.
+    QTest::newRow("pt luz noturna") << QStringLiteral("luz noturna") << QStringLiteral("night-light");
+    QTest::newRow("en night light") << QStringLiteral("night light") << QStringLiteral("night-light");
+    QTest::newRow("pt filtro de luz azul") << QStringLiteral("filtro de luz azul") << QStringLiteral("night-light");
+    QTest::newRow("en blue light") << QStringLiteral("blue light") << QStringLiteral("night-light");
+    QTest::newRow("pt ligar a luz noturna") << QStringLiteral("ligar a luz noturna") << QStringLiteral("night-light/night-light-on");
+    QTest::newRow("en turn on night light") << QStringLiteral("turn on night light") << QStringLiteral("night-light/night-light-on");
+    QTest::newRow("pt por do sol com acento") << QStringLiteral("p\u00f4r do sol") << QStringLiteral("night-light/schedule");
+    QTest::newRow("en sunset") << QStringLiteral("sunset") << QStringLiteral("night-light/schedule");
+    QTest::newRow("pt temperatura de cor") << QStringLiteral("temperatura de cor") << QStringLiteral("night-light/temperature");
+    QTest::newRow("en color temperature") << QStringLiteral("color temperature") << QStringLiteral("night-light/temperature");
     QTest::newRow("pt som") << QStringLiteral("som") << QStringLiteral("sound");
     QTest::newRow("en sound") << QStringLiteral("sound") << QStringLiteral("sound");
     QTest::newRow("pt audio com acento") << QStringLiteral("\u00e1udio") << QStringLiteral("sound");
@@ -423,7 +432,7 @@ void TstSearch::productionSystemOptionsAreToConfirmAndOpenOnlyThePage()
     const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
     const SearchIndex index = buildIndex(c);
     int checked = 0;
-    for (const char *pageId : {"display", "sound", "notifications", "power", "battery"}) {
+    for (const char *pageId : {"display", "night-light", "sound", "notifications", "power", "battery"}) {
         const CatalogPage *page = c.page(QString::fromLatin1(pageId));
         QVERIFY2(page, pageId);
         for (const CatalogOption &o : page->options) {
@@ -435,7 +444,7 @@ void TstSearch::productionSystemOptionsAreToConfirmAndOpenOnlyThePage()
             ++checked;
         }
     }
-    QCOMPARE(checked, 22);
+    QCOMPARE(checked, 24); // Tela 5 (a luz noturna saiu dela), Luz noturna 3
 }
 
 // CF29 (#156): Bluetooth, impressoras, mouse, touchpad, teclado e demais dispositivos, por palavras em pt-BR

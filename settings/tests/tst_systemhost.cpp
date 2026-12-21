@@ -9,6 +9,8 @@
 #include "modulehost.h"
 #include "shell.h"
 
+#include <KConfig>
+#include <KConfigGroup>
 #include <KLocalizedContext>
 #include <KPluginMetaData>
 #include <KQuickConfigModule>
@@ -17,6 +19,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QTest>
 #include <memory>
@@ -31,6 +34,8 @@ struct SystemPage {
 // A pagina do catalogo, o plugin e o pacote do Debian que o traz.
 const SystemPage kPages[] = {
     {"display", "kcm_kscreen", "kscreen"},
+    // R24-5 (#152): a luz noturna nao esta no kcm_kscreen; e o kcm_nightlight (QML, plasma-workspace), pagina propria.
+    {"night-light", "kcm_nightlight", "plasma-workspace"},
     {"sound", "kcm_pulseaudio", "plasma-pa"},
     {"notifications", "kcm_notifications", "plasma-workspace"},
 };
@@ -53,6 +58,8 @@ private Q_SLOTS:
     void shellKeepsWorkingAcrossTheThreePagesTwice();
     void withoutServicesTheTwoServicePagesAreUnavailableAndNotificationsStillOpens();
     void feedbackPageOpensAtTheDefaultAndWritesNothing();
+    void nightLightIsSavedToKwinrcAndSurvivesAReload();
+    void windowShowsDisplayAndNightLightAndSavesAScreenshot();
 
 private:
     std::unique_ptr<QQmlApplicationEngine> m_engine;
@@ -180,6 +187,12 @@ void TstSystemHost::withoutServicesTheTwoServicePagesAreUnavailableAndNotificati
     QVERIFY(m_shell->pageMessage().contains(QStringLiteral("KWin")));
     QVERIFY(!m_shell->host()->mainUi());
 
+    // A luz noturna e do KWin: sem compositor, indisponivel com o mesmo motivo da Tela.
+    QVERIFY(m_shell->openPage(QStringLiteral("night-light")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
+    QVERIFY(m_shell->pageMessage().contains(QStringLiteral("KWin")));
+    QVERIFY(!m_shell->host()->mainUi());
+
     QVERIFY(m_shell->openPage(QStringLiteral("sound")));
     QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
     QVERIFY(m_shell->pageMessage().contains(QStringLiteral("PipeWire")));
@@ -220,6 +233,67 @@ void TstSystemHost::feedbackPageOpensAtTheDefaultAndWritesNothing()
     QCOMPARE(level.toInt(), 0); // KUserFeedback::Provider::NoTelemetry
     QCoreApplication::processEvents();
     QVERIFY(!QFileInfo::exists(config.filePath(QStringLiteral("PlasmaUserFeedback"))));
+    qunsetenv("XDG_CONFIG_HOME");
+}
+
+// RF26-15, parte testavel sem KWin: ligar a luz noturna na pagina hospedada grava [NightColor] Active=true no kwinrc (o arquivo
+// que o KWin le) e o valor continua la numa leitura nova do arquivo. O efeito na tela (cores mais quentes) fica no roteiro do dono.
+void TstSystemHost::nightLightIsSavedToKwinrcAndSurvivesAReload()
+{
+    QTemporaryDir config;
+    QVERIFY(config.isValid());
+    qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
+    {
+        ModuleHost host(m_engine.get());
+        QVERIFY2(host.open(QStringLiteral("kcm_nightlight")), qPrintable(host.error()));
+        QObject *settings = qvariant_cast<QObject *>(host.module()->property("nightLightSettings"));
+        QVERIFY2(settings, "o kcm_nightlight nao expoe nightLightSettings");
+        QCOMPARE(settings->property("active").toBool(), false); // padrao do kcfg: desligada
+        QVERIFY(!host.needsSave());
+        QVERIFY(settings->setProperty("active", true));
+        // O modulo marca "precisa salvar" depois de uma volta do laco de eventos (como a interface ao editar).
+        QTRY_VERIFY2_WITH_TIMEOUT(host.needsSave(), "ligar a luz noturna nao marcou a pagina para salvar", 10000);
+        host.apply();
+        QTRY_VERIFY_WITH_TIMEOUT(!host.needsSave(), 10000);
+        host.close();
+    }
+    // Le o kwinrc com um KConfig novo (como um KWin reiniciado).
+    const QString kwinrc = config.filePath(QStringLiteral("kwinrc"));
+    auto saved = [&kwinrc]() {
+        KConfig fresh(kwinrc, KConfig::SimpleConfig);
+        return fresh.group(QStringLiteral("NightColor")).readEntry("Active", false);
+    };
+    QTRY_VERIFY2_WITH_TIMEOUT(saved(), qPrintable(QStringLiteral("[NightColor] Active=true nao chegou ao ") + kwinrc), 10000);
+    qunsetenv("XDG_CONFIG_HOME");
+}
+
+// A janela de verdade (Main.qml) com a Tela e a Luz noturna abertas, em `offscreen`. Com DANOS_SETTINGS_SHOT_DIR (o CI), grava
+// tela.png e luz-noturna.png como evidencia visual do PR. Sem KWin nem monitor: so o que o Qt desenha (previa nao real).
+void TstSystemHost::windowShowsDisplayAndNightLightAndSavesAScreenshot()
+{
+    QTemporaryDir config;
+    QVERIFY(config.isValid());
+    qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
+    m_shell->setServiceProbe([](const QString &) { return true; });
+    m_engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(m_shell.get())}});
+    m_engine->load(QUrl::fromLocalFile(QStringLiteral(UI_DIR "/Main.qml")));
+    QVERIFY(!m_engine->rootObjects().isEmpty());
+    auto *win = qobject_cast<QQuickWindow *>(m_engine->rootObjects().first());
+    QVERIFY(win);
+    QVERIFY(QTest::qWaitForWindowExposed(win));
+    const QString dir = qEnvironmentVariable("DANOS_SETTINGS_SHOT_DIR");
+    const char *const pages[][2] = {{"display", "tela"}, {"night-light", "luz-noturna"}};
+    for (const auto &p : pages) {
+        QVERIFY(m_shell->openPage(QString::fromLatin1(p[0])));
+        QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
+        QCOMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
+        QTest::qWait(500); // so para o quadro final ser desenhado antes da captura; nenhuma afirmacao depende disto
+        const QImage image = win->grabWindow();
+        QVERIFY2(!image.isNull(), p[0]);
+        if (!dir.isEmpty()) {
+            QVERIFY2(image.save(dir + QLatin1Char('/') + QLatin1String(p[1]) + QStringLiteral(".png")), p[0]);
+        }
+    }
     qunsetenv("XDG_CONFIG_HOME");
 }
 

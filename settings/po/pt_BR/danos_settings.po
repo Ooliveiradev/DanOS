@@ -193,8 +193,8 @@ msgid "Display"
 msgstr "Tela"
 
 #: data/catalog.json
-msgid "Resolution, scale, orientation, refresh rate, monitors and night light"
-msgstr "Resolução, escala, orientação, taxa de atualização, monitores e luz noturna"
+msgid "Resolution, scale, orientation, refresh rate and monitors"
+msgstr "Resolução, escala, orientação, taxa de atualização e monitores"
 
 #: data/catalog.json
 msgid "Resolution"
@@ -219,6 +219,22 @@ msgstr "Vários monitores"
 #: data/catalog.json
 msgid "Night light"
 msgstr "Luz noturna"
+
+#: data/catalog.json
+msgid "Warmer screen colors at night, always or on a schedule"
+msgstr "Cores mais quentes na tela à noite, sempre ou em horários definidos"
+
+#: data/catalog.json
+msgid "Turn on night light"
+msgstr "Ligar a luz noturna"
+
+#: data/catalog.json
+msgid "Night light schedule"
+msgstr "Horário da luz noturna"
+
+#: data/catalog.json
+msgid "Color temperature"
+msgstr "Temperatura de cor"
 
 #: data/catalog.json
 msgid "Sound"
