@@ -7,7 +7,7 @@
 # DANOS-CONTAINERS (o boot-test reprova se algum campo nao tiver o valor esperado):
 #   pacotes=ok | falta:<nomes>   binarios do Podman rootless e do Distrobox, uidmap setuid e `buildah` fora da ISO
 #   subid=ok                     o `useradd` (o mesmo do instalador) deu ao usuario novo uma faixa em /etc/subuid e /etc/subgid
-#   rodar=ok                     um usuario comum (uid 1000) roda `podman run --rootfs ... --network none` no padrao do Podman
+#   rodar=ok                     um usuario comum (uid 1000) roda `podman run --network none --rootfs <dir> /usr/bin/true` no padrao do Podman
 #   construir=ok                 `podman build` de um Containerfile `FROM scratch` e `podman run` da imagem local, sem buildah e sem rede
 # DANOS-CONTAINERS-DIAG (so no log do CI, nao reprova):
 #   rede: pasta (rede rootless padrao), ponte com netavark e DNS do aardvark-dns, `distrobox list`, `podman info`
@@ -76,7 +76,8 @@ done
 chown -R "$usuario" "$mini" 2> /dev/null
 # $1 = rede (none, pasta ou nome de rede); o tempo maximo vale para o primeiro uso (cria o armazenamento) e fica em $TEMPO.
 podman_rodar() {
-  uso timeout "${TEMPO:-120}" podman run --rm --rootfs "$mini/rootfs" --network "$1" /usr/bin/true
+  # --rootfs e um interruptor: o caminho e o primeiro argumento depois das opcoes, entao todas as opcoes vem antes dele.
+  uso timeout "${TEMPO:-120}" podman run --rm --network "$1" --rootfs "$mini/rootfs" /usr/bin/true
 }
 # O estado de uma medicao anterior (processo `pause` do Podman, que guarda o user namespace) nao pode valer para a seguinte.
 zerar() { uso podman system migrate > /dev/null 2>&1; }

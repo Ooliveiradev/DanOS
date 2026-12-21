@@ -185,7 +185,8 @@ aplicar() { DANOS_CONTAINERS_ROOT="$RF" sh "$HOOK"; }
 @test "T-DEV-02p: a sonda e o boot-test exigem pacotes, subid, rodar e construir" {
   P="$INC/usr/lib/danos/danos-boot-containers-probe"
   grep -q 'DANOS-CONTAINERS pacotes=\$pacotes subid=\$subid rodar=\$rodar' "$P"
-  grep -q 'podman run --rm --rootfs' "$P"
+  # --rootfs e interruptor: depois dele so o caminho e o comando (opcao depois dele vira o comando do conteiner).
+  grep -q 'podman run --rm --network "\$1" --rootfs "\$mini/rootfs" /usr/bin/true' "$P"
   grep -q 'useradd -m -s /bin/bash -U' "$P"
   grep -q 'pacotes=ok subid=ok rodar=ok' "$RAIZ/scripts/boot-test.sh"
   grep -q 'containers-pacotes' "$RAIZ/scripts/boot-test.sh"
