@@ -13,7 +13,7 @@ O `calamares-settings-kubuntu` 26.04.12 (leitura feita no `.deb`, só como refer
 | Atalho "Instalar DanOS" | `kubuntu-calamares.desktop` sai com `calamares-settings-kubuntu`. A cópia em `~/Desktop` (vinda do skel) e a entrada em `launchers=` do painel não | Remove os `.desktop` do instalador de `/etc/skel` e de `/home/*/Desktop`, e a entrada da lista `launchers=` do painel |
 | Pacotes | A base remove calamares, `^live-*` e `kubuntu-installer-prompt`, **não o `casper`** | `apt-get purge` de `casper`, `calamares*`, `libcalamares*` e `live-*` (a tela de boas-vindas da base já sai pela `purge.list` da ISO) (também os que ficaram só com configuração, estado `rc`), **sem `autoremove`** |
 | Ajustes de energia e bloqueio do live | Não há arquivo desses na imagem do DanOS (a sessão live ainda é a da base, #21) | Nada a remover hoje |
-| Histórico, logs e temporários | O `casper` grava `casper.log` só no live | Remove `casper.log`, `.bash_history` do skel, de `/root` e das casas, `/tmp/danos` e `*.crash` |
+| Histórico, logs e temporários | O `casper` grava `casper.log` só no live | Remove `casper.log`, `.bash_history` do skel e de `/root`, `/tmp/danos` e `*.crash`. **Não mexe em `/home/*`** (uma `/home` reaproveitada por particionamento manual é da pessoa; o histórico do live nunca chega lá) |
 | `storage.conf` do Podman do live (#54, PR #216) | A unidade `danos-containers-live.service` só copia o arquivo no live (`ConditionPathExists=/rofs/etc`) e o grava em `/etc` em tempo de boot, fora do `squashfs`: ele não chega ao instalado | Remove, se existirem, a unidade, o link em `multi-user.target.wants` e o modelo `/usr/share/danos/containers-storage-live.conf`. O `/etc/containers/storage.conf` só sai se for **idêntico** ao modelo do live; um escrito à mão fica |
 | `/etc/sysctl.d/20-apparmor.conf` | Vem da base, não pertence a pacote | **Não removido.** `docs/hardening.md` deixa a decisão para a #54 (ligar a restrição de user namespaces só no instalado). Remover agora mudaria o comportamento de `bwrap` e `podman` sem prova |
 
@@ -28,7 +28,7 @@ Quando a #46 trouxer o `settings.conf` próprio, ele deve incluir `shellprocess@
 
 ## Testes
 
-- **CI (`tests/iso/limpeza-live.bats`, T-LIMP-01 a 27):** o hook sobre um `settings.conf` de teste (inserção, idempotência, ordem, base que mudou, `doAutologin` ligado, simulação que reprova) e o script sobre um rootfs de mentira com `dpkg-query` e `apt-get` de mentira (purge, `rc`, pacote ausente, apt que falha, pacote que fica, atalho, painel, autologin, conta sem senha, `NOPASSWD`, `storage.conf` do Podman).
+- **CI (`tests/iso/limpeza-live.bats`, T-LIMP-01 a 31):** o hook sobre um `settings.conf` de teste (inserção, idempotência, ordem, base que mudou, `doAutologin` ligado, simulação que reprova) e o script sobre um rootfs de mentira com `dpkg-query` e `apt-get` de mentira (purge, `rc`, pacote ausente, apt que falha, pacote que fica, atalho, painel, autologin, conta sem senha, `/etc/shadow` ilegível, `NOPASSWD`, `storage.conf` do Podman, `/home` intocada).
 - **CI (build da ISO):** o hook `0260` roda na imagem real: imprime a configuração da base e simula a remoção.
 - **Fora do CI (VM, #13/#212 e a lista única de hardware real):** a instalação de ponta a ponta. Roteiro:
   1. Instale a ISO numa VM UEFI e noutra BIOS, apagando o disco, com usuário `ana` e senha.

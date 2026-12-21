@@ -327,3 +327,40 @@ limpar() { run sh "$RF/usr/lib/danos/instalador/limpar-live"; }
   [ -e "$RF/usr/lib/danos/instalador/limpar-live" ]
   [ ! -s "$APT_LOG" ]
 }
+
+@test "T-LIMP-28: nao mexe nos arquivos de /home (uma /home reaproveitada e da pessoa): historico e atalho de uma casa chamada calamares ficam" {
+  mkdir -p "$RF/home/calamares/Desktop"
+  printf 'ls\n' > "$RF/home/ana/.bash_history"
+  printf '[Desktop Entry]\nExec=dolphin\n' > "$RF/home/calamares/Desktop/arquivos.desktop"
+  printf 'ls\n' > "$RF/etc/skel/.bash_history"
+  limpar
+  [ "$status" -eq 0 ]
+  [ -e "$RF/home/ana/.bash_history" ]
+  [ -e "$RF/home/calamares/Desktop/arquivos.desktop" ]
+  [ ! -e "$RF/etc/skel/.bash_history" ]
+}
+
+@test "T-LIMP-29: sem poder ler /etc/shadow ou /etc/passwd a conferencia reprova em vez de passar" {
+  rm "$RF/etc/shadow"
+  limpar
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"nao consegui ler"* ]]
+}
+
+@test "T-LIMP-30: conta com shell e campo de senha vazio no passwd reprova" {
+  printf 'live::1001:1001::/home/live:/bin/bash\n' >> "$RF/etc/passwd"
+  printf 'live:*:19000:0:99999:7:::\n' >> "$RF/etc/shadow"
+  limpar
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"sem senha: live"* ]]
+}
+
+@test "T-LIMP-31: arquivo no diretorio atual que casa com os padroes dos pacotes nao muda o que e removido" {
+  mkdir "$BATS_TEST_TMPDIR/cwd"
+  : > "$BATS_TEST_TMPDIR/cwd/calamares-x"
+  : > "$BATS_TEST_TMPDIR/cwd/live-x"
+  : > "$BATS_TEST_TMPDIR/cwd/libcalamares-x"
+  run sh -c 'cd "$1" && sh "$2"' _ "$BATS_TEST_TMPDIR/cwd" "$RF/usr/lib/danos/instalador/limpar-live"
+  [ "$status" -eq 0 ]
+  [ -z "$(grep -E '^(casper|calamares)' "$ESTADO" || true)" ]
+}
