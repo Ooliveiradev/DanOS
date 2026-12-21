@@ -19,8 +19,8 @@ Baseado em Calamares (RF03). Este documento define o fluxo e a configuração.
 ## Decisões
 | Tema | Decisão |
 |---|---|
-| Sistema de arquivos | ext4 por padrão. Btrfs opcional a partir da v0.3 (snapshots, RF33). |
-| Swap | zram por padrão (`docs/zram.md`), sem swap em disco. Hibernação só se o usuário escolher swap em partição. |
+| Sistema de arquivos | ext4 por padrão. Btrfs já oferecido na tela de particionamento, **sem snapshots** (decisão do dono, #46); os snapshots (RF33) chegam com a #52. |
+| Swap | zram por padrão (`docs/zram.md`), sem swap em disco (`none`). O usuário pode escolher um arquivo de swap; o instalador não cria partição de swap nem configura hibernação. |
 | Bootloader | GRUB, UEFI e BIOS. Secure Boot com shim assinado a partir da v0.2 (RF05). |
 | Pacotes extras | Driver da NVIDIA baixado e instalado automaticamente se a GPU for detectada (RF06, `docs/nvidia.md`): etapa `shellprocess@danos-gpu` do Calamares quando há rede; no primeiro boot com rede quando não há. Fora da ISO. |
 | Pós-instalação | Remove o Calamares e o usuário live. Habilita `danos-appearance` no primeiro login. |
