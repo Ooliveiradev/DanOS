@@ -28,6 +28,7 @@ Execução (`exec`), nesta ordem:
 | `shellprocess@danos-kernel` | Copia `/cdrom/casper/vmlinuz` para `/boot/vmlinuz-<versão>` do sistema novo (o kernel fica fora do squashfs). |
 | `shellprocess@danos-initrd` | Cria o `initrd.img-<versão>` vazio que os scripts do kernel esperam antes de `packages`. |
 | `packages` | Remove o que é só do live e do instalador (lista da #28); instala os pacotes de idioma que faltarem, se houver rede. |
+| `shellprocess@danos-limpeza` | Limpeza pós-instalação (#28, PR #217): remove `casper`, o instalador, o atalho e o login automático do live; confere que não sobrou conta sem senha. Logo depois de `packages`, para o initramfs sair sem o `casper`. |
 | `shellprocess@danos-gpu` | Driver da NVIDIA se houver GPU e rede (#50, `docs/nvidia.md`). Antes do `initramfs`, porque o driver o regenera. |
 | `initramfscfg`, `initramfs`, `grubcfg` | Initramfs e `/etc/default/grub`. |
 | `contextualprocess@danos-efi` | **Só em UEFI:** instala `grub-efi-amd64-signed` e `shim-signed` do pool da própria ISO (`/cdrom`), sem rede. Em BIOS não faz nada. |
@@ -38,7 +39,7 @@ Execução (`exec`), nesta ordem:
 
 Fora da sequência de propósito: Snap, OEM, seleção de pacotes do Ubuntu, espelho automático (GeoIP) e `i386`.
 
-**Onde entra a limpeza pós-instalação (#28, PR #217).** O PR está parado, aguardando o dono, e não está na sequência. O ponto fica marcado em comentário no `settings.conf`: depois de `users` e de `packages`, antes de `shellprocess@danos-logs` e de `umount`. O hook `0300` aceita `shellprocess@danos-limpeza` como único passo extra, em qualquer posição.
+**Limpeza pós-instalação (#28, PR #217).** O `shellprocess@danos-limpeza` está na sequência, logo depois de `packages` e antes de `danos-gpu`, com a instância declarada em `instances:`. O `settings.conf` é o único lugar que escreve a sequência: o hook `0260` só confere a instância e a linha, e o hook `0300` exige o passo na ordem e não aceita outro extra.
 
 ## Valores que o usuário sente
 

@@ -9,7 +9,7 @@
 #     Calamares da imagem, voltar a ter OEM, Snap, pkgselect ou automirror, ou se os valores de seguranca e privacidade mudarem
 #     (sem login automatico, sem senha de root, senha de 8 caracteres, sem GeoIP nem consulta de rede, sem LUKS automatico por enquanto);
 #  4. confere que o disco da ISO tem a fonte do apt (cdrom.sources) que o passo de EFI usa.
-# `shellprocess@danos-limpeza` (PR #217) e o unico passo extra que a sequencia aceita.
+# `shellprocess@danos-limpeza` (#28, PR #217) faz parte da sequencia: o hook 0260 confere o mesmo trecho e nenhum outro passo e aceito.
 # DANOS_INSTALADOR_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
 set -eu
 
@@ -64,14 +64,13 @@ sequencia() {
 SEQ="$(sequencia)"
 [ -n "$SEQ" ] || erro "settings.conf sem 'sequence:' (ou vazia)"
 
-# Cada lista exigida precisa aparecer inteira, nessa ordem; entre os itens so entra o extra aceito.
+# Cada lista exigida precisa aparecer inteira, nessa ordem, sem item extra.
 confere() { # secao itens...
   sec="$1"; shift
   printf '%s\n' "$SEQ" | awk -v sec="$sec" -v req="$*" '
     BEGIN { n = split(req, r, " "); i = 1 }
     $1 == sec {
       if (i <= n && $2 == r[i]) { i++; next }
-      if ($2 == "shellprocess@danos-limpeza") next
       print "item fora do lugar ou nao previsto: " $2; bad = 1; exit 1
     }
     END { if (!bad && i <= n) { print "falta ou fora de ordem: " r[i]; exit 1 } }
@@ -80,7 +79,7 @@ confere() { # secao itens...
 confere show welcome locale keyboard partition users summary finished \
   || erro "settings.conf: sequencia de telas (show) incorreta; esperado welcome locale keyboard partition users summary finished"
 confere exec partition mount unpackfs machineid fstab locale keyboard localecfg luksbootkeyfile users displaymanager networkcfg hwclock \
-  shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-gpu initramfscfg initramfs grubcfg \
+  shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-limpeza shellprocess@danos-gpu initramfscfg initramfs grubcfg \
   contextualprocess@danos-efi bootloader shellprocess@danos-cdrom shellprocess@danos-logs umount \
   || erro "settings.conf: sequencia de execucao (exec) incorreta"
 # `show` e `exec` completos: nenhum item de outra secao.
@@ -96,7 +95,6 @@ INST="$(awk '
 ' "$SET")"
 printf '%s\n' "$SEQ" | awk '$1 == "exec" && index($2, "@") { print $2 }' | while IFS= read -r item; do
   m="${item%@*}"; i="${item#*@}"
-  [ "$i" = danos-limpeza ] && continue
   printf '%s\n' "$INST" | awk -v i="$i" -v m="$m" '$1 == i && $2 == m { f = 1 } END { exit !f }' \
     || erro "settings.conf: $item na sequencia sem a instancia '$i' do modulo '$m' em instances:"
 done

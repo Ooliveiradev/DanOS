@@ -32,7 +32,7 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   run awk '/^- show:/ { s = "show" } /^- exec:/ { s = "exec" } /^  - / { sub(/^  - /, ""); l[s] = l[s] " " $0 } END { print "show:" l["show"]; print "exec:" l["exec"] }' "$SET"
   [ "$status" -eq 0 ]
   [[ "${lines[0]}" == "show: welcome locale keyboard partition users summary finished" ]]
-  [[ "${lines[1]}" == "exec: partition mount unpackfs machineid fstab locale keyboard localecfg luksbootkeyfile users displaymanager networkcfg hwclock shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-gpu initramfscfg initramfs grubcfg contextualprocess@danos-efi bootloader shellprocess@danos-cdrom shellprocess@danos-logs umount" ]]
+  [[ "${lines[1]}" == "exec: partition mount unpackfs machineid fstab locale keyboard localecfg luksbootkeyfile users displaymanager networkcfg hwclock shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-limpeza shellprocess@danos-gpu initramfscfg initramfs grubcfg contextualprocess@danos-efi bootloader shellprocess@danos-cdrom shellprocess@danos-logs umount" ]]
 }
 
 @test "T-CAL-03: cada passo da sequencia que sumir reprova a build" {
@@ -45,7 +45,7 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
     cp "$SET.orig" "$SET"
   done
   for passo in partition mount unpackfs machineid fstab localecfg luksbootkeyfile users displaymanager networkcfg hwclock \
-    shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-gpu initramfscfg initramfs grubcfg \
+    shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-limpeza shellprocess@danos-gpu initramfscfg initramfs grubcfg \
     contextualprocess@danos-efi bootloader shellprocess@danos-cdrom shellprocess@danos-logs umount; do
     cp "$SET" "$SET.orig"
     tac "$SET" | sed "0,/^  - $passo\$/{//d}" | tac > "$SET.novo" && mv "$SET.novo" "$SET"
@@ -70,15 +70,22 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   [ "$status" -ne 0 ]
 }
 
-@test "T-CAL-06: a limpeza pos-instalacao (#217) e o unico passo extra aceito" {
-  sed -i 's/^  - packages$/  - packages\n  - shellprocess@danos-limpeza/' "$SET"
+@test "T-CAL-06: a limpeza pos-instalacao (#217) faz parte da sequencia e nenhum outro passo extra e aceito" {
+  grep -Eq '^  - shellprocess@danos-limpeza$' "$SET"
+  sed -i '/^  - shellprocess@danos-limpeza$/d' "$SET"
   run hook
-  [ "$status" -eq 0 ]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"sequencia de execucao"* ]]
+  cp "$INC/etc/calamares/settings.conf" "$SET"
   sed -i 's/^  - packages$/  - packages\n  - shellprocess@outro/' "$SET"
   run hook
   [ "$status" -ne 0 ]
+  cp "$INC/etc/calamares/settings.conf" "$SET"
+  sed -i '/^- id: danos-limpeza$/,+2d' "$SET"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"sem a instancia 'danos-limpeza'"* ]]
 }
-
 @test "T-CAL-07: modulo citado que o Calamares da imagem nao tem reprova" {
   rm -r "$RF/usr/lib/x86_64-linux-gnu/calamares/modules/luksbootkeyfile"
   run hook
@@ -229,11 +236,13 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   grep -Eq 'danos-gpu-setup instalar --calamares' "$INC/etc/calamares/modules/shellprocess_danos-gpu.conf"
 }
 
-@test "T-CAL-22: o ponto da limpeza pos-instalacao (#217) esta documentado no settings.conf, sem ligar o passo" {
-  grep -Eq '^  # Aqui entra a limpeza pos-instalacao' "$SET"
-  ! grep -Eq '^  - shellprocess@danos-limpeza' "$SET"
+@test "T-CAL-22: a limpeza pos-instalacao (#217) esta ligada logo depois de packages, com a instancia e o arquivo do modulo" {
+  grep -Eq '^  - shellprocess@danos-limpeza$' "$SET"
+  grep -Fq 'config: shellprocess_danos-limpeza.conf' "$SET"
+  [ -f "$MOD/shellprocess_danos-limpeza.conf" ]
+  run awk '/^- exec:/ { e = 1 } e && /^  - / { print $2 }' "$SET"
+  [[ "$output" == *"packages"$'\n'"shellprocess@danos-limpeza"$'\n'"shellprocess@danos-gpu"* ]]
 }
-
 @test "T-CAL-23: nenhum arquivo da configuracao e da base (todos com SPDX MIT e sem texto de licenca GPL)" {
   for f in "$INC"/etc/calamares/settings.conf "$INC"/etc/calamares/modules/*.conf "$INC/usr/lib/danos/instalador/copiar-logs"; do
     grep -Eq '^# SPDX-[L]icense-Identifier: MIT$' "$f"
