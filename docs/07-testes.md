@@ -38,6 +38,7 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 | T-INS-04 | Instalação com Secure Boot ligado | RF05 | Boot funciona, `mokutil --sb-state` = enabled. |
 | T-INS-05 | Detecção de NVIDIA | RF06 | Driver proprietário carregado (`nvidia-smi`). Automático no CI sem GPU: detecção por `lspci` (`tests/iso/nvidia-driver.bats`, hook `0290`), `ubuntu-drivers list` com NVIDIA simulada no chroot da build, etapa do Calamares conferida. Com NVIDIA real (com e sem Secure Boot): roteiro em `docs/nvidia.md` (#212). |
 | T-INS-06 | Sem senha padrão | RNF06 | Login só com a senha criada na instalação. |
+| T-INS-07 | Sem usuário live, login automático do live, Calamares e `casper` no instalado (#28) | RF03, RNF06 | Roteiro em `instalador-limpeza.md`; no CI, `tests/iso/limpeza-live.bats` (T-LIMP-*) e a simulação do hook `0260`. |
 
 ### Aparência
 | ID | Caso | Requisito | Esperado |
