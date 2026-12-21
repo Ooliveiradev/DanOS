@@ -29,12 +29,14 @@ EOF
   cat > "$STUB/bin/ubuntu-drivers" << 'EOF'
 #!/bin/sh
 echo "$*" >> "$STUB/ud.log"
+echo "env=${UBUNTU_DRIVERS_SYS_DIR:-vazio} lc=${LC_ALL:-vazio}" >> "$STUB/ud.env"
 if [ "$1" = list ]; then
   if [ "${2:-}" = --include-dkms ]; then cat "$STUB/lista-dkms" 2> /dev/null; else cat "$STUB/lista" 2> /dev/null; fi
   exit 0
 fi
 if [ "$1" = install ]; then
   [ ! -e "$STUB/install-falha" ] || exit 1
+  [ ! -e "$STUB/install-lento" ] || sleep 30
   [ -e "$STUB/install-sem-pacote" ] || echo "installed nvidia-driver-580-open" >> "$STUB/dpkg"
   exit 0
 fi
@@ -43,6 +45,11 @@ EOF
   cat > "$STUB/bin/apt-get" << 'EOF'
 #!/bin/sh
 echo "apt-get $*" >> "$STUB/apt.log"
+[ ! -e "$STUB/update-falha" ] || exit 100
+EOF
+  cat > "$STUB/bin/dpkg" << 'EOF'
+#!/bin/sh
+echo "dpkg $*" >> "$STUB/dpkg-cmd.log"
 EOF
   cat > "$STUB/bin/mokutil" << 'EOF'
 #!/bin/sh
@@ -95,7 +102,7 @@ usuario() {
 @test "T-INS-05b: sem lspci a deteccao diz nenhuma e nao quebra" {
   # PATH so com as ferramentas que o script usa, sem lspci.
   mkdir -p "$STUB/min"
-  for c in grep cat awk; do ln -s "$(command -v "$c")" "$STUB/min/$c"; done
+  for c in grep cat awk sed; do ln -s "$(command -v "$c")" "$STUB/min/$c"; done
   run env PATH="$STUB/min" DANOS_GPU_ROOT="$RF" /bin/sh "$SETUP" detectar
   [ "$status" -eq 0 ]
   [[ "$output" == *nenhuma ]]
@@ -125,9 +132,10 @@ usuario() {
 @test "T-INS-05e: com NVIDIA instala o recomendado pelo ubuntu-drivers (sem numero fixo, sem OEM, sem DKMS)" {
   run gpu instalar
   [ "$status" -eq 0 ]
-  grep -qx 'install --no-oem' "$STUB/ud.log"
+  # So o driver da NVIDIA (sem argumento o ubuntu-drivers instala tambem Broadcom, VirtualBox etc.), sem numero fixo.
+  grep -qx 'install --no-oem nvidia' "$STUB/ud.log"
   nao grep -q -- '--include-dkms' "$STUB/ud.log"
-  nao grep -Eq 'install .*nvidia' "$STUB/ud.log"
+  nao grep -Eq 'nvidia[-:][0-9]' "$STUB/ud.log"
   [ "$(estado)" = "instalado nvidia-driver-580-open" ]
   [ -e "$RF/var/lib/danos/gpu-setup/concluido" ]
   [ ! -e "$STUB/prime.log" ]
@@ -236,7 +244,7 @@ usuario() {
   touch "$STUB/sb"
   run gpu instalar
   [ "$status" -eq 0 ]
-  grep -qx 'install --no-oem' "$STUB/ud.log"
+  grep -qx 'install --no-oem nvidia' "$STUB/ud.log"
   [ "$(estado)" = "instalado nvidia-driver-580-open" ]
 }
 
@@ -245,7 +253,7 @@ usuario() {
   echo "nvidia-driver-580, (kernel modules provided by nvidia-dkms-580)" > "$STUB/lista-dkms"
   run gpu instalar
   [ "$status" -eq 0 ]
-  grep -qx 'install --no-oem --include-dkms' "$STUB/ud.log"
+  grep -qx 'install --no-oem --include-dkms nvidia' "$STUB/ud.log"
 }
 
 @test "T-INS-05q: driver ja instalado: marca concluido e nao chama o ubuntu-drivers install" {
@@ -299,6 +307,68 @@ usuario() {
   [ "$status" -eq 2 ]
 }
 
+@test "T-INS-05ab: a deteccao so confia na classe e no fabricante do fim da linha (colchetes falsos no nome nao enganam)" {
+  cat > "$STUB/lspci" << 'EOF2'
+0000:00:02.0 VGA compatible controller [0300]: Intel Corp [10de:2684] falso [UHD] [8086:4680] (rev 0c)
+0000:05:00.0 Audio device [0403]: NVIDIA Corporation GA102 High Definition Audio Controller [10de:aef0] (rev a1)
+0000:06:00.0 Network controller [0280]: Foo [0300]: Bar [10de:1111]
+EOF2
+  run gpu detectar
+  [ "$output" = nenhuma ]
+  echo '0000:01:00.0 VGA compatible controller [0300]: NVIDIA Corporation Foo [8086:1234] Bar [10de:2684] (rev a1)' > "$STUB/lspci"
+  run gpu detectar
+  [ "$output" = nvidia ]
+}
+
+@test "T-INS-05ac: indices do apt que nao baixaram nao viram sem-driver (sem espera de 7 dias); com rede volta ao normal" {
+  : > "$STUB/lista"
+  touch "$STUB/update-falha"
+  run gpu instalar --calamares
+  [ "$status" -eq 0 ]
+  [ "$(estado)" = "pendente sem-indices" ]
+  rm "$STUB/update-falha"
+  run gpu instalar
+  [ "$status" -eq 0 ]
+  [ "$(estado)" = "sem-driver" ]
+  [ "$(grep -c '^apt-get update' "$STUB/apt.log")" -eq 2 ]
+}
+
+@test "T-INS-05ad: prazo: ubuntu-drivers que trava e morto no limite; estado falhou e saida 0 (o instalador nao para)" {
+  touch "$STUB/install-lento"
+  export DANOS_GPU_LIMITE_APT=1
+  run gpu instalar --calamares
+  [ "$status" -eq 0 ]
+  [ "$(estado)" = "falhou ubuntu-drivers" ]
+  [ ! -e "$RF/var/lib/danos/gpu-setup/concluido" ]
+}
+
+@test "T-INS-05ae: ambiente limpo: variaveis que desviam o ubuntu-drivers sao ignoradas, locale C e estado legivel com umask 077" {
+  export UBUNTU_DRIVERS_SYS_DIR=/falso
+  umask 077
+  run gpu instalar
+  [ "$status" -eq 0 ]
+  [ -s "$STUB/ud.env" ]
+  nao grep -qv '^env=vazio lc=C$' "$STUB/ud.env"
+  [ "$(stat -c %a "$RF/var/lib/danos/gpu-setup")" = 755 ]
+  [ "$(stat -c %a "$RF/var/lib/danos/gpu-setup/estado")" = 644 ]
+}
+
+@test "T-INS-05af: dpkg --configure -a (desligamento no meio do apt) so no servico do primeiro boot, nao no instalador" {
+  run gpu instalar --calamares
+  [ "$status" -eq 0 ]
+  nao grep -q 'configure' "$STUB/dpkg-cmd.log"
+  rm "$RF/var/lib/danos/gpu-setup/concluido"
+  : > "$STUB/dpkg"
+  run gpu instalar
+  [ "$status" -eq 0 ]
+  grep -qx 'dpkg --configure -a' "$STUB/dpkg-cmd.log"
+}
+
+@test "T-INS-05ag: o texto mostrado ao usuario nao cita Ubuntu (a excecao do T-MARCA-13 e so para o nome do comando)" {
+  trecho="$(sed -n '/^avisar()/,/^}/p' "$SETUP")"
+  [ -n "$trecho" ]
+  nao grep -qi ubuntu <<< "$trecho"
+}
 # --- Arquivos reais do repositorio e o hook 0290 ---
 
 preparar_rootfs() {

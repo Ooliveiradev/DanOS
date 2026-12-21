@@ -22,6 +22,14 @@
 set -u
 
 R="${DANOS_GPU_ROOT:-}"
+
+# Roda como root (Calamares e primeiro boot): ambiente limpo. Os diretorios do sistema entram no PATH (o Calamares pode nao os ter), o
+# umask deixa o estado legivel ao usuario (o aviso le), e nenhuma variavel do ambiente desvia o ubuntu-drivers ou o apt. Nos testes
+# (DANOS_GPU_ROOT) o PATH fica como veio, para os stubs.
+[ -n "$R" ] || PATH="$PATH:/usr/sbin:/usr/bin:/sbin:/bin"
+export PATH
+umask 022
+unset UBUNTU_DRIVERS_SYS_DIR UBUNTU_DRIVERS_DETECT_DIR APT_CONFIG
 ESTADO_DIR="$R/var/lib/danos/gpu-setup"
 ESTADO="$ESTADO_DIR/estado"
 CONCLUIDO="$ESTADO_DIR/concluido"
@@ -29,17 +37,20 @@ CONCLUIDO="$ESTADO_DIR/concluido"
 log() { echo "danos-gpu-setup: $*" >&2; }
 
 # Linhas do lspci -Dnn: "0000:01:00.0 VGA compatible controller [0300]: NVIDIA Corporation ... [10de:2882] (rev a1)".
-# Classes 03xx (VGA, XGA, 3D). O audio HDMI da NVIDIA e classe 0403 e nao conta.
+# So os campos de posicao fixa valem: a classe logo depois do endereco e o par fabricante:dispositivo no FIM da linha. O nome do
+# dispositivo (texto livre, pode ter colchetes) nunca decide nada. Imprime um fabricante (4 digitos hex) por GPU de classe 03xx
+# (VGA, XGA, 3D); o audio HDMI da NVIDIA e classe 0403 e nao conta.
 lspci_gpus() {
   command -v lspci > /dev/null 2>&1 || { log "lspci ausente (pacote pciutils)"; return 0; }
-  lspci -Dnn 2> /dev/null | grep -Ei '\[03[0-9a-f]{2}\]: ' || true
+  LC_ALL=C lspci -Dnn 2> /dev/null \
+    | sed -nE 's/^[0-9a-fA-F]{4,8}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-7] [^[]*\[03[0-9a-fA-F]{2}\]: .* \[([0-9a-fA-F]{4}):[0-9a-fA-F]{4}\]( \(rev [0-9a-fA-F]{2}\))?$/\1/p' || true
 }
 
 detectar() {
   gpus="$(lspci_gpus)"
-  if printf '%s\n' "$gpus" | grep -Eqi '\[10de:[0-9a-f]{4}\]'; then
+  if printf '%s\n' "$gpus" | grep -Eqix '10de'; then
     # Hibrida: ha tambem uma GPU integrada da Intel (8086) ou da AMD (1002).
-    if printf '%s\n' "$gpus" | grep -Eqi '\[(8086|1002):[0-9a-f]{4}\]'; then
+    if printf '%s\n' "$gpus" | grep -Eqix '8086|1002'; then
       echo nvidia-hibrida
     else
       echo nvidia
@@ -138,20 +149,32 @@ instalar() {
     exit 0
   fi
 
-  export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
+  export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a LC_ALL=C
   # Espera o trava do dpkg (o unattended-upgrades costuma estar rodando no primeiro boot).
   apt_cfg="$ESTADO_DIR/apt.conf"
   mkdir -p "$ESTADO_DIR" && printf 'DPkg::Lock::Timeout "600";\nAcquire::Retries "1";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' > "$apt_cfg" \
     && export APT_CONFIG="$apt_cfg"
-  timeout 180 apt-get update -qq > /dev/null 2>&1 || log "apt-get update falhou; sigo com os indices atuais"
+  # Prazos: a etapa do Calamares tem 1800 s no total (shellprocess_danos-gpu.conf) e estourar o prazo dela para a instalacao. O pior caso
+  # daqui e 120 (update) + 2 x 60 (list) + 1200 (install) = 1440 s. O timeout mata o grupo de processos, inclusive o apt-get filho.
+  # No servico, um desligamento no meio do apt pode deixar pacote a meio: reconfigura antes (no instalador nao ha esse risco).
+  if [ "$modo" != --calamares ]; then
+    timeout 300 dpkg --configure -a > /dev/null 2>&1 || log "dpkg --configure -a falhou; sigo"
+  fi
+  atualizou=0
+  if timeout 120 apt-get update -qq > /dev/null 2>&1; then atualizou=1; else log "apt-get update falhou; sigo com os indices atuais"; fi
 
-  lista="$(ubuntu-drivers list 2> /dev/null)"
+  lista="$(timeout 60 ubuntu-drivers list 2> /dev/null)"
   dkms=""
   if ! ha_driver "$lista"; then
     # Sem modulos pre-compilados para este kernel e esta placa: so DKMS resolveria.
-    lista="$(ubuntu-drivers list --include-dkms 2> /dev/null)"
+    lista="$(timeout 60 ubuntu-drivers list --include-dkms 2> /dev/null)"
     if ! ha_driver "$lista"; then
-      grava_estado sem-driver
+      # Indices que nao baixaram (DNS no chroot do instalador, portal cativo, espelho fora do ar) nao provam que nao ha driver.
+      if [ "$atualizou" -eq 0 ]; then
+        grava_estado pendente sem-indices
+      else
+        grava_estado sem-driver
+      fi
       exit 0
     fi
     if secureboot_ativo; then
@@ -161,8 +184,10 @@ instalar() {
     dkms="--include-dkms"
   fi
 
+  # So o driver da NVIDIA: o `ubuntu-drivers install` sem argumento instala tambem o dos outros dispositivos (Broadcom, VirtualBox,
+  # open-vm-tools, meta de OEM). "nvidia" sem versao escolhe o recomendado.
   # shellcheck disable=SC2086 # $dkms e vazio ou uma opcao so
-  if ubuntu-drivers install --no-oem $dkms > "$ESTADO_DIR/instalacao.log" 2>&1; then
+  if timeout "${DANOS_GPU_LIMITE_APT:-1200}" ubuntu-drivers install --no-oem $dkms nvidia > "$ESTADO_DIR/instalacao.log" 2>&1; then
     novo="$(driver_instalado)"
     if [ -z "$novo" ]; then
       grava_estado falhou ubuntu-drivers-sem-pacote
