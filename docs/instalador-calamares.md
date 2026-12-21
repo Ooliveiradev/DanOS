@@ -63,6 +63,7 @@ Padrões do dono (podem ser trocados; cada um está no arquivo indicado):
 - **Bootloader (#47):** a configuração de instalação do GRUB é a `bootloader.conf` da base. Os passos `danos-kernel`, `danos-initrd`, `danos-efi` e `danos-cdrom` são o mínimo para a instalação inicializar; a #47 os refina (por exemplo `efiBootloaderId`, hoje o da base).
 - **LUKS (#48), Secure Boot (#49), snapshots (#52):** próximo passo. A tela de particionamento manual do Calamares ainda permite marcar criptografia, mas o `luksbootkeyfile` e o GRUB não estão preparados para isso até a #48.
 - **Cópia dos registros para a pasta do usuário no fim** (spec da #46, ver #85): não feita. Os registros ficam em `/var/log/danos-installer/`.
+- **Pacote `danos-installer-config` (#19):** os arquivos entram pelo `includes.chroot`, como os demais ajustes da ISO; empacotá-los em `.deb` fica para a #19.
 - **Console (tty):** a base reaplica o teclado do console (`setupcon`) com dois scripts próprios; o DanOS ainda não. O teclado da sessão gráfica funciona; o do tty depende do `/etc/default/keyboard`.
 
 ## Tamanho e rede
@@ -73,6 +74,7 @@ Nenhum pacote novo na ISO. O hook apaga arquivos da base: o `oemconfig.tar.gz` (
 
 - **CI (tests):** `tests/iso/instalador-calamares.bats` (T-CAL-01 a 25). Reprova se faltar um passo de `show` ou `exec` (cada um é removido, um por vez), se a ordem mudar (inclui `packages` antes do driver da NVIDIA e este antes do `initramfs`), se um módulo ou arquivo citado faltar, se aparecer OEM, Snap, `pkgselect` ou `automirror`, ou se mudarem login automático, senha de root, senha mínima, apagar disco, ext4/btrfs, swap, LUKS, fuso, GeoIP, consulta de rede e a origem do squashfs. `copiar-logs` nunca falha a instalação.
 - **CI (build da ISO):** o hook `0300` imprime no log o `settings.conf`, a lista de módulos e a `bootloader.conf` da base, e confere contra o Calamares real da imagem que **cada módulo da sequência existe** e que o `cdrom.sources` está na imagem.
+- **Conferido no log da build do PR #223 (run 50778233283):** o Calamares da imagem é o `3.3.14-0ubuntu25.26.04.1` (`calamares-settings-kubuntu` `1:26.04.12`), o hook `0300` achou todos os módulos da sequência, removeu as 19 sobras de OEM, Snap, pkgselect e automirror da base, e o `cdrom.sources` existe na imagem. ISO: 3.630.419.968 bytes (3,38 GiB), sem mudança relevante.
 - **Roteiro na VM (T-INS-01, T-INS-02, T-INS-06; fora do CI):** instalação completa em UEFI e em BIOS.
   1. Menu de boot em pt-BR: o Calamares abre em português, a tela de teclado mostra `Portuguese (Brazil)` (`br`) e o fuso inicial é São Paulo.
   2. Tela de partições: "Apagar o disco" já marcado, sistema de arquivos `ext4` com `btrfs` na lista, swap `Sem swap`. A tela "Resumo" lista as operações antes de gravar.
