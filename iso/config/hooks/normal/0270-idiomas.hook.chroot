@@ -1,0 +1,86 @@
+#!/bin/sh
+# Idiomas pt-BR e en-US e teclados ABNT2 e US (#25, RNF07). Nao escreve configuracao: o idioma do LIVE vem do menu de boot (scripts/locale-tree.sh, parametros
+# locale= e keyboard-configuration/layoutcode= lidos pelo casper) e o do sistema INSTALADO e o que o usuario escolhe no Calamares (modulos locale e
+# keyboard, ja na base). O hook CONFERE que a imagem tem tudo para os dois idiomas funcionarem sem rede e reprova a build se faltar:
+#  - o locale pt_BR.UTF-8 e o en_US.UTF-8 (listas do locales em /var/lib/locales/supported.d e, na build real, `locale -a`);
+#  - os catalogos de traducao do portugues: language-pack-pt-base (locale-langpack) e os catalogos do KDE (Dolphin, Konsole, Plasma,
+#    Configuracoes) em pt_BR, em /usr/share/locale ou /usr/share/locale-langpack;
+#  - os dicionarios do corretor (hunspell pt_BR e en_US) e a hifenizacao pt_BR;
+#  - o pacote de idioma do Firefox para pt-BR (firefox-l10n-pt-br, hook 0105; o en-US e o idioma de origem do navegador);
+#  - o layout br (ABNT2, com o cedilha) e o us (com a variante internacional) no xkb-data, e os dois na lista de layouts do evdev.
+# Nao ha servico nem porta de rede nesta parte: sao arquivos de dados.
+# DANOS_IDIOMAS_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_IDIOMAS_ROOT:-}"
+
+erro() { echo "idiomas: ERRO: $*" >&2; exit 1; }
+
+# Lista de locales dos pacotes de idioma: language-pack-pt-base escreve /var/lib/locales/supported.d/pt, o -en-base escreve o `en`.
+suportado() {
+  arq="$R/var/lib/locales/supported.d/$1"
+  [ -f "$arq" ] || erro "falta $arq (pacote language-pack-$1-base, idiomas.list.chroot)"
+  grep -Eq "^$2 UTF-8\$" "$arq" || erro "$arq nao lista $2 UTF-8"
+}
+suportado pt pt_BR.UTF-8
+suportado en en_US.UTF-8
+
+# Na build real, o locale tem de estar GERADO (locale -a), nao so listado. Se um pacote de idioma nao o gerou, gera uma vez e confere de novo.
+if [ -z "$R" ]; then
+  for par in pt_BR.UTF-8:pt_BR.utf8 en_US.UTF-8:en_US.utf8; do
+    cheio="${par%%:*}"
+    gerado="${par##*:}"
+    if ! locale -a 2> /dev/null | grep -qx "$gerado"; then
+      locale-gen "$cheio" > /dev/null 2>&1 || true
+      locale -a 2> /dev/null | grep -qx "$gerado" || erro "o locale $cheio nao esta gerado (locale -a nao lista $gerado)"
+    fi
+  done
+fi
+
+# Catalogo .mo do KDE em pt_BR: o Ubuntu os traz dentro dos pacotes do KDE (/usr/share/locale) ou nos pacotes de idioma (locale-langpack).
+mo() {
+  for d in "$R/usr/share/locale/pt_BR/LC_MESSAGES" "$R/usr/share/locale-langpack/pt_BR/LC_MESSAGES" \
+           "$R/usr/share/locale/pt/LC_MESSAGES" "$R/usr/share/locale-langpack/pt/LC_MESSAGES"; do
+    [ -s "$d/$1.mo" ] && return 0
+  done
+  return 1
+}
+for dominio in dolphin konsole plasmashell systemsettings kcm_regionandlang; do
+  mo "$dominio" || erro "falta a traducao pt_BR de $dominio ($dominio.mo em /usr/share/locale ou locale-langpack): language-pack-pt e language-pack-kde-pt (idiomas.list.chroot)"
+done
+# Catalogos do Ubuntu (apt, gtk etc.): a pasta do language-pack-pt-base tem de ter conteudo.
+[ -n "$(find "$R/usr/share/locale-langpack/pt" "$R/usr/share/locale-langpack/pt_BR" -name '*.mo' -print -quit 2> /dev/null)" ] \
+  || erro "locale-langpack sem catalogos em portugues (pacote language-pack-pt-base)"
+
+# Dicionarios do corretor (hunspell) e hifenizacao.
+for f in pt_BR.dic pt_BR.aff en_US.dic en_US.aff; do
+  [ -s "$R/usr/share/hunspell/$f" ] || erro "falta /usr/share/hunspell/$f (hunspell-pt-br ou hunspell-en-us, idiomas.list.chroot)"
+done
+[ -s "$R/usr/share/hyphen/hyph_pt_BR.dic" ] || erro "falta /usr/share/hyphen/hyph_pt_BR.dic (pacote hyphen-pt-br)"
+
+# Firefox: o pacote de idioma pt-BR da Mozilla (hook 0105). O en-US e o idioma de origem do navegador, nao precisa de pacote.
+if [ -z "$(find "$R/usr/lib" -path '*/firefox*' -name 'langpack-pt-BR@firefox.mozilla.org.xpi' -print -quit 2> /dev/null)" ]; then
+  erro "falta o pacote de idioma pt-BR do Firefox (langpack-pt-BR@firefox.mozilla.org.xpi; firefox-l10n-pt-br, hook 0105-firefox-mozilla)"
+fi
+
+# Teclados: o layout br (ABNT2, tem o cedilha) e o us (variante internacional, com teclas mortas) do xkb-data, e os dois na lista de layouts
+# que o Calamares e as Configuracoes mostram (rules/evdev.xml).
+XKB="$R/usr/share/X11/xkb"
+[ -s "$XKB/symbols/br" ] || erro "falta $XKB/symbols/br (pacote xkb-data)"
+[ -s "$XKB/symbols/us" ] || erro "falta $XKB/symbols/us (pacote xkb-data)"
+grep -q 'ccedilla' "$XKB/symbols/br" || erro "o layout br do xkb-data nao tem o cedilha (ccedilla)"
+grep -Eq 'xkb_symbols[[:space:]]+"abnt2"' "$XKB/symbols/br" || erro "o layout br do xkb-data nao tem a variante abnt2"
+grep -Eq 'xkb_symbols[[:space:]]+"intl"' "$XKB/symbols/us" || erro "o layout us do xkb-data nao tem a variante intl (US internacional)"
+EVDEV="$XKB/rules/evdev.xml"
+[ -s "$EVDEV" ] || erro "falta $EVDEV"
+for l in br us; do
+  grep -Eq "<name>$l</name>" "$EVDEV" || erro "o layout $l nao esta em rules/evdev.xml"
+done
+
+# A imagem nao fixa o idioma: quem decide e o menu de boot (live) e o instalador. /etc/default/locale e /etc/default/keyboard da imagem
+# ficam como a base os entrega, mas nao podem apontar para o portugues (o live pt-BR vem do parametro locale=, o instalado do Calamares).
+if [ -f "$R/etc/default/locale" ] && grep -Eq '^LANG="?pt_' "$R/etc/default/locale"; then
+  erro "/etc/default/locale fixa o portugues na imagem; o idioma vem do menu de boot e do instalador"
+fi
+
+echo "idiomas: pt_BR.UTF-8 e en_US.UTF-8 gerados; traducoes pt_BR do KDE e do Ubuntu; hunspell pt_BR e en_US; Firefox pt-BR; layouts br (ABNT2) e us (internacional) no xkb-data"
