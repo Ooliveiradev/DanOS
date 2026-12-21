@@ -9,7 +9,8 @@
 # (marca em texto, sem Ubuntu/Kubuntu; #11), a sonda DANOS-SESSION com o Plasma no ar e sem a
 # tela Try/Install do Kubuntu, a sonda DANOS-NAVEGADOR (#22: Firefox da Mozilla abre e e o padrao, sem o comando snap nem o
 # snapd, politicas sem telemetria; a versao do Firefox vai para o log), a sonda DANOS-HARDENING (#64: ajustes de sysctl do
-# DanOS aplicados, ptrace no padrao, sem sshd; user namespaces so no log), sem falha de sistema,
+# DanOS aplicados, ptrace no padrao, sem sshd; user namespaces so no log), a sonda DANOS-CONTAINERS (#54: Podman rootless roda
+# um conteiner minimo e faz `podman build` sem rede, e o useradd da faixa de subuid e subgid), sem falha de sistema,
 # e a captura de tela depois de DANOS_SETTLE segundos mostra imagem (nao esta preta).
 #
 # Saida em DANOS_BOOT_DIR (padrao .build/boot-<modo>): serial.log, qemu.out, screen.png, rede.pcap (captura do QEMU) e rede.md
@@ -291,6 +292,40 @@ if [ "$RESULT" = ok ]; then
     *) RESULT="hardening-sysctl" ;;
   esac
 fi
+# >>> containers-rootless
+# Podman rootless e Distrobox (#54, RF21): a sonda danos-boot-containers-probe escreve DANOS-CONTAINERS depois da de hardening (ela espera a
+# de sessao terminar). Aprovado = pacotes=ok (binarios, uidmap setuid, sem buildah), subid=ok (o useradd do instalador da faixa em /etc/subuid
+# e /etc/subgid) rodar=ok (usuario comum roda um conteiner minimo, sem rede e sem imagem) e construir=ok (`podman build` de um Containerfile `FROM scratch`, sem buildah). Rede (pasta, ponte), distrobox e a restricao de user
+# namespaces com perfis ficam so no log (DANOS-CONTAINERS-DIAG).
+CONTAINERS_LIMIT="${DANOS_CONTAINERS_LIMIT:-420}"
+CONTAINERS_DIAG_LIMIT="${DANOS_CONTAINERS_DIAG_LIMIT:-300}"
+if [ "${ACCEL_NAME:-}" = tcg ]; then CONTAINERS_LIMIT=$((CONTAINERS_LIMIT * 4)); CONTAINERS_DIAG_LIMIT=$((CONTAINERS_DIAG_LIMIT * 4)); fi
+if [ "$RESULT" = ok ]; then
+  log "Aguardando a sonda de Podman e Distrobox (ate ${CONTAINERS_LIMIT}s)"
+  T0=$(date +%s)
+  while ! grep -aq 'DANOS-CONTAINERS ' "$SERIAL" && [ $(( $(date +%s) - T0 )) -lt "$CONTAINERS_LIMIT" ] \
+        && kill -0 "$QPID" 2>/dev/null; do
+    sleep 5
+  done
+  # Espera o fim do diagnostico (a ultima linha, DANOS-CONTAINERS-DIAG fim): a sonda mexe na restricao de user namespaces e a devolve antes dela.
+  T0=$(date +%s)
+  while ! grep -aq 'DANOS-CONTAINERS-DIAG fim' "$SERIAL" && [ $(( $(date +%s) - T0 )) -lt "$CONTAINERS_DIAG_LIMIT" ] \
+        && kill -0 "$QPID" 2>/dev/null; do
+    sleep 5
+  done
+  CONTAINERS="$(grep -a -o 'DANOS-CONTAINERS [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  echo "containers: ${CONTAINERS:-sem resposta da sonda}"
+  grep -a -o 'DANOS-CONTAINERS-DIAG [^[:cntrl:]]*' "$SERIAL" | sed 's/^/containers-diag: /' || true
+  case "$CONTAINERS" in
+    "") RESULT="containers-sem-sonda" ;;
+    *"pacotes=ok subid=ok rodar=ok construir=ok"*) ;;
+    *"pacotes=falta"*) RESULT="containers-pacotes" ;;
+    *"subid=ok rodar=ok"*) RESULT="containers-sem-build" ;;
+    *"subid=ok"*) RESULT="containers-nao-roda" ;;
+    *) RESULT="containers-sem-subid" ;;
+  esac
+fi
+# <<< containers-rootless
 if [ "$RESULT" = ok ]; then
   log "Aguardando ${SETTLE}s para o desktop aparecer"
   sleep "$SETTLE"
