@@ -1,0 +1,19 @@
+[Unit]
+Description=Instala o driver da NVIDIA quando a placa for detectada (RF06)
+# Primeiro boot com rede (#50): quem instala na etapa de pacotes do instalador (Calamares) deixa a marca "concluido" e este servico
+# nao roda. Sem rede na instalacao, ele roda a cada boot e a cada conexao nova (dispatcher do NetworkManager) ate dar certo.
+# Nao roda no live (o driver nao ficaria no sistema) nem sem NVIDIA (o script sai sem gravar nada).
+After=network-online.target NetworkManager.service
+Wants=network-online.target
+ConditionPathExists=!/rofs/etc
+ConditionPathExists=!/var/lib/danos/gpu-setup/concluido
+ConditionPathExists=/usr/bin/ubuntu-drivers
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/danos/danos-gpu-setup instalar
+# O apt pode levar minutos (driver de ~300 MiB).
+TimeoutStartSec=30min
+
+[Install]
+WantedBy=multi-user.target

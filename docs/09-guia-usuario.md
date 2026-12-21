@@ -97,7 +97,7 @@ O DanOS não envia telemetria. O sistema só se comunica com os repositórios de
 | Tela preta ao iniciar a ISO | Escolha o modo seguro no menu de boot, ou teste outra porta USB. |
 | Janelas lentas | `danos-appearance blur off`. |
 | Wi-Fi não aparece | Verifique se há driver proprietário (Configurações > Drivers) e use cabo para atualizar. |
-| NVIDIA sem aceleração | Instale o driver recomendado: `sudo ubuntu-drivers install`. |
+| NVIDIA sem aceleração | O DanOS instala o driver sozinho (na instalação ou no primeiro boot com rede). Veja o aviso na área de notificações e [nvidia.md](nvidia.md). Para forçar: `sudo ubuntu-drivers install`. |
 | Perdi o boot do outro sistema | Use a ISO live e rode `sudo update-grub` em um chroot. |
 
 ## 8. Ajuda

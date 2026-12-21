@@ -1,0 +1,10 @@
+[Unit]
+Description=Avisa sobre o driver da NVIDIA (DanOS)
+ConditionPathExists=/var/lib/danos/gpu-setup/estado
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/danos/danos-gpu-setup avisar
+
+[Install]
+WantedBy=graphical-session.target
