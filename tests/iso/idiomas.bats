@@ -8,6 +8,7 @@
 RAIZ="$BATS_TEST_DIRNAME/../.."
 HOOK="$RAIZ/iso/config/hooks/normal/0270-idiomas.hook.chroot"
 LISTA="$RAIZ/iso/config/package-lists/idiomas.list.chroot"
+ENVKBD="$RAIZ/iso/config/includes.chroot/etc/xdg/plasma-workspace/env/51-danos-teclado.sh"
 LOCALE_TREE="$RAIZ/scripts/locale-tree.sh"
 BRAND_TREE="$RAIZ/scripts/brand-tree.sh"
 SONDA="$RAIZ/iso/config/includes.chroot/usr/lib/danos/danos-boot-session-probe"
@@ -30,6 +31,8 @@ setup() {
   printf '<xkbConfigRegistry><layoutList>\n<layout><configItem><name>br</name></configItem></layout>\n<layout><configItem><name>us</name></configItem></layout>\n</layoutList></xkbConfigRegistry>\n' \
     > "$RF/usr/share/X11/xkb/rules/evdev.xml"
   printf 'LANG=en_US.UTF-8\n' > "$RF/etc/default/locale"
+  mkdir -p "$RF/etc/xdg/plasma-workspace/env"
+  cp "$ENVKBD" "$RF/etc/xdg/plasma-workspace/env/"
 }
 
 aplicar() { DANOS_IDIOMAS_ROOT="$RF" sh "$HOOK"; }
@@ -326,4 +329,50 @@ arvore() {
   sed -e '0,/quiet splash/s//danos.boot-test console=tty0/' "$T/boot/grub/grub.cfg" > "$BATS_TEST_TMPDIR/teste.cfg"
   primeira="$(grep -E 'vmlinuz' "$BATS_TEST_TMPDIR/teste.cfg" | head -n 1)"
   [[ "$primeira" == *"locale=pt_BR.UTF-8"*"danos.boot-test"* ]]
+}
+
+# ---- Teclado da sessao Wayland ----------------------------------------------------------------------------------------------------
+
+@test "T-IDIOMA-33: sem o env do Plasma que repassa o layout ao KWin, reprova" {
+  rm "$RF/etc/xdg/plasma-workspace/env/51-danos-teclado.sh"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"51-danos-teclado.sh"* ]]
+}
+
+# Executa o env como o startplasma o faz (sh, lido com `.`) e mostra o que ficou no ambiente.
+env_teclado() {
+  printf '%s' "$1" > "$BATS_TEST_TMPDIR/keyboard"
+  DANOS_KEYBOARD_FILE="$BATS_TEST_TMPDIR/keyboard" sh -c '. "$1"; echo "layout=${XKB_DEFAULT_LAYOUT:-} variante=${XKB_DEFAULT_VARIANT:-}"; type danos_xkb 2>&1 | head -n 1' _ "$ENVKBD"
+}
+
+@test "T-IDIOMA-34: o layout br do /etc/default/keyboard vira XKB_DEFAULT_LAYOUT" {
+  run env_teclado $'XKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\nXKBOPTIONS=""\nBACKSPACE="guess"\n'
+  [ "$status" -eq 0 ]
+  [[ "${lines[0]}" == "layout=br variante=" ]]
+  [[ "${lines[1]}" == *"not found"* ]]
+}
+
+@test "T-IDIOMA-35: o layout us com a variante intl passa as duas" {
+  run env_teclado $'XKBLAYOUT="us"\nXKBVARIANT="intl"\n'
+  [[ "${lines[0]}" == "layout=us variante=intl" ]]
+}
+
+@test "T-IDIOMA-36: valor com comando ou lixo nao e executado nem exportado" {
+  marca="$BATS_TEST_TMPDIR/executou"
+  run env_teclado $'XKBLAYOUT="br$(touch '"$marca"')"\n'
+  [[ "${lines[0]}" == "layout= variante=" ]]
+  [ ! -e "$marca" ]
+  run env_teclado $'XKBLAYOUT="br;touch '"$marca"'"\n'
+  [[ "${lines[0]}" == "layout= variante=" ]]
+  [ ! -e "$marca" ]
+}
+
+@test "T-IDIOMA-37: o XKB_DEFAULT_LAYOUT que ja existe no ambiente nao e trocado; arquivo ausente nao quebra" {
+  printf 'XKBLAYOUT="br"\n' > "$BATS_TEST_TMPDIR/keyboard"
+  run env DANOS_KEYBOARD_FILE="$BATS_TEST_TMPDIR/keyboard" XKB_DEFAULT_LAYOUT=de sh -c '. "$1"; echo "$XKB_DEFAULT_LAYOUT"' _ "$ENVKBD"
+  [ "$output" = "de" ]
+  run env DANOS_KEYBOARD_FILE="$BATS_TEST_TMPDIR/nao-existe" sh -c '. "$1"; echo "layout=${XKB_DEFAULT_LAYOUT:-}"' _ "$ENVKBD"
+  [ "$status" -eq 0 ]
+  [ "$output" = "layout=" ]
 }

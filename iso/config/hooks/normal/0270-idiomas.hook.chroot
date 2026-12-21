@@ -7,7 +7,8 @@
 #    Configuracoes) em pt_BR, em /usr/share/locale ou /usr/share/locale-langpack;
 #  - os dicionarios do corretor (hunspell pt_BR e en_US) e a hifenizacao pt_BR;
 #  - o pacote de idioma do Firefox para pt-BR (firefox-l10n-pt-br, hook 0105; o en-US e o idioma de origem do navegador);
-#  - o layout br (ABNT2, com o cedilha) e o us (com a variante internacional) no xkb-data, e os dois na lista de layouts do evdev.
+#  - o layout br (ABNT2, com o cedilha) e o us (com a variante internacional) no xkb-data, e os dois na lista de layouts do evdev;
+#  - o env do Plasma que repassa o /etc/default/keyboard ao KWin (51-danos-teclado.sh).
 # Nao ha servico nem porta de rede nesta parte: sao arquivos de dados.
 # DANOS_IDIOMAS_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
 set -eu
@@ -76,6 +77,12 @@ EVDEV="$XKB/rules/evdev.xml"
 for l in br us; do
   grep -Eq "<name>$l</name>" "$EVDEV" || erro "o layout $l nao esta em rules/evdev.xml"
 done
+
+# Teclado da sessao Wayland: o KWin so segue o /etc/default/keyboard (que o casper grava a partir do menu de boot) pelo ambiente; sem este arquivo o
+# live em ABNT2 digitaria como US.
+KBENV="$R/etc/xdg/plasma-workspace/env/51-danos-teclado.sh"
+[ -f "$KBENV" ] || erro "falta /etc/xdg/plasma-workspace/env/51-danos-teclado.sh (layout do /etc/default/keyboard para o KWin)"
+grep -q "XKB_DEFAULT_LAYOUT" "$KBENV" || erro "51-danos-teclado.sh nao exporta XKB_DEFAULT_LAYOUT"
 
 # A imagem nao fixa o idioma: quem decide e o menu de boot (live) e o instalador. /etc/default/locale e /etc/default/keyboard da imagem
 # ficam como a base os entrega, mas nao podem apontar para o portugues (o live pt-BR vem do parametro locale=, o instalado do Calamares).
