@@ -74,7 +74,7 @@ A atualização passa a vir pelo `apt` (e pelo Discover). Para remover tudo: `su
 flatpak install flathub com.vscodium.codium
 ```
 
-O pacote do Flathub tem o selo verificado (site `vscodium.com`). Licença MIT, sem telemetria de fábrica. Como o VSCodium usa um mercado de extensões diferente do da Microsoft (Open VSX), nem toda extensão do VS Code existe nele. O projeto também publica um repositório APT próprio (veja [vscodium.com/#install](https://vscodium.com/#install)); este guia não o descreve passo a passo porque o Flathub verificado atende ao pedido sem repositório novo.
+O pacote do Flathub tem o selo verificado (site `vscodium.com`). Licença MIT, sem telemetria de fábrica. Como o VSCodium usa um mercado de extensões diferente do da Microsoft (Open VSX), nem toda extensão do VS Code existe nele. A página oficial lista também um repositório APT, mas hospedado no GitLab de um mantenedor (`paulcarroty`), com a chave no mesmo lugar e sem impressão digital publicada; por isso este guia não o descreve. O Flathub verificado atende ao pedido sem repositório novo.
 
 ## IDEs da JetBrains
 
