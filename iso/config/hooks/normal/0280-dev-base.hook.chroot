@@ -1,0 +1,84 @@
+#!/bin/sh
+# Pacotes de desenvolvimento base (#53, RF20, T-DEV-01). O build instala sem Recommends; este hook CONFERE que cada ferramenta da base
+# (docs/dev-base.md) esta na imagem e cria os comandos curtos `fd` e `bat`. Reprova a build se:
+#  - faltar um executavel da base: git, gcc, g++, make (build-essential), cmake, python3, pip3, pipx, o modulo venv do Python, curl, wget,
+#    jq, rg, fdfind, batcat, fzf, zoxide, tmux, nvim, zsh, htop, ssh, gpg;
+#  - existir o sshd (openssh-server): a base so leva o CLIENTE, sem porta de rede aberta;
+#  - o SSH estiver habilitado como servico ou soquete (nenhum pacote da base traz servico).
+# fd e bat: no Debian e no Ubuntu o fd-find instala `fdfind` e o bat instala `batcat` (o nome `fd` e `bat` pertence a outros programas
+# do arquivo). Os links em /usr/local/bin valem no bash, no zsh, em scripts e no Konsole sem editar rc de usuario; o dono do
+# nome real continua em /usr/bin. Os heavy (gdb, clang, valgrind, gh, shellcheck, git-lfs, direnv, nodejs, golang-go, rustup, default-jdk)
+# ficam para o danos-dev (#56).
+# DANOS_DEVBASE_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_DEVBASE_ROOT:-}"
+
+erro() { echo "dev-base: ERRO: $*" >&2; exit 1; }
+
+# Sucesso se algum dos caminhos (dentro do rootfs) for executavel.
+algum() { for p in "$@"; do [ -x "$R$p" ] && return 0; done; return 1; }
+exigir() { nome="$1"; pacote="$2"; shift 2; algum "$@" || erro "falta $nome (pacote $pacote, dev.list.chroot)"; }
+
+exigir git git /usr/bin/git
+exigir gcc build-essential /usr/bin/gcc
+exigir g++ build-essential /usr/bin/g++
+exigir make build-essential /usr/bin/make
+exigir cmake cmake /usr/bin/cmake
+exigir python3 python3 /usr/bin/python3
+exigir pip3 python3-pip /usr/bin/pip3
+exigir pipx pipx /usr/bin/pipx
+# python3-venv e so um metapacote: o que cria o ambiente e o ensurepip do python3.X-venv.
+achou=0
+for d in "$R"/usr/lib/python3*/ensurepip; do
+  if [ -d "$d" ]; then achou=1; fi
+done
+[ "$achou" -eq 1 ] || erro "falta o modulo venv do Python (pacote python3-venv, dev.list.chroot)"
+exigir curl curl /usr/bin/curl
+exigir wget wget /usr/bin/wget
+exigir jq jq /usr/bin/jq
+exigir rg ripgrep /usr/bin/rg
+exigir fdfind fd-find /usr/bin/fdfind
+exigir batcat bat /usr/bin/batcat
+exigir fzf fzf /usr/bin/fzf
+exigir zoxide zoxide /usr/bin/zoxide
+exigir tmux tmux /usr/bin/tmux
+exigir nvim neovim /usr/bin/nvim
+exigir zsh zsh /usr/bin/zsh /bin/zsh
+exigir htop htop /usr/bin/htop
+exigir ssh openssh-client /usr/bin/ssh
+exigir gpg gnupg /usr/bin/gpg
+
+# Sem porta de rede: so o cliente SSH. O servidor nao entra na base.
+for s in /usr/sbin/sshd /usr/bin/sshd; do
+  [ ! -e "$R$s" ] || erro "$s existe (openssh-server): a base so leva o cliente SSH, sem porta de rede aberta"
+done
+
+# Nenhum pacote da base e servico: se o SSH virou servico, a ISO abriu uma porta sem a decisao do dono.
+for dir in "$R/etc/systemd/system" "$R/etc/systemd/user" "$R/usr/lib/systemd/user"; do
+  [ -d "$dir" ] || continue
+  achado="$(find "$dir" -path '*.wants/*' \( -name 'ssh.service' -o -name 'sshd.service' -o -name 'ssh.socket' \) -print -quit)"
+  [ -z "$achado" ] || erro "SSH habilitado como servico (a base so leva o cliente): $achado"
+done
+
+# Comandos curtos. Nao sobrescreve um arquivo que nao seja o nosso link e nao esconde um comando real: se um dia um pacote\n# trouxer o proprio /usr/bin/fd ou /usr/bin/bat, o link nao e criado (o /usr/local/bin vem antes no PATH e o tomaria).
+mkdir -p "$R/usr/local/bin"
+link() {
+  nome="$1"; alvo="$2"
+  destino="$R/usr/local/bin/$nome"
+  if [ -e "$R/usr/bin/$nome" ] && [ ! -e "$destino" ] && [ ! -L "$destino" ]; then
+    echo "dev-base: /usr/bin/$nome existe (pacote proprio); o link em /usr/local/bin nao foi criado"
+    return 0
+  fi
+  if [ -e "$destino" ] || [ -L "$destino" ]; then
+    if [ ! -L "$destino" ] || [ "$(readlink "$destino")" != "$alvo" ]; then
+      erro "/usr/local/bin/$nome ja existe e nao e o link para $alvo"
+    fi
+  else
+    ln -s "$alvo" "$destino"
+  fi
+}
+link fd /usr/bin/fdfind
+link bat /usr/bin/batcat
+
+echo "dev-base: git, build-essential, cmake, Python 3 com pip, venv e pipx, curl, wget, jq, rg, fd (fdfind), bat (batcat), fzf, zoxide, tmux, nvim, zsh, htop, cliente ssh e gpg presentes; sem sshd e sem servico habilitado"
