@@ -111,7 +111,7 @@ if [ -n "$usuario" ]; then
   armazenamento="$(uso podman info --format '{{.Store.GraphDriverName}}' 2> /dev/null | head -n 1 | limpar)"
   rede_padrao="$(uso podman info --format '{{.Host.NetworkBackend}}' 2> /dev/null | head -n 1 | limpar)"
   firewall="$(for c in nft iptables; do command -v "$c" > /dev/null 2>&1 && printf '%s,' "$c"; done)"
-  if [ -f /etc/containers/storage.conf ]; then storage_conf="$(sed -n -E 's/^mount_program = "(.*)"$/\1/p' /etc/containers/storage.conf | limpar)"; storage_conf="${storage_conf:-sem_mount_program}"; else storage_conf=ausente; fi
+  if [ -f "$casa/.config/containers/storage.conf" ]; then storage_conf="$(sed -n -E 's/^mount_program = "(.*)"$/\1/p' "$casa/.config/containers/storage.conf" | limpar)"; storage_conf="${storage_conf:-sem_mount_program}"; else storage_conf=ausente; fi
   echo "DANOS-CONTAINERS-DIAG live_subuid=$live_subuid storage_conf=$storage_conf info=$d_info driver=${armazenamento:-n/d} rede_backend=${rede_padrao:-n/d} firewall=${firewall:-nenhum} pasta=$d_pasta ponte=$d_ponte distrobox=$d_distrobox"
 fi
 

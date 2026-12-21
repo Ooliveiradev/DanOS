@@ -37,6 +37,9 @@ setup() {
     "$RF/usr/lib/systemd/system/"
   mkdir -p "$RF/usr/share/danos"
   cp "$INC/usr/share/danos/containers-storage-live.conf" "$RF/usr/share/danos/"
+  mkdir -p "$RF/usr/lib/danos"
+  cp "$INC/usr/lib/danos/danos-containers-live" "$RF/usr/lib/danos/"
+  chmod 0755 "$RF/usr/lib/danos/danos-containers-live"
 }
 
 aplicar() { DANOS_CONTAINERS_ROOT="$RF" sh "$HOOK"; }
@@ -217,11 +220,10 @@ aplicar() { DANOS_CONTAINERS_ROOT="$RF" sh "$HOOK"; }
   [[ "$output" == *"storage.conf existe na imagem"* ]]
 }
 
-@test "T-DEV-02t: a unit do live fica so no live, nao sobrescreve e copia o arquivo com o fuse-overlayfs" {
+@test "T-DEV-02t: a unit do live fica so no live e chama o script" {
   u="$INC/usr/lib/systemd/system/danos-containers-live.service"
   grep -qx 'ConditionPathExists=/rofs/etc' "$u"
-  grep -qx 'ConditionPathExists=!/etc/containers/storage.conf' "$u"
-  grep -qx 'ExecStart=/usr/bin/install -m 0644 /usr/share/danos/containers-storage-live.conf /etc/containers/storage.conf' "$u"
+  grep -qx 'ExecStart=/usr/lib/danos/danos-containers-live' "$u"
   grep -qx 'mount_program = "/usr/bin/fuse-overlayfs"' "$INC/usr/share/danos/containers-storage-live.conf"
   sed -i '/^ConditionPathExists=\/rofs\/etc$/d' "$RF/usr/lib/systemd/system/danos-containers-live.service"
   run aplicar
@@ -229,9 +231,32 @@ aplicar() { DANOS_CONTAINERS_ROOT="$RF" sh "$HOOK"; }
   [[ "$output" == *"so no live"* ]]
 }
 
-@test "T-DEV-02u: sem o arquivo de armazenamento do live reprova" {
+@test "T-DEV-02u: sem o arquivo de armazenamento do live, ou com storage.conf no /etc/skel, reprova" {
+  mkdir -p "$RF/etc/skel/.config/containers"
+  : > "$RF/etc/skel/.config/containers/storage.conf"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"/etc/skel"* ]]
+  rm "$RF/etc/skel/.config/containers/storage.conf"
   rm "$RF/usr/share/danos/containers-storage-live.conf"
   run aplicar
   [ "$status" -eq 1 ]
   [[ "$output" == *"containers-storage-live.conf"* ]]
+}
+
+@test "T-DEV-02v: o script do live grava o storage.conf do usuario de /home e nao sobrescreve o que existe" {
+  [ "$(id -u)" -ne 0 ] || skip "como root o install -o muda o dono de verdade"
+  eu="$(id -u)"; grupo="$(id -g)"
+  mkdir -p "$RF/home/ana" "$RF/home/bia/.config/containers" "$RF/var/lib/sis"
+  printf 'meu\n' > "$RF/home/bia/.config/containers/storage.conf"
+  printf 'root:x:0:0::/root:/bin/sh\nana:x:%s:%s::/home/ana:/bin/bash\nbia:x:%s:%s::/home/bia:/bin/bash\nsis:x:%s:%s::/var/lib/sis:/bin/false\n' \
+    "$eu" "$grupo" "$eu" "$grupo" "$eu" "$grupo" > "$RF/etc/passwd"
+  [ "$eu" -ge 1000 ] || skip "o teste precisa de um uid de usuario comum"
+  run env DANOS_LIVE_ROOT="$RF" sh "$INC/usr/lib/danos/danos-containers-live"
+  [ "$status" -eq 0 ]
+  grep -qx 'mount_program = "/usr/bin/fuse-overlayfs"' "$RF/home/ana/.config/containers/storage.conf"
+  [ "$(cat "$RF/home/bia/.config/containers/storage.conf")" = meu ]
+  [ ! -e "$RF/var/lib/sis/.config/containers/storage.conf" ]
+  [[ "$output" == *"ana usa fuse-overlayfs"* ]]
+  [[ "$output" != *"bia"* ]]
 }

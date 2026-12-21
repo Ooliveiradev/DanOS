@@ -21,7 +21,7 @@ A ISO traz o Podman rootless e o Distrobox funcionando para o usuário comum, se
 
 ### Sessão live: `fuse-overlayfs`
 
-Ter o `fuse-overlayfs` instalado não basta: o Podman só o usa com `mount_program` em `storage.conf`. A `danos-containers-live.service` copia `/usr/share/danos/containers-storage-live.conf` para `/etc/containers/storage.conf` **só no live** (`ConditionPathExists=/rofs/etc`, o squashfs montado pelo casper) e só se o arquivo ainda não existir. O sistema instalado é copiado do squashfs, que não leva `/etc/containers/storage.conf` (o hook reprova se levar), e usa o overlay nativo do kernel, mais rápido. No instalado a unit fica habilitada mas inerte (sem `/rofs`).
+Ter o `fuse-overlayfs` instalado não basta: o Podman só o usa com `mount_program` em `storage.conf`. O Podman rootless não aplicou o `mount_program` de `/etc/containers/storage.conf` (medido no boot-test deste PR), só o do usuário. Por isso a `danos-containers-live.service` roda `/usr/lib/danos/danos-containers-live` **só no live** (`ConditionPathExists=/rofs/etc`, o squashfs montado pelo casper): ele copia `/usr/share/danos/containers-storage-live.conf` para `~/.config/containers/storage.conf` de cada usuário com HOME em `/home` que ainda não tem o arquivo. O sistema instalado é copiado do squashfs, que não leva `storage.conf` em `/etc/containers` nem em `/etc/skel` (o hook reprova se levar), e usa o overlay nativo do kernel, mais rápido. Usuário criado depois do boot no live fica sem o arquivo; para ele: `mkdir -p ~/.config/containers && cp /usr/share/danos/containers-storage-live.conf ~/.config/containers/storage.conf`. No instalado a unit fica habilitada mas inerte (sem `/rofs`).
 
 **Fora da ISO:** `buildah` (122 MiB, recomendado, não obrigatório), `containers-storage`, `criu`, `containernetworking-plugins` (57 MiB, só do CNI antigo). O `podman build` roda sem o `buildah`: a sonda do boot-test constrói uma imagem e reprova se não der. Se um dia não der, o hook reprova a build e a decisão volta para a #54.
 
@@ -44,7 +44,7 @@ Reprova a build se:
 - `/etc/login.defs` não definir `SUB_UID_COUNT` e `SUB_GID_COUNT` com pelo menos 65536;
 - `alpine`, `debian` ou `ubuntu` deixarem de resolver para `docker.io/library/...` em `/etc/containers/registries.conf.d/shortnames.conf`;
 - o `buildah` voltar ou um serviço do Podman ficar habilitado;
-- a imagem levar `/etc/containers/storage.conf`, ou faltar a `danos-containers-live.service` com as condições acima;
+- a imagem levar `/etc/containers/storage.conf` ou `/etc/skel/.config/containers/storage.conf`, ou faltar a `danos-containers-live.service` (só no live) e o script dela;
 - a unit da sonda não existir ou não for inerte sem `danos.boot-test`.
 
 O hook **não escreve configuração**: o padrão dos pacotes serve.
@@ -91,7 +91,7 @@ A sonda `DANOS-CONTAINERS-DIAG` (só no log do CI, nunca reprova) repete o `podm
 
 | O que | Teste |
 |---|---|
-| Hook `0250`, lista de pacotes, sonda e boot-test | `tests/iso/containers.bats` (T-DEV-02a a T-DEV-02u e T-DEV-03a), job `tests` |
+| Hook `0250`, lista de pacotes, sonda e boot-test | `tests/iso/containers.bats` (T-DEV-02a a T-DEV-02v e T-DEV-03a), job `tests` |
 | Podman roda um contêiner mínimo (sem rede, sem imagem) como usuário comum, `podman build` sem `buildah`, `useradd` dá a faixa | sonda `DANOS-CONTAINERS` no `scripts/boot-test.sh` (BIOS e UEFI), job `boot-test` |
 | Rede (`pasta`, ponte), `distrobox list`, `podman info` e user namespaces com perfis | `DANOS-CONTAINERS-DIAG`, só no log |
 | Hook roda de verdade na imagem | job `build-iso` |

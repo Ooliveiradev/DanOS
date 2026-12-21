@@ -74,7 +74,7 @@ for dir in "$R/etc/systemd/system" "$R/etc/systemd/user" "$R/usr/lib/systemd/use
 done
 
 # Sessao live: o /home e overlayfs (casper), e o Podman so armazena imagens com o fuse-overlayfs como mount_program. A
-# danos-containers-live.service grava isso em /etc/containers/storage.conf SO no live (/rofs). A imagem nao pode levar um
+# danos-containers-live.service grava isso no ~/.config/containers/storage.conf do usuario SO no live (/rofs). A imagem nao pode levar um
 # storage.conf proprio: o sistema instalado (copiado do squashfs) usa o overlay nativo, mais rapido.
 LIVE="$R/usr/lib/systemd/system/danos-containers-live.service"
 LIVECONF="$R/usr/share/danos/containers-storage-live.conf"
@@ -83,7 +83,9 @@ LIVECONF="$R/usr/share/danos/containers-storage-live.conf"
 grep -Eq '^mount_program = "/usr/bin/fuse-overlayfs"$' "$LIVECONF" || erro "containers-storage-live.conf sem mount_program do fuse-overlayfs"
 [ -f "$LIVE" ] || erro "falta danos-containers-live.service"
 grep -Eq '^ConditionPathExists=/rofs/etc$' "$LIVE" || erro "danos-containers-live.service precisa ficar so no live (ConditionPathExists=/rofs/etc)"
-grep -Eq '^ConditionPathExists=!/etc/containers/storage\.conf$' "$LIVE" || erro "danos-containers-live.service nao pode sobrescrever um storage.conf existente"
+grep -Eq '^ExecStart=/usr/lib/danos/danos-containers-live$' "$LIVE" || erro "o ExecStart do danos-containers-live.service mudou"
+[ -x "$R/usr/lib/danos/danos-containers-live" ] || erro "falta /usr/lib/danos/danos-containers-live"
+[ ! -e "$R/etc/skel/.config/containers/storage.conf" ] || erro "/etc/skel leva storage.conf: os usuarios do sistema instalado herdariam o fuse-overlayfs do live"
 
 [ -f "$UNIT" ] || erro "falta danos-boot-containers-probe.service"
 grep -Eq '^ExecStart=/usr/lib/danos/danos-boot-containers-probe$' "$UNIT" || erro "o ExecStart do danos-boot-containers-probe.service mudou"

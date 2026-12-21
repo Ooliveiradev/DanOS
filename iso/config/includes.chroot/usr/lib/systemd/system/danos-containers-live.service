@@ -2,13 +2,11 @@
 Description=Armazenamento do Podman por fuse-overlayfs na sessao live do DanOS
 # So no live (casper monta o squashfs em /rofs). No sistema instalado nao existe /rofs e a unit nao faz nada.
 ConditionPathExists=/rofs/etc
-# Nao sobrescreve configuracao de quem ja escreveu a sua.
-ConditionPathExists=!/etc/containers/storage.conf
 Before=systemd-user-sessions.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/install -m 0644 /usr/share/danos/containers-storage-live.conf /etc/containers/storage.conf
+ExecStart=/usr/lib/danos/danos-containers-live
 
 [Install]
 WantedBy=multi-user.target
