@@ -63,11 +63,12 @@ fi
 pos() { grep -En "^[[:space:]]*-[[:space:]]+$1[[:space:]]*\$" "$SET" | head -n 1 | cut -d: -f1; }
 [ "$(grep -Ec "^[[:space:]]*-[[:space:]]+shellprocess@$INST[[:space:]]*\$" "$SET")" = 1 ] || falha "shellprocess@$INST repetido na sequencia"
 p_users="$(pos users)"; p_pkgs="$(pos packages)"; p_limp="$(pos "shellprocess@$INST")"; p_umount="$(pos umount)"
-[ -n "$p_users" ] && [ -n "$p_pkgs" ] && [ -n "$p_umount" ] || falha "faltam users, packages ou umount na sequencia do settings.conf"
+if [ -z "$p_users" ] || [ -z "$p_pkgs" ] || [ -z "$p_umount" ]; then falha "faltam users, packages ou umount na sequencia do settings.conf"; fi
 # `users` aparece primeiro na lista `show`; o do `exec` e a ultima ocorrencia antes do limpeza.
 p_users_exec="$(grep -En '^[[:space:]]*-[[:space:]]+users[[:space:]]*$' "$SET" | tail -n 1 | cut -d: -f1)"
-{ [ "$p_users_exec" -lt "$p_limp" ] && [ "$p_pkgs" -lt "$p_limp" ] && [ "$p_limp" -lt "$p_umount" ]; } ||
+if ! { [ "$p_users_exec" -lt "$p_limp" ] && [ "$p_pkgs" -lt "$p_limp" ] && [ "$p_limp" -lt "$p_umount" ]; }; then
   falha "ordem errada no settings.conf: precisa ser users, packages, shellprocess@$INST, umount"
+fi
 
 # 3. configuracao da base: sem login automatico e sem senha de root
 USERS="$CAL/modules/users.conf"

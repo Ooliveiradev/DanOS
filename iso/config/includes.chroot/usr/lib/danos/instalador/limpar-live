@@ -30,7 +30,7 @@ PERMITIDOS='casper|lupin-casper|calamares|calamares-.*|libcalamares.*|kubuntu-in
 
 # Pacotes dos padroes que ainda tem algo no sistema (instalado, ou removido com configuracao sobrando).
 pacotes_presentes() {
-  # shellcheck disable=SC2086 # os padroes sao separados por espaco de proposito
+  # shellcheck disable=SC2016,SC2086 # ${...} sao campos do dpkg-query; os padroes sao separados por espaco de proposito
   dpkg-query -W -f '${Package}\t${db:Status-Status}\n' $PADROES 2> /dev/null |
     awk -F '\t' '$2 != "not-installed" && $2 != "" { print $1 }' | sort -u || true
 }
