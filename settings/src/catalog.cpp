@@ -124,6 +124,15 @@ bool parsePage(const QJsonObject &o, const CatalogGroup &group, QSet<QString> *s
         }
     }
 
+    const QJsonValue parent = o.value(QStringLiteral("parent"));
+    if (!parent.isUndefined()) {
+        if (!parent.isString() || parent.toString().isEmpty()) {
+            *error = pageWhere + QStringLiteral(": \"parent\" must be the id of a page");
+            return false;
+        }
+        page->parent = parent.toString();
+    }
+
     if (!parseOptions(o, pageWhere, page, error)) {
         return false;
     }
@@ -248,11 +257,25 @@ Catalog Catalog::fromJson(const QByteArray &json, QString *error)
         }
         catalog.m_groups << group;
     }
+    // Subpagina: o pai existe, e do mesmo grupo e nao e subpagina tambem (um nivel so).
+    for (const CatalogGroup &g : catalog.m_groups) {
+        for (const CatalogPage &p : g.pages) {
+            if (p.parent.isEmpty()) {
+                continue;
+            }
+            const CatalogPage *parent = catalog.page(p.parent);
+            if (!parent || parent->groupId != g.id || !parent->parent.isEmpty() || p.parent == p.id) {
+                *error = QStringLiteral("page \"%1\": \"parent\" must be a page of the same group that is not a subpage").arg(p.id);
+                return {};
+            }
+        }
+    }
     // Pagina inicial explicita: acrescentar ou reordenar grupos nao muda em que pagina o app abre.
     const QJsonValue defaultPage = root.value(QStringLiteral("defaultPage"));
     if (!defaultPage.isUndefined()) {
-        if (!defaultPage.isString() || !catalog.page(defaultPage.toString())) {
-            *error = QStringLiteral("\"defaultPage\" must be the id of a page of the catalog");
+        const CatalogPage *start = defaultPage.isString() ? catalog.page(defaultPage.toString()) : nullptr;
+        if (!start || !start->parent.isEmpty()) { // uma subpagina nao esta na barra lateral
+            *error = QStringLiteral("\"defaultPage\" must be the id of a page of the catalog that is not a subpage");
             return {};
         }
         catalog.m_defaultPage = defaultPage.toString();

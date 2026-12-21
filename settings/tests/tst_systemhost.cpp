@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Paginas Tela, Som e Notificacoes (CF25, #152): os tres plugins REAIS do KDE (kcm_kscreen do pacote
-// kscreen, kcm_pulseaudio do plasma-pa e kcm_notifications do plasma-workspace) carregados pelo
+// Paginas Tela, Luz noturna, Som e Notificacoes (CF25, #152): os plugins REAIS do KDE (kcm_kscreen do pacote kscreen,
+// kcm_nightlight, kcm_pulseaudio do plasma-pa e kcm_notifications do plasma-workspace) carregados pelo
 // ModuleHost, como no spike do ADR 0006, e abertos pelo Shell com o catalogo de producao.
 // Prova que carregam; o funcionamento com servicos reais (PipeWire, compositor, monitor) fica
 // **a confirmar** com o dono: o conteiner do CI nao tem PipeWire nem compositor.
@@ -9,6 +9,8 @@
 #include "modulehost.h"
 #include "shell.h"
 
+#include <KConfig>
+#include <KConfigGroup>
 #include <KLocalizedContext>
 #include <KPluginMetaData>
 #include <KQuickConfigModule>
@@ -17,8 +19,10 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QTest>
+#include <functional>
 #include <memory>
 
 namespace
@@ -31,6 +35,8 @@ struct SystemPage {
 // A pagina do catalogo, o plugin e o pacote do Debian que o traz.
 const SystemPage kPages[] = {
     {"display", "kcm_kscreen", "kscreen"},
+    // R24-5 (#152): a luz noturna nao esta no kcm_kscreen; e o kcm_nightlight (QML, plasma-workspace), pagina propria.
+    {"night-light", "kcm_nightlight", "plasma-workspace"},
     {"sound", "kcm_pulseaudio", "plasma-pa"},
     {"notifications", "kcm_notifications", "plasma-workspace"},
 };
@@ -41,6 +47,7 @@ class TstSystemHost : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void initTestCase();
     void init();
     void cleanup();
 
@@ -51,15 +58,26 @@ private Q_SLOTS:
     void productionCatalogPointsAtThePlugins();
     void shellOpensEachPageWhenTheServicesAreUp();
     void shellKeepsWorkingAcrossTheThreePagesTwice();
-    void withoutServicesTheTwoServicePagesAreUnavailableAndNotificationsStillOpens();
+    void withoutServicesTheServicePagesAreUnavailableAndNotificationsStillOpens();
     void feedbackPageOpensAtTheDefaultAndWritesNothing();
+    void nightLightIsSavedToKwinrcAndSurvivesAReload();
+    void nightLightIsASubPageOfDisplayInTheWindow();
 
 private:
+    // XDG_CONFIG_HOME do teste inteiro: o KSharedConfig guarda o caminho do kwinrc na primeira abertura (o kcm_kscreen tambem
+    // o abre), entao a pasta nao pode mudar no meio. O kwinrc real do usuario nunca e tocado.
+    QTemporaryDir m_config;
     std::unique_ptr<QQmlApplicationEngine> m_engine;
     std::unique_ptr<QTemporaryDir> m_state;
     std::unique_ptr<Shell> m_shell;
     Catalog m_catalog;
 };
+
+void TstSystemHost::initTestCase()
+{
+    QVERIFY(m_config.isValid());
+    qputenv("XDG_CONFIG_HOME", m_config.path().toUtf8());
+}
 
 void TstSystemHost::init()
 {
@@ -172,10 +190,16 @@ void TstSystemHost::shellKeepsWorkingAcrossTheThreePagesTwice()
     QVERIFY(!m_shell->host()->mainUi());
 }
 
-void TstSystemHost::withoutServicesTheTwoServicePagesAreUnavailableAndNotificationsStillOpens()
+void TstSystemHost::withoutServicesTheServicePagesAreUnavailableAndNotificationsStillOpens()
 {
     m_shell->setServiceProbe([](const QString &) { return false; });
     QVERIFY(m_shell->openPage(QStringLiteral("display")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
+    QVERIFY(m_shell->pageMessage().contains(QStringLiteral("KWin")));
+    QVERIFY(!m_shell->host()->mainUi());
+
+    // A luz noturna e do KWin: sem compositor, indisponivel com o mesmo motivo da Tela.
+    QVERIFY(m_shell->openPage(QStringLiteral("night-light")));
     QCOMPARE(m_shell->pageState(), QStringLiteral("unavailable"));
     QVERIFY(m_shell->pageMessage().contains(QStringLiteral("KWin")));
     QVERIFY(!m_shell->host()->mainUi());
@@ -220,8 +244,108 @@ void TstSystemHost::feedbackPageOpensAtTheDefaultAndWritesNothing()
     QCOMPARE(level.toInt(), 0); // KUserFeedback::Provider::NoTelemetry
     QCoreApplication::processEvents();
     QVERIFY(!QFileInfo::exists(config.filePath(QStringLiteral("PlasmaUserFeedback"))));
-    qunsetenv("XDG_CONFIG_HOME");
+    qputenv("XDG_CONFIG_HOME", m_config.path().toUtf8()); // volta a pasta do teste inteiro (initTestCase)
 }
 
+// RF26-15, parte testavel sem KWin: ligar a luz noturna na pagina hospedada grava [NightColor] Active=true no kwinrc (o arquivo
+// que o KWin le) e o valor continua la numa leitura nova do arquivo. O efeito na tela (cores mais quentes) fica no roteiro do dono.
+void TstSystemHost::nightLightIsSavedToKwinrcAndSurvivesAReload()
+{
+    {
+        ModuleHost host(m_engine.get());
+        QVERIFY2(host.open(QStringLiteral("kcm_nightlight")), qPrintable(host.error()));
+        QObject *settings = qvariant_cast<QObject *>(host.module()->property("nightLightSettings"));
+        QVERIFY2(settings, "o kcm_nightlight nao expoe nightLightSettings");
+        QCOMPARE(settings->property("active").toBool(), false); // padrao do kcfg: desligada
+        QVERIFY(!host.needsSave());
+        QVERIFY(settings->setProperty("active", true));
+        // O modulo marca "precisa salvar" depois de uma volta do laco de eventos (como a interface ao editar).
+        QTRY_VERIFY2_WITH_TIMEOUT(host.needsSave(), "ligar a luz noturna nao marcou a pagina para salvar", 10000);
+        host.apply();
+        QTRY_VERIFY_WITH_TIMEOUT(!host.needsSave(), 10000);
+        host.close();
+    }
+    // Le o kwinrc com um KConfig novo (como um KWin reiniciado).
+    const QString kwinrc = m_config.filePath(QStringLiteral("kwinrc"));
+    auto saved = [&kwinrc]() {
+        KConfig fresh(kwinrc, KConfig::SimpleConfig);
+        return fresh.group(QStringLiteral("NightColor")).readEntry("Active", false);
+    };
+    QTRY_VERIFY2_WITH_TIMEOUT(saved(), qPrintable(QStringLiteral("[NightColor] Active=true nao chegou ao ") + kwinrc), 10000);
+}
+
+// A janela de verdade (Main.qml), em `offscreen`: a Luz noturna e subpagina de Tela (decisao do dono, R24-5 #152). Fora da barra
+// lateral; na Tela, um atalho no alto abre o kcm_nightlight; na subpagina, o botao volta a Tela e a barra lateral marca Tela.
+// Com DANOS_SETTINGS_SHOT_DIR (o CI), grava tela.png e luz-noturna.png como evidencia visual do PR. Sem KWin nem monitor: so o
+// que o Qt desenha (previa nao real).
+void TstSystemHost::nightLightIsASubPageOfDisplayInTheWindow()
+{
+    m_shell->setServiceProbe([](const QString &) { return true; });
+    m_engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(m_shell.get())}});
+    m_engine->load(QUrl::fromLocalFile(QStringLiteral(UI_DIR "/Main.qml")));
+    QVERIFY(!m_engine->rootObjects().isEmpty());
+    auto *win = qobject_cast<QQuickWindow *>(m_engine->rootObjects().first());
+    QVERIFY(win);
+    QVERIFY(QTest::qWaitForWindowExposed(win));
+    const QString dir = qEnvironmentVariable("DANOS_SETTINGS_SHOT_DIR");
+    auto shot = [&](const char *name) {
+        QTest::qWait(500); // so para o quadro final ser desenhado antes da captura; nenhuma afirmacao depende disto
+        const QImage image = win->grabWindow();
+        QVERIFY2(!image.isNull(), name);
+        if (!dir.isEmpty()) {
+            QVERIFY2(image.save(dir + QLatin1Char('/') + QLatin1String(name) + QStringLiteral(".png")), name);
+        }
+    };
+    auto *bar = win->property("subPageBar").value<QQuickItem *>();
+    QVERIFY(bar);
+    // Os itens do Repeater sao filhos visuais da faixa, nao filhos QObject: a busca segue childItems().
+    std::function<QQuickItem *(QQuickItem *, const QString &)> find = [&find](QQuickItem *root, const QString &name) -> QQuickItem * {
+        for (QQuickItem *child : root->childItems()) {
+            if (child->objectName() == name) {
+                return child;
+            }
+            if (QQuickItem *hit = find(child, name)) {
+                return hit;
+            }
+        }
+        return nullptr;
+    };
+    // A barra lateral nao tem a Luz noturna; Tela tem.
+    QCOMPARE(m_shell->sidebar()->indexOfPage(QStringLiteral("night-light")), m_shell->sidebar()->indexOfPage(QStringLiteral("display")));
+    for (int i = 0; i < m_shell->sidebar()->rowCount(); ++i) {
+        QVERIFY(m_shell->sidebar()->index(i).data(SidebarModel::PageIdRole).toString() != QLatin1String("night-light"));
+    }
+
+    // Tela: o atalho para a Luz noturna aparece no alto da pagina.
+    QVERIFY(m_shell->openPage(QStringLiteral("display")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
+    QCOMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
+    QTRY_VERIFY(bar->isVisible());
+    auto *link = find(bar, QStringLiteral("subPageLink-night-light"));
+    QVERIFY(link);
+    QVERIFY(link->isVisible());
+    QCOMPARE(link->property("text").toString(), QStringLiteral("Night light"));
+    QVERIFY(!find(bar, QStringLiteral("btnBackToParent"))->isVisible());
+    shot("tela");
+
+    // Clicar no atalho abre a subpagina; a barra lateral continua marcando Tela e a barra da pagina traz o botao de voltar.
+    QVERIFY(QMetaObject::invokeMethod(link, "clicked"));
+    QCOMPARE(m_shell->currentPageId(), QStringLiteral("night-light"));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
+    QCOMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
+    QCOMPARE(m_shell->sidebarPageId(), QStringLiteral("display"));
+    QCOMPARE(win->property("sidebarItem").value<QQuickItem *>()->property("openPageId").toString(), QStringLiteral("display"));
+    auto *back = find(bar, QStringLiteral("btnBackToParent"));
+    QVERIFY(back);
+    QTRY_VERIFY(back->isVisible());
+    QCOMPARE(back->property("text").toString(), QStringLiteral("Display"));
+    QVERIFY(m_shell->subPages().isEmpty()); // a subpagina nao tem atalhos
+    shot("luz-noturna");
+
+    // Voltar leva a Tela.
+    QVERIFY(QMetaObject::invokeMethod(back, "clicked"));
+    QCOMPARE(m_shell->currentPageId(), QStringLiteral("display"));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
+}
 QTEST_MAIN(TstSystemHost)
 #include "tst_systemhost.moc"

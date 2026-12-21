@@ -13,6 +13,7 @@
 
 #include <QObject>
 #include <QQmlEngine>
+#include <QVariantList>
 #include <functional>
 
 class Shell : public QObject
@@ -33,6 +34,12 @@ class Shell : public QObject
     // Backend C++ da pagina QML aberta (catalogo: source.backend), ou nulo. Nasce ao abrir a pagina e morre ao trocar
     // de pagina ou no shutdown, como o modulo do ModuleHost (ADR 0006, adendo CF33).
     Q_PROPERTY(QObject *backend READ backend NOTIFY pageChanged)
+    // Subpaginas (catalogo: parent): id da pagina que marca a barra lateral (a pagina pai, se a aberta e subpagina), o pai e os atalhos
+    // para as subpaginas da pagina aberta ({pageId, title, iconName}, titulo no idioma de origem).
+    Q_PROPERTY(QString sidebarPageId READ sidebarPageId NOTIFY pageChanged)
+    Q_PROPERTY(QString parentPageId READ parentPageId NOTIFY pageChanged)
+    Q_PROPERTY(QString parentTitle READ parentTitle NOTIFY pageChanged)
+    Q_PROPERTY(QVariantList subPages READ subPages NOTIFY pageChanged)
     // "ready", "unavailable", "noPermission" ou "error".
     Q_PROPERTY(QString pageState READ pageState NOTIFY stateChanged)
     // Texto para a area da pagina quando ela nao esta pronta (ja traduzido).
@@ -61,6 +68,10 @@ public:
     QString qmlSource() const { return m_page.source.type == PageSource::Qml ? m_page.source.value : QString(); }
     QObject *backend() const { return m_backend; }
     QString pageState() const { return m_state; }
+    QString parentPageId() const { return m_page.parent; }
+    QString sidebarPageId() const { return m_page.parent.isEmpty() ? m_page.id : m_page.parent; }
+    QString parentTitle() const;
+    QVariantList subPages() const;
     QString pageMessage() const;
 
     // Abre a pagina `id`. Devolve false se o id nao existe (o estado nao muda).

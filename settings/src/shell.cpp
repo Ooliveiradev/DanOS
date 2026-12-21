@@ -217,6 +217,23 @@ void Shell::setInitialPageId(const QString &id)
     Q_EMIT initialPageIdChanged();
 }
 
+QString Shell::parentTitle() const
+{
+    const CatalogPage *parent = m_page.parent.isEmpty() ? nullptr : m_catalog.page(m_page.parent);
+    return parent ? parent->title : QString();
+}
+
+QVariantList Shell::subPages() const
+{
+    QVariantList list;
+    for (const CatalogPage &p : m_catalog.pages()) {
+        if (!m_page.id.isEmpty() && p.parent == m_page.id) {
+            list << QVariantMap{{QStringLiteral("pageId"), p.id}, {QStringLiteral("title"), p.title}, {QStringLiteral("iconName"), p.icon}};
+        }
+    }
+    return list;
+}
+
 QString Shell::pageKind() const
 {
     switch (m_page.source.type) {

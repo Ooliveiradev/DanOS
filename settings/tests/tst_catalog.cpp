@@ -52,6 +52,9 @@ private Q_SLOTS:
     void sourceDefaultsToNone();
     void defaultPageIsExplicitAndSurvivesGroupOrder();
     void sidebarModelFlattensAndSkipsEmptyGroups();
+    void subPagesStayOutOfTheSidebarAndMarkTheirParent();
+    void rejectsInvalidSubPages_data();
+    void rejectsInvalidSubPages();
     void rejectsInvalidCatalog_data();
     void rejectsInvalidCatalog();
     void missingFileIsAnError();
@@ -94,7 +97,10 @@ void TstCatalog::productionCatalogIsValid()
             }
         }
     }
-    QCOMPARE(system, (QStringList{"display", "sound", "notifications", "power", "battery", "about", "legal", "updates", "update-options"}));
+    // Luz noturna (R24-5, #152, decisao do dono): subpagina de Tela, fora da barra lateral.
+    QCOMPARE(c.page(QStringLiteral("night-light"))->parent, QStringLiteral("display"));
+    QCOMPARE(SidebarModel(c).indexOfPage(QStringLiteral("night-light")), SidebarModel(c).indexOfPage(QStringLiteral("display")));
+    QCOMPARE(system, (QStringList{"display", "night-light", "sound", "notifications", "power", "battery", "about", "legal", "updates", "update-options"}));
     // Privacidade (CF18, #142): a pagina propria (QML, com o backend "privacy") e o KCM de feedback do KDE, nessa ordem. A pagina
     // propria vem do recurso do app; as opcoes dela apontam para controles que existem (conferido no tst_privacy).
     const CatalogPage *privacy = c.page(QStringLiteral("privacy"));
@@ -181,6 +187,11 @@ void TstCatalog::defaultPageIsExplicitAndSurvivesGroupOrder()
         QVERIFY2(error.isEmpty(), qPrintable(error));
         QCOMPARE(c.defaultPageId(), QStringLiteral("alpha"));
     }
+    // Uma subpagina (parent) nao pode ser a pagina inicial: nao esta na barra lateral.
+    const Catalog sub = Catalog::fromJson(R"({"version": 1, "defaultPage": "kid", "groups": [{"id": "a", "title": "A", "pages": [
+        {"id": "alpha", "title": "Alpha", "icon": "i"}, {"id": "kid", "title": "Kid", "icon": "i", "parent": "alpha"}]}]})", &error);
+    QVERIFY(error.contains(QStringLiteral("defaultPage")));
+    QVERIFY(sub.groups().isEmpty());
     // Pagina inexistente ou valor que nao e texto: o catalogo e recusado.
     for (const char *bad : {R"("defaultPage": "nope",)", R"("defaultPage": 1,)", R"("defaultPage": "",)"}) {
         const Catalog c = Catalog::fromJson(R"({"version": 1, )" + QByteArray(bad) + R"( "groups": [)" + pageA + "]}", &error);
@@ -204,6 +215,44 @@ void TstCatalog::sidebarModelFlattensAndSkipsEmptyGroups()
     QVERIFY(!m.index(9).data(SidebarModel::PageIdRole).isValid());
     const QHash<int, QByteArray> roles = m.roleNames();
     QCOMPARE(roles.value(SidebarModel::PageIdRole), QByteArray("pageId"));
+}
+
+// Subpagina (R24-5, #152): "parent" tira a pagina da barra lateral e a barra marca o pai quando ela esta aberta.
+void TstCatalog::subPagesStayOutOfTheSidebarAndMarkTheirParent()
+{
+    QString error;
+    const Catalog c = Catalog::fromJson(R"({"version": 1, "groups": [{"id": "a", "title": "A", "pages": [
+        {"id": "main", "title": "Main", "icon": "i"},
+        {"id": "child", "title": "Child", "icon": "i", "parent": "main"},
+        {"id": "other", "title": "Other", "icon": "i"}]}]})", &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(c.pages().size(), 3); // a busca e o --page ainda a veem
+    QCOMPARE(c.page(QStringLiteral("child"))->parent, QStringLiteral("main"));
+    SidebarModel m(c);
+    QCOMPARE(m.rowCount(), 2);
+    QCOMPARE(m.index(1).data(SidebarModel::PageIdRole).toString(), QStringLiteral("other"));
+    QCOMPARE(m.indexOfPage(QStringLiteral("child")), 0); // marca o pai
+    QCOMPARE(m.indexOfPage(QStringLiteral("other")), 1);
+}
+
+void TstCatalog::rejectsInvalidSubPages_data()
+{
+    QTest::addColumn<QByteArray>("pages");
+    const QByteArray main = R"({"id": "main", "title": "Main", "icon": "i"})";
+    QTest::newRow("pai inexistente") << QByteArray(R"({"id": "c", "title": "C", "parent": "nope"})");
+    QTest::newRow("pai nao e texto") << QByteArray(R"({"id": "c", "title": "C", "parent": 1})");
+    QTest::newRow("pai vazio") << QByteArray(R"({"id": "c", "title": "C", "parent": ""})");
+    QTest::newRow("pagina e o proprio pai") << QByteArray(R"({"id": "c", "title": "C", "parent": "c"})");
+    QTest::newRow("dois niveis") << main + R"(,{"id": "c", "title": "C", "parent": "main"},{"id": "d", "title": "D", "parent": "c"})";
+}
+
+void TstCatalog::rejectsInvalidSubPages()
+{
+    QFETCH(QByteArray, pages);
+    QString error;
+    const Catalog c = Catalog::fromJson(R"({"version": 1, "groups": [{"id": "a", "title": "A", "pages": [)" + pages + "]}]}", &error);
+    QVERIFY(!error.isEmpty());
+    QVERIFY(c.groups().isEmpty());
 }
 
 void TstCatalog::rejectsInvalidCatalog_data()

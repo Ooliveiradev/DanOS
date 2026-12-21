@@ -345,7 +345,8 @@ void TstAccessHost::windowIsReachableByKeyboardAndNamed()
     QVERIFY(sidebar);
     QVERIFY(sidebar->activeFocusOnTab());
     QVariant names;
-    const int pages = int(m_catalog.pages().size());
+    // So as paginas da barra lateral: as subpaginas (parent, R24-5 #152) ficam fora dela.
+    const int pages = m_shell->sidebar()->rowCount();
     QTRY_VERIFY2(
         [&] {
             QMetaObject::invokeMethod(sidebar, "accessibleNames", Q_RETURN_ARG(QVariant, names));

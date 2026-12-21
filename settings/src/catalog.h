@@ -42,6 +42,9 @@ struct CatalogPage {
     // um, o shell nem carrega o modulo e mostra a pagina como indisponivel, com o motivo (CF25, #152).
     QStringList needs;
     QList<CatalogOption> options;
+    // Subpagina (R24-5, #152): id da pagina do mesmo grupo que a abre por um atalho no alto dela. Fica fora da barra lateral;
+    // a busca e o --page a abrem como qualquer pagina. Vazio nas paginas da barra lateral.
+    QString parent;
     QString groupId;
     QString groupTitle;
 };

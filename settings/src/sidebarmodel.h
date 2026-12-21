@@ -7,6 +7,7 @@
 #include "catalog.h"
 
 #include <QAbstractListModel>
+#include <QHash>
 
 class SidebarModel : public QAbstractListModel
 {
@@ -29,8 +30,10 @@ public:
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
 
+    // Linha da pagina na barra lateral; para uma subpagina, a linha da pagina pai.
     Q_INVOKABLE int indexOfPage(const QString &id) const;
 
 private:
-    QList<CatalogPage> m_pages;
+    QList<CatalogPage> m_pages; // so as paginas da barra lateral (sem subpaginas)
+    QHash<QString, QString> m_parents; // subpagina -> pai
 };
