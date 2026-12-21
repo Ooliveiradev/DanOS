@@ -4,8 +4,8 @@
 # `dbus-run-session -- bash tests/segredos/ativacao-real.sh` no container do workflow secrets-plasma; nao toca no sistema alem
 # de copiar o ativador, o danos-ksecretd e a pasta do kwalletrc para os caminhos da ISO.
 #  1. sem o ativador: o nome nao e ativavel e o pedido falha com "was not provided by any .service files" (o defeito na VM);
-#  2. o ksecretd iniciado como no login (sem a pasta do DanOS, so com o kwalletrc do Kubuntu: [Wallet] Enabled=false) sai sem
-#     responder, sem dono do nome e sem criar a carteira (o que o pam_kwallet5 provoca no login);
+#  2. o ksecretd iniciado como no login pelo pam_kwallet5 (sem o XDG_CONFIG_DIRS da sessao, so o /etc/xdg/kwalletrc da ISO:
+#     [Wallet] Enabled=false) sai sem responder, sem dono do nome e sem criar a carteira;
 #  3. com o ativador: antes do pedido o nome nao tem dono; OpenSession ativa o danos-ksecretd, que poe a pasta do DanOS na frente
 #     do XDG_CONFIG_DIRS (com o do Kubuntu depois), o ksecretd responde e ainda nao existe carteira (so o assistente cria, no uso).
 # O XDG_CONFIG_DIRS do ksecretd ativado e o do ambiente de ativacao do dbus-daemon (UpdateActivationEnvironment).
@@ -23,8 +23,9 @@ XDG_RUNTIME_DIR="$(mktemp -d)"
 chmod 700 "$XDG_RUNTIME_DIR"
 export XDG_RUNTIME_DIR
 KUBUNTU="$(mktemp -d)" # papel de /usr/share/kubuntu-default-settings/kf5-settings
-ETCXDG="$(mktemp -d)"  # papel de /etc/xdg (sem kwalletrc: a ISO nao tem /etc/xdg/kwalletrc)
+ETCXDG="$(mktemp -d)"  # papel de /etc/xdg da ISO
 printf '[Wallet]\nEnabled=false\n' > "$KUBUNTU/kwalletrc"
+cp "$INC/etc/xdg/kwalletrc" "$ETCXDG/kwalletrc"
 dbus() { dbus-send --session --print-reply --reply-timeout=60000 "$@"; }
 ativaveis() { dbus --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ListActivatableNames; }
 abrir_sessao() { dbus --dest="$NOME" /org/freedesktop/secrets org.freedesktop.Secret.Service.OpenSession string:plain variant:string:""; }
@@ -41,7 +42,6 @@ sem_dono() {
 
 [ -x /usr/bin/ksecretd ] || { echo "ERRO: sem /usr/bin/ksecretd (pacote kwallet6)"; exit 1; }
 if [ -e "$DESTINO" ]; then echo "ERRO: $DESTINO ja existe no container"; exit 1; fi
-[ ! -e "$INC/etc/xdg/kwalletrc" ] || { echo "ERRO: a ISO nao pode ter /etc/xdg/kwalletrc (carteira so sob demanda)"; exit 1; }
 
 echo "== 1. Sem o ativador da ISO (o defeito do #60 na VM)"
 if ativaveis | grep -q "\"$NOME\""; then echo "ERRO: o nome ja e ativavel sem o ativador"; exit 1; fi
@@ -52,9 +52,9 @@ if ! grep -q 'not provided by any .service files' <<< "$saida"; then
   exit 1
 fi
 
-echo "== 2. ksecretd iniciado como no login (so o kwalletrc do Kubuntu, Enabled=false): sai sem responder e sem criar a carteira"
+echo "== 2. ksecretd iniciado como no login (PAM, sem XDG_CONFIG_DIRS da sessao, so o /etc/xdg/kwalletrc da ISO): sai sem criar a carteira"
 rc=0
-XDG_CONFIG_DIRS="$ETCXDG:$KUBUNTU" QT_QPA_PLATFORM=offscreen timeout 60 /usr/bin/ksecretd || rc=$?
+XDG_CONFIG_DIRS="$ETCXDG" QT_QPA_PLATFORM=offscreen timeout 60 /usr/bin/ksecretd || rc=$?
 if [ "$rc" -eq 0 ] || [ "$rc" -eq 124 ]; then
   echo "ERRO: com [Wallet] Enabled=false o ksecretd deveria sair com erro na hora, saiu com $rc (o teste nao reproduz o login)"
   exit 1

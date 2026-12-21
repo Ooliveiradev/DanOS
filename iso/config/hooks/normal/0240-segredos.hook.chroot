@@ -11,8 +11,9 @@
 #  - essa pasta tem um kwalletrc que liga a carteira e o ksecretd ([Wallet] e [KSecretD] Enabled=true) e nao desliga a API.
 #    O kubuntu-default-settings traz kf5-settings/kwalletrc com [Wallet] Enabled=false, que fica no XDG_CONFIG_DIRS: sem a
 #    pasta do DanOS o ksecretd ativado sai com 255 sem responder (medido no teste de boot);
-#  - DECISAO DO DONO: a carteira nao abre nem e criada no login. Por isso /etc/xdg/kwalletrc NAO pode ligar a carteira (ele
-#    valeria tambem para o ksecretd que o pam_kwallet5 inicia no login com a senha da conta, e esse cria e abre a carteira);
+#  - DECISAO DO DONO: a carteira nao abre nem e criada no login. Por isso /etc/xdg/kwalletrc tem [Wallet] Enabled=false: ele
+#    vale para o ksecretd que o pam_kwallet5 inicia no login com a senha da conta (que criaria e abriria a carteira), mesmo
+#    sem o XDG_CONFIG_DIRS da sessao, que o PAM nao tem;
 #  - o /etc/skel nao desliga nada (o ~/.config do usuario vem antes de tudo).
 # DANOS_SEGREDOS_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
 set -eu
@@ -61,14 +62,15 @@ XDGRC="$R/usr/share/danos/ksecretd-xdg/kwalletrc"
 [ "$(valor_ini "$XDGRC" org.freedesktop.secrets apiEnabled)" != false ] || erro "$XDGRC desliga a API (apiEnabled=false)"
 
 # Carteira so sob demanda: o /etc/xdg vale tambem para o ksecretd do PAM (login), que criaria e abriria a carteira.
-[ "$(valor_ini "$R/etc/xdg/kwalletrc" Wallet Enabled)" != true ] || erro "$R/etc/xdg/kwalletrc liga a carteira no login (o dono quer so sob demanda; ligue so em /usr/share/danos/ksecretd-xdg/kwalletrc)"
+[ "$(valor_ini "$R/etc/xdg/kwalletrc" Wallet Enabled)" = false ] || erro "$R/etc/xdg/kwalletrc precisa de [Wallet] Enabled=false (sem isso o PAM cria e abre a carteira no login; o dono quer so sob demanda)"
 
-# O /etc/skel e o kdedefaults do usuario vem antes de /etc/xdg: nao podem desligar nada.
+# O /etc/skel e o kdedefaults do usuario vem antes de tudo: nao podem desligar o servico nem ligar a carteira no login.
 for rc in "$R/etc/skel/.config/kwalletrc" "$R/etc/skel/.config/kdedefaults/kwalletrc"; do
   [ -r "$rc" ] || continue
   if [ "$(valor_ini "$rc" Wallet Enabled)" = false ] || [ "$(valor_ini "$rc" KSecretD Enabled)" = false ] \
      || [ "$(valor_ini "$rc" org.freedesktop.secrets apiEnabled)" = false ]; then
     erro "$rc desliga o servico de segredos (apiEnabled=false ou Enabled=false)"
   fi
+  [ "$(valor_ini "$rc" Wallet Enabled)" != true ] || erro "$rc liga a carteira no login ([Wallet] Enabled=true; o dono quer so sob demanda)"
 done
 echo "segredos: ativador do org.freedesktop.secrets presente; carteira ligada so para o ksecretd ativado por um app, nunca no login"

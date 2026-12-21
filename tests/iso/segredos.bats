@@ -17,7 +17,7 @@ setup() {
   cp "$ATIVADOR" "$RF/usr/share/dbus-1/services/"
   cp "$ATIVA" "$RF/usr/lib/danos/danos-ksecretd"
   cp "$KWALLETRC" "$RF/usr/share/danos/ksecretd-xdg/kwalletrc"
-  printf "[Wallet]\nEnabled=false\n" > "$RF/etc/xdg/kwalletrc" # papel do kwalletrc que o kubuntu-default-settings poe no XDG_CONFIG_DIRS
+  cp "$RAIZ/iso/config/includes.chroot/etc/xdg/kwalletrc" "$RF/etc/xdg/kwalletrc"
   printf '#!/bin/sh\n' > "$RF/usr/bin/ksecretd"
   chmod +x "$RF/usr/bin/ksecretd"
 }
@@ -129,12 +129,30 @@ aplicar() { DANOS_SEGREDOS_ROOT="$RF" sh "$HOOK"; }
   [ "$status" -eq 0 ]
 }
 
-@test "T-SEG-24: a ISO nao tem /etc/xdg/kwalletrc (a carteira nao abre no login, decisao do dono)" {
-  [ ! -e "$RAIZ/iso/config/includes.chroot/etc/xdg/kwalletrc" ]
+@test "T-SEG-24: o /etc/xdg/kwalletrc da ISO desliga a carteira no login (decisao do dono) e nada mais" {
+  K="$RAIZ/iso/config/includes.chroot/etc/xdg/kwalletrc"
+  [ "$(grep -v '^#' "$K" | grep -c .)" -eq 2 ]
+  grep -qx '\[Wallet\]' "$K"
+  grep -qx 'Enabled=false' "$K"
 }
 
 @test "T-SEG-25: /etc/xdg/kwalletrc ligando a carteira reprova (o PAM criaria e abriria a carteira no login)" {
   printf '[Wallet]\nEnabled=true\n' > "$RF/etc/xdg/kwalletrc"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no login"* ]]
+}
+
+@test "T-SEG-30: sem /etc/xdg/kwalletrc reprova (o PAM abriria a carteira no login)" {
+  rm "$RF/etc/xdg/kwalletrc"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Enabled=false"* ]]
+}
+
+@test "T-SEG-31: /etc/skel ligando a carteira reprova (abriria no login)" {
+  mkdir -p "$RF/etc/skel/.config"
+  printf '[Wallet]\nEnabled=true\n' > "$RF/etc/skel/.config/kwalletrc"
   run aplicar
   [ "$status" -eq 1 ]
   [[ "$output" == *"no login"* ]]

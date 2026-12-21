@@ -1,0 +1,7 @@
+# DanOS (#60), decisao do dono: a carteira do KDE nao abre nem e criada no login; so sobe quando um app pedir.
+# Este arquivo vale para o ksecretd que o modulo PAM do KWallet inicia no login com a senha da conta: com a carteira desligada
+# ele sai na hora, sem criar nem abrir a carteira. Nao depende do XDG_CONFIG_DIRS da sessao (que o PAM nao tem): /etc/xdg e o
+# padrao do XDG. O ksecretd ativado por um app (usr/lib/danos/danos-ksecretd) le antes usr/share/danos/ksecretd-xdg/kwalletrc,
+# que liga a carteira. O ~/.config/kwalletrc do usuario vale mais que os dois (detalhes em docs/git-ssh-gpg.md).
+[Wallet]
+Enabled=false
