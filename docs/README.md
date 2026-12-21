@@ -31,6 +31,7 @@
 | [firefox.md](firefox.md) | Firefox sem Snap: repositório da Mozilla, chave por impressão digital, navegador padrão, telemetria, Flatpak e roteiro de teste. |
 | [atualizacoes.md](atualizacoes.md) | Atualizações pelo Discover sem reinício forçado (RF35): padrões, segurança automática opcional (desligada de fábrica), fwupd, medição e roteiro T-SYS-03 na VM. |
 | [flathub.md](flathub.md) | Flatpak e Flathub: remoto no primeiro boot (unit), origem e hash do `.flatpakrepo`, backend do Discover, tamanho, outros remotos e roteiro de teste na VM. |
+| [guia-ides.md](guia-ides.md) | Instalar VS Code, VSCodium, JetBrains, Zed e outros sem Snap: canal oficial de cada um, chave por impressão digital, atualização, licença, atalho no menu e roteiro de teste. |
 | [firewall.md](firewall.md) | Firewall ativo por padrão (ufw): política, hook, testes, como liberar porta, Docker e roteiro de teste. |
 | [rede-audio-bluetooth.md](rede-audio-bluetooth.md) | Rede, áudio e Bluetooth por padrão: pacotes (e o único novo, VPNC), hook, sonda do boot-test, Bluetooth ligado no boot, WireGuard e roteiro de teste em hardware. |
 | [privacidade-rede.md](privacidade-rede.md) | Auditoria de rede do boot: destinos esperados, aviso ou reprovação, roteiro de captura longa. |
