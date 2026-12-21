@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Limpeza pos-instalacao (#28, RF03, RNF06): roda DENTRO do sistema recem-instalado (Calamares, shellprocess@danos-limpeza,
 # depois do modulo `packages`) e tira o que so faz sentido na sessao live:
-#  1. pacotes do instalador e do mecanismo de live (casper, calamares*, libcalamaresui*, kubuntu-installer-prompt, live-*):
+#  1. pacotes do instalador e do mecanismo de live (casper, calamares*, libcalamares*, live-*; a tela de boas-vindas da base ja sai pela purge.list da ISO):
 #     `apt-get purge`, sem autoremove. Antes, uma SIMULACAO: se o apt fosse remover qualquer outro pacote (um metapacote que
 #     dependa do casper, por exemplo), a limpeza para com erro em vez de levar algo essencial junto.
 #  2. atalho "Instalar DanOS" do desktop (skel e homes) e do painel (lista `launchers=` do Plasma).
@@ -24,9 +24,9 @@ falha() { echo "limpar-live: $*" >&2; exit 1; }
 aviso() { echo "limpar-live: $*"; }
 
 # Padroes (glob do dpkg-query) dos pacotes do instalador e do live.
-PADROES="casper lupin-casper calamares calamares-* libcalamares* kubuntu-installer-prompt live-*"
+PADROES="casper lupin-casper calamares calamares-* libcalamares* live-*"
 # Nomes que o apt pode remover sem que isso seja erro (expressao regular, nome inteiro).
-PERMITIDOS='casper|lupin-casper|calamares|calamares-.*|libcalamares.*|kubuntu-installer-prompt|live-.*'
+PERMITIDOS='casper|lupin-casper|calamares|calamares-.*|libcalamares.*|live-.*'
 
 # Pacotes dos padroes que ainda tem algo no sistema (instalado, ou removido com configuracao sobrando).
 pacotes_presentes() {
@@ -74,7 +74,7 @@ passo_atalhos() {
   done
   for f in "$R/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc" "$R"/home/*/.config/plasma-org.kde.plasma.desktop-appletsrc; do
     [ -f "$f" ] || continue
-    # launchers=applications:a.desktop,applications:kubuntu-calamares.desktop,...  ->  sem a entrada do Calamares.
+    # launchers=applications:a.desktop,applications:<instalador>.desktop,...  ->  sem a entrada do Calamares.
     sed -i -E -e '/^launchers=/s/,applications:[^,]*calamares[^,]*\.desktop//g' -e '/^launchers=/s/^launchers=applications:[^,]*calamares[^,]*\.desktop,?/launchers=/' "$f"
   done
 }
