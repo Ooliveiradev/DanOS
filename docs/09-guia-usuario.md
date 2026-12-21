@@ -44,7 +44,7 @@ A interface gráfica é o módulo **DanOS Appearance** em Configurações do Sis
 **Quando desligar o vidro fosco:** em hardware antigo, em notebook com bateria fraca, ou se notar lentidão ao arrastar janelas.
 
 ## 4. Desenvolvimento
-Já vêm instalados: `git`, `build-essential`, `cmake`, Python 3 (`pip`, `venv`), `curl`, `jq`, `ripgrep`, `fd` (comando `fdfind`), `tmux`, `neovim`, `zsh`, Podman, Distrobox, Flatpak.
+Já vêm instalados: `git`, `build-essential`, `cmake`, Python 3 (`pip`, `venv`, `pipx`), `curl`, `wget`, `jq`, `ripgrep` (`rg`), `fd`, `bat`, `fzf`, `zoxide`, `tmux`, `neovim` (`nvim`), `zsh`, `htop`, o cliente SSH e o GPG, Podman, Distrobox, Flatpak. Os comandos `fd` e `bat` já funcionam (no Ubuntu os programas se chamam `fdfind` e `batcat`; o DanOS cria os atalhos). Compiladores e linguagens pesadas (`gdb`, `clang`, `valgrind`, `nodejs`, Go, Rust, Java) não vêm na base: instale com `sudo apt install` ou dentro de um Distrobox. Lista e tamanhos: [dev-base.md](dev-base.md).
 
 ### Contêineres
 ```sh
