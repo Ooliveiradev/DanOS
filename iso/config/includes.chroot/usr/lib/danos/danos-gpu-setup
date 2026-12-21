@@ -13,7 +13,7 @@
 #  - sem NVIDIA: nao grava estado, nao instala nada e nao avisa;
 #  - no live (/rofs/etc existe) nao instala: o live roda em RAM e o driver nao ficaria. O modo --calamares roda DENTRO do chroot
 #    do sistema novo, onde /rofs nao existe;
-#  - Secure Boot (#49): so instala drivers com modulos pre-compilados e assinados pelo Ubuntu (linux-modules-nvidia-*). Se so houver
+#  - Secure Boot (#49): so instala drivers com modulos pre-compilados e assinados pela distribuicao base (linux-modules-nvidia-*). Se so houver
 #    DKMS, NAO instala (o kernel recusaria os modulos) e avisa; o fluxo MOK e da #49. Com Secure Boot desligado, DKMS serve;
 #  - nunca derruba a instalacao nem aparece como servico falho: o codigo de saida e sempre 0 (falha vira estado "pendente" ou "falhou" e o
 #    primeiro boot refaz);
@@ -67,7 +67,7 @@ secureboot_ativo() {
 
 tem_rede() {
   command -v ip > /dev/null 2>&1 || return 0
-  [ -n "$(ip route show default 2> /dev/null)" ]
+  [ -n "$(ip route show default 2> /dev/null)" ] || [ -n "$(ip -6 route show default 2> /dev/null)" ]
 }
 
 # Primeiro driver da lista do ubuntu-drivers (o recomendado vem marcado "recommended" na saida de `devices`; em `list` a
@@ -76,7 +76,7 @@ ha_driver() {
   printf '%s\n' "$1" | grep -Eq '^nvidia-driver-[0-9]+'
 }
 
-# Wayland: o driver precisa de nvidia-drm.modeset=1. O nvidia-kernel-common do Ubuntu ja grava isso em /lib/modprobe.d; se algum
+# Wayland: o driver precisa de nvidia-drm.modeset=1. O pacote nvidia-kernel-common ja grava isso em /lib/modprobe.d; se algum
 # dia deixar de gravar, o DanOS grava o seu (sem mexer na linha de comando do kernel).
 garante_modeset() {
   for d in "$R/usr/lib/modprobe.d" "$R/lib/modprobe.d" "$R/etc/modprobe.d"; do

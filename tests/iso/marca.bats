@@ -211,7 +211,11 @@ aplicar_hook() { DANOS_BRANDING_ROOT="$RF" sh "$HOOK"; }
   # Fonte da marca e includes.chroot (o que o usuario recebe) ficam limpos.
   # Unica excecao: 52danos-unattended-upgrades (#26). O filtro do unattended-upgrade compara o campo Origin do repositorio de
   # seguranca, que se chama "Ubuntu"; e um identificador tecnico, nao texto de marca (o ${distro_id} nao serve: vale DanOS).
-  if grep -rniE 'ubuntu' --exclude=52danos-unattended-upgrades "$REPO/iso/config/includes.chroot" "$REPO/iso/branding.conf"; then false; fi
+  # Segunda excecao (#50): `ubuntu-drivers` e o nome do comando e do pacote que escolhe o driver da NVIDIA (danos-gpu-setup e
+  # danos-gpu-setup.service); so esse identificador tecnico e tirado antes da busca, qualquer outro "ubuntu" ainda reprova.
+  achados="$(grep -rniE 'ubuntu' --exclude=52danos-unattended-upgrades "$REPO/iso/config/includes.chroot" "$REPO/iso/branding.conf" \
+    | sed -E 's/ubuntu-drivers//Ig' | grep -iE 'ubuntu' || true)"
+  if [ -n "$achados" ]; then echo "$achados"; false; fi
 }
 
 @test "T-MARCA-14: motd do terminal sem o texto de ajuda do Ubuntu e sem motd-news (rede)" {
