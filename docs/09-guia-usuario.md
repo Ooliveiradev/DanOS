@@ -44,7 +44,7 @@ A interface gráfica é o módulo **DanOS Appearance** em Configurações do Sis
 **Quando desligar o vidro fosco:** em hardware antigo, em notebook com bateria fraca, ou se notar lentidão ao arrastar janelas.
 
 ## 4. Desenvolvimento
-Já vêm instalados: `git`, `build-essential`, `cmake`, Python 3 (`pip`, `venv`), `curl`, `jq`, `ripgrep`, `fd` (comando `fdfind`), `tmux`, `neovim`, `zsh`, Podman, Distrobox, Flatpak.
+Já vêm instalados: `git`, `build-essential`, `cmake`, Python 3 (`pip`, `venv`, `pipx`), `curl`, `wget`, `jq`, `ripgrep` (`rg`), `fd`, `bat`, `fzf`, `zoxide`, `tmux`, `neovim` (`nvim`), `zsh`, `htop`, o cliente SSH e o GPG, Podman, Distrobox, Flatpak. Os comandos `fd` e `bat` já funcionam (no Ubuntu os programas se chamam `fdfind` e `batcat`; o DanOS cria os atalhos). Compiladores e linguagens pesadas (`gdb`, `clang`, `valgrind`, `nodejs`, Go, Rust, Java) não vêm na base: instale com `sudo apt install` ou dentro de um Distrobox. Lista e tamanhos: [dev-base.md](dev-base.md).
 
 ### Contêineres
 ```sh
@@ -61,6 +61,9 @@ sudo apt install <pacote>
 flatpak install flathub <app>
 ```
 O DanOS não usa Snap. O Flathub já vem registrado (`flatpak remotes`); para adicionar outros remotos, veja docs/flathub.md.
+
+### IDEs e editores
+O Kate e o Neovim já vêm. Para VS Code, VSCodium, IntelliJ, PyCharm e outros, abra **Instalar uma IDE** no menu (leva ao Discover, na categoria Desenvolvimento). Canais oficiais, chaves, atualização e telemetria de cada um: [guia-ides.md](guia-ides.md). O DanOS não inclui esses programas e não usa Snap.
 
 ### Git, SSH e GPG
 Na primeira vez, rode o assistente:
@@ -97,7 +100,7 @@ O DanOS não envia telemetria. O sistema só se comunica com os repositórios de
 | Tela preta ao iniciar a ISO | Escolha o modo seguro no menu de boot, ou teste outra porta USB. |
 | Janelas lentas | `danos-appearance blur off`. |
 | Wi-Fi não aparece | Verifique se há driver proprietário (Configurações > Drivers) e use cabo para atualizar. |
-| NVIDIA sem aceleração | Instale o driver recomendado: `sudo ubuntu-drivers install`. |
+| NVIDIA sem aceleração | O DanOS instala o driver sozinho (na instalação ou no primeiro boot com rede). Veja o aviso na área de notificações e [nvidia.md](nvidia.md). Para forçar: `sudo ubuntu-drivers install`. |
 | Perdi o boot do outro sistema | Use a ISO live e rode `sudo update-grub` em um chroot. |
 
 ## 8. Ajuda

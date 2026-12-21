@@ -1,0 +1,10 @@
+[Unit]
+Description=Observa o estado do driver da NVIDIA (DanOS)
+
+[Path]
+# O servico de sistema grava o estado quando termina; a notificacao aparece mesmo com a sessao ja aberta.
+PathChanged=/var/lib/danos/gpu-setup/estado
+Unit=danos-gpu-aviso.service
+
+[Install]
+WantedBy=graphical-session.target

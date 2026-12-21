@@ -83,6 +83,32 @@ for atn in apt-daily.timer apt-daily-upgrade.timer fwupd-refresh.timer update-no
   [ "$(systemctl is-enabled "$atn" 2> /dev/null || true)" = enabled ] || attimers="$attimers,$atn=desabilitado"
 done
 echo "DANOS-ATUALIZACOES periodico=${atper:-n/d} auto=${atauto:-n/d} origens=$atorig seguranca=$atseg reboot=${atreboot:-n/d} offline=${atoffline:-n/d} unattended=${atunatt:-n/d} notificador=$atnotif timers=$attimers"
+# Idioma e teclado do live (#25, RNF07): o menu de boot passa locale= e keyboard-configuration/layoutcode= ao casper (scripts/locale-tree.sh); a
+# primeira entrada (a do boot-test) e pt_BR com layout br. lang e o LANG que o plasmashell recebeu (a sessao de verdade), locale e o de
+# /etc/default/locale (gravado pelo casper), layout e o XKBLAYOUT de /etc/default/keyboard (idem). Escrito antes do DANOS-SESSION.
+psid="$(pgrep -x plasmashell 2> /dev/null | head -n 1 || true)"
+idlang=n/d
+if [ -n "$psid" ] && [ -r "/proc/$psid/environ" ]; then
+  idlang="$(tr '\0' '\n' < "/proc/$psid/environ" 2> /dev/null | sed -n 's/^LANG=//p' | head -n 1)"
+  idlang="${idlang:-n/d}"
+fi
+idlocale="$(sed -n 's/^LANG=//p' /etc/default/locale 2> /dev/null | tr -d '"' | head -n 1)"
+idlayout="$(sed -n 's/^XKBLAYOUT=//p' /etc/default/keyboard 2> /dev/null | tr -d '"' | head -n 1)"
+# kwin e o layout em uso na sessao (so no log: o kded do teclado pode nao estar carregado; o env 51-danos-teclado.sh repassa o layout ao KWin).
+idusuario="$(getent passwd 1000 | cut -d: -f1)"
+idkwin=n/d
+if [ -n "$idusuario" ] && command -v runuser > /dev/null 2>&1 && command -v busctl > /dev/null 2>&1; then
+  idkwin="$(runuser -u "$idusuario" -- env XDG_RUNTIME_DIR=/run/user/1000 timeout 20 busctl --user call org.kde.keyboard /Layouts org.kde.KeyboardLayouts getLayout 2> /dev/null | sed -n 's/^s "\(.*\)"$/\1/p')"
+  idkwin="${idkwin:-n/d}"
+fi
+# xkbenv: o XKB_DEFAULT_LAYOUT que o KWin recebeu do env 51-danos-teclado.sh (o KWin o usa quando o kxkbrc nao tem layout).
+kpid="$(pgrep -x kwin_wayland 2> /dev/null | head -n 1 || true)"
+idxkb=n/d
+if [ -n "$kpid" ] && [ -r "/proc/$kpid/environ" ]; then
+  idxkb="$(tr '\0' '\n' < "/proc/$kpid/environ" 2> /dev/null | sed -n 's/^XKB_DEFAULT_LAYOUT=//p' | head -n 1)"
+  idxkb="${idxkb:-n/d}"
+fi
+echo "DANOS-IDIOMA lang=$idlang locale=${idlocale:-n/d} xkbenv=$idxkb kwin=$idkwin layout=${idlayout:-n/d}"
 plasma=0
 prompt=0
 if pgrep -x plasmashell > /dev/null 2>&1; then plasma=1; fi
