@@ -49,6 +49,7 @@ conferir pasta /usr/bin/pasta
 conferir slirp4netns /usr/bin/slirp4netns
 conferir catatonit /usr/bin/catatonit /usr/libexec/podman/catatonit
 conferir distrobox /usr/bin/distrobox
+conferir fuse-overlayfs /usr/bin/fuse-overlayfs
 if [ ! -u /usr/bin/newuidmap ] || [ ! -u /usr/bin/newgidmap ]; then falta="$falta,uidmap-setuid"; fi
 [ ! -e /usr/bin/buildah ] || falta="$falta,buildah-presente"
 if [ -n "$falta" ]; then pacotes="falta:${falta#,}"; else pacotes=ok; fi

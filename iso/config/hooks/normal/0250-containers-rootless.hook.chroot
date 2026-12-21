@@ -36,6 +36,9 @@ exigir pasta passt /usr/bin/pasta
 exigir slirp4netns slirp4netns /usr/bin/slirp4netns
 exigir catatonit catatonit /usr/bin/catatonit /usr/libexec/podman/catatonit
 exigir distrobox distrobox /usr/bin/distrobox
+# No live o /home fica sobre overlayfs (casper) e o overlay do kernel nao empilha sobre overlayfs: sem o fuse-overlayfs o Podman falha com
+# "overlay is not supported over overlayfs". No sistema instalado (ext4) o overlay nativo basta; o programa so e usado quando precisa.
+exigir fuse-overlayfs fuse-overlayfs /usr/bin/fuse-overlayfs
 
 for b in newuidmap newgidmap; do
   [ -x "$R/usr/bin/$b" ] || erro "falta /usr/bin/$b (pacote uidmap, dev.list.chroot)"
@@ -47,7 +50,7 @@ done
 LOGIN="$R/etc/login.defs"
 [ -f "$LOGIN" ] || erro "falta /etc/login.defs"
 for chave in SUB_UID_COUNT SUB_GID_COUNT; do
-  valor="$(sed -n -E "s/^[[:space:]]*$chave[[:space:]]+([0-9]+).*\$/\1/p" "$LOGIN" | tail -n 1)"
+  valor="$(sed -n -E "s/^[[:space:]]*${chave}[[:space:]]+([0-9]+).*\$/\1/p" "$LOGIN" | tail -n 1)"
   [ -n "$valor" ] || erro "/etc/login.defs nao define $chave: usuarios novos ficariam sem faixa em /etc/subuid e /etc/subgid"
   [ "$valor" -ge 65536 ] || erro "$chave=$valor em /etc/login.defs: o Podman rootless precisa de 65536 ids por usuario"
 done

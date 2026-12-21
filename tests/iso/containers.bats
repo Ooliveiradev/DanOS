@@ -14,7 +14,7 @@ setup() {
   RF="$BATS_TEST_TMPDIR/rootfs"
   mkdir -p "$RF/usr/bin" "$RF/usr/lib/podman" "$RF/usr/libexec/podman" "$RF/etc/containers/registries.conf.d" \
     "$RF/usr/lib/systemd/system" "$RF/etc/systemd/system"
-  for b in crun conmon pasta slirp4netns catatonit distrobox; do
+  for b in crun conmon pasta slirp4netns catatonit distrobox fuse-overlayfs; do
     printf '#!/bin/sh\n' > "$RF/usr/bin/$b"
     chmod 0755 "$RF/usr/bin/$b"
   done
@@ -52,7 +52,7 @@ aplicar() { DANOS_CONTAINERS_ROOT="$RF" sh "$HOOK"; }
 }
 
 @test "T-DEV-02c: sem cada binario reprova e nomeia o que falta" {
-  for par in podman:podman crun:crun conmon:conmon pasta:pasta slirp4netns:slirp4netns catatonit:catatonit distrobox:distrobox; do
+  for par in podman:podman crun:crun conmon:conmon pasta:pasta slirp4netns:slirp4netns catatonit:catatonit distrobox:distrobox fuse-overlayfs:fuse-overlayfs; do
     rm -f "$RF/usr/bin/${par%%:*}"
     run aplicar
     [ "$status" -eq 1 ]
@@ -163,7 +163,7 @@ aplicar() { DANOS_CONTAINERS_ROOT="$RF" sh "$HOOK"; }
 }
 
 @test "T-DEV-02n: o dev.list.chroot lista cada pacote do Podman rootless por nome, sem buildah" {
-  for p in podman distrobox uidmap passt slirp4netns dbus-user-session netavark aardvark-dns crun catatonit; do
+  for p in podman distrobox uidmap passt slirp4netns dbus-user-session netavark aardvark-dns crun catatonit fuse-overlayfs; do
     grep -qx "$p" "$LISTA"
   done
   if grep -Ev '^[[:space:]]*#' "$LISTA" | grep -qx 'buildah'; then false; fi
@@ -189,9 +189,9 @@ aplicar() { DANOS_CONTAINERS_ROOT="$RF" sh "$HOOK"; }
   grep -q 'FROM scratch' "$P"
 }
 
-@test "T-DEV-02q: a sonda nao baixa imagem (sem pull, sem create, sem nome de imagem de registro)" {
+@test "T-DEV-02q: a sonda nao baixa imagem (sem pull, sem create, so build local, sem nome de imagem de registro)" {
   P="$INC/usr/lib/danos/danos-boot-containers-probe"
-  if grep -Ev '^[[:space:]]*#' "$P" | grep -Eq 'podman (pull|create|build)|distrobox (create|enter)|docker\.io|quay\.io'; then false; fi
+  if grep -Ev '^[[:space:]]*#' "$P" | grep -Eq 'podman (pull|create)|distrobox (create|enter)|docker\.io|quay\.io'; then false; fi
 }
 
 @test "T-DEV-02r: a sonda devolve a chave de user namespaces ao valor anterior" {
