@@ -1,0 +1,156 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Limpeza pos-instalacao (#28, RF03, RNF06): roda DENTRO do sistema recem-instalado (Calamares, shellprocess@danos-limpeza,
+# depois do modulo `packages`) e tira o que so faz sentido na sessao live:
+#  1. pacotes do instalador e do mecanismo de live (casper, calamares*, libcalamares*, live-*; a tela de boas-vindas da base ja sai pela purge.list da ISO):
+#     `apt-get purge`, sem autoremove. Antes, uma SIMULACAO: se o apt fosse remover qualquer outro pacote (um metapacote que
+#     dependa do casper, por exemplo), a limpeza para com erro em vez de levar algo essencial junto.
+#  2. atalho "Instalar DanOS" do desktop (skel e homes) e do painel (lista `launchers=` do Plasma).
+#  3. login automatico do SDDM que aponta para um usuario que nao existe aqui (o do live). O login automatico que o
+#     usuario escolheu na instalacao aponta para uma conta que existe e fica.
+#  4. arquivos do DanOS que so valem no live (unidade e configuracao do Podman do live, #54) e historicos do live.
+#  5. conferencia: nenhuma conta com shell e senha vazia, sem NOPASSWD no sudo, nenhum pacote do live restante.
+# O usuario live NAO e removido por nome: o casper o cria so na inicializacao do live (fora do squashfs), entao o
+# sistema instalado nunca o recebe; apagar por nome poderia apagar a conta que a pessoa escolheu com o mesmo nome.
+# Pacote ausente nao e erro; qualquer outra falha (apt, conta insegura, pacote que ficou) para a instalacao.
+# Variaveis para teste: DANOS_LIMPEZA_ROOT (rootfs de mentira; sem ele vale "/") e DANOS_LIMPEZA_SIMULAR=1 (so a simulacao
+# do passo 1, sem alterar nada: o hook 0260 a roda na imagem da ISO para provar que a remocao nao leva nada essencial).
+set -eu
+# Roda como root: idioma e separador de campos fixos e sem ENV/BASH_ENV/CDPATH herdados, como o danos-auto-seguranca (R24-3).
+LC_ALL=C
+export LC_ALL
+unset IFS ENV BASH_ENV CDPATH
+
+R="${DANOS_LIMPEZA_ROOT:-}"
+SIMULAR="${DANOS_LIMPEZA_SIMULAR:-0}"
+
+falha() { echo "limpar-live: $*" >&2; exit 1; }
+aviso() { echo "limpar-live: $*"; }
+
+# Padroes (glob do dpkg-query) dos pacotes do instalador e do live.
+PADROES="casper lupin-casper calamares calamares-* libcalamares* live-*"
+# Nomes que o apt pode remover sem que isso seja erro (expressao regular, nome inteiro).
+PERMITIDOS='casper|lupin-casper|calamares|calamares-.*|libcalamares.*|live-.*'
+
+# Pacotes dos padroes que ainda tem algo no sistema (instalado, ou removido com configuracao sobrando).
+pacotes_presentes() {
+  # Sem expansao de arquivos: os padroes sao do dpkg-query, nao do diretorio atual (calamares-* casaria com um arquivo la).
+  set -f
+  # shellcheck disable=SC2016,SC2086 # ${...} sao campos do dpkg-query; os padroes sao separados por espaco de proposito
+  dpkg-query -W -f '${Package}\t${db:Status-Status}\n' $PADROES 2> /dev/null |
+    awk -F '\t' '$2 != "not-installed" && $2 != "" { print $1 }' | sort -u || true
+  set +f
+}
+
+passo_pacotes() {
+  presentes="$(pacotes_presentes)"
+  if [ -z "$presentes" ]; then
+    aviso "nenhum pacote do live ou do instalador para remover"
+    return 0
+  fi
+  # shellcheck disable=SC2086 # um nome por palavra
+  set -- $presentes
+  aviso "pacotes a remover: $*"
+  simulacao="$(apt-get -s purge "$@")" || falha "a simulacao do apt falhou; nada foi removido"
+  extras="$(printf '%s\n' "$simulacao" | awk '$1 == "Remv" || $1 == "Purg" { print $2 }' | sort -u |
+    grep -Ev "^($PERMITIDOS)\$" || true)"
+  if [ -n "$extras" ]; then
+    echo "limpar-live: a remocao levaria junto pacotes que nao sao do live: $(printf '%s' "$extras" | tr '\n' ' ')" >&2
+    falha "nada foi removido (um pacote do sistema depende do live: ajuste a lista em limpar-live)"
+  fi
+  if [ "$SIMULAR" = 1 ]; then
+    aviso "simulacao: a remocao so leva pacotes do live"
+    return 0
+  fi
+  DEBIAN_FRONTEND=noninteractive apt-get purge -y "$@" || falha "apt-get purge falhou"
+  restantes="$(pacotes_presentes)"
+  [ -z "$restantes" ] || falha "pacotes do live que continuam no sistema: $(printf '%s' "$restantes" | tr '\n' ' ')"
+}
+
+# Atalhos do instalador: arquivos .desktop em Desktop e a entrada no painel do Plasma.
+passo_atalhos() {
+  for d in "$R/etc/skel/Desktop" "$R"/home/*/Desktop "$R/root/Desktop"; do
+    [ -d "$d" ] || continue
+    for f in "$d"/*.desktop; do
+      [ -f "$f" ] || [ -L "$f" ] || continue
+      case "${f##*/}" in
+        *calamares*) rm -f "$f" ;;
+        *) if grep -Eq '^Exec=.*calamares' "$f" 2> /dev/null; then rm -f "$f"; fi ;;
+      esac
+    done
+  done
+  for f in "$R/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc" "$R"/home/*/.config/plasma-org.kde.plasma.desktop-appletsrc; do
+    [ -f "$f" ] || continue
+    # launchers=applications:a.desktop,applications:<instalador>.desktop,...  ->  sem a entrada do Calamares.
+    sed -i -E -e '/^launchers=/s/,applications:[^,]*calamares[^,]*\.desktop//g' -e '/^launchers=/s/^launchers=applications:[^,]*calamares[^,]*\.desktop,?/launchers=/' "$f"
+  done
+}
+
+# [Autologin] com User= que nao existe em /etc/passwd (o usuario do live) perde User e Session.
+passo_autologin() {
+  for f in "$R/etc/sddm.conf" "$R"/etc/sddm.conf.d/*.conf; do
+    [ -f "$f" ] || continue
+    usuario="$(awk '/^\[/ { sec = $0 } sec == "[Autologin]" && /^User[[:space:]]*=/ { sub(/^User[[:space:]]*=[[:space:]]*/, ""); print; exit }' "$f")"
+    [ -n "$usuario" ] || continue
+    if ! cut -d: -f1 "$R/etc/passwd" | grep -Fxq -- "$usuario"; then
+      aviso "login automatico de '$usuario' (usuario que nao existe aqui) removido de ${f#"$R"}"
+      awk '/^\[/ { sec = $0 } sec == "[Autologin]" && /^(User|Session)[[:space:]]*=/ { print "#" $0; next } { print }' "$f" > "$f.danos-novo"
+      cat "$f.danos-novo" > "$f"
+      rm -f "$f.danos-novo"
+    fi
+  done
+}
+
+# Arquivos do DanOS que so valem no live e historicos do live.
+passo_arquivos_live() {
+  # storage.conf do Podman: so sai se for a copia do live (igual ao modelo); o de quem o escreveu a mao fica.
+  modelo="$R/usr/share/danos/containers-storage-live.conf"
+  if [ -f "$modelo" ] && [ -f "$R/etc/containers/storage.conf" ] && cmp -s "$modelo" "$R/etc/containers/storage.conf"; then
+    rm -f "$R/etc/containers/storage.conf"
+  fi
+  rm -f "$modelo" \
+    "$R/usr/lib/systemd/system/danos-containers-live.service" \
+    "$R/etc/systemd/system/multi-user.target.wants/danos-containers-live.service"
+  # Nao mexe em /home/*: o do live nunca vem para ca e uma /home reaproveitada (particao manual) e da pessoa.
+  rm -f "$R/var/log/casper.log" "$R/var/log/installer/casper.log" "$R/root/.bash_history" "$R/etc/skel/.bash_history"
+  rm -rf "$R/tmp/danos" "$R"/var/crash/*.crash
+}
+
+# Sobras da configuracao do Calamares (a do DanOS, que nenhum pacote possui) e o proprio script.
+passo_sobras() {
+  rm -f "$R/etc/calamares/modules/shellprocess_danos-limpeza.conf"
+  for d in "$R/etc/calamares/modules" "$R/etc/calamares"; do
+    rmdir "$d" 2> /dev/null || true
+  done
+  [ ! -d "$R/etc/calamares" ] || aviso "/etc/calamares ficou com arquivos que nao sao do DanOS"
+}
+
+conferir() {
+  # Sem ler as contas nao ha como provar que nenhuma esta sem senha: falha em vez de passar em silencio.
+  if [ ! -r "$R/etc/shadow" ] || [ ! -r "$R/etc/passwd" ]; then falha "nao consegui ler /etc/shadow e /etc/passwd para conferir as contas"; fi
+  # Conta com shell e senha vazia (campo 2 do shadow vazio, ou o campo de senha vazio no passwd) entra sem senha.
+  sem_senha="$({ awk -F: '$2 == "" { print $1 }' "$R/etc/shadow"; awk -F: '$2 == "" { print $1 }' "$R/etc/passwd"; } | sort -u | while IFS= read -r u; do
+    sh_="$(awk -F: -v u="$u" '$1 == u { print $7 }' "$R/etc/passwd")"
+    case "$sh_" in */nologin | */false) ;; *) echo "$u" ;; esac
+  done)"
+  [ -z "$sem_senha" ] || falha "conta com shell e sem senha: $(printf '%s' "$sem_senha" | tr '\n' ' ')"
+  if grep -Esq '^[^#]*NOPASSWD' "$R/etc/sudoers" "$R"/etc/sudoers.d/* 2> /dev/null; then
+    falha "sudo com NOPASSWD no sistema instalado"
+  fi
+  [ ! -e "$R/etc/casper.conf" ] || falha "/etc/casper.conf continua no sistema instalado"
+}
+
+principal() {
+  passo_pacotes
+  [ "$SIMULAR" != 1 ] || return 0
+  passo_atalhos
+  passo_autologin
+  passo_arquivos_live
+  passo_sobras
+  conferir
+  aviso "limpeza concluida"
+  rm -f "$R/usr/lib/danos/instalador/limpar-live"
+  rmdir "$R/usr/lib/danos/instalador" 2> /dev/null || true
+}
+
+principal

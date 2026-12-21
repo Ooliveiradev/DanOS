@@ -261,7 +261,7 @@ extrair_e_personalizar() {
   "${SUDO[@]}" install -D -m 0644 "$ROOT/LICENSE" rootfs/usr/share/danos/LICENSE
   printf '%s\n' "$VERSION" | "${SUDO[@]}" tee rootfs/usr/share/danos/version > /dev/null
   "${SUDO[@]}" chmod 0755 rootfs/usr/bin/danos-appearance rootfs/usr/bin/danos-detect-3d rootfs/usr/bin/danos-git-setup rootfs/usr/bin/danos-auto-seguranca \
-    rootfs/usr/lib/danos/danos-boot-session-probe
+    rootfs/usr/lib/danos/danos-boot-session-probe rootfs/usr/lib/danos/instalador/limpar-live
   "${SUDO[@]}" mkdir -p rootfs/tmp/danos
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/package-lists" "$CONFIG/hooks/normal" "$CONFIG/purge.list" rootfs/tmp/danos/
   "${SUDO[@]}" mv rootfs/tmp/danos/normal rootfs/tmp/danos/hooks
@@ -349,6 +349,10 @@ montar_isos() {
   # Marca em texto no menu de boot e em .disk/ (antes de md5sum e da copia do grub de teste).
   "$ROOT/scripts/brand-tree.sh" tree "$VERSION"
   "$ROOT/scripts/check-brand.sh" tree tree
+  # Idioma e teclado do live no menu de boot (#25): Portugues do Brasil com ABNT2 (padrao) e English (US). Depois da marca, que
+  # troca os titulos, e antes do md5sum e da copia do grub de teste (a entrada padrao do teste continua sendo a primeira).
+  "$ROOT/scripts/locale-tree.sh" apply tree
+  "$ROOT/scripts/locale-tree.sh" check tree
   "$ROOT/scripts/check-brand.sh" volume "$VOLUME_ID"
   mv -f new.squashfs tree/casper/filesystem.squashfs
   cp tree/boot/grub/grub.cfg grub.orig.cfg

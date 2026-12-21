@@ -1,0 +1,23 @@
+# Idiomas pt-BR e en-US (#25, RNF07). A base do Kubuntu 26.04.1 traz so o ingles (language-pack-en e -en-base, hunspell-en-us, locales); o
+# portugues entra aqui e a ISO fica bilingue mesmo sem rede no instalador (decisao do dono, R25-3: pacotes pt-BR dentro da ISO). O build
+# usa --no-install-recommends, por isso cada pacote e listado por nome. O hook 0270-idiomas reprova a build se faltar algum.
+# Medido no indice do resolute (archive.ubuntu.com, resolute-updates): ~9,6 MB baixados e ~43 MiB instalados antes da compressao do
+# squashfs; nenhum servico e nenhuma porta de rede (so arquivos .mo, dicionarios e listas de locales). Detalhes: docs/idiomas-teclados.md.
+locales
+# Interface em portugues (catalogos .mo do GNOME/GTK e dos pacotes do Ubuntu; as traducoes do KDE vem dentro dos pacotes do KDE).
+# language-pack-kde-* e transitorio no 26.04 (2 kB, so depende de language-pack-*): o Calamares da base os instala com try_install.
+language-pack-pt
+language-pack-pt-base
+language-pack-gnome-pt
+language-pack-gnome-pt-base
+language-pack-kde-pt
+# Equivalentes em ingles (a base so tem language-pack-en e -en-base).
+language-pack-en
+language-pack-en-base
+language-pack-gnome-en
+language-pack-gnome-en-base
+language-pack-kde-en
+# Corretor ortografico e hifenizacao (Sonnet, Kate, Firefox usam o hunspell). O hunspell-en-us a base ja traz.
+hunspell-pt-br
+hunspell-en-us
+hyphen-pt-br

@@ -6,6 +6,8 @@ ConditionKernelCommandLine=danos.boot-test
 
 [Service]
 Type=oneshot
+# Sonda de CI que le a saida de comandos em ingles (ufw, nmcli, podman...): o live agora sobe em pt-BR (#25).
+Environment=LC_ALL=C
 ExecStart=/usr/lib/danos/danos-boot-session-probe
 StandardOutput=journal+console
 

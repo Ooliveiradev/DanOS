@@ -3,7 +3,7 @@
 Baseado em Calamares (RF03). Este documento define o fluxo e a configuração.
 
 ## Fluxo de telas
-1. **Boas-vindas:** idioma (pt-BR e en-US).
+1. **Boas-vindas:** idioma (pt-BR e en-US). O Calamares deve partir do idioma e do teclado escolhidos no menu de boot do live (a confirmar na VM, `docs/idiomas-teclados.md` e issue #212).
 2. **Localização:** fuso horário e formatos.
 3. **Teclado:** layout, com campo de teste.
 4. **Particionamento:**
@@ -22,8 +22,8 @@ Baseado em Calamares (RF03). Este documento define o fluxo e a configuração.
 | Sistema de arquivos | ext4 por padrão. Btrfs opcional a partir da v0.3 (snapshots, RF33). |
 | Swap | zram por padrão (`docs/zram.md`), sem swap em disco. Hibernação só se o usuário escolher swap em partição. |
 | Bootloader | GRUB, UEFI e BIOS. Secure Boot com shim assinado a partir da v0.2 (RF05). |
-| Pacotes extras | Drivers NVIDIA instalados automaticamente se a GPU for detectada (RF06). |
-| Pós-instalação | Remove o Calamares e o usuário live. Habilita `danos-appearance` no primeiro login. |
+| Pacotes extras | Driver da NVIDIA baixado e instalado automaticamente se a GPU for detectada (RF06, `docs/nvidia.md`): etapa `shellprocess@danos-gpu` do Calamares quando há rede; no primeiro boot com rede quando não há. Fora da ISO. |
+| Pós-instalação | Remove o Calamares, o `casper` e o atalho do instalador, sem login automático do live (módulo `shellprocess@danos-limpeza`, `docs/instalador-limpeza.md`, #28). O usuário live não existe no sistema instalado (o `casper` o cria só no boot do live). Habilita `danos-appearance` no primeiro login. |
 | Telemetria | Nenhuma. |
 
 ## Primeiro login
