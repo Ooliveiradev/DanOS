@@ -38,6 +38,8 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 | T-INS-04 | Instalação com Secure Boot ligado | RF05 | Boot funciona, `mokutil --sb-state` = enabled. |
 | T-INS-05 | Detecção de NVIDIA | RF06 | Driver proprietário carregado (`nvidia-smi`). Automático no CI sem GPU: detecção por `lspci` (`tests/iso/nvidia-driver.bats`, hook `0290`), `ubuntu-drivers list` com NVIDIA simulada no chroot da build, etapa do Calamares conferida. Com NVIDIA real (com e sem Secure Boot): roteiro em `docs/nvidia.md` (#212). |
 | T-INS-06 | Sem senha padrão | RNF06 | Login só com a senha criada na instalação. No CI: `users.conf` sem login automático, sem senha de root, senha mínima de 8 e sem senha padrão (T-CAL-14 e 15, hook `0300`); o login real é na VM. |
+| T-INS-06 | Sem senha padrão | RNF06 | Login só com a senha criada na instalação. |
+| T-INS-07 | Sem usuário live, login automático do live, Calamares e `casper` no instalado (#28) | RF03, RNF06 | Roteiro em `instalador-limpeza.md`; no CI, `tests/iso/limpeza-live.bats` (T-LIMP-*) e a simulação do hook `0260`. |
 
 ### Aparência
 | ID | Caso | Requisito | Esperado |
@@ -54,7 +56,7 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 ### Ambiente de desenvolvimento
 | ID | Caso | Requisito | Esperado |
 |---|---|---|---|
-| T-DEV-01 | Ferramentas presentes | RF20 | `git cmake python3 rg fdfind jq tmux nvim zsh` existem. |
+| T-DEV-01 | Ferramentas presentes | RF20 | `git cmake python3 rg fdfind jq tmux nvim zsh` existem. Automático: o hook `0280-dev-base` reprova a build se faltar qualquer executável da base (inclui `batcat`, `fzf`, `zoxide`, `pipx`, `ssh`, `gpg`), se existir `sshd`, e cria `fd` e `bat`; `tests/iso/dev-base.bats` (T-DEV-01a a T-DEV-01l) cobre o hook e a lista. Detalhes em `docs/dev-base.md` (#53). |
 | T-DEV-02 | Contêiner | RF21 | `podman run --rm docker.io/library/hello-world` funciona. Automático: contêiner mínimo sem rede e `podman build` sem `buildah` como usuário comum (`tests/iso/containers.bats`, hook `0250`, sonda `DANOS-CONTAINERS`); com imagem baixada e rede, roteiro em `docs/containers.md` (#212). |
 | T-DEV-03 | Distrobox | RF21 | `distrobox create` e `enter` funcionam (automático: comando presente e `distrobox list`; criar e entrar baixam imagem: roteiro em `docs/containers.md`, #212). |
 | T-DEV-04 | Flatpak | RF24 | `flatpak remotes` lista flathub no primeiro boot (automático: `tests/iso/flathub.bats`, hook `0200` e sonda do `boot-test`); instalar e atualizar um app pelo Discover e conferir o tema (manual, roteiro em `docs/flathub.md`). |

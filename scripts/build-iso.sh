@@ -261,7 +261,7 @@ extrair_e_personalizar() {
   "${SUDO[@]}" install -D -m 0644 "$ROOT/LICENSE" rootfs/usr/share/danos/LICENSE
   printf '%s\n' "$VERSION" | "${SUDO[@]}" tee rootfs/usr/share/danos/version > /dev/null
   "${SUDO[@]}" chmod 0755 rootfs/usr/bin/danos-appearance rootfs/usr/bin/danos-detect-3d rootfs/usr/bin/danos-git-setup rootfs/usr/bin/danos-auto-seguranca \
-    rootfs/usr/lib/danos/danos-boot-session-probe
+    rootfs/usr/lib/danos/danos-boot-session-probe rootfs/usr/lib/danos/instalador/limpar-live
   "${SUDO[@]}" mkdir -p rootfs/tmp/danos
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/package-lists" "$CONFIG/hooks/normal" "$CONFIG/purge.list" rootfs/tmp/danos/
   "${SUDO[@]}" mv rootfs/tmp/danos/normal rootfs/tmp/danos/hooks

@@ -23,7 +23,7 @@ Baseado em Calamares (RF03). Este documento define o fluxo e a configuração.
 | Swap | zram por padrão (`docs/zram.md`), sem swap em disco (`none`). O usuário pode escolher um arquivo de swap; o instalador não cria partição de swap nem configura hibernação. |
 | Bootloader | GRUB, UEFI e BIOS. Secure Boot com shim assinado a partir da v0.2 (RF05). |
 | Pacotes extras | Driver da NVIDIA baixado e instalado automaticamente se a GPU for detectada (RF06, `docs/nvidia.md`): etapa `shellprocess@danos-gpu` do Calamares quando há rede; no primeiro boot com rede quando não há. Fora da ISO. |
-| Pós-instalação | Remove o Calamares e o usuário live. Habilita `danos-appearance` no primeiro login. |
+| Pós-instalação | Remove o Calamares, o `casper` e o atalho do instalador, sem login automático do live (módulo `shellprocess@danos-limpeza`, `docs/instalador-limpeza.md`, #28). O usuário live não existe no sistema instalado (o `casper` o cria só no boot do live). Habilita `danos-appearance` no primeiro login. |
 | Telemetria | Nenhuma. |
 
 ## Primeiro login

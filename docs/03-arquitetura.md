@@ -78,6 +78,7 @@ O Baloo **não** é removido: o Dolphin, o KRunner e as bibliotecas `libkf6baloo
 
 - Hook `iso/config/hooks/normal/0180-plasma-leve.hook.chroot`: dentro do chroot, depois de tudo instalado, falha se `kdeconnect`, `akonadi*`, `kmail`, `korganizer`, `kaddressbook` ou `kontact` estiverem instalados, se existir o lançador do `kdeconnectd` no autostart ou o serviço D-Bus do KDE Connect/Akonadi, ou se os dois `baloofilerc` não trouxerem `Indexing-Enabled=false`.
 - `scripts/build-iso.sh` roda o mesmo hook de novo sobre o **rootfs final** (o que vira squashfs) e grava `inventario-pacotes.md` no artefato da ISO.
+- Hook `iso/config/hooks/normal/0280-dev-base.hook.chroot` (#53, RF20): confere os executáveis da base de desenvolvimento, reprova se existir `sshd` ou SSH habilitado e cria `/usr/local/bin/fd` e `/usr/local/bin/bat`. Veja [dev-base.md](dev-base.md).
 - Testes: `tests/iso/plasma-leve.bats` (hook, `purge.list`, arquivos entregues) e `tests/iso/inventory.bats`, no workflow `tests`.
 
 ### Reativar a indexação

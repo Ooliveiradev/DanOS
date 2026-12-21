@@ -39,6 +39,7 @@
 | [instalador-calamares.md](instalador-calamares.md) | Configuração própria do Calamares (#46): sequência, módulos, valores padrão (disco, swap, fuso, usuário), o que fica para a #45, #47, #48 e roteiro de VM. |
 | [nvidia.md](nvidia.md) | Driver da NVIDIA automático (#50): detecção, quando instala, Secure Boot e MOK, Wayland, notebooks híbridos, trocar de driver, tamanho e roteiro de teste com GPU real. |
 | [hardening.md](hardening.md) | Hardening básico (#64): ajustes de sysctl e por que, política de user namespaces, serviços, contas, medição com o lynis e roteiro de teste. |
+| [instalador-limpeza.md](instalador-limpeza.md) | Limpeza pós-instalação (#28): o que o sistema instalado não herda do live (usuário, login automático, atalho, casper e Calamares), como o Calamares a executa e o roteiro de teste na VM. |
 
 | [medicao.md](medicao.md) | Medição de RAM em repouso, boot e tamanho da ISO no CI: limites, linha de base da `main` e diferenças para hardware real. |
 
