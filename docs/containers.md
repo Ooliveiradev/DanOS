@@ -93,7 +93,7 @@ Medido no live (BIOS e UEFI, uid 1000, PR #216):
 | Chave em `1`, nenhum perfil carregado | negado (`invalid internal status, try resetting the pause process`) | não medido |
 | Chave em `1` com `bwrap-userns-restrict`, `flatpak`, `podman`, `usr.bin.pasta` e `usr.bin.passt` carregados | ok | ok |
 
-Os perfis do pacote bastam para o Podman rootless no live, mesmo com o `crun` sem perfil próprio (ele herda o namespace que o `podman` cria). Isso **não** prova o sistema instalado: lá quem carrega os perfis é o `apparmor.service`, que o CI não exercita (ele só inicia o live), e o `20-apparmor.conf` da base continua desligando a restrição.
+Os perfis do pacote bastam para o Podman rootless no live, sem perfil próprio para o `crun` (a spec pedia avaliar um; a medição não mostrou necessidade no live). Isso **não** prova o sistema instalado: lá quem carrega os perfis é o `apparmor.service`, que o CI não exercita (ele só inicia o live), e o `20-apparmor.conf` da base continua desligando a restrição.
 
 **Próximo passo (aberto):** ligar a restrição **só no sistema instalado**, com perfis por binário, depende de provar na VM instalada que `bwrap`, `flatpak`, `podman` (e `crun`, `pasta`) funcionam com os perfis em `enforce` e que o `apparmor.service` sobe (no live ele não roda: `ConditionPathExists=!/rofs/etc/apparmor.d`). O CI só cobre o live; por isso o critério "restrição ativa e Podman por perfil" da spec **fica para a próxima etapa** e entra na lista única de testes em hardware real (#212).
 
