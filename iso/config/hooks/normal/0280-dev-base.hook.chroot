@@ -30,7 +30,7 @@ exigir pip3 python3-pip /usr/bin/pip3
 exigir pipx pipx /usr/bin/pipx
 # python3-venv e so um metapacote: o que cria o ambiente e o ensurepip do python3.X-venv.
 achou=0
-for d in "$R"/usr/lib/python3*/ensurepip; do [ -d "$d" ] && achou=1; done
+for d in "$R"/usr/lib/python3*/ensurepip; do\n  if [ -d "$d" ]; then achou=1; fi\ndone
 [ "$achou" -eq 1 ] || erro "falta o modulo venv do Python (pacote python3-venv, dev.list.chroot)"
 exigir curl curl /usr/bin/curl
 exigir wget wget /usr/bin/wget
@@ -65,7 +65,9 @@ link() {
   nome="$1"; alvo="$2"
   destino="$R/usr/local/bin/$nome"
   if [ -e "$destino" ] || [ -L "$destino" ]; then
-    [ -L "$destino" ] && [ "$(readlink "$destino")" = "$alvo" ] || erro "/usr/local/bin/$nome ja existe e nao e o link para $alvo"
+    if [ ! -L "$destino" ] || [ "$(readlink "$destino")" != "$alvo" ]; then
+      erro "/usr/local/bin/$nome ja existe e nao e o link para $alvo"
+    fi
   else
     ln -s "$alvo" "$destino"
   fi
