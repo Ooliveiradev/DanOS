@@ -422,6 +422,8 @@ void TstServices::productionPagesDeclareWhatTheyNeed()
     // configuracao ou falam com o KWin (a ser conferido no hardware) e nao declaram servico.
     const Expected expected[] = {
         {"display", "system", "kcm_kscreen", {"compositor"}},
+        // R24-5 (#152): a luz noturna e do KWin (org.kde.KWin.NightLight); sem compositor o modulo nao tem o que mudar.
+        {"night-light", "system", "kcm_nightlight", {"compositor"}},
         {"sound", "system", "kcm_pulseaudio", {"pipewire"}},
         {"notifications", "system", "kcm_notifications", {}},
         {"bluetooth", "connectivity", "kcm_bluetooth", {"bluez"}},
@@ -654,7 +656,7 @@ void TstServices::noPageAsksTheUserForATerminal()
     static const QRegularExpression terminal(QStringLiteral("konsole|xterm|x-terminal-emulator|terminal|\\bcomando\\b|\\bcommand\\b"),
                                              QRegularExpression::CaseInsensitiveOption);
     const Catalog c = Catalog::fromFile(QStringLiteral(CATALOG_FILE), nullptr);
-    for (const char *id : {"display", "sound", "notifications", "power", "battery", "bluetooth", "printers", "mouse", "touchpad", "keyboard",
+    for (const char *id : {"display", "night-light", "sound", "notifications", "power", "battery", "bluetooth", "printers", "mouse", "touchpad", "keyboard",
                            "shortcuts", "tablet", "touchscreen", "game-controllers", "device-actions", "accessibility", "text-size", "cursor-size",
                            "contrast", "reduce-motion", "on-screen-keyboard", "date-time", "language-region", "users", "login-screen", "online-accounts", "about", "legal", "updates", "update-options",
                            "privacy", "feedback"}) {

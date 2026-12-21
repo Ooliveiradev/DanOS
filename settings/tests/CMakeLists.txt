@@ -95,8 +95,9 @@ set_tests_properties(services PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 120
 option(DANOS_SETTINGS_SYSTEM_KCMS "Testa os KCMs reais kcm_kscreen, kcm_pulseaudio e kcm_notifications (exige os pacotes instalados)" OFF)
 if(DANOS_SETTINGS_SYSTEM_KCMS)
     add_executable(tst_systemhost tst_systemhost.cpp)
-    target_compile_definitions(tst_systemhost PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json")
-    target_link_libraries(tst_systemhost PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami)
+    target_compile_definitions(tst_systemhost PRIVATE CATALOG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../data/catalog.json"
+        UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui")
+    target_link_libraries(tst_systemhost PRIVATE danos_settings_core Qt6::Test Qt6::QuickControls2 KF6::Kirigami KF6::ConfigCore)
     add_test(NAME systemhost COMMAND tst_systemhost)
     set_tests_properties(systemhost PROPERTIES ENVIRONMENT "${_offscreen}" TIMEOUT 240)
 else()

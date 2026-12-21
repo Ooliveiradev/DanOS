@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: MIT
-# Limpeza pos-instalacao (#28): hook 0260-instalador-limpeza (liga o modulo ao settings.conf da base) e script limpar-live
+# Limpeza pos-instalacao (#28): hook 0260-instalador-limpeza (confere que o settings.conf liga o modulo) e script limpar-live
 # (remove o que so serve no live). Roda sobre um rootfs de mentira, sem root, com dpkg-query e apt-get de mentira.
-# O settings.conf de teste tem a forma do da base (modulos e ordem), escrito aqui: nao e copia de arquivo do Kubuntu (GPL-3+).
+# O settings.conf de teste tem a forma do do DanOS (#46: modulos e ordem), escrito aqui: nao e copia de arquivo do Kubuntu (GPL-3+).
 
 RAIZ="$BATS_TEST_DIRNAME/../.."
 HOOK="$RAIZ/iso/config/hooks/normal/0260-instalador-limpeza.hook.chroot"
@@ -26,6 +26,9 @@ instances:
 - id: rmcdrom
   module: shellprocess
   config: shellprocess_rmcdrom.conf
+- id: danos-limpeza
+  module: shellprocess
+  config: shellprocess_danos-limpeza.conf
 sequence:
 - show:
   - welcome
@@ -38,6 +41,7 @@ sequence:
   - displaymanager
   - bootloader
   - packages
+  - shellprocess@danos-limpeza
   - shellprocess@rmcdrom
   - shellprocess@logs
   - umount
@@ -90,26 +94,22 @@ EOF
 hook() { run sh "$HOOK"; }
 limpar() { run sh "$RF/usr/lib/danos/instalador/limpar-live"; }
 
-# ---- hook: liga o modulo ao settings.conf ---------------------------------------------------------------------
+# ---- hook: confere que o settings.conf liga o modulo -------------------------------------------------------------
 
-@test "T-LIMP-01: o hook acrescenta a instancia e poe o modulo depois de packages e antes de umount" {
+@test "T-LIMP-01: o hook passa com a instancia declarada e o modulo depois de packages e antes de umount" {
   hook
   [ "$status" -eq 0 ]
-  grep -q '^- id: danos-limpeza$' "$RF/etc/calamares/settings.conf"
-  grep -q '^  config: shellprocess_danos-limpeza.conf$' "$RF/etc/calamares/settings.conf"
   run awk '/^- exec:/ { e = 1 } e && /^  - / { print $2 }' "$RF/etc/calamares/settings.conf"
   [[ "$output" == *"packages"$'\n'"shellprocess@danos-limpeza"$'\n'"shellprocess@rmcdrom"* ]]
   [[ "$output" == *"shellprocess@logs"$'\n'"umount"* ]]
 }
 
-@test "T-LIMP-02: o hook e idempotente (rodar duas vezes nao duplica nada)" {
+@test "T-LIMP-02: o hook nao escreve no settings.conf (so confere) e roda duas vezes igual" {
+  cp "$RF/etc/calamares/settings.conf" "$BATS_TEST_TMPDIR/antes"
   hook; [ "$status" -eq 0 ]
-  cp "$RF/etc/calamares/settings.conf" "$BATS_TEST_TMPDIR/uma-vez"
   hook; [ "$status" -eq 0 ]
-  cmp "$BATS_TEST_TMPDIR/uma-vez" "$RF/etc/calamares/settings.conf"
-  [ "$(grep -c 'shellprocess@danos-limpeza' "$RF/etc/calamares/settings.conf")" = 1 ]
+  cmp "$BATS_TEST_TMPDIR/antes" "$RF/etc/calamares/settings.conf"
 }
-
 @test "T-LIMP-03: o hook imprime o settings.conf e os modulos da base no log" {
   hook
   [[ "$output" == *"modules-search: [ local ]"* ]]
@@ -120,7 +120,7 @@ limpar() { run sh "$RF/usr/lib/danos/instalador/limpar-live"; }
   sed -i '/^  - packages$/d' "$RF/etc/calamares/settings.conf"
   hook
   [ "$status" -ne 0 ]
-  [[ "$output" == *"modulo 'packages'"* ]]
+  [[ "$output" == *"faltam users, packages ou umount"* ]]
 }
 
 @test "T-LIMP-05: packages depois de umount (ordem errada) reprova" {
@@ -130,6 +130,23 @@ limpar() { run sh "$RF/usr/lib/danos/instalador/limpar-live"; }
   [[ "$output" == *"ordem errada"* ]]
 }
 
+@test "T-LIMP-32: sem a instancia danos-limpeza, ou sem a linha na sequencia, ou com a linha repetida, a build reprova" {
+  cp "$RF/etc/calamares/settings.conf" "$BATS_TEST_TMPDIR/ok"
+  sed -i '/^- id: danos-limpeza$/,+2d' "$RF/etc/calamares/settings.conf"
+  hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"nao declara a instancia 'danos-limpeza'"* ]]
+  cp "$BATS_TEST_TMPDIR/ok" "$RF/etc/calamares/settings.conf"
+  sed -i '/^  - shellprocess@danos-limpeza$/d' "$RF/etc/calamares/settings.conf"
+  hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"nao tem shellprocess@danos-limpeza na sequencia"* ]]
+  cp "$BATS_TEST_TMPDIR/ok" "$RF/etc/calamares/settings.conf"
+  sed -i 's/^  - shellprocess@danos-limpeza$/  - shellprocess@danos-limpeza\n  - shellprocess@danos-limpeza/' "$RF/etc/calamares/settings.conf"
+  hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"repetido"* ]]
+}
 @test "T-LIMP-06: doAutologin true ou setRootPassword true na base reprova" {
   printf -- '---\ndoAutologin: true\nsetRootPassword: false\n' > "$RF/etc/calamares/modules/users.conf"
   hook

@@ -41,6 +41,7 @@ jobs:
             tests/gitsetup/stubs/* tests/gitsetup/helpers.bash \
             kcm/appearance/tests/fake-danos-appearance \
             iso/config/hooks/normal/*.hook.chroot \
+            iso/config/includes.chroot/usr/lib/danos/instalador/copiar-logs \
             iso/config/includes.chroot/usr/lib/danos/danos-boot-session-probe \
             iso/config/includes.chroot/usr/lib/danos/danos-boot-rede-audio-probe \
             iso/config/includes.chroot/usr/lib/danos/danos-boot-measure \

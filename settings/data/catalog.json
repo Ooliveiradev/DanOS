@@ -283,8 +283,8 @@
           "id": "display",
           "title": "Display",
           "icon": "preferences-desktop-display",
-          "description": "Resolution, scale, orientation, refresh rate, monitors and night light",
-          "keywords": ["tela", "monitor", "resolucao", "escala", "orientacao", "taxa de atualizacao", "luz noturna", "display", "screen", "resolution", "scale", "scaling", "rotation", "refresh rate", "night light", "multiple monitors"],
+          "description": "Resolution, scale, orientation, refresh rate and monitors",
+          "keywords": ["tela", "monitor", "resolucao", "escala", "orientacao", "taxa de atualizacao", "display", "screen", "resolution", "scale", "scaling", "rotation", "refresh rate", "multiple monitors"],
           "source": { "type": "kcm", "id": "kcm_kscreen" },
           "needs": ["compositor"],
           "options": [
@@ -292,8 +292,22 @@
             { "id": "scale", "title": "Scale", "keywords": ["escala", "zoom", "tamanho do texto", "scale", "scaling", "dpi"], "toConfirm": true },
             { "id": "orientation", "title": "Orientation", "keywords": ["orientacao", "girar a tela", "retrato", "paisagem", "rotation", "portrait", "landscape"], "toConfirm": true },
             { "id": "refresh-rate", "title": "Refresh rate", "keywords": ["taxa de atualizacao", "hertz", "hz", "refresh rate", "fps"], "toConfirm": true },
-            { "id": "multiple-monitors", "title": "Multiple monitors", "keywords": ["varios monitores", "segundo monitor", "estender", "duplicar", "multiple monitors", "extend", "mirror", "projector"], "toConfirm": true },
-            { "id": "night-light", "title": "Night light", "keywords": ["luz noturna", "modo noturno", "filtro de luz azul", "night light", "night color", "blue light"], "toConfirm": true }
+            { "id": "multiple-monitors", "title": "Multiple monitors", "keywords": ["varios monitores", "segundo monitor", "estender", "duplicar", "multiple monitors", "extend", "mirror", "projector"], "toConfirm": true }
+          ]
+        },
+        {
+          "id": "night-light",
+          "parent": "display",
+          "title": "Night light",
+          "icon": "redshift-status-on",
+          "description": "Warmer screen colors at night, always or on a schedule",
+          "keywords": ["luz noturna", "modo noturno", "filtro de luz azul", "luz azul", "cores quentes", "temperatura de cor", "cansaco visual", "night light", "night color", "night mode", "blue light", "color temperature", "eye strain", "redshift"],
+          "source": { "type": "kcm", "id": "kcm_nightlight" },
+          "needs": ["compositor"],
+          "options": [
+            { "id": "night-light-on", "title": "Turn on night light", "keywords": ["ligar a luz noturna", "desligar a luz noturna", "ativar luz noturna", "turn on night light", "turn off night light", "enable night light"], "toConfirm": true },
+            { "id": "schedule", "title": "Night light schedule", "keywords": ["horario da luz noturna", "agendar luz noturna", "por do sol", "nascer do sol", "sempre ligada", "night light schedule", "sunset", "sunrise", "always on"], "toConfirm": true },
+            { "id": "temperature", "title": "Color temperature", "keywords": ["temperatura de cor", "cor mais quente", "intensidade da luz noturna", "color temperature", "warmer", "night light strength"], "toConfirm": true }
           ]
         },
         {

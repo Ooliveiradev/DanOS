@@ -19,8 +19,8 @@ Baseado em Calamares (RF03). Este documento define o fluxo e a configuração.
 ## Decisões
 | Tema | Decisão |
 |---|---|
-| Sistema de arquivos | ext4 por padrão. Btrfs opcional a partir da v0.3 (snapshots, RF33). |
-| Swap | zram por padrão (`docs/zram.md`), sem swap em disco. Hibernação só se o usuário escolher swap em partição. |
+| Sistema de arquivos | ext4 por padrão. Btrfs já oferecido na tela de particionamento, **sem snapshots** (decisão do dono, #46); os snapshots (RF33) chegam com a #52. |
+| Swap | zram por padrão (`docs/zram.md`), sem swap em disco (`none`). O usuário pode escolher um arquivo de swap; o instalador não cria partição de swap nem configura hibernação. |
 | Bootloader | GRUB, UEFI e BIOS. Secure Boot com shim assinado a partir da v0.2 (RF05). |
 | Pacotes extras | Driver da NVIDIA baixado e instalado automaticamente se a GPU for detectada (RF06, `docs/nvidia.md`): etapa `shellprocess@danos-gpu` do Calamares quando há rede; no primeiro boot com rede quando não há. Fora da ISO. |
 | Pós-instalação | Remove o Calamares, o `casper` e o atalho do instalador, sem login automático do live (módulo `shellprocess@danos-limpeza`, `docs/instalador-limpeza.md`, #28). O usuário live não existe no sistema instalado (o `casper` o cria só no boot do live). Habilita `danos-appearance` no primeiro login. |
@@ -32,12 +32,13 @@ Tela curta de boas-vindas com:
 - cor de destaque;
 - atalho para instalar stacks de desenvolvimento (RF23, v0.2).
 
-## Arquivos de configuração (a criar)
+## Arquivos de configuração
+Configuração própria do Calamares (#46), detalhada em [instalador-calamares.md](instalador-calamares.md):
 ```
 iso/config/includes.chroot/etc/calamares/
-├── settings.conf          # sequência de módulos
-├── branding/danos/        # branding.desc, slideshow, logo
-└── modules/               # partition.conf, users.conf, bootloader.conf
+├── settings.conf          # sequência de telas e de execução (feito, #46)
+├── modules/               # um .conf por módulo: partition, users, welcome, locale, keyboard, packages, mount, unpackfs... (feito, #46)
+└── branding/danos/        # branding.desc, slideshow, logo (a fazer, #45; hoje vale o branding da base)
 ```
 
 ## Testes

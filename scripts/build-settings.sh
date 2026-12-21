@@ -150,7 +150,12 @@ EOF
     # RF26-23: a senha trocada pelo teste nao aparece em registro nenhum (log do teste e do accounts-daemon).
     cp /tmp/accounts-daemon.log /out/accounts-daemon.log
     if grep -qF -- "$senha_teste" /out/accounts-alice.log /out/accounts-daemon.log; then echo "a senha apareceu em um registro" >&2; exit 1; fi
-    dbus-run-session -- ctest --test-dir build --output-on-failure -V 2>&1 | tee /out/ctest.log
+    # Saida em arquivo, nao em pipe (como no teste de Contas acima): o kcm_nightlight (#152) ativa pelo D-Bus um servico de
+    # sessao que sobrevive ao dbus-run-session, herdaria o pipe e o `tee` esperaria ate estourar o tempo do job.
+    ctest_saida=0
+    dbus-run-session -- ctest --test-dir build --output-on-failure -V > /out/ctest.log 2>&1 || ctest_saida=$?
+    cat /out/ctest.log
+    if [ "$ctest_saida" -ne 0 ]; then echo "ctest falhou (saida ${ctest_saida})" >&2; exit 1; fi
 
     # Lint do QML e do lancador (o resultado do ctest acima ja cobre --page, a instancia unica
     # e o encerramento sem processo residente: testes launch, shell e instance).
