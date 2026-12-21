@@ -1,0 +1,76 @@
+#!/bin/sh
+# Servico de segredos (Secret Service) da sessao (#60): o ksshaskpass, o Firefox e os apps que usam libsecret ou QtKeychain
+# guardam senhas pelo nome D-Bus org.freedesktop.secrets. No Plasma 6.6 do Kubuntu 26.04 o pacote kwallet6 traz o
+# /usr/bin/ksecretd (que registra esse nome quando roda), mas so entrega ativadores D-Bus para org.kde.kwalletd5/6,
+# org.kde.secretservicecompat e o portal; nenhum para org.freedesktop.secrets. Sem ativador, ninguem sobe o ksecretd
+# (o PAM so o inicia no login com senha) e o pedido falha com "The name org.freedesktop.secrets was not provided by any
+# .service files". A ISO leva o ativador em usr/share/dbus-1/services (copiado antes dos hooks). Este hook so CONFERE e
+# derruba a build se algo faltar:
+#  - o ativador existe, com Name=org.freedesktop.secrets e Exec=/usr/lib/danos/danos-ksecretd (executavel), que poe
+#    /usr/share/danos/ksecretd-xdg na frente do XDG_CONFIG_DIRS e executa o /usr/bin/ksecretd (que existe);
+#  - essa pasta tem um kwalletrc que liga a carteira e o ksecretd ([Wallet] e [KSecretD] Enabled=true) e nao desliga a API.
+#    O kubuntu-default-settings traz kf5-settings/kwalletrc com [Wallet] Enabled=false, que fica no XDG_CONFIG_DIRS: sem a
+#    pasta do DanOS o ksecretd ativado sai com 255 sem responder (medido no teste de boot);
+#  - DECISAO DO DONO: a carteira nao abre nem e criada no login. Por isso /etc/xdg/kwalletrc tem [Wallet] Enabled=false: ele
+#    vale para o ksecretd que o pam_kwallet5 inicia no login com a senha da conta (que criaria e abriria a carteira), mesmo
+#    sem o XDG_CONFIG_DIRS da sessao, que o PAM nao tem;
+#  - o /etc/skel nao desliga o servico nem liga a carteira no login (o ~/.config do usuario vem antes de tudo).
+# DANOS_SEGREDOS_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_SEGREDOS_ROOT:-}"
+SERVICO="$R/usr/share/dbus-1/services/org.freedesktop.secrets.service"
+
+erro() { echo "segredos: ERRO: $*" >&2; exit 1; }
+
+[ -r "$SERVICO" ] || erro "falta $SERVICO (sem ele ninguem ativa o org.freedesktop.secrets)"
+grep -qx 'Name=org.freedesktop.secrets' "$SERVICO" || erro "$SERVICO nao declara Name=org.freedesktop.secrets"
+exec_linha="$(sed -n 's/^Exec=//p' "$SERVICO" | head -n 1)"
+[ -n "$exec_linha" ] || erro "$SERVICO nao tem Exec"
+case "$exec_linha" in
+  /usr/lib/danos/danos-ksecretd | /usr/lib/danos/danos-ksecretd\ *) ;;
+  *) erro "o Exec de $SERVICO deve ser /usr/lib/danos/danos-ksecretd (veio: $exec_linha)" ;;
+esac
+EXEC_ARQ="$R/usr/lib/danos/danos-ksecretd"
+[ -x "$EXEC_ARQ" ] || erro "falta $EXEC_ARQ executavel (o ativador do ksecretd)"
+grep -q "^exec \"\${DANOS_KSECRETD_BIN:-/usr/bin/ksecretd}\"" "$EXEC_ARQ" || erro "$EXEC_ARQ nao executa o /usr/bin/ksecretd"
+grep -q "/usr/share/danos/ksecretd-xdg" "$EXEC_ARQ" || erro "$EXEC_ARQ nao poe /usr/share/danos/ksecretd-xdg no XDG_CONFIG_DIRS"
+[ -x "$R/usr/bin/ksecretd" ] || erro "falta $R/usr/bin/ksecretd (pacote kwallet6)"
+
+# O ativador do nome nao pode estar duplicado em outro arquivo (o dbus-daemon recusa o segundo e a sessao fica sem o nome).
+dup=""
+for arq in "$R"/usr/share/dbus-1/services/*.service "$R"/etc/dbus-1/services/*.service; do
+  [ -f "$arq" ] || continue
+  [ "$arq" = "$SERVICO" ] && continue
+  if grep -qx 'Name=org.freedesktop.secrets' "$arq"; then dup="$dup $arq"; fi
+done
+[ -z "$dup" ] || erro "outro ativador declara o mesmo nome:$dup"
+
+# Valor de "chave=valor" na secao [secao] de um arquivo no formato do KConfig, sem espacos e em minusculas; vazio se nao houver.
+valor_ini() { # arquivo secao chave
+  [ -r "$1" ] || return 0
+  awk -v sec="$2" -v key="$3" '
+    /^[[:space:]]*\[/ { g = $0; gsub(/^[[:space:]]*\[|\][[:space:]]*$/, "", g); next }
+    g == sec { n = index($0, "="); if (n > 0) { k = substr($0, 1, n - 1); gsub(/[[:space:]]/, "", k); if (k == key) { v = substr($0, n + 1); gsub(/[[:space:]]/, "", v); r = tolower(v) } } }
+    END { print r }' "$1"
+}
+
+XDGRC="$R/usr/share/danos/ksecretd-xdg/kwalletrc"
+[ -r "$XDGRC" ] || erro "falta $XDGRC (o kwalletrc do kubuntu-default-settings desliga a carteira e o ksecretd ativado sai sem responder)"
+[ "$(valor_ini "$XDGRC" Wallet Enabled)" = true ] || erro "$XDGRC precisa de [Wallet] Enabled=true"
+[ "$(valor_ini "$XDGRC" KSecretD Enabled)" = true ] || erro "$XDGRC precisa de [KSecretD] Enabled=true"
+[ "$(valor_ini "$XDGRC" org.freedesktop.secrets apiEnabled)" != false ] || erro "$XDGRC desliga a API (apiEnabled=false)"
+
+# Carteira so sob demanda: o /etc/xdg vale tambem para o ksecretd do PAM (login), que criaria e abriria a carteira.
+[ "$(valor_ini "$R/etc/xdg/kwalletrc" Wallet Enabled)" = false ] || erro "$R/etc/xdg/kwalletrc precisa de [Wallet] Enabled=false (sem isso o PAM cria e abre a carteira no login; o dono quer so sob demanda)"
+
+# O /etc/skel e o kdedefaults do usuario vem antes de tudo: nao podem desligar o servico nem ligar a carteira no login.
+for rc in "$R/etc/skel/.config/kwalletrc" "$R/etc/skel/.config/kdedefaults/kwalletrc"; do
+  [ -r "$rc" ] || continue
+  if [ "$(valor_ini "$rc" Wallet Enabled)" = false ] || [ "$(valor_ini "$rc" KSecretD Enabled)" = false ] \
+     || [ "$(valor_ini "$rc" org.freedesktop.secrets apiEnabled)" = false ]; then
+    erro "$rc desliga o servico de segredos (apiEnabled=false ou Enabled=false)"
+  fi
+  [ "$(valor_ini "$rc" Wallet Enabled)" != true ] || erro "$rc liga a carteira no login ([Wallet] Enabled=true; o dono quer so sob demanda)"
+done
+echo "segredos: ativador do org.freedesktop.secrets presente; carteira ligada so para o ksecretd ativado por um app, nunca no login"

@@ -9,7 +9,8 @@
 # (marca em texto, sem Ubuntu/Kubuntu; #11), a sonda DANOS-SESSION com o Plasma no ar e sem a
 # tela Try/Install do Kubuntu, a sonda DANOS-NAVEGADOR (#22: Firefox da Mozilla abre e e o padrao, sem o comando snap nem o
 # snapd, politicas sem telemetria; a versao do Firefox vai para o log), a sonda DANOS-HARDENING (#64: ajustes de sysctl do
-# DanOS aplicados, ptrace no padrao, sem sshd; user namespaces so no log), a sonda DANOS-CONTAINERS (#54: Podman rootless roda
+# DanOS aplicados, ptrace no padrao, sem sshd; user namespaces so no log), a sonda DANOS-SEGREDOS (#60: o org.freedesktop.secrets e ativavel, sem dono antes do pedido, e
+# responde na sessao do usuario), a sonda DANOS-CONTAINERS (#54: Podman rootless roda
 # um conteiner minimo e faz `podman build` sem rede, e o useradd da faixa de subuid e subgid), sem falha de sistema,
 # e a captura de tela depois de DANOS_SETTLE segundos mostra imagem (nao esta preta).
 #
@@ -302,6 +303,21 @@ if [ "$RESULT" = ok ]; then
     *"sysctl=ok userns=1 ptrace=1 sshd=ausente"* | *"sysctl=ok userns=0 ptrace=1 sshd=ausente"*) ;;
     *"sysctl=ok"*) RESULT="hardening-padrao-fraco" ;;
     *) RESULT="hardening-sysctl" ;;
+  esac
+fi
+# Servico de segredos (#60): a sonda escreve DANOS-SEGREDOS antes do DANOS-HARDENING, entao ja esta no log. Aprovado = o ativador
+# D-Bus do org.freedesktop.secrets esta na imagem, o barramento da sessao o lista, o nome nao tinha dono antes do pedido (a carteira
+# nao sobe no login, decisao do dono) e OpenSession responde (o ksecretd sobe sob demanda).
+if [ "$RESULT" = ok ]; then
+  SEGREDOS="$(grep -a -o 'DANOS-SEGREDOS [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  echo "segredos: ${SEGREDOS:-sem resposta da sonda}"
+  grep -a -o 'DANOS-SEGREDOS-DIAG [^[:cntrl:]]*' "$SERIAL" | sed 's/^/segredos-diag: /' || true
+  case "$SEGREDOS" in
+    "") RESULT="segredos-sem-sonda" ;;
+    *"servico=ok ativavel=ok sobdemanda=ok sessao=ok"*) ;;
+    *"sobdemanda=login"*) RESULT="segredos-no-login" ;;
+    *"servico=ok"*) RESULT="segredos-sem-sessao" ;;
+    *) RESULT="segredos-sem-servico" ;;
   esac
 fi
 # >>> containers-rootless
