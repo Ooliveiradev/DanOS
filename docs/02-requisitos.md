@@ -12,7 +12,7 @@ Prioridade: **M** = obrigatório na v0.1, **S** = v0.2 a v0.3, **C** = depois. E
 | RF03 | A ISO deve oferecer instalação gráfica (Calamares) com particionamento automático e manual. | M | Instalação completa em VM. |
 | RF04 | O instalador deve permitir criptografia de disco (LUKS). | S | Opção visível e disco cifrado após instalar. |
 | RF05 | O sistema deve instalar com Secure Boot ativado (shim assinado). | S | Boot em VM UEFI com Secure Boot. |
-| RF06 | O sistema deve instalar drivers NVIDIA proprietários automaticamente quando detectar a GPU. | S | `ubuntu-drivers` aplicado no primeiro boot. |
+| RF06 | O sistema deve instalar drivers NVIDIA proprietários automaticamente quando detectar a GPU. | S | `ubuntu-drivers` aplicado na instalação (com rede) ou no primeiro boot com rede (`docs/nvidia.md`). |
 
 ### Aparência
 | ID | Requisito | Prio. | Verificação |

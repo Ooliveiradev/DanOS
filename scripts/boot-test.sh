@@ -208,6 +208,18 @@ if [ "$RESULT" = ok ]; then
     *) RESULT="atualizacoes-incompleto" ;;
   esac
 fi
+# Idioma e teclado do live (#25, RNF07): a sonda escreve DANOS-IDIOMA antes de DANOS-SESSION. A primeira entrada do menu de boot (a que este
+# teste usa) e Portugues (Brasil) com ABNT2 (scripts/locale-tree.sh); aprovado = a sessao do Plasma recebeu LANG=pt_BR.UTF-8, o casper gravou o
+# layout br em /etc/default/keyboard e o KWin recebeu XKB_DEFAULT_LAYOUT=br (env 51-danos-teclado.sh). O locale de /etc/default/locale vai so para o log.
+if [ "$RESULT" = ok ]; then
+  IDIOMA="$(grep -a -o 'DANOS-IDIOMA [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
+  echo "idioma: ${IDIOMA:-sem resposta da sonda}"
+  case "$IDIOMA" in
+    "") RESULT="idioma-sem-sonda" ;;
+    *"lang=pt_BR.UTF-8 "*"xkbenv=br "*"layout=br") ;;
+    *) RESULT="idioma-errado" ;;
+  esac
+fi
 # Navegador sem Snap (#22): a sonda escreve DANOS-NAVEGADOR depois de DANOS-SESSION (abrir o Firefox leva
 # tempo). Aprovado = Firefox instalado, do repositorio da Mozilla (mantenedor), sem o comando snap nem o
 # pacote snapd, padrao para https, politicas sem telemetria e o Firefox abre (captura em modo headless).

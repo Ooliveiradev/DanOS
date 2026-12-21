@@ -74,3 +74,10 @@ plasma-discover-notifier
 plasma-discover-backend-fwupd
 fwupd
 unattended-upgrades
+# Driver da NVIDIA automatico (#50, RF06): a ISO NAO leva driver (ele e baixado na instalacao ou no primeiro boot com rede, hook
+# 0290-nvidia-driver, docs/nvidia.md). Leva so as ferramentas do mecanismo, declaradas porque o build usa --no-install-recommends:
+# ubuntu-drivers-common (ubuntu-drivers: escolhe o driver recomendado e os modulos assinados), pciutils (lspci: detecta a GPU),
+# mokutil (estado do Secure Boot e MOK). A base do Kubuntu ja os traz (conferir no relatorio do build-iso: sem pacote novo).
+ubuntu-drivers-common
+pciutils
+mokutil

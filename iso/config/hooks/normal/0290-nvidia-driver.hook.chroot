@@ -1,0 +1,95 @@
+#!/bin/sh
+# Driver da NVIDIA automatico (#50, RF06, T-INS-05): a ISO NAO leva driver da NVIDIA (tamanho, #78); leva o mecanismo que o baixa
+# na instalacao (etapa do Calamares) ou no primeiro boot com rede (danos-gpu-setup.service). Este hook reprova a build se:
+#  - faltar uma ferramenta que o mecanismo usa: ubuntu-drivers, lspci (pciutils), mokutil, notify-send;
+#  - o danos-gpu-setup, o dispatcher do NetworkManager ou a configuracao do Calamares (shellprocess_danos-gpu.conf) faltarem ou
+#    mudarem de comando, ou a danos-gpu-setup.service deixar de ficar fora do live (ConditionPathExists=!/rofs/etc);
+#  - a imagem levar algum pacote do driver da NVIDIA (nvidia-driver-*, nvidia-kernel-*, nvidia-dkms-*, linux-modules-nvidia-*, libnvidia-*);
+#  - as units (danos-gpu-setup.service, danos-gpu-aviso.path e .service de usuario) nao ficarem habilitadas;
+#  - (so na build real) o ubuntu-drivers do Ubuntu da base, diante de uma NVIDIA simulada (UBUNTU_DRIVERS_SYS_DIR com o modalias de
+#    uma GeForce RTX 4090), nao listar nenhum nvidia-driver-N (o indice sem `restricted`) ou, diante de uma GPU Intel, listar algum.
+# DANOS_NVIDIA_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_NVIDIA_ROOT:-}"
+
+erro() { echo "nvidia-driver: ERRO: $*" >&2; exit 1; }
+
+algum() { for p in "$@"; do [ -x "$R$p" ] && return 0; done; return 1; }
+exigir() { nome="$1"; pacote="$2"; shift 2; algum "$@" || erro "falta $nome (pacote $pacote, desktop.list.chroot)"; }
+
+sctl() { if [ -n "$R" ]; then systemctl --root="$R" "$@"; else systemctl "$@"; fi; }
+
+exigir ubuntu-drivers ubuntu-drivers-common /usr/bin/ubuntu-drivers
+exigir lspci pciutils /usr/bin/lspci
+exigir mokutil mokutil /usr/bin/mokutil
+exigir notify-send libnotify-bin /usr/bin/notify-send
+
+SETUP="$R/usr/lib/danos/danos-gpu-setup"
+[ -x "$SETUP" ] || erro "falta /usr/lib/danos/danos-gpu-setup (executavel)"
+sh -n "$SETUP" || erro "o danos-gpu-setup tem erro de sintaxe"
+
+DISP="$R/etc/NetworkManager/dispatcher.d/90-danos-gpu-setup"
+[ -x "$DISP" ] || erro "falta /etc/NetworkManager/dispatcher.d/90-danos-gpu-setup (executavel)"
+sh -n "$DISP" || erro "o dispatcher do NetworkManager tem erro de sintaxe"
+
+# Calamares: a etapa roda no sistema novo (dontChroot: false) e chama o script no modo --calamares (sai sempre com 0).
+CONF="$R/etc/calamares/modules/shellprocess_danos-gpu.conf"
+[ -f "$CONF" ] || erro "falta /etc/calamares/modules/shellprocess_danos-gpu.conf (etapa do instalador)"
+grep -Eq '^dontChroot:[[:space:]]*false$' "$CONF" || erro "shellprocess_danos-gpu.conf precisa de dontChroot: false (o driver vai para o sistema NOVO)"
+grep -Eq '^[[:space:]]*-[[:space:]]*command:[[:space:]]*"/usr/lib/danos/danos-gpu-setup instalar --calamares"$' "$CONF" \
+  || erro "shellprocess_danos-gpu.conf: o comando precisa ser /usr/lib/danos/danos-gpu-setup instalar --calamares"
+
+UNIT="$R/usr/lib/systemd/system/danos-gpu-setup.service"
+[ -f "$UNIT" ] || erro "falta danos-gpu-setup.service"
+grep -Eq '^ExecStart=/usr/lib/danos/danos-gpu-setup instalar$' "$UNIT" || erro "o ExecStart do danos-gpu-setup.service mudou"
+grep -Eq '^ConditionPathExists=!/rofs/etc$' "$UNIT" || erro "danos-gpu-setup.service precisa ficar fora do live (ConditionPathExists=!/rofs/etc)"
+grep -Eq '^ConditionPathExists=!/var/lib/danos/gpu-setup/concluido$' "$UNIT" || erro "danos-gpu-setup.service precisa parar quando a marca concluido existir"
+grep -Eq '^After=.*NetworkManager\.service' "$UNIT" || erro "danos-gpu-setup.service precisa vir depois do NetworkManager (After=NetworkManager.service)"
+! grep -Eq '^Wants=.*network-online' "$UNIT" || erro "danos-gpu-setup.service nao pode puxar o network-online.target (atrasaria o boot de quem nao tem NVIDIA)"
+for u in danos-gpu-aviso.service danos-gpu-aviso.path; do
+  [ -f "$R/usr/lib/systemd/user/$u" ] || erro "falta a unit de usuario $u"
+done
+grep -Eq '^PathChanged=/var/lib/danos/gpu-setup/estado$' "$R/usr/lib/systemd/user/danos-gpu-aviso.path" || erro "danos-gpu-aviso.path precisa observar /var/lib/danos/gpu-setup/estado"
+grep -Eq '^ExecStart=/usr/lib/danos/danos-gpu-setup avisar$' "$R/usr/lib/systemd/user/danos-gpu-aviso.service" || erro "o ExecStart do danos-gpu-aviso.service mudou"
+
+# Nada do driver na ISO (o tamanho e o motivo: o driver baixa na instalacao).
+if [ -z "$R" ]; then
+  achados="$(dpkg-query -W -f='${db:Status-Status} ${Package}\n' 'nvidia-driver-*' 'nvidia-kernel-*' 'nvidia-dkms-*' 'linux-modules-nvidia-*' 'libnvidia-*' 2> /dev/null \
+    | awk '$1 == "installed" { print $2 }')"
+  [ -z "$achados" ] || erro "a imagem leva pacotes do driver da NVIDIA (o driver e baixado na instalacao, #50): $achados"
+fi
+[ ! -e "$R/usr/bin/nvidia-smi" ] || erro "a imagem leva o nvidia-smi: o driver nao entra na ISO"
+achado="$(find "$R/usr/lib" "$R/lib" -maxdepth 3 -name 'libnvidia-*' -print -quit 2> /dev/null || true)"
+[ -z "$achado" ] || erro "a imagem leva bibliotecas do driver da NVIDIA: $achado"
+
+sctl enable danos-gpu-setup.service
+sctl --global enable danos-gpu-aviso.path danos-gpu-aviso.service
+[ "$(sctl is-enabled danos-gpu-setup.service)" = enabled ] || erro "danos-gpu-setup.service nao ficou habilitado"
+for u in danos-gpu-aviso.path danos-gpu-aviso.service; do
+  [ "$(sctl --global is-enabled "$u")" = enabled ] || erro "a unit de usuario $u nao ficou habilitada"
+done
+
+# Simulacao na build real: ubuntu-drivers do Ubuntu da base, com um sysfs de mentira. Sem GPU e sem rede (usa o indice do apt do chroot).
+simula() {
+  d="$(mktemp -d)"
+  mkdir -p "$d/devices/pci0000:00/0000:00:02.0"
+  printf '%s\n' "$1" > "$d/devices/pci0000:00/0000:00:02.0/modalias"
+  # shellcheck disable=SC2086 # $2 e vazio ou uma opcao so
+  UBUNTU_DRIVERS_SYS_DIR="$d" ubuntu-drivers list ${2:-} 2> /dev/null || true
+  rm -rf "$d"
+}
+if [ -z "$R" ]; then
+  # GeForce RTX 4090 (10de:2684) e uma Intel UHD 630 (8086:3e92).
+  com="$(simula 'pci:v000010DEd00002684sv00001458sd0000408Fbc03sc00i00' --include-dkms)"
+  sem="$(simula 'pci:v00008086d00003E92sv000017AAsd00003A04bc03sc00i00' --include-dkms)"
+  # So informativo (nao reprova): sem DKMS a lista depende do kernel do chroot, que na build e o do runner e nao o da ISO.
+  puro="$(simula 'pci:v000010DEd00002684sv00001458sd0000408Fbc03sc00i00' | tr '\n' ';')"
+  echo "nvidia-driver: informativo: ubuntu-drivers list (sem DKMS, kernel da build) para a RTX 4090: ${puro:-vazio}"
+  printf '%s\n' "$com" | grep -Eq '^nvidia-driver-[0-9]+' \
+    || erro "o ubuntu-drivers nao listou nvidia-driver-N para uma RTX 4090 simulada (indice sem restricted?); saida: $com"
+  ! printf '%s\n' "$sem" | grep -Eq '^nvidia-driver-[0-9]+' || erro "o ubuntu-drivers listou driver da NVIDIA para uma GPU Intel simulada: $sem"
+  recomendado="$(printf '%s\n' "$com" | grep -Eo '^nvidia-driver-[0-9]+[a-z-]*' | head -n 1)"
+fi
+
+echo "nvidia-driver: nenhum pacote do driver na imagem; ubuntu-drivers, lspci, mokutil e notify-send presentes; danos-gpu-setup.service (fora do live, depois do NetworkManager), aviso do usuario e etapa do Calamares (dontChroot: false) conferidos${recomendado:+; simulacao: ubuntu-drivers lista $recomendado para uma RTX 4090 e nada para Intel}"

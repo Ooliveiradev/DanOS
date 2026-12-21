@@ -1,0 +1,7 @@
+#!/bin/sh
+# Conexao nova: se a placa NVIDIA ficou sem driver por falta de rede (#50), tenta de novo. O systemd so inicia o servico
+# se as condicoes dele valerem (nao e live, ainda sem a marca "concluido"); --no-block para nao segurar o NetworkManager.
+[ "${2:-}" = up ] || exit 0
+[ -e /var/lib/danos/gpu-setup/concluido ] && exit 0
+[ -d /rofs/etc ] && exit 0
+exec systemctl start --no-block danos-gpu-setup.service
