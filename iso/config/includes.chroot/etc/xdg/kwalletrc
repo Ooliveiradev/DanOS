@@ -1,0 +1,13 @@
+# DanOS (#60): KWallet e o servico de segredos (ksecretd, org.freedesktop.secrets) ligados.
+# O pacote kubuntu-default-settings traz /usr/share/kubuntu-default-settings/kf5-settings/kwalletrc com
+# [Wallet] Enabled=false, e esse diretorio esta no XDG_CONFIG_DIRS da sessao. Com ele, o ksecretd sai sem
+# responder (codigo 255) e o ksshaskpass nao guarda a senha da chave SSH. /etc/xdg vem antes no XDG_CONFIG_DIRS,
+# entao estes valores valem. O usuario ainda pode desligar a carteira no proprio ~/.config/kwalletrc.
+[Wallet]
+Enabled=true
+
+[KSecretD]
+Enabled=true
+
+[org.freedesktop.secrets]
+apiEnabled=true

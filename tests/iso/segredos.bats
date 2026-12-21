@@ -1,17 +1,20 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: MIT
-# Servico de segredos da sessao (#60): ativador D-Bus do org.freedesktop.secrets, hook 0240-segredos e sonda do boot-test.
-# Roda sobre um rootfs de mentira, sem root e sem D-Bus. A prova com o ksecretd real fica no workflow secrets-plasma.
+# Servico de segredos da sessao (#60): ativador D-Bus do org.freedesktop.secrets, /etc/xdg/kwalletrc, hook 0240-segredos e
+# sonda do boot-test. Roda sobre um rootfs de mentira, sem root e sem D-Bus. A prova com o ksecretd real fica no workflow
+# secrets-plasma.
 
 RAIZ="$BATS_TEST_DIRNAME/../.."
 HOOK="$RAIZ/iso/config/hooks/normal/0240-segredos.hook.chroot"
 SONDA="$RAIZ/iso/config/includes.chroot/usr/lib/danos/danos-secrets-probe"
 ATIVADOR="$RAIZ/iso/config/includes.chroot/usr/share/dbus-1/services/org.freedesktop.secrets.service"
+KWALLETRC="$RAIZ/iso/config/includes.chroot/etc/xdg/kwalletrc"
 
 setup() {
   RF="$BATS_TEST_TMPDIR/rootfs"
-  mkdir -p "$RF/usr/share/dbus-1/services" "$RF/usr/bin" "$BATS_TEST_TMPDIR/bin"
+  mkdir -p "$RF/usr/share/dbus-1/services" "$RF/usr/bin" "$RF/etc/xdg" "$BATS_TEST_TMPDIR/bin"
   cp "$ATIVADOR" "$RF/usr/share/dbus-1/services/"
+  cp "$KWALLETRC" "$RF/etc/xdg/kwalletrc"
   printf '#!/bin/sh\n' > "$RF/usr/bin/ksecretd"
   chmod +x "$RF/usr/bin/ksecretd"
 }
@@ -24,7 +27,7 @@ aplicar() { DANOS_SEGREDOS_ROOT="$RF" sh "$HOOK"; }
   grep -qx 'Exec=/usr/bin/ksecretd' "$ATIVADOR"
 }
 
-@test "T-SEG-02: hook passa com o ativador e o ksecretd" {
+@test "T-SEG-02: hook passa com o ativador, o ksecretd e o kwalletrc da ISO" {
   run aplicar
   [ "$status" -eq 0 ]
 }
@@ -63,12 +66,11 @@ aplicar() { DANOS_SEGREDOS_ROOT="$RF" sh "$HOOK"; }
   [[ "$output" == *"mesmo nome"* ]]
 }
 
-@test "T-SEG-08: kwalletrc com apiEnabled=false reprova" {
-  mkdir -p "$RF/etc/xdg"
-  printf '[org.freedesktop.secrets]\napiEnabled=false\n' > "$RF/etc/xdg/kwalletrc"
+@test "T-SEG-08: /etc/xdg/kwalletrc com apiEnabled=false reprova" {
+  printf '[Wallet]\nEnabled=true\n[KSecretD]\nEnabled=true\n[org.freedesktop.secrets]\napiEnabled=false\n' > "$RF/etc/xdg/kwalletrc"
   run aplicar
   [ "$status" -eq 1 ]
-  [[ "$output" == *"desliga"* ]]
+  [[ "$output" == *"apiEnabled=false"* ]]
 }
 
 @test "T-SEG-09: kwalletrc com Enabled=false no skel reprova" {
@@ -76,17 +78,51 @@ aplicar() { DANOS_SEGREDOS_ROOT="$RF" sh "$HOOK"; }
   printf '[Wallet]\nEnabled = false\n' > "$RF/etc/skel/.config/kwalletrc"
   run aplicar
   [ "$status" -eq 1 ]
+  [[ "$output" == *"desliga"* ]]
 }
 
-@test "T-SEG-10: kwalletrc que nao desliga nada passa" {
-  mkdir -p "$RF/etc/xdg"
-  printf '[Wallet]\nEnabled=true\nClose When Idle=false\n[org.freedesktop.secrets]\napiEnabled=true\n' > "$RF/etc/xdg/kwalletrc"
+@test "T-SEG-10: kwalletrc com espacos em volta do = e outras chaves passa" {
+  printf '[Wallet]\nClose When Idle=false\nEnabled = true\n\n[KSecretD]\nEnabled=true\n' > "$RF/etc/xdg/kwalletrc"
   run aplicar
   [ "$status" -eq 0 ]
 }
 
 @test "T-SEG-11: o kwallet6 (ksecretd) esta na lista de pacotes da ISO" {
   grep -Eq '^kwallet6[[:space:]]*(#.*)?$' "$RAIZ/iso/config/package-lists/dev.list.chroot"
+}
+
+@test "T-SEG-19: o kwalletrc da ISO liga a carteira, o ksecretd e a API" {
+  grep -qx '\[Wallet\]' "$KWALLETRC"
+  grep -qx '\[KSecretD\]' "$KWALLETRC"
+  [ "$(grep -cx 'Enabled=true' "$KWALLETRC")" -eq 2 ]
+  grep -qx 'apiEnabled=true' "$KWALLETRC"
+}
+
+@test "T-SEG-20: sem /etc/xdg/kwalletrc reprova e cita o kubuntu-default-settings" {
+  rm "$RF/etc/xdg/kwalletrc"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"kubuntu-default-settings"* ]]
+}
+
+@test "T-SEG-21: /etc/xdg/kwalletrc sem [Wallet] Enabled=true reprova (valeria o Enabled=false do Kubuntu)" {
+  printf '[KSecretD]\nEnabled=true\n' > "$RF/etc/xdg/kwalletrc"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"[Wallet] Enabled=true"* ]]
+}
+
+@test "T-SEG-22: /etc/xdg/kwalletrc sem [KSecretD] Enabled=true reprova" {
+  printf '[Wallet]\nEnabled=true\n' > "$RF/etc/xdg/kwalletrc"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"[KSecretD] Enabled=true"* ]]
+}
+
+@test "T-SEG-23: Enabled=false em outro grupo nao confunde a leitura do [Wallet]" {
+  printf '[Wallet]\nEnabled=true\n[KSecretD]\nEnabled=true\n[Auto Allow]\nEnabled=false\n' > "$RF/etc/xdg/kwalletrc"
+  run aplicar
+  [ "$status" -eq 0 ]
 }
 
 # --- sonda do boot-test -------------------------------------------------------------------------------------

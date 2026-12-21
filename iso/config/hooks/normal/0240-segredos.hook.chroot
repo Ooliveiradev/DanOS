@@ -7,7 +7,10 @@
 # .service files". A ISO leva o ativador em usr/share/dbus-1/services (copiado antes dos hooks). Este hook so CONFERE e
 # derruba a build se algo faltar:
 #  - o ativador existe, com Name=org.freedesktop.secrets e Exec apontando para um ksecretd que existe e e executavel;
-#  - o kwalletrc do sistema nao desliga a API (apiEnabled=false ou Enabled=false) e nao faz o ksecretd sair.
+#  - /etc/xdg/kwalletrc liga a carteira e o ksecretd ([Wallet] e [KSecretD] Enabled=true) e nao desliga a API. O
+#    kubuntu-default-settings traz kf5-settings/kwalletrc com [Wallet] Enabled=false, que fica no XDG_CONFIG_DIRS
+#    depois de /etc/xdg: sem o arquivo do DanOS o ksecretd sai com 255 sem responder (medido no teste de boot);
+#  - o /etc/skel nao desliga nada (o ~/.config do usuario vem antes de /etc/xdg).
 # DANOS_SEGREDOS_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
 set -eu
 
@@ -35,16 +38,27 @@ for arq in "$R"/usr/share/dbus-1/services/*.service "$R"/etc/dbus-1/services/*.s
 done
 [ -z "$dup" ] || erro "outro ativador declara o mesmo nome:$dup"
 
-# kwalletrc do sistema: a API do Secret Service e o proprio ksecretd nao podem estar desligados.
-for rc in "$R/etc/xdg/kwalletrc" "$R/etc/skel/.config/kwalletrc"; do
-  [ -r "$rc" ] || continue
-  if awk '
+# Valor de "chave=valor" na secao [secao] de um arquivo no formato do KConfig, sem espacos e em minusculas; vazio se nao houver.
+valor_ini() { # arquivo secao chave
+  [ -r "$1" ] || return 0
+  awk -v sec="$2" -v key="$3" '
     /^[[:space:]]*\[/ { g = $0; gsub(/^[[:space:]]*\[|\][[:space:]]*$/, "", g); next }
-    { gsub(/[[:space:]]/, "") }
-    g == "org.freedesktop.secrets" && tolower($0) == "apienabled=false" { bad = 1 }
-    (g == "Wallet" || g == "KSecretD") && tolower($0) == "enabled=false" { bad = 1 }
-    END { exit bad ? 0 : 1 }' "$rc"; then
+    g == sec { n = index($0, "="); if (n > 0) { k = substr($0, 1, n - 1); gsub(/[[:space:]]/, "", k); if (k == key) { v = substr($0, n + 1); gsub(/[[:space:]]/, "", v); r = tolower(v) } } }
+    END { print r }' "$1"
+}
+
+XDGRC="$R/etc/xdg/kwalletrc"
+[ -r "$XDGRC" ] || erro "falta $XDGRC (o kwalletrc do kubuntu-default-settings desliga a carteira e o ksecretd sai sem responder)"
+[ "$(valor_ini "$XDGRC" Wallet Enabled)" = true ] || erro "$XDGRC precisa de [Wallet] Enabled=true"
+[ "$(valor_ini "$XDGRC" KSecretD Enabled)" = true ] || erro "$XDGRC precisa de [KSecretD] Enabled=true"
+[ "$(valor_ini "$XDGRC" org.freedesktop.secrets apiEnabled)" != false ] || erro "$XDGRC desliga a API (apiEnabled=false)"
+
+# O /etc/skel e o kdedefaults do usuario vem antes de /etc/xdg: nao podem desligar nada.
+for rc in "$R/etc/skel/.config/kwalletrc" "$R/etc/skel/.config/kdedefaults/kwalletrc"; do
+  [ -r "$rc" ] || continue
+  if [ "$(valor_ini "$rc" Wallet Enabled)" = false ] || [ "$(valor_ini "$rc" KSecretD Enabled)" = false ] \
+     || [ "$(valor_ini "$rc" org.freedesktop.secrets apiEnabled)" = false ]; then
     erro "$rc desliga o servico de segredos (apiEnabled=false ou Enabled=false)"
   fi
 done
-echo "segredos: ativador do org.freedesktop.secrets (ksecretd) presente"
+echo "segredos: ativador do org.freedesktop.secrets (ksecretd) presente e carteira ligada em /etc/xdg/kwalletrc"
