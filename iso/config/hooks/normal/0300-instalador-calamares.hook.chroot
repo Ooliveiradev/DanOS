@@ -23,6 +23,9 @@ erro() { echo "instalador-calamares: ERRO: $*" >&2; exit 1; }
 [ -f "$SET" ] || erro "falta /etc/calamares/settings.conf (includes.chroot/etc/calamares/settings.conf)"
 
 # 1. Log da build.
+if [ -z "$R" ]; then
+  echo "instalador-calamares: versoes: $(dpkg-query -W -f='${Package} ${Version}; ' calamares calamares-settings-kubuntu calamares-settings-ubuntu-common-data 2> /dev/null || true)"
+fi
 echo "instalador-calamares: settings.conf efetivo:"
 sed 's/^/  | /' "$SET"
 echo "instalador-calamares: modulos em /etc/calamares/modules antes da limpeza:"
