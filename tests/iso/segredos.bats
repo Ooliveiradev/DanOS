@@ -145,7 +145,7 @@ done
 exit 1
 EOF
   chmod +x "$B/getent" "$B/runuser" "$B/timeout" "$B/busctl"
-  PATH="$B:$PATH" DANOS_SEGREDOS_SERVICO="$RF/usr/share/dbus-1/services/org.freedesktop.secrets.service" \
+  PATH="$B:$PATH" DANOS_SEGREDOS_DIAG=0 DANOS_SEGREDOS_SERVICO="$RF/usr/share/dbus-1/services/org.freedesktop.secrets.service" \
     DANOS_SEGREDOS_UID="$(id -u)" DANOS_SEGREDOS_BUS="$BATS_TEST_TMPDIR/bus" sh "$SONDA"
 }
 
@@ -169,10 +169,11 @@ EOF
   [[ "$output" == *"ativavel=nao"* ]]
 }
 
-@test "T-SEG-15: OpenSession que falha escreve sessao=falha" {
+@test "T-SEG-15: OpenSession que falha escreve sessao=falha (por ultimo) sem diagnostico nos testes" {
   : > "$BATS_TEST_TMPDIR/bus"
   DANOS_FALSO_CALL=1 DANOS_FALSO_LISTA="org.freedesktop.secrets activatable - -" run sonda
-  [[ "$output" == *"sessao=falha"* ]]
+  [ "${lines[-1]}" = "DANOS-SEGREDOS servico=ok ativavel=ok sessao=falha" ]
+  [[ "$output" != *"DANOS-SEGREDOS-DIAG"* ]]
 }
 
 @test "T-SEG-16: sem barramento da sessao a sonda responde n/d" {
