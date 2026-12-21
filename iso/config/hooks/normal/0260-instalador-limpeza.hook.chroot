@@ -1,0 +1,88 @@
+#!/bin/sh
+# Limpeza pos-instalacao (#28, RF03, RNF06): liga ao Calamares da base o modulo que tira do sistema instalado o que so serve
+# no live (pacotes do casper e do instalador, atalho "Instalar DanOS", login automatico do live). A configuracao propria do
+# Calamares e da #46; ate la o settings.conf e o da base (calamares-settings-kubuntu) e este hook so ACRESCENTA o necessario:
+#  1. imprime no log da build o settings.conf e os modules/*.conf da base (para ler o que ela ja faz);
+#  2. acrescenta a instancia `shellprocess@danos-limpeza` na sequencia `exec`, logo depois do modulo `packages` (que ja remove
+#     calamares, ^live-* e kubuntu-installer-prompt) e antes do umount; sem duplicar, e reprova a build se o trecho esperado
+#     do settings.conf nao existir (a base mudou) ou se a ordem ficar errada (precisa vir depois de `users` e antes de `umount`);
+#  3. confere a configuracao da base: sem login automatico (`doAutologin: false`) e sem senha de root (`setRootPassword: false`);
+#  4. roda a SIMULACAO da remocao na imagem (DANOS_LIMPEZA_SIMULAR=1): reprova se o apt levasse junto algum pacote que nao e do
+#     live. O teste da remocao de verdade e a instalacao na VM (docs/instalador-limpeza.md).
+# Idempotente. DANOS_INSTALADOR_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_INSTALADOR_ROOT:-}"
+CAL="$R/etc/calamares"
+SET="$CAL/settings.conf"
+INST="danos-limpeza"
+MOD="$CAL/modules/shellprocess_$INST.conf"
+SCRIPT="$R/usr/lib/danos/instalador/limpar-live"
+
+falha() { echo "instalador-limpeza: $*" >&2; exit 1; }
+
+[ -f "$SET" ] || falha "falta $SET (o calamares-settings-kubuntu nao esta na imagem?)"
+[ -f "$MOD" ] || falha "falta $MOD (includes.chroot)"
+[ -f "$SCRIPT" ] || falha "falta $SCRIPT (includes.chroot)"
+chmod 0755 "$SCRIPT"
+
+echo "instalador-limpeza: settings.conf da base:"
+cat "$SET"
+for f in "$CAL"/modules/*.conf; do
+  [ -f "$f" ] || continue
+  echo "instalador-limpeza: ${f#"$R"}:"
+  cat "$f"
+done
+
+# 2. ligar o modulo
+if ! grep -Eq "^[[:space:]]*-[[:space:]]+id:[[:space:]]*$INST[[:space:]]*\$" "$SET"; then
+  # instancia: entra antes de `sequence:` (fim da lista `instances`)
+  [ "$(grep -Ec '^instances:[[:space:]]*$' "$SET")" = 1 ] || falha "o settings.conf da base nao tem uma lista 'instances:' (mudou?)"
+  [ "$(grep -Ec '^sequence:[[:space:]]*$' "$SET")" = 1 ] || falha "o settings.conf da base nao tem 'sequence:' (mudou?)"
+  novo="$SET.danos-novo"
+  awk -v inst="$INST" '
+    /^sequence:[[:space:]]*$/ { print "- id: " inst; print "  module: shellprocess"; print "  config: shellprocess_" inst ".conf" }
+    { print }
+  ' "$SET" > "$novo"
+  cat "$novo" > "$SET"
+  rm -f "$novo"
+fi
+if ! grep -Eq "^[[:space:]]*-[[:space:]]+shellprocess@$INST[[:space:]]*\$" "$SET"; then
+  [ "$(grep -Ec '^[[:space:]]*-[[:space:]]+packages[[:space:]]*$' "$SET")" = 1 ] ||
+    falha "o settings.conf da base nao tem exatamente um modulo 'packages' na sequencia (mudou?)"
+  novo="$SET.danos-novo"
+  awk -v inst="$INST" '
+    { print }
+    /^[[:space:]]*-[[:space:]]+packages[[:space:]]*$/ { sub(/-[[:space:]]+packages[[:space:]]*$/, "- shellprocess@" inst); print }
+  ' "$SET" > "$novo"
+  cat "$novo" > "$SET"
+  rm -f "$novo"
+fi
+
+# Ordem: users < danos-limpeza < umount, e o modulo aparece uma vez so na sequencia.
+pos() { grep -En "^[[:space:]]*-[[:space:]]+$1[[:space:]]*\$" "$SET" | head -n 1 | cut -d: -f1; }
+[ "$(grep -Ec "^[[:space:]]*-[[:space:]]+shellprocess@$INST[[:space:]]*\$" "$SET")" = 1 ] || falha "shellprocess@$INST repetido na sequencia"
+p_users="$(pos users)"; p_pkgs="$(pos packages)"; p_limp="$(pos "shellprocess@$INST")"; p_umount="$(pos umount)"
+[ -n "$p_users" ] && [ -n "$p_pkgs" ] && [ -n "$p_umount" ] || falha "faltam users, packages ou umount na sequencia do settings.conf"
+# `users` aparece primeiro na lista `show`; o do `exec` e a ultima ocorrencia antes do limpeza.
+p_users_exec="$(grep -En '^[[:space:]]*-[[:space:]]+users[[:space:]]*$' "$SET" | tail -n 1 | cut -d: -f1)"
+{ [ "$p_users_exec" -lt "$p_limp" ] && [ "$p_pkgs" -lt "$p_limp" ] && [ "$p_limp" -lt "$p_umount" ]; } ||
+  falha "ordem errada no settings.conf: precisa ser users, packages, shellprocess@$INST, umount"
+
+# 3. configuracao da base: sem login automatico e sem senha de root
+USERS="$CAL/modules/users.conf"
+if [ -f "$USERS" ]; then
+  grep -Eq '^[[:space:]]*doAutologin:[[:space:]]*false' "$USERS" || falha "users.conf da base sem 'doAutologin: false'"
+  grep -Eq '^[[:space:]]*setRootPassword:[[:space:]]*false' "$USERS" || falha "users.conf da base sem 'setRootPassword: false'"
+else
+  falha "falta $USERS"
+fi
+
+echo "instalador-limpeza: sequencia depois do ajuste:"
+grep -En "users|packages|$INST|umount" "$SET"
+
+# 4. simulacao da remocao na imagem
+if [ -z "$R" ] || [ -n "${DANOS_INSTALADOR_SIMULAR:-}" ]; then
+  DANOS_LIMPEZA_SIMULAR=1 DANOS_LIMPEZA_ROOT="$R" sh "$SCRIPT" || falha "a simulacao da remocao dos pacotes do live falhou"
+fi
+echo "instalador-limpeza: ok"
