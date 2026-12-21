@@ -120,6 +120,8 @@ fi
 CHAVE=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
 if [ -n "$usuario" ] && [ -w "$CHAVE" ]; then
   anterior="$(tr -d '[:space:]' < "$CHAVE")"
+  # Se a sonda for interrompida (tempo da unit, sinal), a chave volta ao valor anterior mesmo assim.
+  trap 'echo "$anterior" > "$CHAVE" 2> /dev/null; exit 1' TERM INT HUP
   echo 1 > "$CHAVE" 2> /dev/null
   zerar
   echo "DANOS-CONTAINERS-DIAG userns1_sem_perfis: rodar=$(TEMPO=120 tentar podman_rodar none)"
@@ -135,6 +137,7 @@ if [ -n "$usuario" ] && [ -w "$CHAVE" ]; then
     echo "DANOS-CONTAINERS-DIAG userns1_com_perfis:${carregados:- nenhum} rodar=$r1 pasta=$r2"
   fi
   echo "$anterior" > "$CHAVE" 2> /dev/null
+  trap - TERM INT HUP
   zerar
   echo "DANOS-CONTAINERS-DIAG chave_restaurada=$(tr -d '[:space:]' < "$CHAVE" 2> /dev/null || echo n/d)"
 fi

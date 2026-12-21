@@ -19,7 +19,7 @@ htop
 # slirp4netns (alternativa de rede), netavark e aardvark-dns (rede e DNS entre conteineres), crun, catatonit (--init) e
 # dbus-user-session (barramento do usuario, para o cgroup do conteiner). conmon e golang-github-containers-common vem do Depends.
 # fuse-overlayfs (117 kB): no live o /home e overlayfs e o overlay nativo nao empilha sobre ele; no instalado (ext4) nem e usado.
-# Sem buildah (122 MiB): o podman build nao precisa dele. Tamanho medido no PR: ~1,5 MB a mais na ISO.
+# Sem buildah (122 MiB): o podman build nao precisa dele. Medido no CI (PR #216): ~6 MB instalados a mais; a ISO segue em 3,38 GiB.
 podman
 uidmap
 passt

@@ -8,7 +8,7 @@ A ISO traz o Podman rootless e o Distrobox funcionando para o usuário comum, se
 
 | Pacote | Para quê | Tamanho instalado |
 |---|---|---|
-| `podman` | O comando. Traz por dependência `conmon`, `golang-github-containers-common` (alias de nomes curtos e `policy.json`) e `golang-github-containers-image`. | 82 MiB |
+| `podman` | O comando (já estava na lista). Traz por dependência `conmon`, `golang-github-containers-common` (alias de nomes curtos e `policy.json`) e `golang-github-containers-image`. | 82 MiB |
 | `uidmap` | `newuidmap` e `newgidmap` (setuid): mapeiam os ids de `/etc/subuid` e `/etc/subgid`. Sem eles o contêiner só tem um uid. | 134 kB |
 | `passt` | `pasta`, a rede rootless padrão do Podman 5. | 0,7 MiB |
 | `slirp4netns` | Rede rootless alternativa (`--network slirp4netns`). | 92 kB |
@@ -29,7 +29,7 @@ Nenhum serviço novo fica ligado: o hook `0250` reprova a build se `podman.socke
 
 ### Tamanho da ISO (limite 3,5 GiB)
 
-Medido no CI (job `build`, `After this operation` do `apt` e tamanho final da ISO), antes e depois deste PR: veja a seção "Tamanho" do corpo do PR #216 e o resumo do job `measure`. Resultado: o acréscimo cabe na folga. As dependências já presentes na base (`uidmap`, `conmon`, `crun`, `netavark`) não contam como novas.
+Medido no CI (job `build`): o `apt-get install` das listas passa de 506 MB para 512 MB instalados (cerca de 6 MB a mais: `passt`, `slirp4netns`, `aardvark-dns`, `catatonit`, `fuse-overlayfs` e os arquivos do DanOS), e a ISO final continua em 3,38 GiB (limite 3,5 GiB). `podman`, `distrobox`, `uidmap`, `conmon`, `crun` e `netavark` já entravam antes deste PR (o `podman` e o `distrobox` estavam na lista, sem os recomendados). O resumo do job `measure` traz o número exato.
 
 ## Portas de rede
 

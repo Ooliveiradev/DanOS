@@ -9,7 +9,8 @@ ConditionKernelCommandLine=danos.boot-test
 Type=oneshot
 ExecStart=/usr/lib/danos/danos-boot-containers-probe
 StandardOutput=journal+console
-TimeoutStartSec=900
+# Soma dos tempos maximos de cada comando da sonda (~19 min) mais a espera pela sessao.
+TimeoutStartSec=1800
 
 [Install]
 WantedBy=graphical.target
