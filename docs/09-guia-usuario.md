@@ -49,10 +49,10 @@ Já vêm instalados: `git`, `build-essential`, `cmake`, Python 3 (`pip`, `venv`)
 ### Contêineres
 ```sh
 podman run --rm -it docker.io/library/alpine sh
-distrobox create --name dev --image ubuntu:24.04
+distrobox create --name dev --image docker.io/library/ubuntu:24.04
 distrobox enter dev
 ```
-Instale linguagens e bibliotecas dentro do Distrobox para manter o sistema base limpo.
+Instale linguagens e bibliotecas dentro do Distrobox para manter o sistema base limpo. Detalhes (nomes curtos, subuid, serviços em segundo plano): [containers.md](containers.md).
 
 ### Aplicativos
 Use o **Discover** para apps do Ubuntu e do Flathub, ou:

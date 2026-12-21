@@ -1,0 +1,25 @@
+#!/bin/sh
+# Armazenamento do Podman rootless na SESSAO LIVE (#54, docs/containers.md). No live o /home fica sobre overlayfs (casper) e o
+# overlay do kernel nao empilha sobre ele: sem `mount_program` o Podman falha com "overlay is not supported over overlayfs".
+# O Podman rootless nao aplicou o mount_program de /etc/containers/storage.conf (medido no boot-test do PR #216); o do usuario vale, por
+# isso esta unit grava ~/.config/containers/storage.conf de cada usuario com HOME em /home (no live, o do casper) que ainda nao
+# tem o arquivo. So roda no live (a .service tem ConditionPathExists=/rofs/etc); o sistema instalado usa o overlay nativo.
+# DANOS_LIVE_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+R="${DANOS_LIVE_ROOT:-}"
+MODELO="$R/usr/share/danos/containers-storage-live.conf"
+
+[ -r "$MODELO" ] || { echo "danos-containers-live: falta $MODELO" >&2; exit 1; }
+# Usuarios: getent no live; o /etc/passwd do rootfs de mentira nos testes.
+usuarios() { if [ -n "$R" ]; then cat "$R/etc/passwd"; else getent passwd; fi; }
+usuarios | while IFS=: read -r nome _ uid gid _ casa _; do
+  [ "$uid" -ge 1000 ] 2> /dev/null && [ "$uid" -lt 60000 ] || continue
+  case "$casa" in /home/*) ;; *) continue ;; esac
+  [ -d "$R$casa" ] || continue
+  destino="$R$casa/.config/containers/storage.conf"
+  [ ! -e "$destino" ] || continue
+  for d in "$R$casa/.config" "$R$casa/.config/containers"; do
+    [ -d "$d" ] || install -d -o "$uid" -g "$gid" -m 0755 "$d"
+  done
+  install -o "$uid" -g "$gid" -m 0644 "$MODELO" "$destino"
+  echo "danos-containers-live: $nome usa fuse-overlayfs no armazenamento do Podman (sessao live)"
+done
