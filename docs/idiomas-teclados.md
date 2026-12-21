@@ -39,6 +39,8 @@ Medido no índice do Ubuntu `resolute` (`archive.ubuntu.com`, `resolute` e `reso
 | `language-pack-pt`, `-gnome-pt`, `-kde-pt`, `-kde-en`, `-gnome-en` (metapacotes) | ~0,04 MiB | ~10 kB |
 | **Soma** | **~43 MiB** | **~9,6 MB** |
 
+**Efeito colateral tratado:** o live agora sobe em pt-BR e as sondas do `boot-test` leem a saída de comandos em inglês (o `ufw status` dizia `Status: ativo` e o teste reprovou com `firewall-desligado` na primeira build deste PR); as quatro units das sondas (`danos-boot-*.service`) passam a rodar com `LC_ALL=C`.
+
 Tudo é arquivo de dados (`.mo`, dicionários, lista de locales). Sem serviço, sem porta de rede, sem pacote `-dev`. O acréscimo real à ISO (squashfs xz) está no PR, medido pelo `build-iso` (tamanho da ISO e número de pacotes contra a `main`).
 
 ## Adicionar outro idioma

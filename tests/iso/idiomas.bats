@@ -376,3 +376,9 @@ env_teclado() {
   [ "$status" -eq 0 ]
   [ "$output" = "layout=" ]
 }
+
+@test "T-IDIOMA-38: as sondas do boot-test rodam com LC_ALL=C (o live agora sobe em pt-BR e elas leem a saida de comandos em ingles)" {
+  for u in containers-probe measure rede-audio-probe session-probe; do
+    grep -Eq '^Environment=LC_ALL=C$' "$RAIZ/iso/config/includes.chroot/usr/lib/systemd/system/danos-boot-$u.service"
+  done
+}
