@@ -22,6 +22,7 @@
 #include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QTest>
+#include <functional>
 #include <memory>
 
 namespace
@@ -297,6 +298,18 @@ void TstSystemHost::nightLightIsASubPageOfDisplayInTheWindow()
     };
     auto *bar = win->property("subPageBar").value<QQuickItem *>();
     QVERIFY(bar);
+    // Os itens do Repeater sao filhos visuais da faixa, nao filhos QObject: a busca segue childItems().
+    std::function<QQuickItem *(QQuickItem *, const QString &)> find = [&find](QQuickItem *root, const QString &name) -> QQuickItem * {
+        for (QQuickItem *child : root->childItems()) {
+            if (child->objectName() == name) {
+                return child;
+            }
+            if (QQuickItem *hit = find(child, name)) {
+                return hit;
+            }
+        }
+        return nullptr;
+    };
     // A barra lateral nao tem a Luz noturna; Tela tem.
     QCOMPARE(m_shell->sidebar()->indexOfPage(QStringLiteral("night-light")), m_shell->sidebar()->indexOfPage(QStringLiteral("display")));
     for (int i = 0; i < m_shell->sidebar()->rowCount(); ++i) {
@@ -308,11 +321,11 @@ void TstSystemHost::nightLightIsASubPageOfDisplayInTheWindow()
     QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
     QCOMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
     QTRY_VERIFY(bar->isVisible());
-    auto *link = bar->findChild<QQuickItem *>(QStringLiteral("subPageLink-night-light"));
+    auto *link = find(bar, QStringLiteral("subPageLink-night-light"));
     QVERIFY(link);
     QVERIFY(link->isVisible());
     QCOMPARE(link->property("text").toString(), QStringLiteral("Night light"));
-    QVERIFY(!bar->findChild<QQuickItem *>(QStringLiteral("btnBackToParent"))->isVisible());
+    QVERIFY(!find(bar, QStringLiteral("btnBackToParent"))->isVisible());
     shot("tela");
 
     // Clicar no atalho abre a subpagina; a barra lateral continua marcando Tela e a barra da pagina traz o botao de voltar.
@@ -322,7 +335,7 @@ void TstSystemHost::nightLightIsASubPageOfDisplayInTheWindow()
     QCOMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
     QCOMPARE(m_shell->sidebarPageId(), QStringLiteral("display"));
     QCOMPARE(win->property("sidebarItem").value<QQuickItem *>()->property("openPageId").toString(), QStringLiteral("display"));
-    auto *back = bar->findChild<QQuickItem *>(QStringLiteral("btnBackToParent"));
+    auto *back = find(bar, QStringLiteral("btnBackToParent"));
     QVERIFY(back);
     QTRY_VERIFY(back->isVisible());
     QCOMPARE(back->property("text").toString(), QStringLiteral("Display"));
