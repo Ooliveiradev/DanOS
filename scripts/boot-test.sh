@@ -9,7 +9,8 @@
 # (marca em texto, sem Ubuntu/Kubuntu; #11), a sonda DANOS-SESSION com o Plasma no ar e sem a
 # tela Try/Install do Kubuntu, a sonda DANOS-NAVEGADOR (#22: Firefox da Mozilla abre e e o padrao, sem o comando snap nem o
 # snapd, politicas sem telemetria; a versao do Firefox vai para o log), a sonda DANOS-HARDENING (#64: ajustes de sysctl do
-# DanOS aplicados, ptrace no padrao, sem sshd; user namespaces so no log), sem falha de sistema,
+# DanOS aplicados, ptrace no padrao, sem sshd; user namespaces so no log), a sonda DANOS-CONTAINERS (#54: Podman rootless roda
+# um conteiner minimo e faz `podman build` sem rede, e o useradd da faixa de subuid e subgid), sem falha de sistema,
 # e a captura de tela depois de DANOS_SETTLE segundos mostra imagem (nao esta preta).
 #
 # Saida em DANOS_BOOT_DIR (padrao .build/boot-<modo>): serial.log, qemu.out, screen.png, rede.pcap (captura do QEMU) e rede.md
@@ -306,9 +307,9 @@ if [ "$RESULT" = ok ]; then
         && kill -0 "$QPID" 2>/dev/null; do
     sleep 5
   done
-  # Espera o fim do diagnostico (a ultima linha, chave_restaurada): a sonda mexe na restricao de user namespaces e a devolve antes de acabar.
+  # Espera o fim do diagnostico (a ultima linha, DANOS-CONTAINERS-DIAG fim): a sonda mexe na restricao de user namespaces e a devolve antes dela.
   T0=$(date +%s)
-  while ! grep -aq 'DANOS-CONTAINERS-DIAG chave_restaurada' "$SERIAL" && [ $(( $(date +%s) - T0 )) -lt "$CONTAINERS_DIAG_LIMIT" ] \
+  while ! grep -aq 'DANOS-CONTAINERS-DIAG fim' "$SERIAL" && [ $(( $(date +%s) - T0 )) -lt "$CONTAINERS_DIAG_LIMIT" ] \
         && kill -0 "$QPID" 2>/dev/null; do
     sleep 5
   done

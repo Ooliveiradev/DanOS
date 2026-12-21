@@ -13,6 +13,7 @@
 #   rede: pasta (rede rootless padrao), ponte com netavark e DNS do aardvark-dns, `distrobox list`, `podman info`
 #   userns1_*: o mesmo `podman run` com a restricao de user namespaces em 1, sem e com os perfis do AppArmor do pacote
 #   (e a evidencia da segunda etapa do F3: docs/containers.md). A chave e os perfis voltam ao estado anterior.
+#   fim: a ultima linha, sempre escrita (o boot-test espera por ela)
 # Usuario do live (uid 1000): o mesmo da sonda de rede e audio, com HOME e a sessao dele.
 LIMITE="${DANOS_PROBE_LIMIT:-1200}"
 
@@ -142,3 +143,5 @@ if [ -n "$usuario" ] && [ -w "$CHAVE" ]; then
   echo "DANOS-CONTAINERS-DIAG chave_restaurada=$(tr -d '[:space:]' < "$CHAVE" 2> /dev/null || echo n/d)"
 fi
 rm -rf "$mini"
+# Ultima linha, sempre escrita: o boot-test espera por ela (com ou sem a medicao da restricao acima).
+echo "DANOS-CONTAINERS-DIAG fim"

@@ -29,7 +29,7 @@ Nenhum serviço novo fica ligado: o hook `0250` reprova a build se `podman.socke
 
 ### Tamanho da ISO (limite 3,5 GiB)
 
-Medido no CI (job `build`): o `apt-get install` das listas passa de 506 MB para 512 MB instalados (cerca de 6 MB a mais: `passt`, `slirp4netns`, `aardvark-dns`, `catatonit`, `fuse-overlayfs` e os arquivos do DanOS), e a ISO final continua em 3,38 GiB (limite 3,5 GiB). `podman`, `distrobox`, `uidmap`, `conmon`, `crun` e `netavark` já entravam antes deste PR (o `podman` e o `distrobox` estavam na lista, sem os recomendados). O resumo do job `measure` traz o número exato.
+Medido no CI (job `build`): o `apt-get install` das listas passa de 506 MB para 512 MB instalados (cerca de 6 MB a mais: `passt`, `slirp4netns`, `aardvark-dns`, `catatonit`, `fuse-overlayfs` e os arquivos do DanOS), e a ISO final continua em 3,38 GiB (limite 3,5 GiB): 3.627.315.200 bytes contra 3.625.230.336 da `main` antes deste PR, cerca de 2 MiB a mais (+0,1%, job `measure`). `podman`, `distrobox`, `uidmap`, `conmon`, `crun` e `netavark` já entravam antes deste PR (o `podman` e o `distrobox` estavam na lista, sem os recomendados).
 
 ## Portas de rede
 
@@ -84,6 +84,16 @@ Uso interativo não precisa de `loginctl enable-linger` (o `dbus-user-session` d
 A base entrega `kernel.apparmor_restrict_unprivileged_userns=0` (`/etc/sysctl.d/20-apparmor.conf`), então o Podman rootless funciona **sem perfil**. Este PR **não liga** a restrição: veja [hardening.md](hardening.md), "Política de user namespaces", e a medição da sonda abaixo.
 
 A sonda `DANOS-CONTAINERS-DIAG` (só no log do CI, nunca reprova) repete o `podman run` com a chave em `1`, sem e com os perfis do pacote `apparmor` (`bwrap-userns-restrict`, `flatpak`, `podman`) e os do `passt` (`usr.bin.pasta`, `usr.bin.passt`) carregados na mão, e devolve a chave e os perfis ao estado anterior. O resultado fica nos logs do job `boot-test` (`containers-diag: ... userns1_sem_perfis` e `userns1_com_perfis`).
+
+Medido no live (BIOS e UEFI, uid 1000, PR #216):
+
+| Situação | `podman run --network none` | `podman run --network pasta` |
+|---|---|---|
+| Base (chave em `0`) | ok | ok |
+| Chave em `1`, nenhum perfil carregado | negado (`invalid internal status, try resetting the pause process`) | não medido |
+| Chave em `1` com `bwrap-userns-restrict`, `flatpak`, `podman`, `usr.bin.pasta` e `usr.bin.passt` carregados | ok | ok |
+
+Os perfis do pacote bastam para o Podman rootless no live, mesmo com o `crun` sem perfil próprio (ele herda o namespace que o `podman` cria). Isso **não** prova o sistema instalado: lá quem carrega os perfis é o `apparmor.service`, que o CI não exercita (ele só inicia o live), e o `20-apparmor.conf` da base continua desligando a restrição.
 
 **Próximo passo (aberto):** ligar a restrição **só no sistema instalado**, com perfis por binário, depende de provar na VM instalada que `bwrap`, `flatpak`, `podman` (e `crun`, `pasta`) funcionam com os perfis em `enforce` e que o `apparmor.service` sobe (no live ele não roda: `ConditionPathExists=!/rofs/etc/apparmor.d`). O CI só cobre o live; por isso o critério "restrição ativa e Podman por perfil" da spec **fica para a próxima etapa** e entra na lista única de testes em hardware real (#212).
 

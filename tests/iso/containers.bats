@@ -207,6 +207,9 @@ aplicar() { DANOS_CONTAINERS_ROOT="$RF" sh "$HOOK"; }
   grep -q 'anterior="\$(tr -d' "$P"
   grep -q 'echo "\$anterior" > "\$CHAVE"' "$P"
   grep -q 'chave_restaurada' "$P"
+  # o boot-test espera pela ultima linha, que a sonda escreve sempre (tambem sem a chave gravavel)
+  [ "$(grep -v '^[[:space:]]*#' "$P" | grep -v '^[[:space:]]*$' | tail -n 1)" = 'echo "DANOS-CONTAINERS-DIAG fim"' ]
+  grep -q "DANOS-CONTAINERS-DIAG fim" "$RAIZ/scripts/boot-test.sh"
 }
 
 @test "T-DEV-03a: o Distrobox vem da lista e a sonda confere o comando" {
