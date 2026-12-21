@@ -211,10 +211,12 @@ aplicar_hook() { DANOS_BRANDING_ROOT="$RF" sh "$HOOK"; }
   # Fonte da marca e includes.chroot (o que o usuario recebe) ficam limpos.
   # Unica excecao: 52danos-unattended-upgrades (#26). O filtro do unattended-upgrade compara o campo Origin do repositorio de
   # seguranca, que se chama "Ubuntu"; e um identificador tecnico, nao texto de marca (o ${distro_id} nao serve: vale DanOS).
-  # Segunda excecao (#50): `ubuntu-drivers` e o nome do comando e do pacote que escolhe o driver da NVIDIA (danos-gpu-setup e
-  # danos-gpu-setup.service); so esse identificador tecnico e tirado antes da busca, qualquer outro "ubuntu" ainda reprova.
+  # Segunda excecao (#50): `ubuntu-drivers` e o nome do comando e do pacote que escolhe o driver da NVIDIA (e UBUNTU_DRIVERS_*, as variaveis de ambiente dele que o script limpa). So esses identificadores tecnicos,
+  # e so nos dois arquivos que chamam o comando (usr/lib/danos/danos-gpu-setup e a danos-gpu-setup.service), e tirado antes da busca;
+  # qualquer outro "ubuntu" nesses arquivos, e qualquer "ubuntu" nos demais, ainda reprova. O texto ao usuario (avisar) e conferido
+  # a parte em tests/iso/nvidia-driver.bats (T-INS-05ag).
   achados="$(grep -rniE 'ubuntu' --exclude=52danos-unattended-upgrades "$REPO/iso/config/includes.chroot" "$REPO/iso/branding.conf" \
-    | sed -E 's/ubuntu-drivers//Ig' | grep -iE 'ubuntu' || true)"
+    | sed -E '\#/(danos-gpu-setup|danos-gpu-setup\.service):[0-9]+:# s/ubuntu[-_]drivers(_[a-z_]+)?//Ig' | grep -iE 'ubuntu' || true)"
   if [ -n "$achados" ]; then echo "$achados"; false; fi
 }
 
