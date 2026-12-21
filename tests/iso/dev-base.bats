@@ -121,3 +121,14 @@ aplicar() { DANOS_DEVBASE_ROOT="$RF" sh "$HOOK"; }
   run sh -n "$HOOK"
   [ "$status" -eq 0 ]
 }
+
+@test "T-DEV-01l: se um pacote trouxer o proprio fd ou bat em /usr/bin, o link nao e criado" {
+  printf '#!/bin/sh\n' > "$RF/usr/bin/fd"
+  chmod 0755 "$RF/usr/bin/fd"
+  run aplicar
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"/usr/bin/fd existe"* ]]
+  [ ! -e "$RF/usr/local/bin/fd" ]
+  [ ! -L "$RF/usr/local/bin/fd" ]
+  [ "$(readlink "$RF/usr/local/bin/bat")" = "/usr/bin/batcat" ]
+}

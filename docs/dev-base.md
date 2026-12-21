@@ -21,7 +21,7 @@ Ficam de fora, para o `danos-dev` (#56): `gdb`, `clang`, `valgrind`, `gh`, `shel
 
 ## `fd` e `bat`
 
-No Ubuntu, `fd-find` instala `fdfind` e `bat` instala `batcat` (os nomes `fd` e `bat` pertencem a outros programas do arquivo). O hook `0280-dev-base` cria os links `/usr/local/bin/fd` e `/usr/local/bin/bat`. Como estão no `PATH`, funcionam no bash, no zsh, em scripts e no Konsole sem editar o `~/.bashrc` nem o `~/.zshrc`. O hook não sobrescreve um arquivo que já exista com esse nome: reprova a build.
+No Ubuntu, `fd-find` instala `fdfind` e `bat` instala `batcat` (os nomes `fd` e `bat` pertencem a outros programas do arquivo). O hook `0280-dev-base` cria os links `/usr/local/bin/fd` e `/usr/local/bin/bat`. Como estão no `PATH`, funcionam no bash, no zsh, em scripts e no Konsole sem editar o `~/.bashrc` nem o `~/.zshrc`. O hook não sobrescreve um arquivo que já exista com esse nome: reprova a build. Se um pacote trouxer o próprio `/usr/bin/fd` ou `/usr/bin/bat`, o link não é criado (o `/usr/local/bin` vem antes no `PATH` e esconderia o comando real).
 
 ## Sem porta de rede
 
@@ -54,7 +54,7 @@ Reprova a build, com mensagem em pt-BR, se:
 
 | O que | Onde |
 |---|---|
-| Hook `0280`, lista de pacotes e ferramentas pesadas fora da lista (T-DEV-01a a T-DEV-01k) | `tests/iso/dev-base.bats`, job `tests` |
+| Hook `0280`, lista de pacotes e ferramentas pesadas fora da lista (T-DEV-01a a T-DEV-01l) | `tests/iso/dev-base.bats`, job `tests` |
 | Cada pacote da lista existe no Ubuntu 26.04 | `scripts/check-packages.sh` (T-ISO-01), job `debs` do `build-iso` |
 | A imagem final tem os executáveis | hook `0280` na build da ISO (reprova a build), job `build` |
 

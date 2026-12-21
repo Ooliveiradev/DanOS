@@ -61,11 +61,15 @@ for dir in "$R/etc/systemd/system" "$R/etc/systemd/user" "$R/usr/lib/systemd/use
   [ -z "$achado" ] || erro "SSH habilitado como servico (a base so leva o cliente): $achado"
 done
 
-# Comandos curtos. Nao sobrescreve um arquivo que nao seja o nosso link (se um dia o Ubuntu trouxer o proprio `fd`).
+# Comandos curtos. Nao sobrescreve um arquivo que nao seja o nosso link e nao esconde um comando real: se um dia um pacote\n# trouxer o proprio /usr/bin/fd ou /usr/bin/bat, o link nao e criado (o /usr/local/bin vem antes no PATH e o tomaria).
 mkdir -p "$R/usr/local/bin"
 link() {
   nome="$1"; alvo="$2"
   destino="$R/usr/local/bin/$nome"
+  if [ -e "$R/usr/bin/$nome" ] && [ ! -e "$destino" ] && [ ! -L "$destino" ]; then
+    echo "dev-base: /usr/bin/$nome existe (pacote proprio); o link em /usr/local/bin nao foi criado"
+    return 0
+  fi
   if [ -e "$destino" ] || [ -L "$destino" ]; then
     if [ ! -L "$destino" ] || [ "$(readlink "$destino")" != "$alvo" ]; then
       erro "/usr/local/bin/$nome ja existe e nao e o link para $alvo"
