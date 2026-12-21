@@ -54,8 +54,8 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 | ID | Caso | Requisito | Esperado |
 |---|---|---|---|
 | T-DEV-01 | Ferramentas presentes | RF20 | `git cmake python3 rg fdfind jq tmux nvim zsh` existem. |
-| T-DEV-02 | Contêiner | RF21 | `podman run --rm docker.io/library/hello-world` funciona. |
-| T-DEV-03 | Distrobox | RF21 | `distrobox create` e `enter` funcionam. |
+| T-DEV-02 | Contêiner | RF21 | `podman run --rm docker.io/library/hello-world` funciona. Automático: contêiner mínimo sem rede e `podman build` sem `buildah` como usuário comum (`tests/iso/containers.bats`, hook `0250`, sonda `DANOS-CONTAINERS`); com imagem baixada e rede, roteiro em `docs/containers.md` (#212). |
+| T-DEV-03 | Distrobox | RF21 | `distrobox create` e `enter` funcionam (automático: comando presente e `distrobox list`; criar e entrar baixam imagem: roteiro em `docs/containers.md`, #212). |
 | T-DEV-04 | Flatpak | RF24 | `flatpak remotes` lista flathub no primeiro boot (automático: `tests/iso/flathub.bats`, hook `0200` e sonda do `boot-test`); instalar e atualizar um app pelo Discover e conferir o tema (manual, roteiro em `docs/flathub.md`). |
 | T-DEV-05 | Terminal | RF22 | Konsole translúcido, JetBrains Mono. |
 | T-DEV-06 | Git, SSH e GPG | RF20 | Roteiro de docs/git-ssh-gpg.md: clone por SSH sem redigitar a senha, commit assinado verificável, nenhuma chave sem senha. |
