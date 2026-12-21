@@ -1,0 +1,74 @@
+#!/bin/sh
+# Rede, audio e Bluetooth ligados por padrao (#24, RF30, RF34), sem configuracao manual em /etc.
+#
+# O hook nao escreve configuracao: o padrao da base ja serve (NetworkManager gerencia tudo; PipeWire e o servidor de
+# audio, com pipewire-pulse no lugar do PulseAudio; BlueZ liga o adaptador no boot, AutoEnable=true). Ele CONFERE que
+# nada disso falta ou foi desligado e HABILITA explicitamente os servicos, para a ISO nao depender do preset da base:
+#  - NetworkManager e plasma-nm (applet), com os plugins de VPN OpenVPN, VPNC e OpenConnect. O WireGuard e nativo do
+#    NetworkManager (sem plugin) e do kernel; a sonda do boot-test confere o modulo.
+#  - PipeWire, pipewire-pulse e WirePlumber (servicos de USUARIO, habilitados com `systemctl --global`) e o widget
+#    plasma-pa. O daemon do PulseAudio nao pode existir: brigaria com o pipewire-pulse pelo soquete.
+#  - BlueZ (bluetooth.service) e o applet do bluedevil. Nenhum `AutoEnable=false` em /etc/bluetooth: o Bluetooth fica ligado
+#    no boot e o bluedevil guarda o ultimo estado por usuario (docs/rede-audio-bluetooth.md).
+#  - danos-boot-rede-audio-probe.service: sonda do boot-test (inerte sem danos.boot-test no kernel).
+# O hook reprova a build se algo nao confere. DANOS_REDE_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele,
+# vale "/".
+set -eu
+
+R="${DANOS_REDE_ROOT:-}"
+
+erro() { echo "rede-audio-bluetooth: ERRO: $*" >&2; exit 1; }
+
+# systemctl no rootfs de teste (--root) ou no chroot da build.
+sctl() { if [ -n "$R" ]; then systemctl --root="$R" "$@"; else systemctl "$@"; fi; }
+
+existe() { [ -n "$(find "$@" -print -quit 2> /dev/null)" ]; }
+# Applet do painel: no Plasma 6 e um plugin (/usr/lib/<triplet>/qt6/plugins/plasma/applets/<id>.so); aceita tambem o pacote QML antigo.
+applet() {
+  existe "$R/usr/lib" -path "*/plasma/applets/*" -name "$1.so" || existe "$R/usr/share/plasma/plasmoids" -maxdepth 1 -name "$1"
+}
+
+# --- Rede ---
+{ [ -x "$R/usr/sbin/NetworkManager" ] || [ -x "$R/usr/bin/NetworkManager" ]; } || erro "falta o NetworkManager (pacote network-manager, desktop.list.chroot)"
+[ -f "$R/usr/lib/systemd/system/NetworkManager.service" ] || erro "falta NetworkManager.service"
+applet org.kde.plasma.networkmanagement \
+  || erro "falta o applet de rede do painel (pacote plasma-nm)"
+for vpn in openvpn vpnc openconnect; do
+  existe "$R/usr/lib/NetworkManager" "$R/etc/NetworkManager" -name "nm-$vpn-service.name" \
+    || erro "falta o plugin de VPN $vpn do NetworkManager (pacote network-manager-$vpn, desktop.list.chroot)"
+done
+
+# --- Audio ---
+[ -x "$R/usr/bin/pipewire" ] || erro "falta o pipewire"
+[ -x "$R/usr/bin/pipewire-pulse" ] || erro "falta o pipewire-pulse (pacote pipewire-pulse)"
+[ -x "$R/usr/bin/wireplumber" ] || erro "falta o wireplumber"
+for u in pipewire.socket pipewire-pulse.socket wireplumber.service; do
+  [ -f "$R/usr/lib/systemd/user/$u" ] || erro "falta a unit de usuario $u"
+done
+[ ! -e "$R/usr/bin/pulseaudio" ] || erro "o daemon do PulseAudio esta instalado: ele brigaria com o pipewire-pulse (o servidor de audio e o PipeWire)"
+applet org.kde.plasma.volume \
+  || erro "falta o widget de volume do painel (pacote plasma-pa)"
+
+# --- Bluetooth ---
+{ [ -x "$R/usr/libexec/bluetooth/bluetoothd" ] || [ -x "$R/usr/lib/bluetooth/bluetoothd" ]; } || erro "falta o bluetoothd (pacote bluez)"
+[ -f "$R/usr/lib/systemd/system/bluetooth.service" ] || erro "falta bluetooth.service"
+applet org.kde.plasma.bluetooth \
+  || erro "falta o applet de Bluetooth do painel (pacote bluedevil)"
+# Valor ativo de AutoEnable: a ultima linha vale (main.conf e depois main.conf.d). Sem linha, vale o padrao do BlueZ (true).
+auto="$( { cat "$R/etc/bluetooth/main.conf" "$R/etc/bluetooth/main.conf.d/"*.conf 2> /dev/null || true; } \
+  | sed -n -E 's/^[[:space:]]*AutoEnable[[:space:]]*=[[:space:]]*([A-Za-z0-9]+).*$/\1/p' | tail -n 1)"
+case "$auto" in
+  false | False | FALSE | 0 | no | off) erro "AutoEnable=false em /etc/bluetooth: o Bluetooth nao pode nascer desligado (RF34)" ;;
+esac
+
+# --- Servicos habilitados ---
+sctl enable NetworkManager.service bluetooth.service danos-boot-rede-audio-probe.service
+sctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service
+for u in NetworkManager.service bluetooth.service danos-boot-rede-audio-probe.service; do
+  [ "$(sctl is-enabled "$u")" = enabled ] || erro "$u nao ficou habilitado"
+done
+for u in pipewire.socket pipewire-pulse.socket wireplumber.service; do
+  [ "$(sctl --global is-enabled "$u")" = enabled ] || erro "a unit de usuario $u nao ficou habilitada"
+done
+
+echo "rede-audio-bluetooth: NetworkManager com plasma-nm e VPN (OpenVPN, VPNC, OpenConnect), PipeWire com pipewire-pulse e WirePlumber (sem PulseAudio), BlueZ com bluedevil (AutoEnable=${auto:-padrao true}); servicos habilitados"

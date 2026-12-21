@@ -22,7 +22,7 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 | T-BLD-02 | Tamanho da ISO | RNF02 | Menor que 3,5 GiB. |
 | T-BLD-03 | Boot da ISO em UEFI e BIOS | RF02 | Chega ao desktop live. |
 | T-BLD-04 | `snap` não instalado (#22: na build, `apt-get install --dry-run snapd` é recusado com "no installation candidate"; no `boot-test`, a sonda `DANOS-NAVEGADOR`) | RF32 | `command -v snap` vazio, pacote `snapd` ausente e `snap=ausente snapd=ausente` no log serial. |
-| T-BLD-08 | Firefox sem Snap (`tests/iso/firefox-mozilla.bats` e `mozilla-key.bats`, T-FFMOZ-01 a 18 e T-MOZKEY-01 a 09; hook `0105-firefox-mozilla`; `boot-test`) | RF31, RF32 | A chave da Mozilla só entra com a impressão digital registrada; o `firefox` instalado vem de `packages.mozilla.org`; políticas sem telemetria; navegador padrão `firefox.desktop`. No `boot-test`: `DANOS-NAVEGADOR firefox=<versão> mantenedor=Mozilla snap=ausente snapd=ausente padrao=firefox.desktop politicas=ok abre=ok`, e a versão do Firefox vai para a linha `RESULT`. |
+| T-BLD-08 | Firefox sem Snap (`tests/iso/firefox-mozilla.bats` e `mozilla-key.bats`, T-FFMOZ-01 a 22 e T-MOZKEY-01 a 09; hook `0105-firefox-mozilla`; `boot-test`) | RF31, RF32 | A chave da Mozilla só entra com a impressão digital registrada; o `firefox` instalado vem de `packages.mozilla.org`; políticas sem telemetria; navegador padrão `firefox.desktop`. No `boot-test`: `DANOS-NAVEGADOR firefox=<versão> mantenedor=Mozilla snap=ausente snapd=ausente padrao=firefox.desktop politicas=ok abre=ok`, e a versão do Firefox vai para a linha `RESULT`. |
 | T-BLD-09 | Medição no CI (`tests/iso/measure.bats`, T-MEASURE-01 a 18; job `measure` do `build-iso`; `docs/medicao.md`) | RNF01, RNF02, RNF03 | Reprova se a ISO tiver 3,5 GiB ou mais ou se a RAM em repouso subir mais de 5% sobre a `main`; boot só avisa. Resumo do job com tabela, variação e top 10 por RSS; artefato `danos-measure`. Valores de RAM e boot da VM são tendência, não as metas de hardware real. |
 | T-BLD-05 | `scripts/check-packages.sh` (`tests/iso/`, T-ISO-01 a T-ISO-06) | RF01 | Reprova pacote ausente na base, proibido (`firefox`, `discover`) ou lista vazia. |
 | T-BLD-06 | Job `boot-test` do `build-iso` (`scripts/boot-test.sh`) | RF02 | Em BIOS e UEFI, log serial com `graphical.target`, `DANOS-BOOT-MARKER`, `Welcome to DanOS` e `DANOS-SESSION plasmashell=1 prompt=0`, e captura de tela não vazia. |
@@ -54,8 +54,8 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 | ID | Caso | Requisito | Esperado |
 |---|---|---|---|
 | T-DEV-01 | Ferramentas presentes | RF20 | `git cmake python3 rg fdfind jq tmux nvim zsh` existem. |
-| T-DEV-02 | Contêiner | RF21 | `podman run --rm docker.io/library/hello-world` funciona. |
-| T-DEV-03 | Distrobox | RF21 | `distrobox create` e `enter` funcionam. |
+| T-DEV-02 | Contêiner | RF21 | `podman run --rm docker.io/library/hello-world` funciona. Automático: contêiner mínimo sem rede e `podman build` sem `buildah` como usuário comum (`tests/iso/containers.bats`, hook `0250`, sonda `DANOS-CONTAINERS`); com imagem baixada e rede, roteiro em `docs/containers.md` (#212). |
+| T-DEV-03 | Distrobox | RF21 | `distrobox create` e `enter` funcionam (automático: comando presente e `distrobox list`; criar e entrar baixam imagem: roteiro em `docs/containers.md`, #212). |
 | T-DEV-04 | Flatpak | RF24 | `flatpak remotes` lista flathub no primeiro boot (automático: `tests/iso/flathub.bats`, hook `0200` e sonda do `boot-test`); instalar e atualizar um app pelo Discover e conferir o tema (manual, roteiro em `docs/flathub.md`). |
 | T-DEV-05 | Terminal | RF22 | Konsole translúcido, JetBrains Mono. |
 | T-DEV-06 | Git, SSH e GPG | RF20 | Roteiro de docs/git-ssh-gpg.md: clone por SSH sem redigitar a senha, commit assinado verificável, nenhuma chave sem senha. |

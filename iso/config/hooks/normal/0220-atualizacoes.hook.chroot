@@ -62,6 +62,16 @@ fi
 [ -x "$R/usr/bin/danos-auto-seguranca" ] || erro "falta /usr/bin/danos-auto-seguranca (includes.chroot): o usuario nao conseguiria ligar a seguranca automatica"
 [ -f "$R/usr/share/polkit-1/actions/org.danos.autoseguranca.policy" ] \
   || erro "falta a acao do polkit org.danos.autoseguranca.policy: o app de Configuracoes nao conseguiria chamar o danos-auto-seguranca"
+# A senha de administrador so vale na sessao ativa e local (allow_active); sessao remota ou inativa fica negada.
+POLITICA="$R/usr/share/polkit-1/actions/org.danos.autoseguranca.policy"
+# Cada contexto aparece uma vez so (uma segunda acao ou um valor extra nao passa) e com o valor combinado.
+for par in allow_any:no allow_inactive:no allow_active:auth_admin_keep; do
+  contexto="${par%%:*}"
+  valor="${par#*:}"
+  if [ "$(grep -c "<$contexto>" "$POLITICA" || true)" != 1 ] || ! grep -q "<$contexto>$valor</$contexto>" "$POLITICA"; then
+    erro "a acao do polkit org.danos.autoseguranca.alterar precisa de $contexto $valor, uma vez so (allow_any no, allow_inactive no, allow_active auth_admin_keep)"
+  fi
+done
 
 # --- 2. Sem reinicio forcado: padroes do Discover escritos por extenso -----------------------------------------------
 [ "$(valor_ini "$XDG/discoverrc" Software UseOfflineUpdates)" = false ] \

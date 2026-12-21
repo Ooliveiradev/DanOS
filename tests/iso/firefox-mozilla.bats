@@ -178,6 +178,63 @@ EOF
   grep -Fq 'Status"[[:space:]]*:[[:space:]]*"locked"' "$sonda"
 }
 
+@test "T-FFMOZ-19: as politicas reais travam a deteccao de regiao (browser.region.*)" {
+  run jq -e '.policies.Preferences | (.["browser.region.network.url"] | .Value == "" and .Status == "locked") and (.["browser.region.update.enabled"] | .Value == false and .Status == "locked") and (.["browser.region.network.scan"] | .Value == false and .Status == "locked")' "$POLITICAS_REAIS"
+  [ "$status" -eq 0 ]
+}
+
+@test "T-FFMOZ-20: sem cada preferencia browser.region.* travada a build reprova, e as outras politicas seguem intactas" {
+  local base='"DisableTelemetry": true, "DisableFirefoxStudies": true, "DisableAppUpdate": true'
+  local geo='"geo.enabled": {"Value": false, "Status": "locked"}'
+  local url='"browser.region.network.url": {"Value": "", "Status": "locked"}'
+  local upd='"browser.region.update.enabled": {"Value": false, "Status": "locked"}'
+  local scan='"browser.region.network.scan": {"Value": false, "Status": "locked"}'
+  # conjunto completo passa
+  printf '{"policies": {%s, "Preferences": {%s,\n%s,\n%s,\n%s}}}\n' "$base" "$geo" "$url" "$upd" "$scan" > "$RF/etc/firefox/policies/policies.json"
+  run sh "$HOOK"
+  [ "$status" -eq 0 ]
+  # sem a url
+  printf '{"policies": {%s, "Preferences": {%s,\n%s,\n%s}}}\n' "$base" "$geo" "$upd" "$scan" > "$RF/etc/firefox/policies/policies.json"
+  run sh "$HOOK"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"browser.region.network.url nao esta vazia e travada"* ]]
+  # sem o update.enabled
+  printf '{"policies": {%s, "Preferences": {%s,\n%s,\n%s}}}\n' "$base" "$geo" "$url" "$scan" > "$RF/etc/firefox/policies/policies.json"
+  run sh "$HOOK"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"browser.region.update.enabled nao esta desligada e travada"* ]]
+  # sem o network.scan
+  printf '{"policies": {%s, "Preferences": {%s,\n%s,\n%s}}}\n' "$base" "$geo" "$url" "$upd" > "$RF/etc/firefox/policies/policies.json"
+  run sh "$HOOK"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"browser.region.network.scan nao esta desligada e travada"* ]]
+}
+
+@test "T-FFMOZ-21: url de regiao preenchida ou update ligado ou sem trava reprova" {
+  local base='"DisableTelemetry": true, "DisableFirefoxStudies": true, "DisableAppUpdate": true'
+  local geo='"geo.enabled": {"Value": false, "Status": "locked"}'
+  local scan='"browser.region.network.scan": {"Value": false, "Status": "locked"}'
+  printf '{"policies": {%s, "Preferences": {%s,\n"browser.region.network.url": {"Value": "https://location.services.mozilla.com/v1/country", "Status": "locked"},\n"browser.region.update.enabled": {"Value": false, "Status": "locked"},\n%s}}}\n' "$base" "$geo" "$scan" > "$RF/etc/firefox/policies/policies.json"
+  run sh "$HOOK"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"browser.region.network.url nao esta vazia e travada"* ]]
+  printf '{"policies": {%s, "Preferences": {%s,\n"browser.region.network.url": {"Value": "", "Status": "locked"},\n"browser.region.update.enabled": {"Value": true, "Status": "locked"},\n%s}}}\n' "$base" "$geo" "$scan" > "$RF/etc/firefox/policies/policies.json"
+  run sh "$HOOK"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"browser.region.update.enabled nao esta desligada e travada"* ]]
+  printf '{"policies": {%s, "Preferences": {%s,\n"browser.region.network.url": {"Value": "", "Status": "default"},\n"browser.region.update.enabled": {"Value": false, "Status": "locked"},\n%s}}}\n' "$base" "$geo" "$scan" > "$RF/etc/firefox/policies/policies.json"
+  run sh "$HOOK"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"browser.region.network.url nao esta vazia e travada"* ]]
+}
+
+@test "T-FFMOZ-22: a sonda do boot so diz politicas=ok com as tres preferencias de regiao travadas" {
+  local sonda="$BATS_TEST_DIRNAME/../../iso/config/includes.chroot/usr/lib/danos/danos-boot-session-probe"
+  grep -Fq '"browser\.region\.network\.url"' "$sonda"
+  grep -Fq '"browser\.region\.update\.enabled"' "$sonda"
+  grep -Fq '"browser\.region\.network\.scan"' "$sonda"
+}
+
 @test "T-FFMOZ-12: listas de pacotes do Ubuntu seguem sem firefox e sem snapd" {
   run grep -rxE 'firefox|snapd' "$BATS_TEST_DIRNAME/../../iso/config/package-lists"
   [ "$status" -eq 1 ]
