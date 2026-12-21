@@ -349,6 +349,10 @@ montar_isos() {
   # Marca em texto no menu de boot e em .disk/ (antes de md5sum e da copia do grub de teste).
   "$ROOT/scripts/brand-tree.sh" tree "$VERSION"
   "$ROOT/scripts/check-brand.sh" tree tree
+  # Idioma e teclado do live no menu de boot (#25): Portugues do Brasil com ABNT2 (padrao) e English (US). Depois da marca, que
+  # troca os titulos, e antes do md5sum e da copia do grub de teste (a entrada padrao do teste continua sendo a primeira).
+  "$ROOT/scripts/locale-tree.sh" apply tree
+  "$ROOT/scripts/locale-tree.sh" check tree
   "$ROOT/scripts/check-brand.sh" volume "$VOLUME_ID"
   mv -f new.squashfs tree/casper/filesystem.squashfs
   cp tree/boot/grub/grub.cfg grub.orig.cfg

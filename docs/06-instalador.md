@@ -3,7 +3,7 @@
 Baseado em Calamares (RF03). Este documento define o fluxo e a configuração.
 
 ## Fluxo de telas
-1. **Boas-vindas:** idioma (pt-BR e en-US).
+1. **Boas-vindas:** idioma (pt-BR e en-US). O Calamares deve partir do idioma e do teclado escolhidos no menu de boot do live (a confirmar na VM, `docs/idiomas-teclados.md` e issue #212).
 2. **Localização:** fuso horário e formatos.
 3. **Teclado:** layout, com campo de teste.
 4. **Particionamento:**
