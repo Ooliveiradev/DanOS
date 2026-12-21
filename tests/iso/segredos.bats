@@ -155,11 +155,11 @@ aplicar() { DANOS_SEGREDOS_ROOT="$RF" sh "$HOOK"; }
   [ "$output" = "XDG=/pasta/danos:/etc/xdg:/kubuntu ARGS=--um" ]
 }
 
-@test "T-SEG-28: danos-ksecretd sem XDG_CONFIG_DIRS no ambiente usa so a pasta do DanOS" {
+@test "T-SEG-28: danos-ksecretd sem XDG_CONFIG_DIRS no ambiente usa a pasta do DanOS e o padrao /etc/xdg" {
   printf '#!/bin/sh\necho "XDG=$XDG_CONFIG_DIRS"\n' > "$BATS_TEST_TMPDIR/bin/ksecretd-falso"
   chmod +x "$BATS_TEST_TMPDIR/bin/ksecretd-falso"
   DANOS_KSECRETD_BIN="$BATS_TEST_TMPDIR/bin/ksecretd-falso" DANOS_KSECRETD_XDG=/pasta/danos run env -u XDG_CONFIG_DIRS sh "$ATIVA"
-  [ "$output" = "XDG=/pasta/danos" ]
+  [ "$output" = "XDG=/pasta/danos:/etc/xdg" ]
 }
 # --- sonda do boot-test -------------------------------------------------------------------------------------
 
