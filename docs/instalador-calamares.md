@@ -1,6 +1,6 @@
 # Instalador: configuração própria do Calamares
 
-Issue #46 (RF03, RNF06). O Calamares é só o motor: o comportamento vem do `settings.conf` (a sequência de módulos) e dos arquivos em `modules/`. O DanOS tem a configuração própria, escrita a partir da documentação do Calamares 3.3 (as chaves de cada módulo foram lidas nos arquivos de exemplo do Calamares 3.3.14, o da base). **Nenhum arquivo do `calamares-settings-kubuntu` (GPL-3+) foi copiado**: a configuração dele foi lida só como referência de comportamento (o que um Kubuntu precisa para instalar), e tudo aqui é MIT (`REUSE.toml`).
+Issue #46 (RF03, RNF06). O Calamares é só o motor: o comportamento vem do `settings.conf` (a sequência de módulos) e dos arquivos em `modules/`. O DanOS tem a configuração própria, escrita a partir da documentação do Calamares 3.3 (as chaves de cada módulo foram lidas nos arquivos de exemplo do Calamares 3.3.14, o da base). **Nenhum arquivo do `calamares-settings-kubuntu` (GPL-3+) foi copiado**: a configuração dele foi lida só como referência de comportamento (o que um Kubuntu precisa para instalar), e tudo aqui é MIT (`REUSE.toml`). Algumas listas curtas coincidem com as da base porque descrevem o mesmo sistema (montagens extras do chroot, nomes de pacote removidos, grupos padrão, nomes de usuário proibidos, opções do `libpwquality`): são fatos de funcionamento, não texto; comentários, estrutura e os demais valores são próprios.
 
 ## Onde está
 
