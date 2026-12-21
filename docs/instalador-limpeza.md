@@ -32,7 +32,7 @@ Quando a #46 trouxer o `settings.conf` próprio, ele deve incluir `shellprocess@
 - **CI (build da ISO):** o hook `0260` roda na imagem real: imprime a configuração da base e simula a remoção.
 - **Fora do CI (VM, #13/#212 e a lista única de hardware real):** a instalação de ponta a ponta. Roteiro:
   1. Instale a ISO numa VM UEFI e noutra BIOS, apagando o disco, com usuário `ana` e senha.
-  2. No log do Calamares (`/var/log/danos-installer/` ou `Session.log`), confira `limpar-live: limpeza concluida`.
+  2. No log da sessão do Calamares (`~/.cache/calamares/session.log` no live, antes de reiniciar; a #46 passa a gravar em `/var/log/danos-installer/`), confira `limpar-live: limpeza concluida`.
   3. Reinicie. A tela de login (SDDM) **pede senha** e não entra sozinha (T-INS-06).
   4. `getent passwd | awk -F: '$3>=1000'` lista só `ana`. `sudo awk -F: '$2==""' /etc/shadow` não lista nada.
   5. `dpkg -l | grep -E 'calamares|casper|^ii +live-'` não lista nada. Não há "Instalar DanOS" no desktop nem no painel.
@@ -43,4 +43,5 @@ Quando a #46 trouxer o `settings.conf` próprio, ele deve incluir `shellprocess@
 
 - O settings.conf e os módulos da base foram lidos no `.deb`; a ordem real e o painel do live (onde o atalho aparece) só se confirmam na VM. O log do hook `0260` na build mostra a configuração da imagem.
 - A entrada do instalador no painel só é removida se vier na lista `launchers=` do `appletsrc`. Se o live a puser em outro lugar, a entrada aponta para um `.desktop` que não existe mais e some sozinha, mas fica registrada para a VM.
+- O `settings.conf` da base (impresso no log da build) ainda tem os módulos de seleção de pacotes do Ubuntu, com `snap-seed-glue-emb` num `contextualprocess`. Não é desta issue: a configuração própria da #46 os tira (RF32).
 - O `casper` sai do `initramfs`: `update-initramfs` roda pelo gatilho do dpkg e pode levar alguns segundos a mais na instalação.
