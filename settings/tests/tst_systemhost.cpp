@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Paginas Tela, Som e Notificacoes (CF25, #152): os tres plugins REAIS do KDE (kcm_kscreen do pacote
-// kscreen, kcm_pulseaudio do plasma-pa e kcm_notifications do plasma-workspace) carregados pelo
+// Paginas Tela, Luz noturna, Som e Notificacoes (CF25, #152): os plugins REAIS do KDE (kcm_kscreen do pacote kscreen,
+// kcm_nightlight, kcm_pulseaudio do plasma-pa e kcm_notifications do plasma-workspace) carregados pelo
 // ModuleHost, como no spike do ADR 0006, e abertos pelo Shell com o catalogo de producao.
 // Prova que carregam; o funcionamento com servicos reais (PipeWire, compositor, monitor) fica
 // **a confirmar** com o dono: o conteiner do CI nao tem PipeWire nem compositor.
@@ -57,7 +57,7 @@ private Q_SLOTS:
     void productionCatalogPointsAtThePlugins();
     void shellOpensEachPageWhenTheServicesAreUp();
     void shellKeepsWorkingAcrossTheThreePagesTwice();
-    void withoutServicesTheTwoServicePagesAreUnavailableAndNotificationsStillOpens();
+    void withoutServicesTheServicePagesAreUnavailableAndNotificationsStillOpens();
     void feedbackPageOpensAtTheDefaultAndWritesNothing();
     void nightLightIsSavedToKwinrcAndSurvivesAReload();
     void windowShowsDisplayAndNightLightAndSavesAScreenshot();
@@ -189,7 +189,7 @@ void TstSystemHost::shellKeepsWorkingAcrossTheThreePagesTwice()
     QVERIFY(!m_shell->host()->mainUi());
 }
 
-void TstSystemHost::withoutServicesTheTwoServicePagesAreUnavailableAndNotificationsStillOpens()
+void TstSystemHost::withoutServicesTheServicePagesAreUnavailableAndNotificationsStillOpens()
 {
     m_shell->setServiceProbe([](const QString &) { return false; });
     QVERIFY(m_shell->openPage(QStringLiteral("display")));
