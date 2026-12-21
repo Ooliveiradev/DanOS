@@ -53,7 +53,7 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 ### Ambiente de desenvolvimento
 | ID | Caso | Requisito | Esperado |
 |---|---|---|---|
-| T-DEV-01 | Ferramentas presentes | RF20 | `git cmake python3 rg fdfind jq tmux nvim zsh` existem. |
+| T-DEV-01 | Ferramentas presentes | RF20 | `git cmake python3 rg fdfind jq tmux nvim zsh` existem. Automático: o hook `0280-dev-base` reprova a build se faltar qualquer executável da base (inclui `batcat`, `fzf`, `zoxide`, `pipx`, `ssh`, `gpg`), se existir `sshd`, e cria `fd` e `bat`; `tests/iso/dev-base.bats` (T-DEV-01a a T-DEV-01k) cobre o hook e a lista. Detalhes em `docs/dev-base.md` (#53). |
 | T-DEV-02 | Contêiner | RF21 | `podman run --rm docker.io/library/hello-world` funciona. Automático: contêiner mínimo sem rede e `podman build` sem `buildah` como usuário comum (`tests/iso/containers.bats`, hook `0250`, sonda `DANOS-CONTAINERS`); com imagem baixada e rede, roteiro em `docs/containers.md` (#212). |
 | T-DEV-03 | Distrobox | RF21 | `distrobox create` e `enter` funcionam (automático: comando presente e `distrobox list`; criar e entrar baixam imagem: roteiro em `docs/containers.md`, #212). |
 | T-DEV-04 | Flatpak | RF24 | `flatpak remotes` lista flathub no primeiro boot (automático: `tests/iso/flathub.bats`, hook `0200` e sonda do `boot-test`); instalar e atualizar um app pelo Discover e conferir o tema (manual, roteiro em `docs/flathub.md`). |
