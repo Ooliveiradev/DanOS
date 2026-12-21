@@ -25,6 +25,15 @@ Issue #25 (RNF07). O DanOS é bilíngue: o live e o instalado funcionam em portu
 
 O `xkb-data` da base traz `br` (ABNT2, com `ç`) e `us` (com as variantes `intl` e `altgr-intl`, para quem digita acentos num teclado US). O live en-US sobe com `us` simples; o usuário escolhe a variante internacional no instalador ou em Configurações → Teclado. O método de entrada para outros idiomas (`ibus`, `fcitx5`, `im-config`) está fora do escopo.
 
+### O env do teclado no live e no sistema instalado
+
+O `51-danos-teclado.sh` está no squashfs, então vai também para o sistema instalado. Ele só **lê** o `/etc/default/keyboard` (nunca escreve em arquivo do usuário) e roda a cada login:
+
+- **Live:** o arquivo é o que o casper gravou a partir do menu de boot (`br` ou `us`).
+- **Instalado:** o arquivo é o que o Calamares gravou com a escolha da tela de teclado. Um usuário sem `kxkbrc` (primeiro login) abre a sessão nesse layout em vez de `us`. **A confirmar na VM** (roteiro, item 4).
+- **Quem muda o teclado nas Configurações não é sobrescrito:** o KCM grava `LayoutList` no `kxkbrc`; com `LayoutList` preenchido o KWin usa o `kxkbrc` e ignora `XKB_DEFAULT_LAYOUT` (`Xkb::loadKeymapFromConfig`, só cai no ambiente quando a lista está vazia). O script não escreve no `kxkbrc` e não reaplica nada no login, então a escolha do usuário continua valendo depois de sair e entrar.
+- **Fora do que o script repassa:** `XKBMODEL` e `XKBOPTIONS` do `/etc/default/keyboard` não vão ao KWin (só layout e variante). Opções como a tecla de alternar grupos se configuram em Configurações → Teclado.
+
 ## Tamanho (RNF02)
 
 Medido no índice do Ubuntu `resolute` (`archive.ubuntu.com`, `resolute` e `resolute-updates`, em 2026-12; `Installed-Size` e `Size` do `Packages`):
@@ -53,7 +62,7 @@ Tudo é arquivo de dados (`.mo`, dicionários, lista de locales). Sem serviço, 
 
 ## Testes
 
-- **CI:** `tests/iso/idiomas.bats` (T-IDIOMA-01 a 32): o hook sobre um rootfs de mentira (cada item que falta reprova), a lista de pacotes e o menu do GRUB sobre cópias reais do `grub.cfg` e do `loopback.cfg` da base 26.04.1 (`tests/iso/fixtures/`). Na build, o hook `0270` e `scripts/locale-tree.sh check`. No `boot-test`, `DANOS-IDIOMA`.
+- **CI:** `tests/iso/idiomas.bats` (T-IDIOMA-01 a 38): o hook sobre um rootfs de mentira (cada item que falta reprova), a lista de pacotes e o menu do GRUB sobre cópias reais do `grub.cfg` e do `loopback.cfg` da base 26.04.1 (`tests/iso/fixtures/`). Na build, o hook `0270` e `scripts/locale-tree.sh check`. No `boot-test`, `DANOS-IDIOMA`.
 - **Roteiro do dono (VM ou hardware, não executado):**
   1. Boot BIOS e UEFI: o menu mostra as duas entradas, a de português primeiro.
   2. Entrada pt-BR: Plasma, Dolphin, Konsole, Configurações e Firefox em português; digitar `ç` e `ção` no teclado ABNT2; `locale` mostra `pt_BR.UTF-8`.
@@ -61,3 +70,4 @@ Tudo é arquivo de dados (`.mo`, dicionários, lista de locales). Sem serviço, 
   4. Instalar em pt-BR **sem rede**: o Calamares abre em português, a tela de teclado mostra `Portuguese (Brazil)`; o instalado abre em português e o corretor (Kate, Sonnet) sublinha uma palavra errada em pt-BR.
   5. Instalar em en-US: idem em inglês. Configurações → Idioma e região troca o idioma e avisa que vale no próximo login.
   6. Escolher `English (US)` com variante `intl` no instalador e digitar `'` + `c` (`ç`).
+  7. No instalado, trocar o layout em Configurações → Teclado, sair e entrar: o layout escolhido continua (o `51-danos-teclado.sh` não o sobrescreve).
