@@ -1,0 +1,13 @@
+[Unit]
+Description=Sonda de rede, audio e Bluetooth do teste de boot do DanOS
+After=graphical.target NetworkManager.service
+# So roda quando o teste de CI (scripts/boot-test.sh) liga o parametro no kernel.
+ConditionKernelCommandLine=danos.boot-test
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/danos/danos-boot-rede-audio-probe
+StandardOutput=journal+console
+
+[Install]
+WantedBy=graphical.target

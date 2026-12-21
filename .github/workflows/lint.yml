@@ -42,7 +42,9 @@ jobs:
             kcm/appearance/tests/fake-danos-appearance \
             iso/config/hooks/normal/*.hook.chroot \
             iso/config/includes.chroot/usr/lib/danos/danos-boot-session-probe \
-            iso/config/includes.chroot/usr/lib/danos/danos-boot-measure
+            iso/config/includes.chroot/usr/lib/danos/danos-boot-rede-audio-probe \
+            iso/config/includes.chroot/usr/lib/danos/danos-boot-measure \
+            iso/config/includes.chroot/usr/lib/danos/danos-hardening-probe
 
   workflows:
     runs-on: ubuntu-24.04
