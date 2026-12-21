@@ -113,7 +113,7 @@ for c in welcome locale keyboard partition users unpackfs displaymanager package
   [ -f "$MOD/$c.conf" ] || erro "falta /etc/calamares/modules/$c.conf"
 done
 for c in welcome locale keyboard partition users unpackfs displaymanager packages mount fstab machineid grubcfg umount finished; do
-  grep -q '^# SPDX-License-Identifier: MIT$' "$MOD/$c.conf" || erro "$c.conf nao e o do DanOS (sem a licenca MIT na primeira linha; a base o sobrescreveu?)"
+  grep -q '^# SPDX-[L]icense-Identifier: MIT$' "$MOD/$c.conf" || erro "$c.conf nao e o do DanOS (sem a licenca MIT na primeira linha; a base o sobrescreveu?)"
 done
 
 chave() { # arquivo chave valor (linha exata "chave: valor", valor sem aspas de sobra)

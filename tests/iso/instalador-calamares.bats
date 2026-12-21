@@ -236,7 +236,7 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
 
 @test "T-CAL-23: nenhum arquivo da configuracao e da base (todos com SPDX MIT e sem texto de licenca GPL)" {
   for f in "$INC"/etc/calamares/settings.conf "$INC"/etc/calamares/modules/*.conf "$INC/usr/lib/danos/instalador/copiar-logs"; do
-    grep -Eq '^# SPDX-License-Identifier: MIT$' "$f"
+    grep -Eq '^# SPDX-[L]icense-Identifier: MIT$' "$f"
     ! grep -Eqi 'GNU General Public' "$f" || { echo "$f"; false; }
   done
 }
