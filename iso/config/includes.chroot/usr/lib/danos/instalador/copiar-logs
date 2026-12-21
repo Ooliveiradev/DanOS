@@ -1,0 +1,35 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Guarda os registros da instalacao em /var/log/danos-installer/ do sistema novo (#46). Chamado pelo Calamares (shellprocess@danos-logs)
+# no live, com a raiz do sistema novo como argumento. NUNCA falha a instalacao: o que nao existir e pulado e o resultado vai ao log.
+# Os logs podem ter nomes de usuario e de maquina: ficam legiveis so pelo root (0600), menos a lista de pacotes (0644).
+set -u
+
+RAIZ="${1:-}"
+if [ ! -d "$RAIZ" ]; then echo "copiar-logs: raiz do sistema novo invalida: '$RAIZ'" >&2; exit 0; fi
+DEST="$RAIZ/var/log/danos-installer"
+
+mkdir -p "$DEST" || { echo "copiar-logs: nao consegui criar $DEST" >&2; exit 0; }
+chmod 0755 "$DEST"
+
+copiar() { # origem nome modo
+  [ -f "$1" ] || return 0
+  if cp "$1" "$DEST/$2" 2> /dev/null; then chmod "$3" "$DEST/$2"; else echo "copiar-logs: nao copiei $1" >&2; fi
+}
+
+# O Calamares grava o log da sessao na pasta do usuario que o executou (root, via sudo).
+for casa in "${HOME:-/root}" /root; do
+  if [ -f "$casa/.cache/calamares/session.log" ]; then
+    copiar "$casa/.cache/calamares/session.log" calamares-session.log 0600
+    break
+  fi
+done
+copiar /var/log/casper.log casper.log 0600
+copiar /cdrom/.disk/info media-info 0644
+
+if [ -f "$RAIZ/var/lib/dpkg/status" ]; then
+  if gzip --stdout "$RAIZ/var/lib/dpkg/status" > "$DEST/pacotes-iniciais.gz" 2> /dev/null; then chmod 0644 "$DEST/pacotes-iniciais.gz"; else echo "copiar-logs: nao gravei a lista de pacotes" >&2; fi
+fi
+
+echo "copiar-logs: registros em /var/log/danos-installer/"
+exit 0

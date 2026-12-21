@@ -1,0 +1,274 @@
+#!/usr/bin/env bats
+# SPDX-License-Identifier: MIT
+# Configuracao propria do Calamares (#46, RF03, RNF06; T-INS-01 e T-INS-06 no CI, a instalacao inteira e na VM) e hook
+# 0300-instalador-calamares. Roda sobre um rootfs de mentira com os arquivos REAIS do repositorio: se a sequencia ou um modulo citado
+# faltar, a configuracao de um modulo sumir ou um valor de seguranca mudar, o CI reprova. Sem root.
+
+RAIZ="$BATS_TEST_DIRNAME/../.."
+HOOK="$RAIZ/iso/config/hooks/normal/0300-instalador-calamares.hook.chroot"
+INC="$RAIZ/iso/config/includes.chroot"
+MODULOS="welcome locale keyboard partition users summary finished mount unpackfs machineid fstab localecfg luksbootkeyfile displaymanager networkcfg hwclock shellprocess packages initramfscfg initramfs grubcfg contextualprocess bootloader umount"
+
+setup() {
+  RF="$BATS_TEST_TMPDIR/rootfs"
+  mkdir -p "$RF/usr/lib/x86_64-linux-gnu/calamares/modules"
+  for m in $MODULOS; do mkdir -p "$RF/usr/lib/x86_64-linux-gnu/calamares/modules/$m"; done
+  cp -r "$INC/etc" "$INC/usr" "$RF/"
+  # O bootloader.conf e da base (#47); no teste basta existir.
+  printf 'efiBootLoader: "grub"\n' > "$RF/etc/calamares/modules/bootloader.conf"
+  SET="$RF/etc/calamares/settings.conf"
+  MOD="$RF/etc/calamares/modules"
+}
+
+hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
+
+@test "T-CAL-01: a configuracao do repositorio passa" {
+  run hook
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"instalador-calamares: ok"* ]]
+}
+
+@test "T-CAL-02: a sequencia de telas e a de execucao estao completas e na ordem do DanOS" {
+  run awk '/^- show:/ { s = "show" } /^- exec:/ { s = "exec" } /^  - / { sub(/^  - /, ""); l[s] = l[s] " " $0 } END { print "show:" l["show"]; print "exec:" l["exec"] }' "$SET"
+  [ "$status" -eq 0 ]
+  [[ "${lines[0]}" == "show: welcome locale keyboard partition users summary finished" ]]
+  [[ "${lines[1]}" == "exec: partition mount unpackfs machineid fstab locale keyboard localecfg luksbootkeyfile users displaymanager networkcfg hwclock shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-limpeza shellprocess@danos-gpu initramfscfg initramfs grubcfg contextualprocess@danos-efi bootloader shellprocess@danos-cdrom shellprocess@danos-logs umount" ]]
+}
+
+@test "T-CAL-03: cada passo da sequencia que sumir reprova a build" {
+  for passo in welcome locale keyboard partition users summary finished; do
+    cp "$SET" "$SET.orig"
+    sed -i "0,/^  - $passo\$/{//d}" "$SET"
+    run hook
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"sequencia de telas"* ]]
+    cp "$SET.orig" "$SET"
+  done
+  for passo in partition mount unpackfs machineid fstab localecfg luksbootkeyfile users displaymanager networkcfg hwclock \
+    shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-limpeza shellprocess@danos-gpu initramfscfg initramfs grubcfg \
+    contextualprocess@danos-efi bootloader shellprocess@danos-cdrom shellprocess@danos-logs umount; do
+    cp "$SET" "$SET.orig"
+    tac "$SET" | sed "0,/^  - $passo\$/{//d}" | tac > "$SET.novo" && mv "$SET.novo" "$SET"
+    run hook
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"sequencia de execucao"* ]]
+    cp "$SET.orig" "$SET"
+  done
+}
+
+@test "T-CAL-04: o driver da NVIDIA fica depois de packages e antes do initramfs; o bootloader depois do initramfs" {
+  sed -i -e '/^  - shellprocess@danos-gpu$/d' -e 's/^  - initramfscfg$/  - initramfscfg\n  - shellprocess@danos-gpu/' "$SET"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"sequencia de execucao"* ]]
+}
+
+@test "T-CAL-05: a ordem trocada reprova (users antes de mount)" {
+  tac "$SET" | sed '0,/^  - users$/{//d}' | tac > "$SET.novo" && mv "$SET.novo" "$SET"
+  sed -i 's/^  - mount$/  - users\n  - mount/' "$SET"
+  run hook
+  [ "$status" -ne 0 ]
+}
+
+@test "T-CAL-06: a limpeza pos-instalacao (#217) faz parte da sequencia e nenhum outro passo extra e aceito" {
+  grep -Eq '^  - shellprocess@danos-limpeza$' "$SET"
+  sed -i '/^  - shellprocess@danos-limpeza$/d' "$SET"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"sequencia de execucao"* ]]
+  cp "$INC/etc/calamares/settings.conf" "$SET"
+  sed -i 's/^  - packages$/  - packages\n  - shellprocess@outro/' "$SET"
+  run hook
+  [ "$status" -ne 0 ]
+  cp "$INC/etc/calamares/settings.conf" "$SET"
+  sed -i '/^- id: danos-limpeza$/,+2d' "$SET"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"sem a instancia 'danos-limpeza'"* ]]
+}
+@test "T-CAL-07: modulo citado que o Calamares da imagem nao tem reprova" {
+  rm -r "$RF/usr/lib/x86_64-linux-gnu/calamares/modules/luksbootkeyfile"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"nao tem o modulo 'luksbootkeyfile'"* ]]
+}
+
+@test "T-CAL-08: instancia sem arquivo de configuracao, ou citada sem instancia, reprova" {
+  rm "$MOD/shellprocess_danos-kernel.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"falta /etc/calamares/modules/shellprocess_danos-kernel.conf"* ]]
+  cp "$INC/etc/calamares/modules/shellprocess_danos-kernel.conf" "$MOD/"
+  sed -i '/^- id: danos-efi$/,+2d' "$SET"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"sem a instancia 'danos-efi'"* ]]
+}
+
+@test "T-CAL-09: arquivo de configuracao de modulo que sumir reprova" {
+  for c in welcome locale keyboard partition users unpackfs displaymanager packages mount fstab machineid grubcfg umount finished bootloader; do
+    mv "$MOD/$c.conf" "$MOD/$c.conf.bak"
+    run hook
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"falta /etc/calamares/modules/$c.conf"* ]]
+    mv "$MOD/$c.conf.bak" "$MOD/$c.conf"
+  done
+}
+
+@test "T-CAL-10: arquivo da base no lugar do nosso (sem a licenca MIT) reprova" {
+  printf 'doAutologin: false\n' > "$MOD/users.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"users.conf nao e o do DanOS"* ]]
+}
+
+@test "T-CAL-11: OEM, Snap, selecao de pacotes e espelho automatico na sequencia reprovam" {
+  for item in oem pkgselect pkgselect_snap automirror 'contextualprocess@pkgselect_snap_action' 'shellprocess@oemprep'; do
+    cp "$SET" "$SET.orig"
+    sed -i "s/^  - umount\$/  - $item\n  - umount/" "$SET"
+    run hook
+    [ "$status" -ne 0 ]
+    cp "$SET.orig" "$SET"
+  done
+  sed -i 's/^oem-setup: false/oem-setup: true/' "$SET"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"oem-setup"* ]]
+}
+
+@test "T-CAL-12: o settings.conf da base (sem a marca do DanOS) reprova" {
+  printf -- '---\nmodules-search: [ local ]\nsequence:\n- show:\n  - welcome\n' > "$SET"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"nao e o do DanOS"* ]]
+}
+
+@test "T-CAL-13: as sobras de OEM, Snap, pkgselect e automirror da base saem na build" {
+  touch "$RF/etc/calamares/oemconfig.tar.gz" "$MOD/oemid.conf" "$MOD/users.conf.oem" "$MOD/pkgselect_context.conf" "$MOD/pkgselect_snap_context.conf" \
+    "$MOD/automirror.conf" "$MOD/shellprocess_oemprep.conf" "$MOD/shellprocess_logs.conf" "$MOD/shellprocess_rmcdrom.conf"
+  mkdir -p "$RF/usr/bin"; touch "$RF/usr/bin/calamares-launch-oem"
+  run hook
+  [ "$status" -eq 0 ]
+  for f in etc/calamares/oemconfig.tar.gz etc/calamares/modules/oemid.conf etc/calamares/modules/users.conf.oem etc/calamares/modules/pkgselect_context.conf \
+    etc/calamares/modules/pkgselect_snap_context.conf etc/calamares/modules/automirror.conf etc/calamares/modules/shellprocess_oemprep.conf \
+    etc/calamares/modules/shellprocess_logs.conf etc/calamares/modules/shellprocess_rmcdrom.conf usr/bin/calamares-launch-oem; do
+    [ ! -e "$RF/$f" ]
+  done
+}
+
+@test "T-CAL-14 (T-INS-06): login automatico, senha de root e senha curta reprovam" {
+  sed -i 's/^doAutologin: false/doAutologin: true/' "$MOD/users.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"doAutologin: false"* ]]
+  cp "$INC/etc/calamares/modules/users.conf" "$MOD/"
+  sed -i 's/^setRootPassword: false/setRootPassword: true/' "$MOD/users.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  cp "$INC/etc/calamares/modules/users.conf" "$MOD/"
+  sed -i 's/minLength: 8/minLength: 4/' "$MOD/users.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"minLength precisa ser 8"* ]]
+  cp "$INC/etc/calamares/modules/users.conf" "$MOD/"
+  sed -i 's/^allowWeakPasswords: false/allowWeakPasswords: true/' "$MOD/users.conf"
+  run hook
+  [ "$status" -ne 0 ]
+}
+
+@test "T-CAL-15: nao ha senha padrao nem usuario pronto no users.conf" {
+  ! grep -Eiq '^[[:space:]]*(password|rootPassword|presets|loginName|fullName):' "$INC/etc/calamares/modules/users.conf"
+}
+
+@test "T-CAL-16: particionamento: apagar o disco, ext4 padrao, btrfs oferecido, swap so none e file, sem LUKS automatico" {
+  for troca in 's/^initialPartitioningChoice: erase/initialPartitioningChoice: none/' 's/^defaultFileSystemType: "ext4"/defaultFileSystemType: "btrfs"/' \
+    's/^initialSwapChoice: none/initialSwapChoice: file/' 's/^enableLuksAutomatedPartitioning: false/enableLuksAutomatedPartitioning: true/' \
+    's/\["ext4", "btrfs"\]/["ext4", "btrfs", "xfs"]/' 's#"/boot/efi"#"/boot"#' 's/^    - file$/    - small/'; do
+    cp "$INC/etc/calamares/modules/partition.conf" "$MOD/"
+    sed -i "$troca" "$MOD/partition.conf"
+    run hook
+    [ "$status" -ne 0 ]
+  done
+}
+
+@test "T-CAL-17: origem do sistema e sessao: squashfs da ISO, sddm e plasma" {
+  sed -i 's#/cdrom/casper/filesystem.squashfs#/cdrom/casper/outro.squashfs#' "$MOD/unpackfs.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  cp "$INC/etc/calamares/modules/unpackfs.conf" "$MOD/"
+  sed -i 's/- sddm/- lightdm/' "$MOD/displaymanager.conf"
+  run hook
+  [ "$status" -ne 0 ]
+}
+
+@test "T-CAL-18: sem telemetria: GeoIP e consulta de rede nas telas reprovam" {
+  sed -i 's/style: "none"/style: "json"/' "$MOD/locale.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"geoip.style precisa ser none"* ]]
+  cp "$INC/etc/calamares/modules/locale.conf" "$MOD/"
+  printf '    internetCheckUrl: https://exemplo.invalid\n' >> "$MOD/welcome.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  cp "$INC/etc/calamares/modules/welcome.conf" "$MOD/"
+  sed -i 's/^        - power$/        - power\n        - internet/' "$MOD/welcome.conf"
+  run hook
+  [ "$status" -ne 0 ]
+}
+
+@test "T-CAL-19: packages remove a lista da #28" {
+  sed -i '/calamares-data/d' "$MOD/packages.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"calamares-data"* ]]
+}
+
+@test "T-CAL-20: o fuso inicial e America/Sao_Paulo (padrao do dono) e o teclado parte do layout do live" {
+  grep -Eq '^region: "America"$' "$INC/etc/calamares/modules/locale.conf"
+  grep -Eq '^zone: "Sao_Paulo"$' "$INC/etc/calamares/modules/locale.conf"
+  grep -Eq '^guessLayout: false$' "$INC/etc/calamares/modules/keyboard.conf"
+  grep -Eq '^writeEtcDefaultKeyboard: true$' "$INC/etc/calamares/modules/keyboard.conf"
+}
+
+@test "T-CAL-21: a etapa danos-gpu (#50) esta na sequencia com o arquivo do PR #222" {
+  grep -Eq '^  - shellprocess@danos-gpu$' "$INC/etc/calamares/settings.conf"
+  grep -Fq 'config: shellprocess_danos-gpu.conf' "$INC/etc/calamares/settings.conf"
+  grep -Eq 'danos-gpu-setup instalar --calamares' "$INC/etc/calamares/modules/shellprocess_danos-gpu.conf"
+}
+
+@test "T-CAL-22: a limpeza pos-instalacao (#217) esta ligada logo depois de packages, com a instancia e o arquivo do modulo" {
+  grep -Eq '^  - shellprocess@danos-limpeza$' "$SET"
+  grep -Fq 'config: shellprocess_danos-limpeza.conf' "$SET"
+  [ -f "$MOD/shellprocess_danos-limpeza.conf" ]
+  run awk '/^- exec:/ { e = 1 } e && /^  - / { print $2 }' "$SET"
+  [[ "$output" == *"packages"$'\n'"shellprocess@danos-limpeza"$'\n'"shellprocess@danos-gpu"* ]]
+}
+@test "T-CAL-23: nenhum arquivo da configuracao e da base (todos com SPDX MIT e sem texto de licenca GPL)" {
+  for f in "$INC"/etc/calamares/settings.conf "$INC"/etc/calamares/modules/*.conf "$INC/usr/lib/danos/instalador/copiar-logs"; do
+    grep -Eq '^# SPDX-[L]icense-Identifier: MIT$' "$f"
+    ! grep -Eqi 'GNU General Public' "$f" || { echo "$f"; false; }
+  done
+}
+
+@test "T-CAL-24: sem o disco da ISO o EFI nao instala o GRUB: o passo de EFI usa o cdrom.sources e so em UEFI" {
+  c="$INC/etc/calamares/modules/contextualprocess_danos-efi.conf"
+  grep -Eq '^    bios: "/bin/true"$' "$c"
+  grep -Fq 'grub-efi-amd64-signed shim-signed' "$c"
+  grep -Fq 'cdrom.sources' "$c"
+  grep -Eq '^    - device: /cdrom$' "$INC/etc/calamares/modules/mount.conf"
+}
+
+@test "T-CAL-25: copiar-logs grava em /var/log/danos-installer e nunca falha a instalacao" {
+  d="$BATS_TEST_TMPDIR/novo"; mkdir -p "$d/var/lib/dpkg" "$BATS_TEST_TMPDIR/home/.cache/calamares"
+  printf 'Package: x\n' > "$d/var/lib/dpkg/status"
+  printf 'log da sessao\n' > "$BATS_TEST_TMPDIR/home/.cache/calamares/session.log"
+  HOME="$BATS_TEST_TMPDIR/home" run sh "$INC/usr/lib/danos/instalador/copiar-logs" "$d"
+  [ "$status" -eq 0 ]
+  [ -f "$d/var/log/danos-installer/calamares-session.log" ]
+  [ "$(stat -c %a "$d/var/log/danos-installer/calamares-session.log")" = 600 ]
+  zcat "$d/var/log/danos-installer/pacotes-iniciais.gz" | grep -q 'Package: x'
+  run sh "$INC/usr/lib/danos/instalador/copiar-logs" "$BATS_TEST_TMPDIR/nao-existe"
+  [ "$status" -eq 0 ]
+  run sh "$INC/usr/lib/danos/instalador/copiar-logs"
+  [ "$status" -eq 0 ]
+}
