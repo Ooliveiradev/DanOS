@@ -1,0 +1,263 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Driver da NVIDIA instalado automaticamente (#50, RF06, T-INS-05). Nada de NVIDIA na ISO: o driver vem do APT na instalacao
+# (com rede) ou no primeiro boot com rede (danos-gpu-setup.service). Documentacao: docs/nvidia.md.
+#
+# Uso:
+#   danos-gpu-setup detectar              imprime nvidia, nvidia-hibrida ou nenhuma (so le o lspci; vale no live)
+#   danos-gpu-setup instalar [--calamares] detecta e instala o driver RECOMENDADO pelo ubuntu-drivers (sem fixar numero)
+#   danos-gpu-setup avisar                notificacao da sessao do usuario (unit de usuario); mostra cada estado uma vez
+#   danos-gpu-setup estado                imprime o estado gravado
+#
+# Regras:
+#  - sem NVIDIA: nao grava estado, nao instala nada e nao avisa;
+#  - no live (/rofs/etc existe) nao instala: o live roda em RAM e o driver nao ficaria. O modo --calamares roda DENTRO do chroot
+#    do sistema novo, onde /rofs nao existe;
+#  - Secure Boot (#49): so instala drivers com modulos pre-compilados e assinados pela distribuicao base (linux-modules-nvidia-*). Se so houver
+#    DKMS, NAO instala (o kernel recusaria os modulos) e avisa; o fluxo MOK e da #49. Com Secure Boot desligado, DKMS serve;
+#  - nunca derruba a instalacao nem aparece como servico falho: o codigo de saida e sempre 0 (falha vira estado "pendente" ou "falhou" e o
+#    primeiro boot refaz);
+#  - sem rede: estado "pendente"; o servico tenta no proximo boot e quando o NetworkManager sobe uma conexao.
+# DANOS_GPU_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -u
+
+R="${DANOS_GPU_ROOT:-}"
+
+# Roda como root (Calamares e primeiro boot): ambiente limpo. Os diretorios do sistema entram no PATH (o Calamares pode nao os ter), o
+# umask deixa o estado legivel ao usuario (o aviso le), e nenhuma variavel do ambiente desvia o ubuntu-drivers ou o apt. Nos testes
+# (DANOS_GPU_ROOT) o PATH fica como veio, para os stubs.
+[ -n "$R" ] || PATH="$PATH:/usr/sbin:/usr/bin:/sbin:/bin"
+export PATH
+umask 022
+unset UBUNTU_DRIVERS_SYS_DIR UBUNTU_DRIVERS_DETECT_DIR APT_CONFIG
+ESTADO_DIR="$R/var/lib/danos/gpu-setup"
+ESTADO="$ESTADO_DIR/estado"
+CONCLUIDO="$ESTADO_DIR/concluido"
+
+log() { echo "danos-gpu-setup: $*" >&2; }
+
+# Linhas do lspci -Dnn: "0000:01:00.0 VGA compatible controller [0300]: NVIDIA Corporation ... [10de:2882] (rev a1)".
+# So os campos de posicao fixa valem: a classe logo depois do endereco e o par fabricante:dispositivo no FIM da linha. O nome do
+# dispositivo (texto livre, pode ter colchetes) nunca decide nada. Imprime um fabricante (4 digitos hex) por GPU de classe 03xx
+# (VGA, XGA, 3D); o audio HDMI da NVIDIA e classe 0403 e nao conta.
+lspci_gpus() {
+  command -v lspci > /dev/null 2>&1 || { log "lspci ausente (pacote pciutils)"; return 0; }
+  LC_ALL=C lspci -Dnn 2> /dev/null \
+    | sed -nE 's/^[0-9a-fA-F]{4,8}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-7] [^[]*\[03[0-9a-fA-F]{2}\]: .* \[([0-9a-fA-F]{4}):[0-9a-fA-F]{4}\]( \(rev [0-9a-fA-F]{2}\))?$/\1/p' || true
+}
+
+detectar() {
+  gpus="$(lspci_gpus)"
+  if printf '%s\n' "$gpus" | grep -Eqix '10de'; then
+    # Hibrida: ha tambem uma GPU integrada da Intel (8086) ou da AMD (1002).
+    if printf '%s\n' "$gpus" | grep -Eqix '8086|1002'; then
+      echo nvidia-hibrida
+    else
+      echo nvidia
+    fi
+  else
+    echo nenhuma
+  fi
+}
+
+grava_estado() {
+  mkdir -p "$ESTADO_DIR" || return 0
+  # Sem mv: o PathChanged do danos-gpu-aviso.path reage ao fechamento do arquivo gravado.
+  printf '%s\n' "$*" > "$ESTADO"
+  log "estado: $*"
+}
+
+driver_instalado() {
+  dpkg-query -W -f='${db:Status-Status} ${Package}\n' 'nvidia-driver-*' 2> /dev/null \
+    | awk '$1 == "installed" && $2 ~ /^nvidia-driver-[0-9]/ { print $2; exit }'
+}
+
+secureboot_ativo() {
+  command -v mokutil > /dev/null 2>&1 && mokutil --sb-state 2> /dev/null | grep -qi 'SecureBoot enabled'
+}
+
+tem_rede() {
+  command -v ip > /dev/null 2>&1 || return 0
+  [ -n "$(ip route show default 2> /dev/null)" ] || [ -n "$(ip -6 route show default 2> /dev/null)" ]
+}
+
+# Primeiro driver da lista do ubuntu-drivers (o recomendado vem marcado "recommended" na saida de `devices`; em `list` a
+# ordem e a do pacote e nao usamos). Aqui so importa SE ha driver; quem escolhe e o `ubuntu-drivers install`.
+ha_driver() {
+  printf '%s\n' "$1" | grep -Eq '^nvidia-driver-[0-9]+'
+}
+
+# Wayland: o driver precisa de nvidia-drm.modeset=1. O pacote nvidia-kernel-common ja grava isso em /lib/modprobe.d; se algum
+# dia deixar de gravar, o DanOS grava o seu (sem mexer na linha de comando do kernel).
+garante_modeset() {
+  for d in "$R/usr/lib/modprobe.d" "$R/lib/modprobe.d" "$R/etc/modprobe.d"; do
+    [ -d "$d" ] || continue
+    if cat "$d"/*.conf 2> /dev/null | grep -Eq '^[[:space:]]*options[[:space:]]+nvidia[-_]drm[[:space:]]+.*modeset=1'; then
+      return 0
+    fi
+  done
+  mkdir -p "$R/etc/modprobe.d"
+  printf '# DanOS (#50): o Wayland do Plasma precisa de KMS na NVIDIA.\noptions nvidia-drm modeset=1\n' > "$R/etc/modprobe.d/danos-nvidia-drm.conf"
+  log "gravado /etc/modprobe.d/danos-nvidia-drm.conf (nvidia-drm modeset=1)"
+  if command -v update-initramfs > /dev/null 2>&1; then update-initramfs -u > /dev/null 2>&1 || log "update-initramfs falhou"; fi
+}
+
+# Notebook com iGPU e NVIDIA: padrao "sob demanda" (iGPU desenha o desktop, a NVIDIA so quando o app pede).
+garante_prime() {
+  if command -v prime-select > /dev/null 2>&1; then
+    if prime-select on-demand > /dev/null 2>&1; then log "PRIME: modo sob demanda"; else log "prime-select on-demand falhou (o modo atual fica)"; fi
+  else
+    log "nvidia-prime ausente: o modo sob demanda e o padrao do driver; veja docs/nvidia.md"
+  fi
+}
+
+instalar() {
+  modo="${1:-}"
+  tipo="$(detectar)"
+  [ "$tipo" != nenhuma ] || exit 0
+
+  if [ -d "$R/rofs/etc" ]; then
+    log "sessao live: o driver so e instalado no sistema instalado (GPU: $tipo)"
+    exit 0
+  fi
+
+  atual="$(driver_instalado)"
+  if [ -n "$atual" ]; then
+    mkdir -p "$ESTADO_DIR" && : > "$CONCLUIDO"
+    log "driver ja instalado: $atual"
+    exit 0
+  fi
+
+  # Sem driver ou so DKMS com Secure Boot: o resultado so muda com atualizacoes do repositorio; nao baixa indices a cada boot (uma vez por semana).
+  case "$(cat "$ESTADO" 2> /dev/null)" in
+    sem-driver | secureboot-dkms)
+      if [ -n "$(find "$ESTADO" -mtime -7 2> /dev/null)" ]; then
+        log "estado $(cat "$ESTADO") ainda recente: nova tentativa em ate 7 dias"
+        exit 0
+      fi
+      ;;
+  esac
+
+  # Primeiro boot: o NetworkManager pode ainda estar conectando. So espera quem tem NVIDIA (o servico nao puxa o network-online.target).
+  if [ "$modo" != --calamares ] && command -v nm-online > /dev/null 2>&1; then
+    nm-online -q -t "${DANOS_GPU_ESPERA_REDE:-90}" || true
+  fi
+  # Daqui em diante, qualquer falha sai com 0: o instalador nao pode parar por causa do driver, e o servico nao deve aparecer como
+  # falho num primeiro boot sem rede. O resultado fica no estado (e na notificacao).
+  if ! tem_rede; then
+    grava_estado pendente sem-rede
+    exit 0
+  fi
+
+  export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a LC_ALL=C
+  # Espera o trava do dpkg (o unattended-upgrades costuma estar rodando no primeiro boot).
+  apt_cfg="$ESTADO_DIR/apt.conf"
+  mkdir -p "$ESTADO_DIR" && printf 'DPkg::Lock::Timeout "600";\nAcquire::Retries "1";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' > "$apt_cfg" \
+    && export APT_CONFIG="$apt_cfg"
+  # Prazos: a etapa do Calamares tem 1800 s no total (shellprocess_danos-gpu.conf) e estourar o prazo dela para a instalacao. O pior caso
+  # daqui e 120 (update) + 2 x 60 (list) + 1200 (install) = 1440 s. O timeout mata o grupo de processos, inclusive o apt-get filho.
+  # No servico, um desligamento no meio do apt pode deixar pacote a meio: reconfigura antes (no instalador nao ha esse risco).
+  if [ "$modo" != --calamares ]; then
+    timeout 300 dpkg --configure -a > /dev/null 2>&1 || log "dpkg --configure -a falhou; sigo"
+  fi
+  atualizou=0
+  if timeout 120 apt-get update -qq > /dev/null 2>&1; then atualizou=1; else log "apt-get update falhou; sigo com os indices atuais"; fi
+
+  lista="$(timeout 60 ubuntu-drivers list 2> /dev/null)"
+  dkms=""
+  if ! ha_driver "$lista"; then
+    # Sem modulos pre-compilados para este kernel e esta placa: so DKMS resolveria.
+    lista="$(timeout 60 ubuntu-drivers list --include-dkms 2> /dev/null)"
+    if ! ha_driver "$lista"; then
+      # Indices que nao baixaram (DNS no chroot do instalador, portal cativo, espelho fora do ar) nao provam que nao ha driver.
+      if [ "$atualizou" -eq 0 ]; then
+        grava_estado pendente sem-indices
+      else
+        grava_estado sem-driver
+      fi
+      exit 0
+    fi
+    if secureboot_ativo; then
+      grava_estado secureboot-dkms
+      exit 0
+    fi
+    dkms="--include-dkms"
+  fi
+
+  # So o driver da NVIDIA: o `ubuntu-drivers install` sem argumento instala tambem o dos outros dispositivos (Broadcom, VirtualBox,
+  # open-vm-tools, meta de OEM). "nvidia" sem versao escolhe o recomendado.
+  # shellcheck disable=SC2086 # $dkms e vazio ou uma opcao so
+  if timeout "${DANOS_GPU_LIMITE_APT:-1200}" ubuntu-drivers install --no-oem $dkms nvidia > "$ESTADO_DIR/instalacao.log" 2>&1; then
+    novo="$(driver_instalado)"
+    if [ -z "$novo" ]; then
+      grava_estado falhou ubuntu-drivers-sem-pacote
+      exit 0
+    fi
+    garante_modeset
+    [ "$tipo" != nvidia-hibrida ] || garante_prime
+    : > "$CONCLUIDO"
+    if [ "$modo" = --calamares ]; then
+      grava_estado ok-instalador "$novo"
+    else
+      grava_estado instalado "$novo"
+    fi
+    log "driver instalado: $novo"
+    exit 0
+  fi
+  log "ubuntu-drivers install falhou (veja $ESTADO_DIR/instalacao.log)"
+  grava_estado falhou ubuntu-drivers
+  exit 0
+}
+
+# Sessao do usuario: uma notificacao por estado (guardado em ~/.local/state/danos/gpu-aviso).
+avisar() {
+  [ -r "$ESTADO" ] || exit 0
+  estado="$(cat "$ESTADO")"
+  base="${XDG_STATE_HOME:-${HOME:-/nonexistent}/.local/state}/danos"
+  visto="$base/gpu-aviso"
+  [ "$(cat "$visto" 2> /dev/null)" != "$estado" ] || exit 0
+  # shellcheck disable=SC2086 # o estado sao palavras simples separadas por espaco
+  set -- $estado
+  chave="$1"
+  driver="${2:-}"
+  case "$chave" in
+    instalado)
+      titulo="Driver da NVIDIA instalado"
+      texto="O driver $driver foi instalado. Reinicie o computador para ativá-lo."
+      ;;
+    pendente)
+      titulo="Driver da NVIDIA pendente"
+      texto="Encontramos uma placa NVIDIA. Conecte-se à internet e o DanOS instala o driver sozinho."
+      ;;
+    falhou)
+      titulo="Não foi possível instalar o driver da NVIDIA"
+      texto="O DanOS tenta de novo no próximo boot e quando a rede voltar. Detalhes: serviço danos-gpu-setup no registro do sistema."
+      ;;
+    sem-driver)
+      titulo="Sem driver da NVIDIA disponível"
+      texto="Nenhum driver da NVIDIA para esta placa foi encontrado nos repositórios. A placa segue com o driver livre (nouveau)."
+      ;;
+    secureboot-dkms)
+      titulo="Driver da NVIDIA não instalado (Secure Boot)"
+      texto="O Secure Boot está ligado e não há módulos assinados prontos para esta placa e este kernel. A placa segue com o driver livre (nouveau). Veja docs/nvidia.md."
+      ;;
+    *) exit 0 ;;
+  esac
+  command -v notify-send > /dev/null 2>&1 || exit 0
+  # No login o servico de notificacoes (plasmashell) pode ainda nao estar no barramento: tenta por ate ~30 s.
+  tentativas="${DANOS_GPU_AVISO_TENTATIVAS:-15}"
+  while ! notify-send -a DanOS -i video-display "$titulo" "$texto" 2> /dev/null; do
+    tentativas=$((tentativas - 1))
+    [ "$tentativas" -gt 0 ] || exit 0
+    sleep 2
+  done
+  mkdir -p "$base" && printf '%s\n' "$estado" > "$visto"
+}
+
+case "${1:-}" in
+  detectar) detectar ;;
+  instalar) instalar "${2:-}" ;;
+  avisar) avisar ;;
+  estado) cat "$ESTADO" 2> /dev/null || echo nenhum ;;
+  *) echo "uso: danos-gpu-setup detectar | instalar [--calamares] | avisar | estado" >&2; exit 2 ;;
+esac
