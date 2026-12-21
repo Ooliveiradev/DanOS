@@ -52,6 +52,10 @@ EOF
 #!/bin/sh
 [ -e "$STUB/sem-rede" ] || echo "default via 192.168.0.1 dev wlan0 proto dhcp metric 600"
 EOF
+  cat > "$STUB/bin/nm-online" << 'EOF'
+#!/bin/sh
+echo "nm-online $*" >> "$STUB/nm.log"
+EOF
   cat > "$STUB/bin/prime-select" << 'EOF'
 #!/bin/sh
 echo "prime-select $*" >> "$STUB/prime.log"
@@ -72,7 +76,7 @@ EOF
 }
 
 nao() { if "$@"; then return 1; fi; }
-gpu() { PATH="$STUB/bin:$PATH" DANOS_GPU_ROOT="$RF" sh "$SETUP" "$@"; }
+gpu() { PATH="$STUB/bin:$PATH" DANOS_GPU_ROOT="$RF" DANOS_GPU_ESPERA_REDE=5 sh "$SETUP" "$@"; }
 estado() { cat "$RF/var/lib/danos/gpu-setup/estado"; }
 usuario() {
   PATH="$STUB/bin:$PATH" DANOS_GPU_ROOT="$RF" XDG_STATE_HOME="$BATS_TEST_TMPDIR/state" DANOS_GPU_AVISO_TENTATIVAS=1 sh "$SETUP" avisar
@@ -192,6 +196,29 @@ usuario() {
   [ "$status" -eq 0 ]
   [ "$(estado)" = "sem-driver" ]
   nao grep -q '^install' "$STUB/ud.log"
+}
+
+@test "T-INS-05m2: sem-driver recente nao baixa indices de novo; depois de 7 dias tenta outra vez" {
+  : > "$STUB/lista"
+  run gpu instalar
+  [ "$(estado)" = "sem-driver" ]
+  rm "$STUB/apt.log" "$STUB/ud.log"
+  run gpu instalar
+  [ "$status" -eq 0 ]
+  [ ! -e "$STUB/apt.log" ]
+  [ ! -e "$STUB/ud.log" ]
+  touch -d "10 days ago" "$RF/var/lib/danos/gpu-setup/estado"
+  run gpu instalar
+  [ "$status" -eq 0 ]
+  grep -q '^apt-get update' "$STUB/apt.log"
+}
+
+@test "T-INS-05m3: no servico espera o NetworkManager (nm-online); no instalador nao espera" {
+  run gpu instalar
+  grep -qx 'nm-online -q -t 5' "$STUB/nm.log"
+  rm "$STUB/nm.log" "$RF/var/lib/danos/gpu-setup/concluido"
+  run gpu instalar --calamares
+  [ ! -e "$STUB/nm.log" ]
 }
 
 @test "T-INS-05n: Secure Boot ligado e so DKMS: nao instala e avisa (modulo nao assinado seria recusado)" {
@@ -323,6 +350,11 @@ hook() { DANOS_NVIDIA_ROOT="$HR" sh "$HOOK"; }
   run hook
   [ "$status" -ne 0 ]
   [[ "$output" == *"fora do live"* ]]
+  preparar_rootfs
+  sed -i 's/^After=NetworkManager.service/After=NetworkManager.service\nWants=network-online.target/' "$HR/usr/lib/systemd/system/danos-gpu-setup.service"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"network-online"* ]]
 }
 
 @test "T-INS-05x: o hook reprova se o driver entrar na imagem (tamanho, #78)" {

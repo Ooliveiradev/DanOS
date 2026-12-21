@@ -45,7 +45,8 @@ UNIT="$R/usr/lib/systemd/system/danos-gpu-setup.service"
 grep -Eq '^ExecStart=/usr/lib/danos/danos-gpu-setup instalar$' "$UNIT" || erro "o ExecStart do danos-gpu-setup.service mudou"
 grep -Eq '^ConditionPathExists=!/rofs/etc$' "$UNIT" || erro "danos-gpu-setup.service precisa ficar fora do live (ConditionPathExists=!/rofs/etc)"
 grep -Eq '^ConditionPathExists=!/var/lib/danos/gpu-setup/concluido$' "$UNIT" || erro "danos-gpu-setup.service precisa parar quando a marca concluido existir"
-grep -Eq '^After=.*network-online\.target' "$UNIT" || erro "danos-gpu-setup.service precisa esperar a rede (After=network-online.target)"
+grep -Eq '^After=.*NetworkManager\.service' "$UNIT" || erro "danos-gpu-setup.service precisa vir depois do NetworkManager (After=NetworkManager.service)"
+! grep -Eq '^Wants=.*network-online' "$UNIT" || erro "danos-gpu-setup.service nao pode puxar o network-online.target (atrasaria o boot de quem nao tem NVIDIA)"
 for u in danos-gpu-aviso.service danos-gpu-aviso.path; do
   [ -f "$R/usr/lib/systemd/user/$u" ] || erro "falta a unit de usuario $u"
 done
@@ -87,4 +88,4 @@ if [ -z "$R" ]; then
   recomendado="$(printf '%s\n' "$com" | grep -Eo '^nvidia-driver-[0-9]+[a-z-]*' | head -n 1)"
 fi
 
-echo "nvidia-driver: nenhum pacote do driver na imagem; ubuntu-drivers, lspci, mokutil e notify-send presentes; danos-gpu-setup.service (fora do live, depois da rede), aviso do usuario e etapa do Calamares (dontChroot: false) conferidos${recomendado:+; simulacao: ubuntu-drivers lista $recomendado para uma RTX 4090 e nada para Intel}"
+echo "nvidia-driver: nenhum pacote do driver na imagem; ubuntu-drivers, lspci, mokutil e notify-send presentes; danos-gpu-setup.service (fora do live, depois do NetworkManager), aviso do usuario e etapa do Calamares (dontChroot: false) conferidos${recomendado:+; simulacao: ubuntu-drivers lista $recomendado para uma RTX 4090 e nada para Intel}"

@@ -117,8 +117,22 @@ instalar() {
     exit 0
   fi
 
+  # Sem driver ou so DKMS com Secure Boot: o resultado so muda com atualizacoes do repositorio; nao baixa indices a cada boot (uma vez por semana).
+  case "$(cat "$ESTADO" 2> /dev/null)" in
+    sem-driver | secureboot-dkms)
+      if [ -n "$(find "$ESTADO" -mtime -7 2> /dev/null)" ]; then
+        log "estado $(cat "$ESTADO") ainda recente: nova tentativa em ate 7 dias"
+        exit 0
+      fi
+      ;;
+  esac
+
   # Em qualquer falha a saida e 0: o instalador nao pode parar por causa do driver, e o servico nao deve aparecer como falho no
   # primeiro boot sem rede. O resultado fica no estado (e na notificacao).
+  # Primeiro boot: o NetworkManager pode ainda estar conectando. So espera quem tem NVIDIA (o servico nao puxa o network-online.target).
+  if [ "$modo" != --calamares ] && command -v nm-online > /dev/null 2>&1; then
+    nm-online -q -t "${DANOS_GPU_ESPERA_REDE:-90}" || true
+  fi
   if ! tem_rede; then
     grava_estado pendente sem-rede
     exit 0
