@@ -20,7 +20,7 @@ Nenhum item exige Snap. O Discover do DanOS nem tem a loja do Snap (RF32).
 
 ## Atalho no menu
 
-O menu de aplicativos traz **Instalar uma IDE** (categoria Desenvolvimento). Ele abre o Discover na categoria **Desenvolvimento**, com o Flathub como fonte. Se o Discover abrir sem filtrar, escolha **Desenvolvimento** na barra lateral ou busque pelo nome da ferramenta. É só um atalho: não instala nada sozinho.
+O menu de aplicativos traz **Instalar uma IDE** (categoria Desenvolvimento). Ele abre o Discover na categoria **Desenvolvimento** (a lista junta os apps do Flathub e os pacotes do `apt`). Se o Discover abrir sem filtrar, escolha **Desenvolvimento** na barra lateral ou busque pelo nome da ferramenta. É só um atalho: não instala nada sozinho.
 
 ## Antes de começar: o Flathub
 
@@ -84,7 +84,7 @@ O pacote do Flathub tem o selo verificado (site `vscodium.com`). Licença MIT, s
 flatpak install flathub com.jetbrains.IntelliJ-IDEA-Community
 ```
 
-**Caminho 2: JetBrains Toolbox (instalador oficial).** Baixe em [jetbrains.com/toolbox-app](https://www.jetbrains.com/toolbox-app/), extraia o `.tar.gz` e rode o `jetbrains-toolbox`. O Toolbox instala e atualiza as IDEs no seu usuário (`~/.local/share/JetBrains`), fora do `apt` e do Flatpak, e se atualiza sozinho. Ele é proprietário e a licença de cada IDE paga segue o contrato da JetBrains. Não testado no DanOS: se a AppImage do Toolbox pedir a biblioteca FUSE, siga a mensagem do próprio Toolbox.
+**Caminho 2: JetBrains Toolbox (instalador oficial).** Baixe em [jetbrains.com/toolbox-app](https://www.jetbrains.com/toolbox-app/), extraia o `.tar.gz` e rode o `jetbrains-toolbox`. O Toolbox instala e atualiza as IDEs no seu usuário (`~/.local/share/JetBrains`), fora do `apt` e do Flatpak, e se atualiza sozinho. Ele é proprietário e a licença de cada IDE paga segue o contrato da JetBrains. **Telemetria:** o Toolbox e as IDEs da JetBrains pedem consentimento para enviar estatísticas de uso; leia o pedido na primeira execução e recuse se não quiser (política: [jetbrains.com/legal/docs/privacy](https://www.jetbrains.com/legal/docs/privacy/privacy/)). O DanOS não decide isso por você. Não testado no DanOS: se a AppImage do Toolbox pedir a biblioteca FUSE, siga a mensagem do próprio Toolbox.
 
 ## Kate e Neovim
 
@@ -127,7 +127,7 @@ Cada app Flatpak declara as permissões que pede (veja com `flatpak info --show-
 
 Não faz parte do CI (precisa de rede e de sessão real). Rode no DanOS instalado, em máquina limpa, e marque cada linha:
 
-1. Menu de aplicativos: **Instalar uma IDE** abre o Discover na categoria Desenvolvimento. Se abrir sem filtro, registre (o filtro `--category Development` vem da fonte do Discover e não foi provado na VM).
+1. Menu de aplicativos: **Instalar uma IDE** abre o Discover na categoria Desenvolvimento. Se abrir sem filtro, registre. Pelo código do Discover 6.6.6, `--category` aceita o nome não traduzido `Development` (vale em qualquer idioma); falta só confirmar na VM.
 2. Para cada linha da tabela do resumo (VS Code por Flathub e pelo APT, VSCodium, IntelliJ IDEA OSS, PyCharm OSS, Zed): instalar, iniciar, abrir uma pasta, fechar.
 3. VS Code por APT: o `gpg --show-keys` imprime a impressão digital acima; `apt policy code` mostra `packages.microsoft.com`; `ls /etc/apt/sources.list.d/` não tem arquivo duplicado (`vscode.sources` único; se o pacote criar outro, registre: a pré-configuração do `debconf` não foi testada).
 4. Atualização: `flatpak update` e `sudo apt update && apt list --upgradable` sem erro.

@@ -12,6 +12,6 @@ Comment[en]=Opens Discover on the Development category to install an editor or I
 Exec=plasma-discover --category Development
 Icon=applications-development
 Terminal=false
-Categories=Development;System;
+Categories=Development;IDE;
 Keywords=IDE;editor;VS Code;VSCodium;JetBrains;PyCharm;IntelliJ;Zed;Instalar;
 StartupNotify=true

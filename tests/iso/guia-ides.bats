@@ -14,6 +14,11 @@ GUIA="$RAIZ/docs/guia-ides.md"
   grep -qx 'Terminal=false' "$DESK"
   grep -q '^Name=Instalar uma IDE$' "$DESK"
   grep -q '^Categories=.*Development;' "$DESK"
+  # uma so categoria principal (desktop-file-validate avisa de duas: o app apareceria em dois menus)
+  run grep -E '^Categories=.*(System|Utility|Office|Network);' "$DESK"
+  [ "$status" -eq 1 ]
+  grep -q '^Name\[pt_BR\]=' "$DESK"
+  grep -q '^Name\[en\]=' "$DESK"
 }
 
 @test "T-DEV-06b: o atalho nao instala nada nem fala com a rede" {
