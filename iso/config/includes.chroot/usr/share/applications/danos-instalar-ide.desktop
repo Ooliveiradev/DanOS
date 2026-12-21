@@ -1,0 +1,17 @@
+[Desktop Entry]
+# Atalho "Instalar uma IDE" (#58, RF24). Abre o Discover na categoria Desenvolvimento. Nao instala nada.
+# Nome e icone PROVISORIOS (decisao do dono pendente). Icone do tema Breeze, sem arte propria.
+Type=Application
+Name=Instalar uma IDE
+Name[en]=Install an IDE
+Name[pt_BR]=Instalar uma IDE
+GenericName=Editores e IDEs
+GenericName[en]=Editors and IDEs
+Comment=Abre o Discover na categoria Desenvolvimento para instalar um editor ou IDE
+Comment[en]=Opens Discover on the Development category to install an editor or IDE
+Exec=plasma-discover --category Development
+Icon=applications-development
+Terminal=false
+Categories=Development;System;
+Keywords=IDE;editor;VS Code;VSCodium;JetBrains;PyCharm;IntelliJ;Zed;Instalar;
+StartupNotify=true
