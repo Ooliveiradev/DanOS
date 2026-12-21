@@ -187,6 +187,11 @@ void TstCatalog::defaultPageIsExplicitAndSurvivesGroupOrder()
         QVERIFY2(error.isEmpty(), qPrintable(error));
         QCOMPARE(c.defaultPageId(), QStringLiteral("alpha"));
     }
+    // Uma subpagina (parent) nao pode ser a pagina inicial: nao esta na barra lateral.
+    const Catalog sub = Catalog::fromJson(R"({"version": 1, "defaultPage": "kid", "groups": [{"id": "a", "title": "A", "pages": [
+        {"id": "alpha", "title": "Alpha", "icon": "i"}, {"id": "kid", "title": "Kid", "icon": "i", "parent": "alpha"}]}]})", &error);
+    QVERIFY(error.contains(QStringLiteral("defaultPage")));
+    QVERIFY(sub.groups().isEmpty());
     // Pagina inexistente ou valor que nao e texto: o catalogo e recusado.
     for (const char *bad : {R"("defaultPage": "nope",)", R"("defaultPage": 1,)", R"("defaultPage": "",)"}) {
         const Catalog c = Catalog::fromJson(R"({"version": 1, )" + QByteArray(bad) + R"( "groups": [)" + pageA + "]}", &error);

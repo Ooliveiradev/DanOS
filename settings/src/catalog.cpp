@@ -273,8 +273,9 @@ Catalog Catalog::fromJson(const QByteArray &json, QString *error)
     // Pagina inicial explicita: acrescentar ou reordenar grupos nao muda em que pagina o app abre.
     const QJsonValue defaultPage = root.value(QStringLiteral("defaultPage"));
     if (!defaultPage.isUndefined()) {
-        if (!defaultPage.isString() || !catalog.page(defaultPage.toString())) {
-            *error = QStringLiteral("\"defaultPage\" must be the id of a page of the catalog");
+        const CatalogPage *start = defaultPage.isString() ? catalog.page(defaultPage.toString()) : nullptr;
+        if (!start || !start->parent.isEmpty()) { // uma subpagina nao esta na barra lateral
+            *error = QStringLiteral("\"defaultPage\" must be the id of a page of the catalog that is not a subpage");
             return {};
         }
         catalog.m_defaultPage = defaultPage.toString();
