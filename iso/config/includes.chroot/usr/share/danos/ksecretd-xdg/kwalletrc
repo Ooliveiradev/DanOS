@@ -1,0 +1,12 @@
+# DanOS (#60): KWallet e o servico de segredos (ksecretd, org.freedesktop.secrets) ligados SO para o ksecretd que um app ativa
+# pelo D-Bus (usr/lib/danos/danos-ksecretd poe esta pasta na frente do XDG_CONFIG_DIRS). Decisao do dono: a carteira nao abre
+# nem e criada no login. O kwalletrc do kubuntu-default-settings (kf5-settings, [Wallet] Enabled=false) continua valendo para
+# o ksecretd que o PAM inicia no login, que sai sem criar nem abrir a carteira. Detalhes em docs/git-ssh-gpg.md.
+[Wallet]
+Enabled=true
+
+[KSecretD]
+Enabled=true
+
+[org.freedesktop.secrets]
+apiEnabled=true
