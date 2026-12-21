@@ -14,7 +14,7 @@
 #  - DECISAO DO DONO: a carteira nao abre nem e criada no login. Por isso /etc/xdg/kwalletrc tem [Wallet] Enabled=false: ele
 #    vale para o ksecretd que o pam_kwallet5 inicia no login com a senha da conta (que criaria e abriria a carteira), mesmo
 #    sem o XDG_CONFIG_DIRS da sessao, que o PAM nao tem;
-#  - o /etc/skel nao desliga nada (o ~/.config do usuario vem antes de tudo).
+#  - o /etc/skel nao desliga o servico nem liga a carteira no login (o ~/.config do usuario vem antes de tudo).
 # DANOS_SEGREDOS_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
 set -eu
 
