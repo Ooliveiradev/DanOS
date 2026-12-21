@@ -11,10 +11,10 @@ Pré-requisito: DanOS instalado (VM Wayland para os passos 1 a 3 e 6; monitor ex
 | 2 | Repita e **confirme** 125%. Volte para 100% e confirme. | A escala fica no valor confirmado, e a leitura independente (a própria página reaberta) mostra o mesmo valor. | RF26-14 |
 | 3 | Mude a orientação e depois a resolução, sem confirmar. | A tela volta ao estado anterior. | RF26-14 |
 | 4 | Com monitor externo: estenda, duplique e mude a taxa de atualização. | O monitor responde. Anote se a taxa de atualização aparece. | RF26-14 |
-| 5 | **Sistema**, **Luz noturna** (logo abaixo de **Tela**). Ligue a luz noturna, escolha o modo de luz sempre ligada (no KDE em inglês, "Always on") e aplique. Reabra a página. | As cores da tela ficam mais quentes na hora. O estado ligado é lido de novo ao reabrir. Desligue e confira que as cores voltam. | RF26-15 |
+| 5 | **Sistema**, **Tela**, e na faixa no alto da página o atalho **Luz noturna** (a página não está na barra lateral; o botão **Tela** volta). Ligue a luz noturna, escolha o modo de luz sempre ligada (no KDE em inglês, "Always on") e aplique. Reabra a página. | As cores da tela ficam mais quentes na hora. O estado ligado é lido de novo ao reabrir. Desligue e confira que as cores voltam. | RF26-15 |
 | 6 | **Som**: com uma só saída, a lista mostra uma só. Conecte o fone Bluetooth e escolha-o como saída. | A saída padrão muda e o som sai no fone. Ajuste o volume, e o volume de um aplicativo que toca som. | RF26-16 |
 | 7 | **Notificações**: silencie um aplicativo, envie uma notificação de teste desse aplicativo. | A notificação não aparece. Ligue o **Não perturbe** e confira que o aviso também some. | RF26-17 |
 | 8 | Pare o PipeWire (sessão sem som) e abra **Som**. Saia da sessão gráfica e abra **Tela**, se possível. | A página fica indisponível, com "O serviço de som (PipeWire) não está em execução." (ou o aviso do KWin para a Tela). O app continua aberto. | |
-| 9 | Pela busca, procure `resolução`, `luz noturna`, `night light`, `volume por aplicativo` e `não perturbe`. | Cada resultado abre a página certa (a opção ainda não destaca o controle: está a confirmar). | |
+| 9 | Pela busca, procure `resolução`, `luz noturna`, `luz azul`, `night light`, `volume por aplicativo` e `não perturbe`. | Cada resultado abre a página certa (a opção ainda não destaca o controle: está a confirmar). | |
 
 Anote o que divergir (nome de página, prazo, efeito da luz noturna) na issue #152. Textos e ícones desta página são provisórios (ícones do Breeze, textos simples).

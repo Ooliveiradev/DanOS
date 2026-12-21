@@ -297,6 +297,7 @@
         },
         {
           "id": "night-light",
+          "parent": "display",
           "title": "Night light",
           "icon": "redshift-status-on",
           "description": "Warmer screen colors at night, always or on a schedule",

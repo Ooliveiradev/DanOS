@@ -358,6 +358,7 @@ void TstSearch::productionSystemEntriesAreFoundInPortugueseAndEnglish_data()
     QTest::newRow("pt luz noturna") << QStringLiteral("luz noturna") << QStringLiteral("night-light");
     QTest::newRow("en night light") << QStringLiteral("night light") << QStringLiteral("night-light");
     QTest::newRow("pt filtro de luz azul") << QStringLiteral("filtro de luz azul") << QStringLiteral("night-light");
+    QTest::newRow("pt luz azul") << QStringLiteral("luz azul") << QStringLiteral("night-light");
     QTest::newRow("en blue light") << QStringLiteral("blue light") << QStringLiteral("night-light");
     QTest::newRow("pt ligar a luz noturna") << QStringLiteral("ligar a luz noturna") << QStringLiteral("night-light/night-light-on");
     QTest::newRow("en turn on night light") << QStringLiteral("turn on night light") << QStringLiteral("night-light/night-light-on");

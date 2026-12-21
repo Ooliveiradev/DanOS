@@ -60,7 +60,7 @@ private Q_SLOTS:
     void withoutServicesTheServicePagesAreUnavailableAndNotificationsStillOpens();
     void feedbackPageOpensAtTheDefaultAndWritesNothing();
     void nightLightIsSavedToKwinrcAndSurvivesAReload();
-    void windowShowsDisplayAndNightLightAndSavesAScreenshot();
+    void nightLightIsASubPageOfDisplayInTheWindow();
 
 private:
     // XDG_CONFIG_HOME do teste inteiro: o KSharedConfig guarda o caminho do kwinrc na primeira abertura (o kcm_kscreen tambem
@@ -273,9 +273,11 @@ void TstSystemHost::nightLightIsSavedToKwinrcAndSurvivesAReload()
     QTRY_VERIFY2_WITH_TIMEOUT(saved(), qPrintable(QStringLiteral("[NightColor] Active=true nao chegou ao ") + kwinrc), 10000);
 }
 
-// A janela de verdade (Main.qml) com a Tela e a Luz noturna abertas, em `offscreen`. Com DANOS_SETTINGS_SHOT_DIR (o CI), grava
-// tela.png e luz-noturna.png como evidencia visual do PR. Sem KWin nem monitor: so o que o Qt desenha (previa nao real).
-void TstSystemHost::windowShowsDisplayAndNightLightAndSavesAScreenshot()
+// A janela de verdade (Main.qml), em `offscreen`: a Luz noturna e subpagina de Tela (decisao do dono, R24-5 #152). Fora da barra
+// lateral; na Tela, um atalho no alto abre o kcm_nightlight; na subpagina, o botao volta a Tela e a barra lateral marca Tela.
+// Com DANOS_SETTINGS_SHOT_DIR (o CI), grava tela.png e luz-noturna.png como evidencia visual do PR. Sem KWin nem monitor: so o
+// que o Qt desenha (previa nao real).
+void TstSystemHost::nightLightIsASubPageOfDisplayInTheWindow()
 {
     m_shell->setServiceProbe([](const QString &) { return true; });
     m_engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(m_shell.get())}});
@@ -285,19 +287,52 @@ void TstSystemHost::windowShowsDisplayAndNightLightAndSavesAScreenshot()
     QVERIFY(win);
     QVERIFY(QTest::qWaitForWindowExposed(win));
     const QString dir = qEnvironmentVariable("DANOS_SETTINGS_SHOT_DIR");
-    const char *const pages[][2] = {{"display", "tela"}, {"night-light", "luz-noturna"}};
-    for (const auto &p : pages) {
-        QVERIFY(m_shell->openPage(QString::fromLatin1(p[0])));
-        QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
-        QCOMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
+    auto shot = [&](const char *name) {
         QTest::qWait(500); // so para o quadro final ser desenhado antes da captura; nenhuma afirmacao depende disto
         const QImage image = win->grabWindow();
-        QVERIFY2(!image.isNull(), p[0]);
+        QVERIFY2(!image.isNull(), name);
         if (!dir.isEmpty()) {
-            QVERIFY2(image.save(dir + QLatin1Char('/') + QLatin1String(p[1]) + QStringLiteral(".png")), p[0]);
+            QVERIFY2(image.save(dir + QLatin1Char('/') + QLatin1String(name) + QStringLiteral(".png")), name);
         }
+    };
+    auto *bar = win->property("subPageBar").value<QQuickItem *>();
+    QVERIFY(bar);
+    // A barra lateral nao tem a Luz noturna; Tela tem.
+    QCOMPARE(m_shell->sidebar()->indexOfPage(QStringLiteral("night-light")), m_shell->sidebar()->indexOfPage(QStringLiteral("display")));
+    for (int i = 0; i < m_shell->sidebar()->rowCount(); ++i) {
+        QVERIFY(m_shell->sidebar()->index(i).data(SidebarModel::PageIdRole).toString() != QLatin1String("night-light"));
     }
-}
 
+    // Tela: o atalho para a Luz noturna aparece no alto da pagina.
+    QVERIFY(m_shell->openPage(QStringLiteral("display")));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
+    QCOMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
+    QTRY_VERIFY(bar->isVisible());
+    auto *link = bar->findChild<QQuickItem *>(QStringLiteral("subPageLink-night-light"));
+    QVERIFY(link);
+    QVERIFY(link->isVisible());
+    QCOMPARE(link->property("text").toString(), QStringLiteral("Night light"));
+    QVERIFY(!bar->findChild<QQuickItem *>(QStringLiteral("btnBackToParent"))->isVisible());
+    shot("tela");
+
+    // Clicar no atalho abre a subpagina; a barra lateral continua marcando Tela e a barra da pagina traz o botao de voltar.
+    QVERIFY(QMetaObject::invokeMethod(link, "clicked"));
+    QCOMPARE(m_shell->currentPageId(), QStringLiteral("night-light"));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
+    QCOMPARE(win->property("shownKind").toString(), QStringLiteral("kcm"));
+    QCOMPARE(m_shell->sidebarPageId(), QStringLiteral("display"));
+    QCOMPARE(win->property("sidebarItem").value<QQuickItem *>()->property("openPageId").toString(), QStringLiteral("display"));
+    auto *back = bar->findChild<QQuickItem *>(QStringLiteral("btnBackToParent"));
+    QVERIFY(back);
+    QTRY_VERIFY(back->isVisible());
+    QCOMPARE(back->property("text").toString(), QStringLiteral("Display"));
+    QVERIFY(m_shell->subPages().isEmpty()); // a subpagina nao tem atalhos
+    shot("luz-noturna");
+
+    // Voltar leva a Tela.
+    QVERIFY(QMetaObject::invokeMethod(back, "clicked"));
+    QCOMPARE(m_shell->currentPageId(), QStringLiteral("display"));
+    QCOMPARE(m_shell->pageState(), QStringLiteral("ready"));
+}
 QTEST_MAIN(TstSystemHost)
 #include "tst_systemhost.moc"

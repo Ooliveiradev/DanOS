@@ -38,6 +38,11 @@ msgstr "Páginas das configurações"
 
 #: ui/Main.qml
 #, kde-format
+msgid "Back to %1"
+msgstr "Voltar para %1"
+
+#: ui/Main.qml
+#, kde-format
 msgid "Defaults"
 msgstr "Padrões"
 

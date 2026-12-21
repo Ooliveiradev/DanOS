@@ -13,7 +13,7 @@ ListView {
     // O Shell (modelo e pagina aberta); o Main.qml passa.
     required property var shell
     // Pagina aberta agora, para marcar o item.
-    readonly property string openPageId: shell.currentPageId
+    readonly property string openPageId: shell.sidebarPageId
 
     // O usuario escolheu uma pagina (clique ou Enter).
     signal pageRequested(string pageId)
