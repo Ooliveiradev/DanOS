@@ -57,6 +57,15 @@ done
 # numa linha so em policies.json, para esta conferencia e a da sonda do boot lerem com grep.
 grep -Eq '"geo\.enabled"[[:space:]]*:[[:space:]]*\{[^}]*"Value"[[:space:]]*:[[:space:]]*false[^}]*"Status"[[:space:]]*:[[:space:]]*"locked"' "$POL" \
   || erro "geo.enabled nao esta desligada e travada (Value false, Status locked) em $POL"
+# Deteccao de pais desligada e travada (R24-2: o Firefox contatava location.services.mozilla.com). Com browser.region.network.url
+# vazio o Firefox nao faz a consulta (Region.sys.mjs retorna sem URL); update.enabled e network.scan desligam a atualizacao
+# periodica e o envio de pontos de Wi-Fi. Uma linha por entrada, como a geo.enabled.
+grep -Eq '"browser\.region\.network\.url"[[:space:]]*:[[:space:]]*\{[^}]*"Value"[[:space:]]*:[[:space:]]*""[^}]*"Status"[[:space:]]*:[[:space:]]*"locked"' "$POL" \
+  || erro "browser.region.network.url nao esta vazia e travada (Value vazio, Status locked) em $POL"
+grep -Eq '"browser\.region\.update\.enabled"[[:space:]]*:[[:space:]]*\{[^}]*"Value"[[:space:]]*:[[:space:]]*false[^}]*"Status"[[:space:]]*:[[:space:]]*"locked"' "$POL" \
+  || erro "browser.region.update.enabled nao esta desligada e travada (Value false, Status locked) em $POL"
+grep -Eq '"browser\.region\.network\.scan"[[:space:]]*:[[:space:]]*\{[^}]*"Value"[[:space:]]*:[[:space:]]*false[^}]*"Status"[[:space:]]*:[[:space:]]*"locked"' "$POL" \
+  || erro "browser.region.network.scan nao esta desligada e travada (Value false, Status locked) em $POL"
 
 # Navegador padrao do Plasma. No KF6 o `preferred://browser` e o `OpenUrlJob` usam o aplicativo associado a
 # x-scheme-handler/https (e http); o `BrowserApplication` do kdeglobals e o campo que o KDE antigo e alguns
