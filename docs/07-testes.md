@@ -27,6 +27,7 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 | T-BLD-05 | `scripts/check-packages.sh` (`tests/iso/`, T-ISO-01 a T-ISO-06) | RF01 | Reprova pacote ausente na base, proibido (`firefox`, `discover`) ou lista vazia. |
 | T-BLD-06 | Job `boot-test` do `build-iso` (`scripts/boot-test.sh`) | RF02 | Em BIOS e UEFI, log serial com `graphical.target`, `DANOS-BOOT-MARKER`, `Welcome to DanOS` e `DANOS-SESSION plasmashell=1 prompt=0`, e captura de tela não vazia. |
 | T-BLD-07 | Marca em texto (`tests/iso/marca.bats`, T-MARCA-01 a T-MARCA-18; `scripts/check-brand.sh` na build e na ISO final; `Welcome to DanOS` no `boot-test`) | RF01 | Sem Ubuntu/Kubuntu em texto no menu de boot, rótulo, `.disk/`, `os-release`, `lsb-release`, `issue`, motd, nome de máquina, sessão live, Calamares e texto dos atalhos `.desktop`; `ID_LIKE` mantém `ubuntu`; licenças e `TRADEMARKS.md` preservados. Arte com Ubuntu no nome é só listada (PENDENTE, #40). No `boot-test`, a sonda `DANOS-SESSION` confirma o Plasma no ar sem a tela Try/Install do Kubuntu (`kubuntu-installer-prompt` removido). |
+| T-BLD-10 | Idiomas e teclados (`tests/iso/idiomas.bats`, T-IDIOMA-01 a 38; hook `0270-idiomas`; `scripts/locale-tree.sh`; sonda `DANOS-IDIOMA` no `boot-test`; `docs/idiomas-teclados.md`) | RNF07 | Reprova a build sem o locale pt_BR ou en_US, sem tradução pt_BR do KDE, sem dicionário hunspell, sem Firefox pt-BR ou sem os layouts `br` (com `ç`) e `us` (`intl`). O menu de boot tem Português (Brasil), ABNT2 (padrão) e English (US); o `boot-test` exige `LANG=pt_BR.UTF-8` e layout `br` na entrada padrão. |
 
 ### Instalador
 | ID | Caso | Requisito | Esperado |
@@ -35,7 +36,7 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 | T-INS-02 | Instalação em BIOS | RF03 | Idem. |
 | T-INS-03 | Instalação com LUKS | RF04 | Pede senha no boot. |
 | T-INS-04 | Instalação com Secure Boot ligado | RF05 | Boot funciona, `mokutil --sb-state` = enabled. |
-| T-INS-05 | Detecção de NVIDIA | RF06 | Driver proprietário carregado (`nvidia-smi`). |
+| T-INS-05 | Detecção de NVIDIA | RF06 | Driver proprietário carregado (`nvidia-smi`). Automático no CI sem GPU: detecção por `lspci` (`tests/iso/nvidia-driver.bats`, hook `0290`), `ubuntu-drivers list` com NVIDIA simulada no chroot da build, etapa do Calamares conferida. Com NVIDIA real (com e sem Secure Boot): roteiro em `docs/nvidia.md` (#212). |
 | T-INS-06 | Sem senha padrão | RNF06 | Login só com a senha criada na instalação. |
 | T-INS-07 | Sem usuário live, login automático do live, Calamares e `casper` no instalado (#28) | RF03, RNF06 | Roteiro em `instalador-limpeza.md`; no CI, `tests/iso/limpeza-live.bats` (T-LIMP-*) e a simulação do hook `0260`. |
 
@@ -55,8 +56,8 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 | ID | Caso | Requisito | Esperado |
 |---|---|---|---|
 | T-DEV-01 | Ferramentas presentes | RF20 | `git cmake python3 rg fdfind jq tmux nvim zsh` existem. |
-| T-DEV-02 | Contêiner | RF21 | `podman run --rm docker.io/library/hello-world` funciona. |
-| T-DEV-03 | Distrobox | RF21 | `distrobox create` e `enter` funcionam. |
+| T-DEV-02 | Contêiner | RF21 | `podman run --rm docker.io/library/hello-world` funciona. Automático: contêiner mínimo sem rede e `podman build` sem `buildah` como usuário comum (`tests/iso/containers.bats`, hook `0250`, sonda `DANOS-CONTAINERS`); com imagem baixada e rede, roteiro em `docs/containers.md` (#212). |
+| T-DEV-03 | Distrobox | RF21 | `distrobox create` e `enter` funcionam (automático: comando presente e `distrobox list`; criar e entrar baixam imagem: roteiro em `docs/containers.md`, #212). |
 | T-DEV-04 | Flatpak | RF24 | `flatpak remotes` lista flathub no primeiro boot (automático: `tests/iso/flathub.bats`, hook `0200` e sonda do `boot-test`); instalar e atualizar um app pelo Discover e conferir o tema (manual, roteiro em `docs/flathub.md`). |
 | T-DEV-05 | Terminal | RF22 | Konsole translúcido, JetBrains Mono. |
 | T-DEV-06 | Git, SSH e GPG | RF20 | Roteiro de docs/git-ssh-gpg.md: clone por SSH sem redigitar a senha, commit assinado verificável, nenhuma chave sem senha. |
