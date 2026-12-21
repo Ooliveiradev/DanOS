@@ -1,0 +1,165 @@
+#!/bin/sh
+# Configuracao propria do Calamares (#46, RF03, RNF06, ADR 0002 condicao 2). Os arquivos (settings.conf, modules/*.conf, copiar-logs)
+# vao pelo includes.chroot e SOBRESCREVEM os do calamares-settings-kubuntu da base (o pacote fica ate a #45 trazer branding e atalho
+# proprios). Este hook:
+#  1. imprime no log da build o settings.conf efetivo, os modulos e o que a base ainda deixa (para ler na proxima mudanca da base);
+#  2. apaga as sobras da base que o DanOS nao usa: OEM, selecao de pacotes e Snap do Ubuntu, espelho automatico (consulta GeoIP),
+#     i386 e os passos antigos de log e cdrom (oemconfig.tar.gz tem 8 MB);
+#  3. reprova a build se: a sequencia perder um passo ou ele sair da ordem, citar modulo ou configuracao que nao existe no
+#     Calamares da imagem, voltar a ter OEM, Snap, pkgselect ou automirror, ou se os valores de seguranca e privacidade mudarem
+#     (sem login automatico, sem senha de root, senha de 8 caracteres, sem GeoIP nem consulta de rede, sem LUKS automatico por enquanto);
+#  4. confere que o disco da ISO tem a fonte do apt (cdrom.sources) que o passo de EFI usa.
+# `shellprocess@danos-limpeza` (PR #217) e o unico passo extra que a sequencia aceita.
+# DANOS_INSTALADOR_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_INSTALADOR_ROOT:-}"
+CAL="$R/etc/calamares"
+SET="$CAL/settings.conf"
+MOD="$CAL/modules"
+
+erro() { echo "instalador-calamares: ERRO: $*" >&2; exit 1; }
+
+[ -f "$SET" ] || erro "falta /etc/calamares/settings.conf (includes.chroot/etc/calamares/settings.conf)"
+
+# 1. Log da build.
+echo "instalador-calamares: settings.conf efetivo:"
+sed 's/^/  | /' "$SET"
+echo "instalador-calamares: modulos em /etc/calamares/modules antes da limpeza:"
+find "$MOD" -maxdepth 1 -type f -printf '%f\n' | sort | sed 's/^/  | /'
+
+# 2. Sobras da base.
+for f in \
+  "$CAL/oemconfig.tar.gz" \
+  "$MOD/oemid.conf" "$MOD/users.conf.oem" "$MOD/shellprocess_oemprep.conf" "$MOD/shellprocess_fix_oem_uid.conf" \
+  "$MOD/pkgselect_context.conf" "$MOD/pkgselect_snap_context.conf" "$MOD/automirror.conf" "$MOD/shellprocess_add386arch.conf" \
+  "$MOD/before_bootloader_context.conf" "$MOD/shellprocess_before_bootloader_kerncopy.conf" "$MOD/shellprocess_bug-LP#1829805.conf" \
+  "$MOD/shellprocess_fixconkeys_part1.conf" "$MOD/shellprocess_fixconkeys_part2.conf" "$MOD/shellprocess_logs.conf" \
+  "$MOD/shellprocess_rmcdrom.conf" \
+  "$R/usr/bin/calamares-launch-oem" "$R/usr/share/applications/calamares-launch-oem.desktop" "$R/usr/libexec/calamares-oemprep.sh"; do
+  if [ -e "$f" ]; then rm -f "$f"; echo "instalador-calamares: removido (sobra da base): ${f#"$R"}"; fi
+done
+
+# 3a. O settings.conf e o do DanOS e nao tem nada de OEM, Snap, selecao de pacotes nem espelho automatico.
+grep -q '^# Configuracao propria do instalador (#46' "$SET" || erro "o settings.conf nao e o do DanOS (a base o sobrescreveu?)"
+ativo="$(grep -v '^[[:space:]]*#' "$SET" | grep -v '^oem-setup:' || true)"
+if printf '%s\n' "$ativo" | grep -Eiq 'oem|snap|pkgselect|automirror|add386'; then
+  erro "o settings.conf cita OEM, Snap, selecao de pacotes do Ubuntu ou espelho automatico: $(printf '%s\n' "$ativo" | grep -Ei 'oem|snap|pkgselect|automirror|add386' | head -n 3 | tr '\n' ' ')"
+fi
+grep -Eq '^oem-setup:[[:space:]]*false$' "$SET" || erro "settings.conf: oem-setup precisa ser false"
+grep -Eq '^dont-chroot:[[:space:]]*false$' "$SET" || erro "settings.conf: dont-chroot precisa ser false"
+
+# 3b. Sequencias. Extrai "tela item" e "exec item" (uma por linha).
+sequencia() {
+  awk '
+    /^sequence:/ { s = 1; next }
+    s && /^[A-Za-z]/ { s = 0 }
+    s && /^- (show|exec):/ { sec = $2; sub(":", "", sec); next }
+    s && /^[[:space:]]+- / { sub(/^[[:space:]]+- /, ""); sub(/[[:space:]]+$/, ""); print sec " " $0 }
+  ' "$SET"
+}
+SEQ="$(sequencia)"
+[ -n "$SEQ" ] || erro "settings.conf sem 'sequence:' (ou vazia)"
+
+# Cada lista exigida precisa aparecer inteira, nessa ordem; entre os itens so entra o extra aceito.
+confere() { # secao itens...
+  sec="$1"; shift
+  printf '%s\n' "$SEQ" | awk -v sec="$sec" -v req="$*" '
+    BEGIN { n = split(req, r, " "); i = 1 }
+    $1 == sec {
+      if (i <= n && $2 == r[i]) { i++; next }
+      if ($2 == "shellprocess@danos-limpeza") next
+      print "item fora do lugar ou nao previsto: " $2; bad = 1; exit 1
+    }
+    END { if (!bad && i <= n) { print "falta ou fora de ordem: " r[i]; exit 1 } }
+  '
+}
+confere show welcome locale keyboard partition users summary finished \
+  || erro "settings.conf: sequencia de telas (show) incorreta; esperado welcome locale keyboard partition users summary finished"
+confere exec partition mount unpackfs machineid fstab locale keyboard localecfg luksbootkeyfile users displaymanager networkcfg hwclock \
+  shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-gpu initramfscfg initramfs grubcfg \
+  contextualprocess@danos-efi bootloader shellprocess@danos-cdrom shellprocess@danos-logs umount \
+  || erro "settings.conf: sequencia de execucao (exec) incorreta"
+# `show` e `exec` completos: nenhum item de outra secao.
+[ "$(printf '%s\n' "$SEQ" | awk '$1 != "show" && $1 != "exec"' | wc -l)" -eq 0 ] || erro "settings.conf: secao desconhecida na sequencia"
+
+# 3c. Instancias: cada uma tem modulo e arquivo, e cada uma citada na sequencia existe.
+INST="$(awk '
+  /^instances:/ { s = 1; next }
+  s && /^[A-Za-z]/ { s = 0 }
+  s && /^- id:/ { id = $3 }
+  s && /^[[:space:]]+module:/ { mod = $2 }
+  s && /^[[:space:]]+config:/ { print id " " mod " " $2 }
+' "$SET")"
+printf '%s\n' "$SEQ" | awk '$1 == "exec" && index($2, "@") { print $2 }' | while IFS= read -r item; do
+  m="${item%@*}"; i="${item#*@}"
+  [ "$i" = danos-limpeza ] && continue
+  printf '%s\n' "$INST" | awk -v i="$i" -v m="$m" '$1 == i && $2 == m { f = 1 } END { exit !f }' \
+    || erro "settings.conf: $item na sequencia sem a instancia '$i' do modulo '$m' em instances:"
+done
+printf '%s\n' "$INST" | while read -r i m c; do
+  [ -n "$i" ] || continue
+  [ -f "$MOD/$c" ] || erro "instancia $i: falta /etc/calamares/modules/$c"
+done
+
+# 3d. Cada modulo citado existe no Calamares da imagem (na build real, .so ou modulo Python; no teste, uma pasta).
+printf '%s\n' "$SEQ" | awk '{ sub(/@.*/, "", $2); print $2 }' | sort -u | while IFS= read -r m; do
+  achado="$(find "$R/usr/lib" -type d -path "*/calamares/modules/$m" -print -quit 2> /dev/null || true)"
+  [ -n "$achado" ] || erro "o Calamares da imagem nao tem o modulo '$m' (settings.conf cita; pacote calamares ausente ou modulo renomeado?)"
+done
+
+# 3e. Arquivos de configuracao dos modulos que o DanOS configura (mais o bootloader.conf da base, que e da #47).
+for c in welcome locale keyboard partition users unpackfs displaymanager packages mount fstab machineid grubcfg umount finished bootloader; do
+  [ -f "$MOD/$c.conf" ] || erro "falta /etc/calamares/modules/$c.conf"
+done
+for c in welcome locale keyboard partition users unpackfs displaymanager packages mount fstab machineid grubcfg umount finished; do
+  grep -q '^# SPDX-License-Identifier: MIT$' "$MOD/$c.conf" || erro "$c.conf nao e o do DanOS (sem a licenca MIT na primeira linha; a base o sobrescreveu?)"
+done
+
+chave() { # arquivo chave valor (linha exata "chave: valor", valor sem aspas de sobra)
+  grep -Eq "^$2:[[:space:]]*\"?$3\"?[[:space:]]*(#.*)?$" "$MOD/$1.conf" || erro "$1.conf: precisa de '$2: $3'"
+}
+# Usuario (T-INS-06): sem senha padrao, sem root, sem login automatico, senha de 8 caracteres.
+chave users doAutologin false
+chave users setRootPassword false
+chave users sudoersGroup sudo
+chave users allowWeakPasswords false
+chave users allowWeakPasswordsDefault false
+grep -Eq '^[[:space:]]+minLength:[[:space:]]*8$' "$MOD/users.conf" || erro "users.conf: passwordRequirements.minLength precisa ser 8"
+grep -Eq '^[[:space:]]+-[[:space:]]*minlen=8$' "$MOD/users.conf" || erro "users.conf: libpwquality precisa de minlen=8"
+# Particionamento (docs/06-instalador.md): apagar o disco, ext4 padrao, btrfs oferecido, swap so none e file, sem LUKS automatico (#48).
+chave partition initialPartitioningChoice erase
+chave partition defaultFileSystemType ext4
+chave partition initialSwapChoice none
+chave partition enableLuksAutomatedPartitioning false
+grep -Eq '^availableFileSystemTypes:[[:space:]]*\["ext4",[[:space:]]*"btrfs"\]$' "$MOD/partition.conf" || erro "partition.conf: availableFileSystemTypes precisa ser [ext4, btrfs]"
+[ "$(awk '/^userSwapChoices:/ { s = 1; next } s && /^[[:space:]]+- / { printf "%s ", $2; next } s { exit }' "$MOD/partition.conf")" = "none file " ] \
+  || erro "partition.conf: userSwapChoices precisa ser none e file"
+grep -Eq '^[[:space:]]+mountPoint:[[:space:]]*"/boot/efi"$' "$MOD/partition.conf" || erro "partition.conf: a particao EFI precisa de mountPoint /boot/efi"
+# Origem do sistema e sessao.
+grep -Eq '^[[:space:]]+-[[:space:]]+source:[[:space:]]*"/cdrom/casper/filesystem.squashfs"$' "$MOD/unpackfs.conf" || erro "unpackfs.conf: a origem precisa ser /cdrom/casper/filesystem.squashfs"
+grep -Eq '^[[:space:]]+-[[:space:]]*sddm$' "$MOD/displaymanager.conf" || erro "displaymanager.conf: precisa do sddm"
+grep -Eq '^[[:space:]]+desktopFile:[[:space:]]*"plasma"$' "$MOD/displaymanager.conf" || erro "displaymanager.conf: a sessao precisa ser plasma"
+# Privacidade (sem telemetria): nenhuma consulta de rede nas telas.
+for c in welcome locale; do
+  grep -Eq '^[[:space:]]+style:[[:space:]]*"none"$' "$MOD/$c.conf" || erro "$c.conf: geoip.style precisa ser none (a consulta enviaria o IP a um servidor de terceiros)"
+done
+! grep -Eiq '^[[:space:]]*(internetCheckUrl|url):' "$MOD/welcome.conf" "$MOD/locale.conf" || erro "welcome.conf e locale.conf nao podem ter endereco de consulta (internetCheckUrl, url)"
+! grep -Eq '^[[:space:]]+-[[:space:]]*internet$' "$MOD/welcome.conf" || erro "welcome.conf: a rede nao e obrigatoria para instalar (sem o requisito internet)"
+# Pos-instalacao: o modulo packages remove o instalador e o que e so do live (lista da #28).
+grep -Fq -- '"^live-*"' "$MOD/packages.conf" || erro "packages.conf: remove precisa listar ^live-*"
+for p in calamares calamares-data libcalamaresui3.3 kubuntu-installer-prompt; do
+  grep -Eq "^[[:space:]]+-[[:space:]]*$p\$" "$MOD/packages.conf" || erro "packages.conf: remove precisa listar $p"
+done
+# Disco da ISO (so na build real): o passo de EFI instala o GRUB assinado a partir dele.
+if [ -z "$R" ]; then
+  [ -f /etc/apt/sources.list.d/cdrom.sources ] || erro "falta /etc/apt/sources.list.d/cdrom.sources: o passo de EFI (contextualprocess@danos-efi) instala o GRUB assinado a partir do disco da ISO"
+fi
+
+LOGS="$R/usr/lib/danos/instalador/copiar-logs"
+[ -x "$LOGS" ] || erro "falta /usr/lib/danos/instalador/copiar-logs (executavel)"
+sh -n "$LOGS" || erro "copiar-logs tem erro de sintaxe"
+
+echo "instalador-calamares: modulos que a base ainda fornece (configuracao dela, da #47):"
+grep -v '^[[:space:]]*#' "$MOD/bootloader.conf" | grep -v '^[[:space:]]*$' | sed 's/^/  | /'
+echo "instalador-calamares: ok: sequencia de telas e de execucao completa, modulos e configuracoes presentes, sem OEM nem Snap, sem GeoIP, sem login automatico, sem senha de root"

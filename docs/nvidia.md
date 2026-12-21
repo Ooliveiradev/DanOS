@@ -5,7 +5,7 @@ O DanOS instala o driver proprietário da NVIDIA sozinho quando encontra a placa
 ## O que falta para fechar a #50
 Este PR é **Parte de #50**: falta código, não só teste em hardware.
 - **Fluxo MOK para DKMS com Secure Boot ligado (#49).** Hoje o DanOS só instala módulos pré-compilados e assinados; se só houver DKMS e o Secure Boot estiver ligado, avisa e não instala. A especificação da #50 manda seguir o fluxo MOK da #49 nesse caso.
-- **Instância `danos-gpu` no `settings.conf` do Calamares (#45, #46).** O `settings.conf` ainda não existe no repositório; sem a instância e a linha `shellprocess@danos-gpu` na sequência `exec`, a etapa do instalador **não roda**. Enquanto isso, quem instala o driver é o primeiro boot com rede (`danos-gpu-setup.service`), que já cobre o caso.
+- **Etapa do instalador (#46):** o `settings.conf` próprio (`docs/instalador-calamares.md`) já declara a instância `danos-gpu` e a linha `shellprocess@danos-gpu` na sequência `exec` (depois de `packages`, antes de `initramfscfg`); o teste `tests/iso/instalador-calamares.bats` (T-CAL-04, T-CAL-21) reprova se saírem. **A confirmar na VM:** que ela roda de fato no Calamares real. O primeiro boot com rede (`danos-gpu-setup.service`) continua cobrindo o caso sem rede.
 - Dentro do chroot do instalador o DNS pode não funcionar (o `/etc/resolv.conf` do sistema novo costuma apontar para o resolvedor do live); nesse caso o estado fica `pendente sem-indices` e o primeiro boot refaz. **[a confirmar no Calamares real]**.
 - Só com GPU real (lista única #212): `nvidia-smi`, driver carregando com Secure Boot, Wayland sem tela preta.
 
@@ -61,7 +61,7 @@ Reinicie depois. Para voltar ao driver livre: `sudo apt purge '~nnvidia' && sudo
 | `/usr/lib/danos/danos-gpu-setup` | Detecção, instalação e aviso. |
 | `/usr/lib/systemd/system/danos-gpu-setup.service` | Primeiro boot com rede (fora do live). |
 | `/etc/NetworkManager/dispatcher.d/90-danos-gpu-setup` | Tenta de novo quando uma conexão sobe. |
-| `/etc/calamares/modules/shellprocess_danos-gpu.conf` | Etapa do instalador. A `settings.conf` do Calamares (#45, #46) ainda não existe no repositório: ao criá-la, declare a instância `danos-gpu` (`module: shellprocess`, `config: shellprocess_danos-gpu.conf`) e ponha `shellprocess@danos-gpu` na sequência `exec` depois de `packages`. |
+| `/etc/calamares/modules/shellprocess_danos-gpu.conf` | Etapa do instalador. Declarada como instância `danos-gpu` (`module: shellprocess`) no `settings.conf` próprio (#46) e ligada na sequência `exec` depois de `packages` e antes de `initramfscfg`. |
 | `/usr/lib/systemd/user/danos-gpu-aviso.{path,service}` | Notificação ao usuário. |
 | `iso/config/hooks/normal/0290-nvidia-driver.hook.chroot` | Confere tudo na build e simula `ubuntu-drivers list` com NVIDIA. |
 

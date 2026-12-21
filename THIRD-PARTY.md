@@ -8,7 +8,7 @@ O DanOS é uma composição. O código próprio é MIT e a arte própria é CC B
 | Ubuntu (base) | Várias (GPL, LGPL, MIT, BSD, etc.) | Base do sistema, via repositórios oficiais. |
 | Linux (kernel) | GPL-2.0 | Kernel do Ubuntu (HWE). |
 | KDE Plasma, KWin, Frameworks | GPL / LGPL / outras (por componente) | Desktop. Instalado sem modificações. |
-| Calamares | GPL-3.0-or-later | Instalador. Só empacotado e configurado. |
+| Calamares | GPL-3.0-or-later | Instalador. Só empacotado e configurado. A configuração (`settings.conf` e `modules/*.conf`, #46) é própria, MIT, escrita a partir da documentação do Calamares; nada foi copiado do `calamares-settings-kubuntu` (GPL-3.0-or-later), que fica na ISO só pelo branding e pelo atalho até a #45 (ADR 0002). |
 | Firefox e `firefox-l10n-pt-br` | MPL-2.0 | Navegador. **Dependência externa:** `.deb` do repositório APT oficial da Mozilla (`https://packages.mozilla.org/apt`, suíte `mozilla`), fora do Ubuntu; instalado na build da ISO e atualizado pelo `apt` no sistema. Chave de assinatura aceita só com a impressão digital `35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3` (`scripts/mozilla-key.sh`). Marca da Mozilla, ver `TRADEMARKS.md`. Detalhes em `docs/firefox.md`. |
 | Podman, Distrobox | Apache-2.0 / GPL-3.0 | Contêineres. |
 | Flatpak | LGPL-2.1-or-later | Aplicativos sandbox. Flathub é um repositório de terceiros com licenças variadas. |

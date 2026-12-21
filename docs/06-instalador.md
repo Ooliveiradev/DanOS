@@ -32,12 +32,13 @@ Tela curta de boas-vindas com:
 - cor de destaque;
 - atalho para instalar stacks de desenvolvimento (RF23, v0.2).
 
-## Arquivos de configuração (a criar)
+## Arquivos de configuração
+Configuração própria do Calamares (#46), detalhada em [instalador-calamares.md](instalador-calamares.md):
 ```
 iso/config/includes.chroot/etc/calamares/
-├── settings.conf          # sequência de módulos
-├── branding/danos/        # branding.desc, slideshow, logo
-└── modules/               # partition.conf, users.conf, bootloader.conf
+├── settings.conf          # sequência de telas e de execução (feito, #46)
+├── modules/               # um .conf por módulo: partition, users, welcome, locale, keyboard, packages, mount, unpackfs... (feito, #46)
+└── branding/danos/        # branding.desc, slideshow, logo (a fazer, #45; hoje vale o branding da base)
 ```
 
 ## Testes
