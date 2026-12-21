@@ -62,6 +62,9 @@ flatpak install flathub <app>
 ```
 O DanOS não usa Snap. O Flathub já vem registrado (`flatpak remotes`); para adicionar outros remotos, veja docs/flathub.md.
 
+### IDEs e editores
+O Kate e o Neovim já vêm. Para VS Code, VSCodium, IntelliJ, PyCharm e outros, abra **Instalar uma IDE** no menu (leva ao Discover, na categoria Desenvolvimento). Canais oficiais, chaves, atualização e telemetria de cada um: [guia-ides.md](guia-ides.md). O DanOS não inclui esses programas e não usa Snap.
+
 ### Git, SSH e GPG
 Na primeira vez, rode o assistente:
 ```sh
