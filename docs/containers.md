@@ -19,6 +19,10 @@ A ISO traz o Podman rootless e o Distrobox funcionando para o usuário comum, se
 | `fuse-overlayfs` | No **live** o `/home` fica sobre overlayfs (casper) e o overlay do kernel não empilha sobre ele ("overlay is not supported over overlayfs"). No sistema instalado (ext4) o overlay nativo basta e o programa não é usado. | 117 kB |
 | `distrobox` | Ambientes por cima do Podman. | 518 kB |
 
+### Sessão live: `fuse-overlayfs`
+
+Ter o `fuse-overlayfs` instalado não basta: o Podman só o usa com `mount_program` em `storage.conf`. A `danos-containers-live.service` copia `/usr/share/danos/containers-storage-live.conf` para `/etc/containers/storage.conf` **só no live** (`ConditionPathExists=/rofs/etc`, o squashfs montado pelo casper) e só se o arquivo ainda não existir. O sistema instalado é copiado do squashfs, que não leva `/etc/containers/storage.conf` (o hook reprova se levar), e usa o overlay nativo do kernel, mais rápido. No instalado a unit fica habilitada mas inerte (sem `/rofs`).
+
 **Fora da ISO:** `buildah` (122 MiB, recomendado, não obrigatório), `containers-storage`, `criu`, `containernetworking-plugins` (57 MiB, só do CNI antigo). O `podman build` roda sem o `buildah`: a sonda do boot-test constrói uma imagem e reprova se não der. Se um dia não der, o hook reprova a build e a decisão volta para a #54.
 
 Nenhum serviço novo fica ligado: o hook `0250` reprova a build se `podman.socket`, `podman-restart.service` ou outro serviço do Podman estiver habilitado. O `netavark-dhcp-proxy.socket`, que o pacote liga, só cria um soquete Unix (`/run/podman/nvproxy`), sem porta de rede.
@@ -40,6 +44,7 @@ Reprova a build se:
 - `/etc/login.defs` não definir `SUB_UID_COUNT` e `SUB_GID_COUNT` com pelo menos 65536;
 - `alpine`, `debian` ou `ubuntu` deixarem de resolver para `docker.io/library/...` em `/etc/containers/registries.conf.d/shortnames.conf`;
 - o `buildah` voltar ou um serviço do Podman ficar habilitado;
+- a imagem levar `/etc/containers/storage.conf`, ou faltar a `danos-containers-live.service` com as condições acima;
 - a unit da sonda não existir ou não for inerte sem `danos.boot-test`.
 
 O hook **não escreve configuração**: o padrão dos pacotes serve.
@@ -86,7 +91,7 @@ A sonda `DANOS-CONTAINERS-DIAG` (só no log do CI, nunca reprova) repete o `podm
 
 | O que | Teste |
 |---|---|
-| Hook `0250`, lista de pacotes, sonda e boot-test | `tests/iso/containers.bats` (T-DEV-02a a T-DEV-02r e T-DEV-03a), job `tests` |
+| Hook `0250`, lista de pacotes, sonda e boot-test | `tests/iso/containers.bats` (T-DEV-02a a T-DEV-02u e T-DEV-03a), job `tests` |
 | Podman roda um contêiner mínimo (sem rede, sem imagem) como usuário comum, `podman build` sem `buildah`, `useradd` dá a faixa | sonda `DANOS-CONTAINERS` no `scripts/boot-test.sh` (BIOS e UEFI), job `boot-test` |
 | Rede (`pasta`, ponte), `distrobox list`, `podman info` e user namespaces com perfis | `DANOS-CONTAINERS-DIAG`, só no log |
 | Hook roda de verdade na imagem | job `build-iso` |

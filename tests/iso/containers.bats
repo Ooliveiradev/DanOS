@@ -33,7 +33,10 @@ setup() {
   printf '[aliases]\n  "alpine" = "docker.io/library/alpine"\n  "debian" = "docker.io/library/debian"\n  "ubuntu" = "docker.io/library/ubuntu"\n' \
     > "$RF/etc/containers/registries.conf.d/shortnames.conf"
   printf '{"default":[{"type":"insecureAcceptAnything"}]}\n' > "$RF/etc/containers/policy.json"
-  cp "$INC/usr/lib/systemd/system/danos-boot-containers-probe.service" "$RF/usr/lib/systemd/system/"
+  cp "$INC/usr/lib/systemd/system/danos-boot-containers-probe.service" "$INC/usr/lib/systemd/system/danos-containers-live.service" \
+    "$RF/usr/lib/systemd/system/"
+  mkdir -p "$RF/usr/share/danos"
+  cp "$INC/usr/share/danos/containers-storage-live.conf" "$RF/usr/share/danos/"
 }
 
 aplicar() { DANOS_CONTAINERS_ROOT="$RF" sh "$HOOK"; }
@@ -43,6 +46,7 @@ aplicar() { DANOS_CONTAINERS_ROOT="$RF" sh "$HOOK"; }
   [ "$status" -eq 0 ]
   [[ "$output" == *"Podman 5.7.0 rootless"* ]]
   [ -L "$RF/etc/systemd/system/graphical.target.wants/danos-boot-containers-probe.service" ]
+  [ -L "$RF/etc/systemd/system/multi-user.target.wants/danos-containers-live.service" ]
 }
 
 @test "T-DEV-02b: repetir o hook da o mesmo resultado" {
@@ -204,4 +208,30 @@ aplicar() { DANOS_CONTAINERS_ROOT="$RF" sh "$HOOK"; }
 @test "T-DEV-03a: o Distrobox vem da lista e a sonda confere o comando" {
   grep -qx 'distrobox' "$LISTA"
   grep -q 'distrobox list' "$INC/usr/lib/danos/danos-boot-containers-probe"
+}
+
+@test "T-DEV-02s: a imagem com /etc/containers/storage.conf reprova (o instalado herdaria o fuse-overlayfs do live)" {
+  printf '[storage]\ndriver = "overlay"\n' > "$RF/etc/containers/storage.conf"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"storage.conf existe na imagem"* ]]
+}
+
+@test "T-DEV-02t: a unit do live fica so no live, nao sobrescreve e copia o arquivo com o fuse-overlayfs" {
+  u="$INC/usr/lib/systemd/system/danos-containers-live.service"
+  grep -qx 'ConditionPathExists=/rofs/etc' "$u"
+  grep -qx 'ConditionPathExists=!/etc/containers/storage.conf' "$u"
+  grep -qx 'ExecStart=/usr/bin/install -m 0644 /usr/share/danos/containers-storage-live.conf /etc/containers/storage.conf' "$u"
+  grep -qx 'mount_program = "/usr/bin/fuse-overlayfs"' "$INC/usr/share/danos/containers-storage-live.conf"
+  sed -i '/^ConditionPathExists=\/rofs\/etc$/d' "$RF/usr/lib/systemd/system/danos-containers-live.service"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"so no live"* ]]
+}
+
+@test "T-DEV-02u: sem o arquivo de armazenamento do live reprova" {
+  rm "$RF/usr/share/danos/containers-storage-live.conf"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"containers-storage-live.conf"* ]]
 }
