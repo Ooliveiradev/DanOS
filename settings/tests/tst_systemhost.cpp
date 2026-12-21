@@ -46,6 +46,7 @@ class TstSystemHost : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void initTestCase();
     void init();
     void cleanup();
 
@@ -62,11 +63,20 @@ private Q_SLOTS:
     void windowShowsDisplayAndNightLightAndSavesAScreenshot();
 
 private:
+    // XDG_CONFIG_HOME do teste inteiro: o KSharedConfig guarda o caminho do kwinrc na primeira abertura (o kcm_kscreen tambem
+    // o abre), entao a pasta nao pode mudar no meio. O kwinrc real do usuario nunca e tocado.
+    QTemporaryDir m_config;
     std::unique_ptr<QQmlApplicationEngine> m_engine;
     std::unique_ptr<QTemporaryDir> m_state;
     std::unique_ptr<Shell> m_shell;
     Catalog m_catalog;
 };
+
+void TstSystemHost::initTestCase()
+{
+    QVERIFY(m_config.isValid());
+    qputenv("XDG_CONFIG_HOME", m_config.path().toUtf8());
+}
 
 void TstSystemHost::init()
 {
@@ -233,16 +243,13 @@ void TstSystemHost::feedbackPageOpensAtTheDefaultAndWritesNothing()
     QCOMPARE(level.toInt(), 0); // KUserFeedback::Provider::NoTelemetry
     QCoreApplication::processEvents();
     QVERIFY(!QFileInfo::exists(config.filePath(QStringLiteral("PlasmaUserFeedback"))));
-    qunsetenv("XDG_CONFIG_HOME");
+    qputenv("XDG_CONFIG_HOME", m_config.path().toUtf8()); // volta a pasta do teste inteiro (initTestCase)
 }
 
 // RF26-15, parte testavel sem KWin: ligar a luz noturna na pagina hospedada grava [NightColor] Active=true no kwinrc (o arquivo
 // que o KWin le) e o valor continua la numa leitura nova do arquivo. O efeito na tela (cores mais quentes) fica no roteiro do dono.
 void TstSystemHost::nightLightIsSavedToKwinrcAndSurvivesAReload()
 {
-    QTemporaryDir config;
-    QVERIFY(config.isValid());
-    qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
     {
         ModuleHost host(m_engine.get());
         QVERIFY2(host.open(QStringLiteral("kcm_nightlight")), qPrintable(host.error()));
@@ -258,22 +265,18 @@ void TstSystemHost::nightLightIsSavedToKwinrcAndSurvivesAReload()
         host.close();
     }
     // Le o kwinrc com um KConfig novo (como um KWin reiniciado).
-    const QString kwinrc = config.filePath(QStringLiteral("kwinrc"));
+    const QString kwinrc = m_config.filePath(QStringLiteral("kwinrc"));
     auto saved = [&kwinrc]() {
         KConfig fresh(kwinrc, KConfig::SimpleConfig);
         return fresh.group(QStringLiteral("NightColor")).readEntry("Active", false);
     };
     QTRY_VERIFY2_WITH_TIMEOUT(saved(), qPrintable(QStringLiteral("[NightColor] Active=true nao chegou ao ") + kwinrc), 10000);
-    qunsetenv("XDG_CONFIG_HOME");
 }
 
 // A janela de verdade (Main.qml) com a Tela e a Luz noturna abertas, em `offscreen`. Com DANOS_SETTINGS_SHOT_DIR (o CI), grava
 // tela.png e luz-noturna.png como evidencia visual do PR. Sem KWin nem monitor: so o que o Qt desenha (previa nao real).
 void TstSystemHost::windowShowsDisplayAndNightLightAndSavesAScreenshot()
 {
-    QTemporaryDir config;
-    QVERIFY(config.isValid());
-    qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
     m_shell->setServiceProbe([](const QString &) { return true; });
     m_engine->setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(m_shell.get())}});
     m_engine->load(QUrl::fromLocalFile(QStringLiteral(UI_DIR "/Main.qml")));
@@ -294,7 +297,6 @@ void TstSystemHost::windowShowsDisplayAndNightLightAndSavesAScreenshot()
             QVERIFY2(image.save(dir + QLatin1Char('/') + QLatin1String(p[1]) + QStringLiteral(".png")), p[0]);
         }
     }
-    qunsetenv("XDG_CONFIG_HOME");
 }
 
 QTEST_MAIN(TstSystemHost)
