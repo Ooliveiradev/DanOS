@@ -39,7 +39,7 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   run awk '/^- show:/ { s = "show" } /^- exec:/ { s = "exec" } /^  - / { sub(/^  - /, ""); l[s] = l[s] " " $0 } END { print "show:" l["show"]; print "exec:" l["exec"] }' "$SET"
   [ "$status" -eq 0 ]
   [[ "${lines[0]}" == "show: welcome locale keyboard partition users summary finished" ]]
-  [[ "${lines[1]}" == "exec: partition mount unpackfs machineid fstab locale keyboard localecfg shellprocess@danos-formatos luksbootkeyfile users displaymanager networkcfg hwclock shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-limpeza shellprocess@danos-gpu initramfscfg initramfs grubcfg contextualprocess@danos-efi bootloader shellprocess@danos-cdrom shellprocess@danos-logs umount" ]]
+  [[ "${lines[1]}" == "exec: partition mount unpackfs machineid fstab locale keyboard shellprocess@danos-teclado localecfg shellprocess@danos-formatos luksbootkeyfile users displaymanager networkcfg hwclock shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-limpeza shellprocess@danos-gpu initramfscfg initramfs grubcfg contextualprocess@danos-efi bootloader shellprocess@danos-cdrom shellprocess@danos-logs umount" ]]
 }
 
 @test "T-CAL-03: cada passo da sequencia que sumir reprova a build" {
@@ -51,7 +51,7 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
     [[ "$output" == *"sequencia de telas"* ]]
     cp "$SET.orig" "$SET"
   done
-  for passo in partition mount unpackfs machineid fstab localecfg shellprocess@danos-formatos luksbootkeyfile users displaymanager networkcfg hwclock \
+  for passo in partition mount unpackfs machineid fstab shellprocess@danos-teclado localecfg shellprocess@danos-formatos luksbootkeyfile users displaymanager networkcfg hwclock \
     shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-limpeza shellprocess@danos-gpu initramfscfg initramfs grubcfg \
     contextualprocess@danos-efi bootloader shellprocess@danos-cdrom shellprocess@danos-logs umount; do
     cp "$SET" "$SET.orig"
@@ -259,7 +259,7 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
 }
 @test "T-CAL-23: nenhum arquivo da configuracao e da base (todos com SPDX MIT e sem texto de licenca GPL)" {
   for f in "$INC"/etc/calamares/settings.conf "$INC"/etc/calamares/modules/*.conf "$INC/usr/lib/danos/instalador/copiar-logs" \
-    "$INC/usr/lib/danos/instalador/teclado-xwayland" "$INC/usr/lib/danos/instalador/ajustar-formatos" "$INC/etc/xdg/autostart/danos-teclado-xwayland.desktop"; do
+    "$INC/usr/lib/danos/instalador/teclado-xwayland" "$INC/usr/lib/danos/instalador/ajustar-formatos" "$INC/usr/lib/danos/instalador/herdar-modelo-teclado" "$INC/etc/xdg/autostart/danos-teclado-xwayland.desktop"; do
     grep -Eq '^# SPDX-[L]icense-Identifier: MIT$' "$f"
     ! grep -Eqi 'GNU General Public' "$f" || { echo "$f"; false; }
   done
@@ -415,4 +415,143 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   run awk '/^- exec:/ { e = 1 } e && /^  - / { print $2 }' "$SET"
   [[ "$output" == *"localecfg"$'\n'"shellprocess@danos-formatos"$'\n'"luksbootkeyfile"* ]]
   grep -q '^dontChroot: false$' "$INC/etc/calamares/modules/shellprocess_danos-formatos.conf"
+}
+
+@test "T-CAL-31 (R29-3): o instalado herda o modelo do live (abnt2 no pt-BR), a English fica pc105, e escolha da pessoa fica" {
+  x="$INC/usr/lib/danos/instalador/herdar-modelo-teclado"
+  d="$BATS_TEST_TMPDIR/alvo"; mkdir -p "$d/etc/default" "$d/etc/X11/xorg.conf.d"
+  export DANOS_TECLADO_LIVE="$BATS_TEST_TMPDIR/live-keyboard"
+  export DANOS_XKB_LST="$BATS_TEST_TMPDIR/base.lst"
+  printf '! model\n  pc104           Generic 104-key PC\n  pc105           Generic 105-key PC\n  abnt2           Brazilian ABNT2\n\n! layout\n  br              Portuguese (Brazil)\n  us              English (US)\n' > "$DANOS_XKB_LST"
+  live() { printf 'XKBMODEL="%s"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS="lv3:ralt_switch"\nBACKSPACE="guess"\n' "$1" "$2" > "$DANOS_TECLADO_LIVE"; }
+  # O que o passo keyboard do Calamares grava no destino (o modelo da lista, pc105 por padrao).
+  alvo() { # modelo layout
+    printf '# KEYBOARD CONFIGURATION FILE\nXKBMODEL="%s"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS=""\n\nBACKSPACE="guess"\n' "$1" "$2" > "$d/etc/default/keyboard"
+    printf 'Section "InputClass"\n        Identifier "system-keyboard"\n        MatchIsKeyboard "on"\n        Option "XkbLayout" "%s"\n        Option "XkbModel" "%s"\nEndSection\n' "$2" "$1" > "$d/etc/X11/xorg.conf.d/00-keyboard.conf"
+  }
+  # Entrada pt-BR: o live tem abnt2 e o Calamares gravou pc105: passa a abnt2, no /etc/default/keyboard e no Xorg.
+  live abnt2 br; alvo pc105 br
+  run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"modelo do teclado herdado do live: abnt2"* ]]
+  grep -qx 'XKBMODEL="abnt2"' "$d/etc/default/keyboard"
+  grep -qx 'XKBLAYOUT="br"' "$d/etc/default/keyboard"
+  grep -qx 'BACKSPACE="guess"' "$d/etc/default/keyboard"
+  grep -q 'Option "XkbModel" "abnt2"' "$d/etc/X11/xorg.conf.d/00-keyboard.conf"
+  grep -q 'Option "XkbLayout" "br"' "$d/etc/X11/xorg.conf.d/00-keyboard.conf"
+  # Entrada English (US): o live tem pc105, nada muda.
+  live pc105 us; alvo pc105 us
+  cp "$d/etc/default/keyboard" "$BATS_TEST_TMPDIR/antes"
+  run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  cmp "$d/etc/default/keyboard" "$BATS_TEST_TMPDIR/antes"
+  grep -q 'Option "XkbModel" "pc105"' "$d/etc/X11/xorg.conf.d/00-keyboard.conf"
+  # Layout trocado na tela (live br, instalado us): o modelo abnt2 nao vale para o layout us, fica pc105.
+  live abnt2 br; alvo pc105 us
+  run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  grep -qx 'XKBMODEL="pc105"' "$d/etc/default/keyboard"
+  # Modelo escolhido na tela (diferente de pc105): fica.
+  live abnt2 br; alvo pc104 br
+  run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  grep -qx 'XKBMODEL="pc104"' "$d/etc/default/keyboard"
+  # Sem o 00-keyboard.conf, sem o arquivo do live ou do destino, sem raiz, valor estranho: nunca falha a instalacao.
+  live abnt2 br; alvo pc105 br; rm "$d/etc/X11/xorg.conf.d/00-keyboard.conf"
+  run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  grep -qx 'XKBMODEL="abnt2"' "$d/etc/default/keyboard"
+  alvo pc105 br
+  DANOS_TECLADO_LIVE="$BATS_TEST_TMPDIR/nao-existe" run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  grep -qx 'XKBMODEL="pc105"' "$d/etc/default/keyboard"
+  rm "$d/etc/default/keyboard"
+  run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  run sh "$x"
+  [ "$status" -eq 0 ]
+  live 'abnt2;reboot' br; alvo pc105 br
+  run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  grep -qx 'XKBMODEL="pc105"' "$d/etc/default/keyboard"
+  # Modelo que nao e do XKB (fora da lista, com virgula, com caractere de shell): nao e gravado como root.
+  for ruim in zzz9 'abnt2,pc105' 'abnt2&x' 'abnt2/x' 'abnt2\\1'; do
+    live "$ruim" br; alvo pc105 br
+    run sh "$x" "$d"
+    [ "$status" -eq 0 ]
+    grep -qx 'XKBMODEL="pc105"' "$d/etc/default/keyboard"
+    grep -q 'Option "XkbModel" "pc105"' "$d/etc/X11/xorg.conf.d/00-keyboard.conf"
+  done
+  # Live em English (US) com um modelo da lista: o instalado nao e tocado.
+  live pc104 us; alvo pc105 us
+  run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  grep -qx 'XKBMODEL="pc105"' "$d/etc/default/keyboard"
+  # Sem a lista do XKB no live, vale o formato do nome (abnt2 passa).
+  live abnt2 br; alvo pc105 br
+  DANOS_XKB_LST="$BATS_TEST_TMPDIR/nao-existe.lst" run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  grep -qx 'XKBMODEL="abnt2"' "$d/etc/default/keyboard"
+  # O passo vem logo depois do keyboard e roda no live, com a raiz do sistema novo.
+  run awk '/^- exec:/ { e = 1 } e && /^  - / { print $2 }' "$SET"
+  [[ "$output" == *"keyboard"$'\n'"shellprocess@danos-teclado"$'\n'"localecfg"* ]]
+  grep -q '^dontChroot: true$' "$INC/etc/calamares/modules/shellprocess_danos-teclado.conf"
+  grep -Fq 'command: "/usr/lib/danos/instalador/herdar-modelo-teclado ${ROOT}"' "$INC/etc/calamares/modules/shellprocess_danos-teclado.conf"
+  # O hook reprova a build sem o script ou com o passo no chroot.
+  rm "$RF/usr/lib/danos/instalador/herdar-modelo-teclado"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"falta /usr/lib/danos/instalador/herdar-modelo-teclado"* ]]
+  cp "$INC/usr/lib/danos/instalador/herdar-modelo-teclado" "$RF/usr/lib/danos/instalador/"
+  sed -i 's/^dontChroot: true$/dontChroot: false/' "$MOD/shellprocess_danos-teclado.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"dontChroot: true"* ]]
+}
+
+@test "T-CAL-32 (R29-3): o modelo herdado tambem vai para [Layout] Model= do /etc/xdg/kxkbrc (KWin), preservando o resto; English nao grava" {
+  x="$INC/usr/lib/danos/instalador/herdar-modelo-teclado"
+  d="$BATS_TEST_TMPDIR/alvo"; mkdir -p "$d/etc/default"
+  export DANOS_TECLADO_LIVE="$BATS_TEST_TMPDIR/live-keyboard"
+  export DANOS_XKB_LST="$BATS_TEST_TMPDIR/base.lst"
+  printf '! model\n  pc105  Generic 105-key PC\n  abnt2  Brazilian ABNT2\n' > "$DANOS_XKB_LST"
+  live() { printf 'XKBMODEL="%s"\nXKBLAYOUT="%s"\n' "$1" "$2" > "$DANOS_TECLADO_LIVE"; }
+  alvo() { printf 'XKBMODEL="%s"\nXKBLAYOUT="%s"\n' "$1" "$2" > "$d/etc/default/keyboard"; }
+  k="$d/etc/xdg/kxkbrc"
+  # Sem kxkbrc (nem o diretorio): criado so com o modelo.
+  live abnt2 br; alvo pc105 br
+  run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$k")" = $'[Layout]\nModel=abnt2' ]
+  # Arquivo existente com outras chaves e secoes: so o Model entra, em [Layout].
+  rm -rf "$d/etc/xdg"; mkdir -p "$d/etc/xdg"; alvo pc105 br
+  printf '[General]\nA=1\n\n[Layout]\nLayoutList=br\nUse=true\n\n[Outra]\nB=2\n' > "$k"
+  run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$k")" = $'[General]\nA=1\n\n[Layout]\nLayoutList=br\nUse=true\n\nModel=abnt2\n[Outra]\nB=2' ]
+  [ ! -e "$k.danos-novo" ]
+  # Model= ja existente em [Layout]: trocado; [Layout] por ultimo sem Model: acrescentado no fim; sem [Layout]: secao nova.
+  alvo pc105 br; printf '[Layout]\nModel=pc104\nUse=true\n' > "$k"
+  run sh "$x" "$d"
+  [ "$(cat "$k")" = $'[Layout]\nModel=abnt2\nUse=true' ]
+  alvo pc105 br; printf '[Outra]\nB=2\n[Layout]\nUse=true\n' > "$k"
+  run sh "$x" "$d"
+  [ "$(cat "$k")" = $'[Outra]\nB=2\n[Layout]\nUse=true\nModel=abnt2' ]
+  alvo pc105 br; printf '[Outra]\nModel=x\n' > "$k"
+  run sh "$x" "$d"
+  [ "$(cat "$k")" = $'[Outra]\nModel=x\n[Layout]\nModel=abnt2' ]
+  # English (US), layout trocado, modelo escolhido ou modelo invalido: o kxkbrc nao e criado nem mexido.
+  rm -rf "$d/etc/xdg"
+  live pc105 us; alvo pc105 us
+  run sh "$x" "$d"
+  [ ! -e "$k" ]
+  live abnt2 br; alvo pc105 us
+  run sh "$x" "$d"
+  [ ! -e "$k" ]
+  alvo pc104 br
+  run sh "$x" "$d"
+  [ ! -e "$k" ]
+  live 'abnt2;reboot' br; alvo pc105 br
+  run sh "$x" "$d"
+  [ ! -e "$k" ]
 }

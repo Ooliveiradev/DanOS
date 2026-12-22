@@ -429,6 +429,7 @@ limpar() { run sh "$RF/usr/lib/danos/instalador/limpar-live"; }
   : > "$RF/etc/xdg/autostart/danos-teclado-xwayland.desktop"
   : > "$RF/usr/lib/danos/instalador/teclado-xwayland"
   : > "$RF/usr/lib/danos/instalador/ajustar-formatos"
+  : > "$RF/usr/lib/danos/instalador/herdar-modelo-teclado"
   limpar
   [ "$status" -eq 0 ]
   for c in keyboard shellprocess_danos-gpu contextualprocess_danos-efi shellprocess_danos-limpeza; do
