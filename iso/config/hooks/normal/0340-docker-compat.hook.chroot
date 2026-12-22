@@ -46,8 +46,9 @@ done
 [ -f "$POLICY" ] || erro "falta a acao do polkit org.danos.docker.policy"
 grep -q 'ATENCAO: quem esta no grupo docker tem, na pratica, privilegio de root' "$BIN" || erro "o danos-docker perdeu o aviso do grupo docker"
 grep -q '0.0.0.0:8080:80' "$BIN" || erro "o aviso do danos-docker nao diz como publicar a porta para a rede"
-grep -Eq '^ *status\) cmd_status ;;$' "$HELPER" && grep -Eq '^ *enable\) cmd_enable ;;$' "$HELPER" && grep -Eq '^ *disable\) cmd_disable ;;$' "$HELPER" \
-  || erro "o helper nao tem a lista fechada status, enable e disable"
+for c in status enable disable; do
+  grep -Eq "^ *$c\) cmd_$c ;;\$" "$HELPER" || erro "o helper nao tem o comando $c da lista fechada status, enable e disable"
+done
 [ "$(grep -Ec '^  [a-z]+\) ' "$HELPER")" -eq 3 ] || erro "o helper tem comando alem de status, enable e disable"
 grep -q '<action id="org.danos.docker.alterar">' "$POLICY" || erro "a acao org.danos.docker.alterar nao existe no polkit"
 grep -q '<allow_any>no</allow_any>' "$POLICY" || erro "polkit: allow_any tem de ser no"

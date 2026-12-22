@@ -54,7 +54,7 @@ shift
 sim=0
 if [ "$#" -gt 0 ]; then
   [ "$cmd" != status ] || uso
-  [ "$#" -eq 1 ] && [ "$1" = --sim ] || uso
+  if [ "$#" -ne 1 ] || [ "$1" != --sim ]; then uso; fi
   sim=1
 fi
 
