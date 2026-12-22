@@ -158,8 +158,9 @@ EOF
   echo dois > "$BATS_TEST_TMPDIR/b.iso"
   # PATH so com o que o script usa, sem diffoscope.
   mkdir -p "$BATS_TEST_TMPDIR/sem-diffoscope"
-  for cmd in sha256sum cut dirname mkdir stat cat; do ln -s "$(command -v "$cmd")" "$BATS_TEST_TMPDIR/sem-diffoscope/$cmd"; done
-  PATH="$BATS_TEST_TMPDIR/sem-diffoscope" run /usr/bin/env bash "$REPRO" comparar "$BATS_TEST_TMPDIR/a.iso" "$BATS_TEST_TMPDIR/b.iso" "$BATS_TEST_TMPDIR/saida/relatorio.md"
+  for cmd in sha256sum cut dirname mkdir stat cat mktemp rm; do ln -s "$(command -v "$cmd")" "$BATS_TEST_TMPDIR/sem-diffoscope/$cmd"; done
+  bash_bin="$(command -v bash)"
+  PATH="$BATS_TEST_TMPDIR/sem-diffoscope" run "$bash_bin" "$REPRO" comparar "$BATS_TEST_TMPDIR/a.iso" "$BATS_TEST_TMPDIR/b.iso" "$BATS_TEST_TMPDIR/saida/relatorio.md"
   [ "$status" -eq 1 ]
   [[ "$output" == *"falta o diffoscope"* ]]
   [ ! -e "$BATS_TEST_TMPDIR/saida/relatorio.md" ]
