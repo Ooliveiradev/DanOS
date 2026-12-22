@@ -152,7 +152,7 @@ done
 ! grep -Eiq '^[[:space:]]*(internetCheckUrl|url):' "$MOD/welcome.conf" "$MOD/locale.conf" || erro "welcome.conf e locale.conf nao podem ter endereco de consulta (internetCheckUrl, url)"
 ! grep -Eq '^[[:space:]]+-[[:space:]]*internet$' "$MOD/welcome.conf" || erro "welcome.conf: a rede nao e obrigatoria para instalar (sem o requisito internet)"
 # Pos-instalacao: o modulo packages remove o instalador (lista da #28). O `apt-get remove` falha com um nome que nao conhece e o
-# Calamares ABORTA a instalacao (defeito D1 do teste na VM, R28-1: `kubuntu-installer-prompt`, que nao e pacote do 26.04). Entao
+# Calamares ABORTA a instalacao (defeito D1 do teste na VM, R28-1: `kubuntu-installer-prompt`, que a purge.list ja tira da ISO). Entao
 # cada item de `remove` precisa ser um nome literal (sem expressao regular, que nao da para conferir) e estar INSTALADO na imagem
 # (o sistema instalado e a copia dela). Lido no /var/lib/dpkg/status da imagem: o mesmo estado do manifesto da ISO.
 REMOVER="$(awk '
@@ -175,12 +175,15 @@ INSTALADOS="$(awk '
     }
     if (p != "" && s ~ /[[:space:]]installed$/) print p }
 ' "$STATUS")"
+# Sem expansao de arquivos: um curinga em remove (live-*) casaria com arquivos do diretorio atual e escaparia da conferencia.
+set -f
 for p in $REMOVER; do
   printf '%s\n' "$p" | grep -Eq '^[a-z0-9][a-z0-9+.-]+$' \
     || erro "packages.conf: remove so aceita nome de pacote, sem expressao regular nem curinga: '$p' (o limpar-live cuida de live-* e casper)"
   printf '%s\n' "$INSTALADOS" | grep -Fxq -- "$p" \
     || erro "packages.conf: '$p' esta em remove mas nao esta instalado na imagem: o apt-get remove falharia e a instalacao pararia"
 done
+set +f
 echo "instalador-calamares: packages.conf remove (todos instalados na imagem): $(printf '%s\n' "$REMOVER" | tr '\n' ' ')"
 # Teclado do live para o instalador (defeito D2): o Calamares le o layout no Xwayland com setxkbmap; o autostart do live o passa.
 TECLADO="$R/usr/lib/danos/instalador/teclado-xwayland"

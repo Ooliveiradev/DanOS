@@ -311,6 +311,13 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   run hook
   [ "$status" -ne 0 ]
   [[ "$output" == *"sem expressao regular"* ]]
+  # Curinga que casaria com um arquivo do diretorio atual nao escapa da conferencia.
+  cp "$INC/etc/calamares/modules/packages.conf" "$MOD/"
+  sed -i 's/^        - cifs-utils$/        - cifs-utils\n        - cifs-util*/' "$MOD/packages.conf"
+  mkdir -p "$BATS_TEST_TMPDIR/cwd"; : > "$BATS_TEST_TMPDIR/cwd/cifs-utils"
+  run sh -c 'cd "$1" && DANOS_INSTALADOR_ROOT="$2" sh "$3"' _ "$BATS_TEST_TMPDIR/cwd" "$RF" "$HOOK"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"'cifs-util*'"* ]]
   cp "$INC/etc/calamares/modules/packages.conf" "$MOD/"
   rm "$STATUS"
   run hook

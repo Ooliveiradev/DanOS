@@ -74,7 +74,7 @@ Padrões do dono (podem ser trocados; cada um está no arquivo indicado):
 
 ## Tamanho e rede
 
-Nenhum pacote novo na ISO (o `setxkbmap` do `teclado-xwayland` já está na base, `x11-xkb-utils`; o hook `0300` reprova a build sem ele). Os arquivos novos do R28-1 são três scripts e um `.desktop` de poucos KB. O hook apaga arquivos da base: o `oemconfig.tar.gz` (8,6 MB) e as sobras de OEM/Snap, então a ISO só diminui. Nenhuma porta de rede nova. Em UEFI o passo `danos-efi` roda o `apt` do chroot só sobre o `cdrom.sources` (a ISO), sem rede.
+Nenhum pacote novo na ISO (o `setxkbmap` do `teclado-xwayland` já está na base, `x11-xkb-utils`; o hook `0300` reprova a build sem ele). Os arquivos novos do R28-1 (dois scripts, um `.conf` e um `.desktop`) somam poucos KB. O hook apaga arquivos da base: o `oemconfig.tar.gz` (8,6 MB) e as sobras de OEM/Snap, então a ISO só diminui. Nenhuma porta de rede nova. Em UEFI o passo `danos-efi` roda o `apt` do chroot só sobre o `cdrom.sources` (a ISO), sem rede.
 
 ## Como é conferido
 
