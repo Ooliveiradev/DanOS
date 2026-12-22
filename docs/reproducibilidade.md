@@ -56,6 +56,7 @@ Quando uma PR muda as listas de pacotes (`iso/config/package-lists/`, `purge.lis
 | Tempos do squashfs | `mksquashfs -mkfs-time -all-time -reproducible` | Data de criação do sistema de arquivos e de todos os arquivos fixa. Exige `squashfs-tools` 4.6 ou mais novo; a build confere as opções |
 | Datas da árvore da ISO | `touch -h -d @SOURCE_DATE_EPOCH` antes do `xorriso` | `brand-tree.sh`, `locale-tree.sh` e o `grub.cfg` de teste reescrevem arquivos com a data de agora |
 | Datas do volume ISO | `xorriso` | Lê `SOURCE_DATE_EPOCH` do ambiente |
+| Rastros da própria build | `scripts/limpar-rastros-build.sh`, último passo do chroot | Esvazia os registros do `apt`, `dpkg` e `update-alternatives`, apaga o `aux-cache` do `ldconfig` e o metadado do `command-not-found` e refaz o cache do `fontconfig` com a data do commit (veja *Diferenças conhecidas*) |
 | Ordem do manifesto | `LC_ALL=C sort` | Independente do locale |
 | `md5sum.txt` | ordenado com `sort -z` | Já era estável |
 
@@ -68,26 +69,29 @@ O workflow `build-iso` tem a opção `reprodutibilidade` no disparo manual (`wor
 Para rodar à mão: Actions, `build-iso`, *Run workflow*, marcar *reprodutibilidade*.
 
 ### Diferenças conhecidas
-Primeira medição (run 50981890787 do `build-iso`, dois builds do mesmo commit): as duas ISOs têm o **mesmo tamanho** (3.635.732.480 bytes) e **os mesmos 2315 pacotes e versões** (`manifestos.diff` vazio). A ISO fora do `squashfs` é idêntica (`xorriso`, `boot.catalog`, GRUB, EFI): só diferem `casper/filesystem.squashfs` e o `md5sum.txt`, que depende dele. Dentro do `squashfs` diferem **10 arquivos**, todos gerados na personalização com a hora de agora:
+**Nenhuma entre duas builds do mesmo commit** (R30-1). Na medição de antes (run 50981890787 do `build-iso`, issue #20), as duas ISOs tinham o mesmo tamanho e os mesmos 2315 pacotes, e só diferiam `casper/filesystem.squashfs` e o `md5sum.txt`, por 10 arquivos gerados na personalização com a hora de agora. O `scripts/limpar-rastros-build.sh` roda como **último passo** do chroot (depois de qualquer `apt` ou `dpkg`) e fecha os 10:
 
-| Arquivo | Causa | Como fechar |
+| Arquivo | Causa | O que a build faz |
 |---|---|---|
-| `/var/log/apt/history.log`, `/var/log/apt/term.log`, `/var/log/dpkg.log`, `/var/log/alternatives.log` | Registros do `apt`, `dpkg` e `update-alternatives` da própria build, com data e hora | Apagar os registros no fim da build (decisão do coordenador): eles registram a instalação feita pela build, não a do usuário, então o histórico do sistema instalado começa vazio. A página de Atualizações das Configurações lê `/var/log/apt/history.log` (`docs/configuracoes-paginas.md`): no PR que apagar, confira que ela trata o arquivo ausente |
-| `/var/cache/fontconfig/*-le64.cache-9` (4 arquivos) | O cache grava o mtime dos diretórios de fontes no instante em que é gerado, antes de o `mksquashfs -all-time` fixar as datas | Apagar o cache (o `fontconfig` o recria no primeiro uso, a um custo de poucos segundos) ou gerá-lo com datas fixas |
-| `/var/cache/ldconfig/aux-cache` | Cache do `ldconfig` com mtimes | Apagar (o `ldconfig` o recria) |
-| `/var/lib/command-not-found/commands.db.metadata` | Hora da atualização do banco do `command-not-found` | Fixar a hora ou apagar o metadado |
+| `/var/log/apt/history.log`, `/var/log/apt/term.log`, `/var/log/dpkg.log`, `/var/log/alternatives.log` | Registros do `apt`, `dpkg` e `update-alternatives` da própria build, com data e hora | **Esvaziados no lugar**: o arquivo continua, com o mesmo dono e modo (`history.log`, `dpkg.log` e `alternatives.log` root:root 0644; `term.log` root:adm 0640). Registram a instalação feita pela build, não a do usuário; o histórico do sistema instalado começa vazio. Quem lê (a página de Atualizações) vê um histórico vazio, não um erro. Cópias rotacionadas (`*.log.1`, `*.gz`) são apagadas |
+| `/var/cache/fontconfig/*-le64.cache-9` (4 arquivos) | O cache grava a data, com nanossegundos, dos diretórios de fontes no instante em que é gerado | **Refeitos de forma determinística**: os diretórios de fontes (e subdiretórios) recebem a data do commit com `touch -h -d @SOURCE_DATE_EPOCH` e o cache é refeito com `fc-cache -f -s`. O `mksquashfs -all-time` põe a mesma data nos diretórios, então o cache deve continuar **válido** no sistema, sem custo de regerar no primeiro uso nem a cada boot do live (conclusão a partir das datas iguais e dos boots BIOS e UEFI verdes; o tempo de boot do desktop não foi medido à parte) |
+| `/var/cache/ldconfig/aux-cache` | Cache auxiliar do `ldconfig` com mtimes | **Apagado**. O `ldconfig` o recria na próxima execução; o `ld.so.cache`, que o sistema lê no boot, não muda. Sem custo no boot |
+| `/var/lib/command-not-found/commands.db.metadata` | Hora da atualização do banco do `command-not-found` | **Apagado**. O gancho do `apt update` o recria; o banco `commands.db` fica e a sugestão de pacote continua funcionando |
 
-A ISO de uma build tem a data de criação do `squashfs` igual à do commit (`Creation or last append time`), o que confirma que `-mkfs-time` e `-all-time` valem. A lista acima é o que falta para a igualdade bit a bit; fechá-la é o próximo PR: apagar no fim da build os registros do `apt`, do `dpkg` e do `update-alternatives` e remover (ou gerar de forma determinística) os caches do `fontconfig`, do `ldconfig` e o metadado do `command-not-found`. O relatório completo do `diffoscope` está no artefato `danos-reprodutibilidade` da execução e foi anexado à issue #20.
+**Prova:** execução 51018416483 do `build-iso` (`workflow_dispatch` com *reprodutibilidade*, neste PR): duas ISOs de 3.635.556.352 bytes com o **mesmo SHA-256** (`4e65cf7fd869…d784979`); o relatório diz "as duas ISOs são idênticas bit a bit" e o `diffoscope` não é chamado. Os testes de boot (BIOS e UEFI) e o job `measure` passaram na mesma execução. O `scripts/build-iso.sh` falha se um registro não ficar vazio ou se o `fc-cache` não gerar cache.
+
+**Página de Atualizações.** O app de Configurações ainda não lê o `/var/log/apt/history.log` (o histórico está previsto em issue seguinte; `docs/configuracoes-paginas.md`). Quando ler, deve tratar arquivo vazio, e também ausente, como "sem histórico": a imagem sempre traz o arquivo vazio, e o usuário o vê crescer a partir da primeira atualização.
+
+O que continua variando entre builds está em *O que não é reprodutível (hoje)*: os `.deb` próprios e a versão do runner e das ferramentas. Hoje isso não aparece na ISO, porque o job `reprodutibilidade` reaproveita os mesmos `.deb` nas duas builds. Um `diffoscope` fora de zero é um defeito novo: abra uma issue com o relatório.
 
 ## Reproduzir uma release antiga
 1. Do `danos-<versão>-fontes.txt` da release, anote `versao`, `commit`, `snapshot_ubuntu`, `firefox_mozilla` e `source_date_epoch`.
 2. Faça o checkout do `commit` (no CI de PR, o `commit` é o da PR, não o de merge). `iso/base.conf` desse commit já traz o instantâneo e o Firefox.
 3. Rode a build a partir dele. Para comparar o **conjunto de pacotes**, basta o workflow `build-iso` (a versão dele é `ci-<n>` e o `SOURCE_DATE_EPOCH` sai do commit). Para comparar a ISO, a `DANOS_VERSION` e o `SOURCE_DATE_EPOCH` precisam ser os do `fontes.txt`, o que o workflow não faz: use um runner com `CI=true DANOS_VERSION=<versao> SOURCE_DATE_EPOCH=<valor> scripts/build-iso.sh` (build pesada: veja o cabeçalho do script). Os `.deb` próprios são reconstruídos do commit.
 4. Compare o `danos-<versão>-manifest.txt` novo com o da release: `scripts/repro.sh conferir <manifesto novo> <manifesto da release>`. O conjunto de pacotes deve ser igual.
-5. Compare os SHA-256 das ISOs (`iso_sha256` no `fontes.txt`). Hoje a igualdade bit a bit não é garantida (10 arquivos gerados na personalização, mais os `.deb` próprios; veja *Diferenças conhecidas*): o que a release garante é o mesmo conjunto de pacotes e versões.
+5. Compare os SHA-256 das ISOs (`iso_sha256` no `fontes.txt`). Duas builds do mesmo commit com os mesmos `.deb` dão a mesma ISO (veja *Diferenças conhecidas*); reconstruir os `.deb` próprios pode mudar os bytes, então o que a release garante é o mesmo conjunto de pacotes e versões.
 
 ## O que não é reprodutível (hoje)
 - Os `.deb` próprios (`danos-*`) são construídos a cada execução e podem diferir em carimbos internos (fora do escopo da #20; o conjunto de pacotes e as versões são os mesmos).
 - A imagem do runner e as ferramentas (`xorriso`, `squashfs-tools`) são registradas, não fixadas: uma versão nova delas pode mudar o resultado bit a bit sem mudar o conjunto de pacotes.
-- Os 10 arquivos gerados na personalização listados em *Diferenças conhecidas*.
 - `scripts/check-packages.sh` confere os nomes das listas contra o arquivo atual do Ubuntu, não contra o instantâneo. Uma lista que passa nele pode falhar na build se o pacote tiver saído do instantâneo, e a build é quem decide.
