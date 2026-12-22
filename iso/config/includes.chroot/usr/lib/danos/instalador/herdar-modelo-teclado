@@ -88,4 +88,24 @@ if [ -f "$XORG" ]; then
   sed -E -i "s/^([[:space:]]*Option[[:space:]]+\"XkbModel\"[[:space:]]+)\"[^\"]*\"/\\1\"$modelo_live\"/" "$XORG" \
     || aviso "nao consegui ajustar o 00-keyboard.conf: so o /etc/default/keyboard recebeu o modelo"
 fi
+# O KWin (Wayland) usa o Model do kxkbrc (padrao pc104, nao vazio) e ignora XKB_DEFAULT_MODEL (kwin/src/xkb.cpp, Plasma 6.6). O padrao do
+# sistema fica em /etc/xdg/kxkbrc ([Layout] Model=): o KConfig o le por baixo do ~/.config/kxkbrc, que continua valendo. Preserva as outras chaves.
+KXKB="$R/etc/xdg/kxkbrc"
+if mkdir -p "$R/etc/xdg" 2> /dev/null; then
+  if [ ! -f "$KXKB" ]; then
+    printf '[Layout]\nModel=%s\n' "$modelo_live" > "$KXKB" || aviso "nao consegui criar o /etc/xdg/kxkbrc: o KWin fica no modelo padrao"
+  else
+    if awk -v m="$modelo_live" '
+      /^\[/ { if (sec && !ok) { print "Model=" m; ok = 1 } sec = ($0 == "[Layout]"); if (sec) vi = 1 }
+      sec && /^Model=/ { print "Model=" m; ok = 1; next }
+      { print }
+      END { if (!vi) { print "[Layout]"; print "Model=" m } else if (sec && !ok) print "Model=" m }
+    ' "$KXKB" > "$KXKB.danos-novo"; then
+      mv "$KXKB.danos-novo" "$KXKB" || aviso "nao consegui gravar o /etc/xdg/kxkbrc"
+    else
+      aviso "nao consegui ajustar o /etc/xdg/kxkbrc: o KWin fica no modelo padrao"
+    fi
+    rm -f "$KXKB.danos-novo"
+  fi
+fi
 exit 0

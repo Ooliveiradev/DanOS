@@ -508,3 +508,50 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   [ "$status" -ne 0 ]
   [[ "$output" == *"dontChroot: true"* ]]
 }
+
+@test "T-CAL-32 (R29-3): o modelo herdado tambem vai para [Layout] Model= do /etc/xdg/kxkbrc (KWin), preservando o resto; English nao grava" {
+  x="$INC/usr/lib/danos/instalador/herdar-modelo-teclado"
+  d="$BATS_TEST_TMPDIR/alvo"; mkdir -p "$d/etc/default"
+  export DANOS_TECLADO_LIVE="$BATS_TEST_TMPDIR/live-keyboard"
+  export DANOS_XKB_LST="$BATS_TEST_TMPDIR/base.lst"
+  printf '! model\n  pc105  Generic 105-key PC\n  abnt2  Brazilian ABNT2\n' > "$DANOS_XKB_LST"
+  live() { printf 'XKBMODEL="%s"\nXKBLAYOUT="%s"\n' "$1" "$2" > "$DANOS_TECLADO_LIVE"; }
+  alvo() { printf 'XKBMODEL="%s"\nXKBLAYOUT="%s"\n' "$1" "$2" > "$d/etc/default/keyboard"; }
+  k="$d/etc/xdg/kxkbrc"
+  # Sem kxkbrc (nem o diretorio): criado so com o modelo.
+  live abnt2 br; alvo pc105 br
+  run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$k")" = $'[Layout]\nModel=abnt2' ]
+  # Arquivo existente com outras chaves e secoes: so o Model entra, em [Layout].
+  rm -rf "$d/etc/xdg"; mkdir -p "$d/etc/xdg"; alvo pc105 br
+  printf '[General]\nA=1\n\n[Layout]\nLayoutList=br\nUse=true\n\n[Outra]\nB=2\n' > "$k"
+  run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$k")" = $'[General]\nA=1\n\n[Layout]\nLayoutList=br\nUse=true\n\nModel=abnt2\n[Outra]\nB=2' ]
+  [ ! -e "$k.danos-novo" ]
+  # Model= ja existente em [Layout]: trocado; [Layout] por ultimo sem Model: acrescentado no fim; sem [Layout]: secao nova.
+  alvo pc105 br; printf '[Layout]\nModel=pc104\nUse=true\n' > "$k"
+  run sh "$x" "$d"
+  [ "$(cat "$k")" = $'[Layout]\nModel=abnt2\nUse=true' ]
+  alvo pc105 br; printf '[Outra]\nB=2\n[Layout]\nUse=true\n' > "$k"
+  run sh "$x" "$d"
+  [ "$(cat "$k")" = $'[Outra]\nB=2\n[Layout]\nUse=true\nModel=abnt2' ]
+  alvo pc105 br; printf '[Outra]\nModel=x\n' > "$k"
+  run sh "$x" "$d"
+  [ "$(cat "$k")" = $'[Outra]\nModel=x\n[Layout]\nModel=abnt2' ]
+  # English (US), layout trocado, modelo escolhido ou modelo invalido: o kxkbrc nao e criado nem mexido.
+  rm -rf "$d/etc/xdg"
+  live pc105 us; alvo pc105 us
+  run sh "$x" "$d"
+  [ ! -e "$k" ]
+  live abnt2 br; alvo pc105 us
+  run sh "$x" "$d"
+  [ ! -e "$k" ]
+  alvo pc104 br
+  run sh "$x" "$d"
+  [ ! -e "$k" ]
+  live 'abnt2;reboot' br; alvo pc105 br
+  run sh "$x" "$d"
+  [ ! -e "$k" ]
+}
