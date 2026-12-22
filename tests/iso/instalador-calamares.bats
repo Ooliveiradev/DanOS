@@ -346,22 +346,25 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   b="$BATS_TEST_TMPDIR/bin"; mkdir -p "$b"
   printf '#!/bin/sh\necho "$*" >> "%s"\n' "$BATS_TEST_TMPDIR/xkb.log" > "$b/setxkbmap"; chmod +x "$b/setxkbmap"
   printf 'XKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT="abnt2"\nXKBOPTIONS=""\n' > "$BATS_TEST_TMPDIR/keyboard"
-  printf 'BOOT_IMAGE=/casper/vmlinuz boot=casper quiet ---\n' > "$BATS_TEST_TMPDIR/cmdline"
+  mkdir -p "$BATS_TEST_TMPDIR/rofs/etc" # o live: o squashfs do casper em /rofs (o cmdline do live nao tem boot=casper, medido na VM)
   x="$INC/usr/lib/danos/instalador/teclado-xwayland"
-  export DANOS_TECLADO_ARQ="$BATS_TEST_TMPDIR/keyboard" DANOS_TECLADO_CMDLINE="$BATS_TEST_TMPDIR/cmdline"
+  export DANOS_TECLADO_ARQ="$BATS_TEST_TMPDIR/keyboard" DANOS_TECLADO_ROFS="$BATS_TEST_TMPDIR/rofs/etc"
   PATH="$b:$PATH" DISPLAY=:0 run sh "$x"
   [ "$status" -eq 0 ]
   [ "$(cat "$BATS_TEST_TMPDIR/xkb.log")" = "-layout br -model pc105 -variant abnt2" ]
-  # Fora do live, sem DISPLAY ou com valor estranho: nada.
+  # Instalado (sem /rofs/etc), sem DISPLAY ou com valor estranho: nada.
   : > "$BATS_TEST_TMPDIR/xkb.log"
-  printf 'BOOT_IMAGE=/boot/vmlinuz root=UUID=x ro\n' > "$BATS_TEST_TMPDIR/cmdline"
-  PATH="$b:$PATH" DISPLAY=:0 run sh "$x"
+  DANOS_TECLADO_ROFS="$BATS_TEST_TMPDIR/nao-existe" PATH="$b:$PATH" DISPLAY=:0 run sh "$x"
   [ "$status" -eq 0 ]
-  printf 'boot=casper\n' > "$BATS_TEST_TMPDIR/cmdline"
+  [ ! -s "$BATS_TEST_TMPDIR/xkb.log" ]
   PATH="$b:$PATH" DISPLAY='' run sh "$x"
   [ "$status" -eq 0 ]
   printf 'XKBLAYOUT="br;reboot"\n' > "$BATS_TEST_TMPDIR/keyboard"
   PATH="$b:$PATH" DISPLAY=:0 run sh "$x"
+  [ "$status" -eq 0 ]
+  [ ! -s "$BATS_TEST_TMPDIR/xkb.log" ]
+  # Sem o /etc/default/keyboard: sai sem erro e sem chamar o setxkbmap.
+  DANOS_TECLADO_ARQ="$BATS_TEST_TMPDIR/sem-keyboard" PATH="$b:$PATH" DISPLAY=:0 run sh "$x"
   [ "$status" -eq 0 ]
   [ ! -s "$BATS_TEST_TMPDIR/xkb.log" ]
   # setxkbmap que falha nao derruba a sessao.

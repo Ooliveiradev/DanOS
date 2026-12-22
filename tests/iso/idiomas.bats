@@ -319,6 +319,9 @@ arvore() {
   grep -q 'idioma-sem-sonda' "$RAIZ/scripts/boot-test.sh"
   grep -q 'idioma-errado' "$RAIZ/scripts/boot-test.sh"
   grep -q 'lang=pt_BR.UTF-8 ' "$RAIZ/scripts/boot-test.sh"
+  # Xwayland da sessao (o que o Calamares le, D2): o boot-test exige xwayland=br.
+  grep -q 'xwayland=br ' "$RAIZ/scripts/boot-test.sh"
+  grep -q 'xwayland=\$idxw ' "$SONDA"
 }
 
 @test "T-IDIOMA-32: o grub de teste continua achando o quiet splash da primeira entrada (pt-BR)" {
