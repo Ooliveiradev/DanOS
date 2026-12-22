@@ -27,7 +27,7 @@ Execução (`exec`), nesta ordem:
 | `partition`, `mount`, `unpackfs` | Particiona, monta e copia `/cdrom/casper/filesystem.squashfs` (ADR 0002). |
 | `machineid`, `fstab`, `locale`, `keyboard`, `localecfg` | Identidade da máquina, fstab, fuso, teclado (grava `/etc/default/keyboard`), idioma e formatos (`/etc/default/locale`). |
 | `shellprocess@danos-formatos` | Com o fuso inicial `America/Sao_Paulo` e idioma que não é o pt-BR, troca os formatos (`LC_*`) pelo idioma (`LANG`). Nunca falha a instalação. |
-| `luksbootkeyfile` | Chave do LUKS no initramfs (sem efeito até a #48). |
+| `luksbootkeyfile` | Chave do LUKS no initramfs. Com o `/boot` separado e não cifrado do DanOS o Calamares o pula (#48, `docs/instalador-luks.md`); fica na sequência por ser o passo da spec e da base. |
 | `users`, `displaymanager`, `networkcfg`, `hwclock` | Usuário e grupos, SDDM com sessão Plasma, rede, relógio. |
 | `shellprocess@danos-kernel` | Copia `/cdrom/casper/vmlinuz` para `/boot/vmlinuz-<versão>` do sistema novo (o kernel fica fora do squashfs). |
 | `shellprocess@danos-initrd` | Cria o `initrd.img-<versão>` vazio que os scripts do kernel esperam antes de `packages`. |
@@ -59,7 +59,7 @@ Padrões do dono (podem ser trocados; cada um está no arquivo indicado):
 | Rede | Não é exigida e nenhuma tela consulta a internet (sem `networkcheck.kde.org`). | `welcome.conf` |
 | Teclado | Parte do layout do live (`guessLayout: false`): o do menu de boot (`br` ou `us`, `docs/idiomas-teclados.md`). O Calamares roda em X11 (Xwayland) e lê o layout com `setxkbmap -print`; o Xwayland não segue o KWin e respondia `us` (defeito D2 do teste na VM, R28-1). O `teclado-xwayland`, no autostart do live, passa antes ao Xwayland o `XKBLAYOUT`, `XKBVARIANT` e `XKBMODEL` do `/etc/default/keyboard`. `useLocale1: false`: o `systemd-localed` do Ubuntu não lê o `/etc/default/keyboard`. | `keyboard.conf`, `teclado-xwayland` |
 | Usuário | Nome completo, usuário, nome do computador, senha. Senha de no mínimo 8 caracteres e `libpwquality` (`minlen=8`, sem repetição nem sequência longas, sem partes do nome, sem a palavra `danos`); senha fraca é **recusada** (o Próximo fica desligado), não só avisada. No Calamares do Ubuntu (patch `fix-checkbox-warning-confusion`) a exigência vem de `allowWeakPasswordsDefault: true`, o inverso do upstream; com `false` a senha de 7 caracteres só gerava aviso (defeito D3 do teste na VM, R28-1). **Sem senha padrão** (T-INS-06), **sem senha de root**, grupo `sudo`, **login automático desligado** (a caixa aparece, desmarcada). | `users.conf` |
-| Criptografia | **Sem LUKS nas opções automáticas** até a #48 (`enableLuksAutomatedPartitioning: false`); `luksGeneration: luks2` já fica registrado. | `partition.conf` |
+| Criptografia | **Caixa "Criptografar o disco" nas opções automáticas, desmarcada** (`enableLuksAutomatedPartitioning: true`, `preCheckEncryption: false`; marcada ou não é **pendência do dono**), LUKS2, com `/boot` ext4 de 2 GiB **sem cifra** em toda instalação automática (tamanho **pendência do dono**). Uma senha só, pedida pelo initramfs. Detalhes, recuperação e roteiro de VM em `docs/instalador-luks.md` (#48). | `partition.conf` |
 | Tela final | "Reiniciar agora" marcada. | `finished.conf` |
 | Requisitos mínimos | 8 GiB de disco, 1 GiB de RAM. **Provisório**: valem até a medição na VM. | `welcome.conf` |
 
@@ -67,7 +67,7 @@ Padrões do dono (podem ser trocados; cada um está no arquivo indicado):
 
 - **Branding e slideshow (#45):** `branding: kubuntu` continua o da base, com os textos de DanOS do hook `0130`. Arte, cores, slideshow, ícone e atalho são decisão de design do dono.
 - **Bootloader (#47):** a configuração de instalação do GRUB é a `bootloader.conf` da base. Os passos `danos-kernel`, `danos-initrd`, `danos-efi` e `danos-cdrom` são o mínimo para a instalação inicializar; a #47 os refina (por exemplo `efiBootloaderId`, hoje o da base).
-- **LUKS (#48), Secure Boot (#49), snapshots (#52):** próximo passo. A tela de particionamento manual do Calamares ainda permite marcar criptografia, mas o `luksbootkeyfile` e o GRUB não estão preparados para isso até a #48.
+- **Secure Boot (#49), snapshots (#52):** próximo passo. LUKS (#48) está em `docs/instalador-luks.md`; o aviso "Se esquecer esta senha..." da spec ainda não aparece na tela (o Calamares não o configura).
 - **Cópia dos registros para a pasta do usuário no fim** (spec da #46, ver #85): não feita. Os registros ficam em `/var/log/danos-installer/`.
 - **Pacote `danos-installer-config` (#19):** os arquivos entram pelo `includes.chroot`, como os demais ajustes da ISO; empacotá-los em `.deb` fica para a #19.
 - **Console (tty):** a base reaplica o teclado do console (`setupcon`) com dois scripts próprios; o DanOS ainda não. O teclado da sessão gráfica funciona; o do tty depende do `/etc/default/keyboard`.

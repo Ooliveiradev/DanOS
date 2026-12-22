@@ -22,7 +22,7 @@ setup() {
   mkdir -p "$RF/var/lib/dpkg"
   STATUS="$RF/var/lib/dpkg/status"
   for p in calamares-settings-kubuntu calamares-settings-ubuntu-common calamares-settings-ubuntu-common-data calamares calamares-data \
-    libcalamaresui3.3 cifs-utils; do
+    libcalamaresui3.3 cifs-utils cryptsetup cryptsetup-initramfs; do
     printf 'Package: %s\nStatus: install ok installed\nVersion: 1\n\n' "$p" >> "$STATUS"
   done
 }
@@ -193,9 +193,9 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   ! grep -Eiq '^[[:space:]]*(password|rootPassword|presets|loginName|fullName):' "$INC/etc/calamares/modules/users.conf"
 }
 
-@test "T-CAL-16: particionamento: apagar o disco, ext4 padrao, btrfs oferecido, swap so none e file, sem LUKS automatico" {
+@test "T-CAL-16: particionamento: apagar o disco, ext4 padrao, btrfs oferecido, swap so none e file, LUKS2 nas opcoes automaticas" {
   for troca in 's/^initialPartitioningChoice: erase/initialPartitioningChoice: none/' 's/^defaultFileSystemType: "ext4"/defaultFileSystemType: "btrfs"/' \
-    's/^initialSwapChoice: none/initialSwapChoice: file/' 's/^enableLuksAutomatedPartitioning: false/enableLuksAutomatedPartitioning: true/' \
+    's/^initialSwapChoice: none/initialSwapChoice: file/' 's/^enableLuksAutomatedPartitioning: true/enableLuksAutomatedPartitioning: false/' 's/^preCheckEncryption: false/preCheckEncryption: true/' 's/^luksGeneration: luks2/luksGeneration: luks1/' \
     's/\["ext4", "btrfs"\]/["ext4", "btrfs", "xfs"]/' 's#"/boot/efi"#"/boot"#' 's/^    - file$/    - small/'; do
     cp "$INC/etc/calamares/modules/partition.conf" "$MOD/"
     sed -i "$troca" "$MOD/partition.conf"
@@ -412,4 +412,66 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   run awk '/^- exec:/ { e = 1 } e && /^  - / { print $2 }' "$SET"
   [[ "$output" == *"localecfg"$'\n'"shellprocess@danos-formatos"$'\n'"luksbootkeyfile"* ]]
   grep -q '^dontChroot: false$' "$INC/etc/calamares/modules/shellprocess_danos-formatos.conf"
+}
+
+# --- LUKS (#48, RF04, T-INS-03) ---
+
+@test "T-CAL-31 (#48): LUKS2 nas opcoes automaticas, caixa desmarcada, /boot separado ext4 sem cifra e raiz cifravel" {
+  run hook
+  [ "$status" -eq 0 ]
+  grep -Eq '^enableLuksAutomatedPartitioning: true$' "$MOD/partition.conf"
+  grep -Eq '^luksGeneration: luks2$' "$MOD/partition.conf"
+  grep -Eq '^preCheckEncryption: false$' "$MOD/partition.conf"
+  grep -Eq '^      noEncrypt: true$' "$MOD/partition.conf"
+  grep -Eq '^      mountPoint: "/boot"$' "$MOD/partition.conf"
+}
+
+@test "T-CAL-32 (#48): sem /boot separado, ou /boot cifrado, ou nao ext4, ou sem tamanho, a build reprova" {
+  for troca in '/^    - name: "boot"$/,/^      size: 2G$/d' 's/^      noEncrypt: true$/      noEncrypt: false/' \
+    's/^      filesystem: "ext4"$/      filesystem: "btrfs"/' 's/^      size: 2G$/      size: 100%/'; do
+    cp "$INC/etc/calamares/modules/partition.conf" "$MOD/"
+    sed -i "$troca" "$MOD/partition.conf"
+    run hook
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"partition.conf"* ]]
+  done
+}
+
+@test "T-CAL-33 (#48): a raiz com noEncrypt reprova (ela e o volume cifrado)" {
+  cp "$INC/etc/calamares/modules/partition.conf" "$MOD/"
+  sed -i '/^    - name: "DanOS"$/a\      noEncrypt: true' "$MOD/partition.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"a raiz nao pode ter noEncrypt"* ]]
+}
+
+@test "T-CAL-34 (#48): sem cryptsetup ou cryptsetup-initramfs na imagem a build reprova; Status nao instalado tambem" {
+  for p in cryptsetup cryptsetup-initramfs; do
+    cp "$STATUS" "$STATUS.ok"
+    awk -v p="$p" 'BEGIN { RS = ""; ORS = "\n\n" } $0 !~ ("Package: " p "\n")' "$STATUS.ok" > "$STATUS"
+    run hook
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"o pacote $p nao esta instalado"* ]]
+    cp "$STATUS.ok" "$STATUS"
+  done
+  sed -i '/^Package: cryptsetup-initramfs$/{n;s/install ok installed/deinstall ok config-files/}' "$STATUS"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"cryptsetup-initramfs nao esta instalado"* ]]
+}
+
+@test "T-CAL-35 (#48): o luksbootkeyfile fica na sequencia e o crypttab sai com luks; sem eles reprova" {
+  grep -Eq '^  - luksbootkeyfile$' "$SET"
+  sed -i 's/^crypttabOptions: luks$/crypttabOptions: discard/' "$MOD/fstab.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"fstab.conf: precisa de 'crypttabOptions: luks'"* ]]
+}
+
+@test "T-CAL-36 (#48): a doc de LUKS existe com recuperacao, senha errada, LUKS2 e o roteiro de VM" {
+  d="$RAIZ/docs/instalador-luks.md"
+  [ -f "$d" ]
+  for termo in 'luksOpen' 'luksAddKey' 'cryptsetup-initramfs' 'LUKS2' 'T-INS-03' 'UEFI' 'BIOS' 'btrfs' 'Se esquecer esta senha'; do
+    grep -Fq -- "$termo" "$d"
+  done
 }
