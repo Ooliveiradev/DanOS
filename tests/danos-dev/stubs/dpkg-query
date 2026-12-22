@@ -1,0 +1,22 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Dublê do dpkg-query (#56). Lê $DANOS_STUB_DIR/instalados. O tamanho é 1000 KiB por pacote, ou o de "tamanho-<pacote>".
+set -eu
+D="${DANOS_STUB_DIR:?}"
+touch "$D/instalados"
+case "$*" in
+  *Status-Abbrev*)
+    while read -r p; do echo "ii  $p"; done < "$D/instalados"
+    ;;
+  *Installed-Size*)
+    for a in "$@"; do
+      case "$a" in
+        -*) ;;
+        *)
+          if [ -f "$D/tamanho-$a" ]; then cat "$D/tamanho-$a"; else echo 1000; fi
+          ;;
+      esac
+    done
+    ;;
+  *) echo "stub dpkg-query: uso nao previsto: $*" >&2; exit 64 ;;
+esac

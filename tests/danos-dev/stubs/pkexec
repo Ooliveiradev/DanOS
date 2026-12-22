@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Dublê do pkexec (#56): registra a chamada e roda o programa (os testes rodam sem root).
+set -eu
+echo "pkexec $*" >> "${DANOS_STUB_DIR:?}/chamadas.log"
+if [ -f "${DANOS_STUB_DIR}/pkexec-nega" ]; then exit 126; fi
+exec "$@"

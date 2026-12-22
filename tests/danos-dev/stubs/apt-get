@@ -1,0 +1,54 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Dublê do apt-get (#56): sem rede e sem root. Estado em $DANOS_STUB_DIR: "instalados" (um pacote por linha), "deps-<pacote>"
+# (dependências que o install acrescenta), "rdeps-<pacote>" (quem o purge simulado também tiraria) e "apt-falha" (o install
+# instala o primeiro pacote e falha).
+set -eu
+D="${DANOS_STUB_DIR:?}"
+echo "apt-get $*" >> "$D/chamadas.log"
+acao=""
+sim=0
+pacotes=""
+for a in "$@"; do
+  case "$a" in
+    -s) sim=1 ;;
+    install | purge) acao="$a" ;;
+    -*) ;;
+    *) pacotes="$pacotes $a" ;;
+  esac
+done
+touch "$D/instalados"
+case "$acao" in
+  install)
+    primeiro=1
+    for p in $pacotes; do
+      grep -qxF "$p" "$D/instalados" || echo "$p" >> "$D/instalados"
+      if [ -f "$D/deps-$p" ]; then
+        while read -r d; do grep -qxF "$d" "$D/instalados" || echo "$d" >> "$D/instalados"; done < "$D/deps-$p"
+      fi
+      if [ "$primeiro" -eq 1 ] && [ -f "$D/apt-falha" ]; then
+        echo "E: falha simulada" >&2
+        exit 100
+      fi
+      primeiro=0
+    done
+    echo "stub: instalou$pacotes"
+    ;;
+  purge)
+    if [ "$sim" -eq 1 ]; then
+      for p in $pacotes; do
+        echo "Purg $p [1.0]"
+        if [ -f "$D/rdeps-$p" ]; then
+          while read -r r; do echo "Remv $r [1.0]"; done < "$D/rdeps-$p"
+        fi
+      done
+    else
+      for p in $pacotes; do
+        grep -vxF "$p" "$D/instalados" > "$D/instalados.novo" || true
+        mv "$D/instalados.novo" "$D/instalados"
+      done
+      echo "stub: removeu$pacotes"
+    fi
+    ;;
+  *) echo "stub apt-get: acao nao prevista: $*" >&2; exit 64 ;;
+esac
