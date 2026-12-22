@@ -252,6 +252,9 @@ chroot_customize() {
   # Ordem estavel (#20): a ordem do dpkg-query depende do locale e do banco; o manifesto e o lockfile usam LC_ALL=C.
   dpkg-query -W -f='${Package} ${Version}\n' | LC_ALL=C sort > /tmp/manifest.txt
   dpkg-query -W -f='${Version}\n' apt > /tmp/apt-versao.txt
+  # Rastros da propria build (R30-1, #20): registros do apt/dpkg/alternatives vazios, caches regerados com a data do commit ou
+  # removidos. Tem de ser o ULTIMO passo: qualquer apt ou dpkg depois deste ponto voltaria a escrever nos registros.
+  SOURCE_DATE_EPOCH="$DANOS_SOURCE_DATE_EPOCH" bash /tmp/danos/limpar-rastros-build.sh || return 1
 }
 
 baixar_base() {
@@ -304,8 +307,9 @@ extrair_e_personalizar() {
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/package-lists" "$CONFIG/hooks/normal" "$CONFIG/purge.list" rootfs/tmp/danos/
   "${SUDO[@]}" mv rootfs/tmp/danos/normal rootfs/tmp/danos/hooks
   "${SUDO[@]}" install -m 0755 "$ROOT/scripts/gate-debs-proprios.sh" rootfs/tmp/danos/gate-debs-proprios.sh
+  "${SUDO[@]}" install -m 0755 "$ROOT/scripts/limpar-rastros-build.sh" rootfs/tmp/danos/limpar-rastros-build.sh
   # Entradas fixas lidas pelo chroot_customize (#20).
-  printf 'DANOS_SNAPSHOT_ID=%s\nDANOS_FIREFOX_VERSION=%s\n' "$SNAPSHOT_ID" "$MOZILLA_FIREFOX_VERSION" \
+  printf 'DANOS_SNAPSHOT_ID=%s\nDANOS_FIREFOX_VERSION=%s\nDANOS_SOURCE_DATE_EPOCH=%s\n' "$SNAPSHOT_ID" "$MOZILLA_FIREFOX_VERSION" "$SOURCE_DATE_EPOCH" \
     | "${SUDO[@]}" tee rootfs/tmp/danos/repro.env > /dev/null
   "${SUDO[@]}" mkdir -p rootfs/tmp/danos/debs
   "${SUDO[@]}" cp -a --no-preserve=ownership "${DEB_FILES[@]}" rootfs/tmp/danos/debs/
