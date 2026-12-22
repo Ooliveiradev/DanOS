@@ -51,3 +51,5 @@ Uma linha por máquina. Versão do DanOS e data do firmware no formato `AAAA-MM-
 | _A preencher pelo mantenedor após o primeiro teste em hardware real_ | | | | | | | | |
 
 Nenhuma ISO foi gerada até agora, então não há máquinas testadas. A primeira linha entra com o primeiro teste em hardware real.
+
+Kernel, firmware e microcode que a ISO leva (e como trocar de kernel): [kernel-firmware.md](kernel-firmware.md).
