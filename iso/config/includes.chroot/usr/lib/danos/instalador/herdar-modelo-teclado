@@ -1,0 +1,111 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Modelo de teclado do sistema instalado (#25, #46; R29-3, reteste 2 na VM, ISO danos-ci-336). Roda no LIVE (dontChroot: true),
+# em shellprocess@danos-teclado, logo depois do passo `keyboard`, que grava o /etc/default/keyboard e o 00-keyboard.conf do destino.
+# Causa do XKBMODEL="pc105" na entrada pt-BR: o live tem XKBMODEL="abnt2" (o casper grava a partir de keyboard-configuration/layoutcode=br)
+# e o teclado-xwayland o passa ao Xwayland, mas o Calamares 3.3.14 nao le o modelo dali: getCurrentKeyboardLayoutXkb procura o modelo na
+# linha `xkb_geometry` do `setxkbmap -print` e a conta com o indexOf do `currentLayout` (ainda vazio nessa linha), entao o texto nunca casa
+# com um modelo da lista e a tela fica no primeiro, "Generic 105-key PC" (pc105). O passo `keyboard` grava esse pc105. No ABNT2 so o
+# modelo abnt2 mapeia a tecla extra / ? ao lado do shift direito.
+# Regra: o instalado herda o modelo do live quando o layout instalado e o do live (a pessoa nao trocou de teclado) e o modelo gravado
+# e o pc105 que o Calamares poe sozinho. Layout trocado ou modelo escolhido na tela (diferente de pc105) ficam como estao. Na entrada
+# English (US) o live tem pc105: nada muda. Arquivos: /etc/default/keyboard (XKBMODEL) e /etc/X11/xorg.conf.d/00-keyboard.conf (XkbModel).
+# Nunca para a instalacao: arquivo ausente ou valor inesperado deixam tudo como o Calamares gravou.
+# O modelo so e aceito se for nome de modelo do XKB (letras, numeros, _ e -) e constar na lista de modelos do XKB do live
+# (rules/base.lst, secao `! model`); o valor entra num sed que roda como root, entao nada alem disso passa.
+# Uso: herdar-modelo-teclado <raiz do sistema novo> (o ${ROOT} do Calamares). Variaveis para teste: DANOS_TECLADO_LIVE (no lugar do
+# /etc/default/keyboard do live) e DANOS_XKB_LST (no lugar do /usr/share/X11/xkb/rules/base.lst).
+set -u
+LC_ALL=C
+export LC_ALL
+unset IFS ENV BASH_ENV CDPATH
+
+R="${1:-}"
+LIVE="${DANOS_TECLADO_LIVE:-/etc/default/keyboard}"
+ALVO="$R/etc/default/keyboard"
+XORG="$R/etc/X11/xorg.conf.d/00-keyboard.conf"
+LST="${DANOS_XKB_LST:-/usr/share/X11/xkb/rules/base.lst}"
+PADRAO="pc105"
+
+aviso() { echo "herdar-modelo-teclado: $*"; }
+
+if [ -z "$R" ]; then
+  aviso "sem a raiz do sistema novo: nada a ajustar"
+  exit 0
+fi
+
+# Le o valor sem executar o arquivo; so aceita os caracteres de nomes do XKB.
+valor() { # arquivo chave
+  sed -n "s/^$2=//p" "$1" 2> /dev/null | tail -n 1 | tr -d "\"'" | grep -E '^[A-Za-z0-9_,:+()-]+$' || true
+}
+
+if [ ! -r "$LIVE" ] || [ ! -f "$ALVO" ]; then
+  aviso "sem /etc/default/keyboard no live ou no destino: nada a ajustar"
+  exit 0
+fi
+# Modelo: so nome de modelo do XKB, e da lista do XKB quando ela existe (sem a lista, vale so o formato).
+modelo() { # arquivo
+  m="$(valor "$1" XKBMODEL | grep -E '^[A-Za-z0-9_-]+$' || true)"
+  if [ -n "$m" ] && [ -r "$LST" ]; then
+    awk -v m="$m" '/^! /{s=$2} s=="model" && $1==m {f=1} END{exit !f}' "$LST" || m=""
+  fi
+  printf '%s\n' "$m"
+}
+modelo_live="$(modelo "$LIVE")"
+layout_live="$(valor "$LIVE" XKBLAYOUT)"
+modelo_alvo="$(valor "$ALVO" XKBMODEL)"
+layout_alvo="$(valor "$ALVO" XKBLAYOUT)"
+
+if [ -z "$modelo_live" ] || [ -z "$layout_live" ] || [ -z "$layout_alvo" ]; then
+  aviso "modelo ou layout ausente: nada a ajustar"
+  exit 0
+fi
+if [ "$layout_live" = "us" ]; then
+  aviso "live em English (US): o instalado fica como o Calamares gravou ($modelo_alvo)"
+  exit 0
+fi
+if [ "$modelo_live" = "$modelo_alvo" ]; then
+  aviso "modelo $modelo_alvo igual ao do live: nada a ajustar"
+  exit 0
+fi
+if [ "$layout_alvo" != "$layout_live" ]; then
+  aviso "layout escolhido na instalacao ($layout_alvo, o do live e $layout_live): o modelo fica o do Calamares ($modelo_alvo)"
+  exit 0
+fi
+if [ "$modelo_alvo" != "$PADRAO" ]; then
+  aviso "modelo escolhido na instalacao ($modelo_alvo): fica como esta"
+  exit 0
+fi
+
+if sed -E -i "s/^XKBMODEL=.*/XKBMODEL=\"$modelo_live\"/" "$ALVO"; then
+  aviso "modelo do teclado herdado do live: $modelo_live (layout $layout_alvo)"
+else
+  aviso "nao consegui ajustar /etc/default/keyboard: o modelo fica $modelo_alvo"
+  exit 0
+fi
+# O Xorg do instalado (00-keyboard.conf) leva o mesmo modelo.
+if [ -f "$XORG" ]; then
+  sed -E -i "s/^([[:space:]]*Option[[:space:]]+\"XkbModel\"[[:space:]]+)\"[^\"]*\"/\\1\"$modelo_live\"/" "$XORG" \
+    || aviso "nao consegui ajustar o 00-keyboard.conf: so o /etc/default/keyboard recebeu o modelo"
+fi
+# O KWin (Wayland) usa o Model do kxkbrc (padrao pc104, nao vazio) e ignora XKB_DEFAULT_MODEL (kwin/src/xkb.cpp, Plasma 6.6). O padrao do
+# sistema fica em /etc/xdg/kxkbrc ([Layout] Model=): o KConfig o le por baixo do ~/.config/kxkbrc, que continua valendo. Preserva as outras chaves.
+KXKB="$R/etc/xdg/kxkbrc"
+if mkdir -p "$R/etc/xdg" 2> /dev/null; then
+  if [ ! -f "$KXKB" ]; then
+    printf '[Layout]\nModel=%s\n' "$modelo_live" > "$KXKB" || aviso "nao consegui criar o /etc/xdg/kxkbrc: o KWin fica no modelo padrao"
+  else
+    if awk -v m="$modelo_live" '
+      /^\[/ { if (sec && !ok) { print "Model=" m; ok = 1 } sec = ($0 == "[Layout]"); if (sec) vi = 1 }
+      sec && /^Model=/ { print "Model=" m; ok = 1; next }
+      { print }
+      END { if (!vi) { print "[Layout]"; print "Model=" m } else if (sec && !ok) print "Model=" m }
+    ' "$KXKB" > "$KXKB.danos-novo"; then
+      mv "$KXKB.danos-novo" "$KXKB" || aviso "nao consegui gravar o /etc/xdg/kxkbrc"
+    else
+      aviso "nao consegui ajustar o /etc/xdg/kxkbrc: o KWin fica no modelo padrao"
+    fi
+    rm -f "$KXKB.danos-novo"
+  fi
+fi
+exit 0

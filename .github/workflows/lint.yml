@@ -53,6 +53,7 @@ jobs:
             iso/config/includes.chroot/usr/lib/danos/instalador/limpar-live \
             iso/config/includes.chroot/usr/lib/danos/instalador/teclado-xwayland \
             iso/config/includes.chroot/usr/lib/danos/instalador/ajustar-formatos \
+            iso/config/includes.chroot/usr/lib/danos/instalador/herdar-modelo-teclado \
             tests/segredos/ativacao-real.sh
 
   workflows:
