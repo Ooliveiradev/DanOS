@@ -134,6 +134,9 @@ EOF
   linha_manifest="$(grep -n 'LC_ALL=C sort > /tmp/manifest.txt' "$RAIZ/scripts/build-iso.sh" | head -n 1 | cut -d: -f1)"
   linha_versao="$(grep -n "apt-versao.txt$" "$RAIZ/scripts/build-iso.sh" | head -n 1 | cut -d: -f1)"
   [ -n "$linha_limpar" ] && [ "$linha_limpar" -gt "$linha_manifest" ] && [ "$linha_limpar" -gt "$linha_versao" ]
+  # E e o ULTIMO comando da funcao chroot_customize: a proxima linha util e o "}" que a fecha.
+  proxima="$(sed -n "$((linha_limpar + 1))p" "$RAIZ/scripts/build-iso.sh")"
+  [ "$proxima" = "}" ]
 }
 
 @test "T-LIMPA-11: o script passa pelo shellcheck e e executavel" {
