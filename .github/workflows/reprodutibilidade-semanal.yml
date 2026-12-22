@@ -1,0 +1,23 @@
+name: reprodutibilidade-semanal
+
+# Dispara toda semana o job de reprodutibilidade do build-iso (#20): duas builds do mesmo commit da main e comparacao com o
+# diffoscope. A build pesada fica toda no workflow build-iso (build.yml); este so a pede.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  disparar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Pedir o build-iso com a comparacao de duas builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run build.yml --repo "$REPO" --ref main -f reprodutibilidade=true

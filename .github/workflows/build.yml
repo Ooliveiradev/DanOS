@@ -5,8 +5,15 @@ name: build-iso
 # maquina de quem contribui.
 # O job measure (#17) usa a medicao do boot-test e o tamanho da ISO do job build; falha se a ISO passar do limite
 # ou se a RAM em repouso subir mais de 5% sobre a ultima medicao da main (limites em tests/limits.json).
+# Build reproduzivel (#20): o job build confere o manifesto contra iso/packages.lock; o job reprodutibilidade (dispatch com a opcao
+# ligada, agendado toda semana por reprodutibilidade-semanal.yml) gera a ISO duas vezes e compara com o diffoscope.
 on:
   workflow_dispatch:
+    inputs:
+      reprodutibilidade:
+        description: "Gerar a ISO duas vezes e comparar com o diffoscope (#20; ~1 h 30, so em dispatch e no agendamento semanal)"
+        type: boolean
+        default: false
   pull_request:
     paths:
       - "iso/**"
@@ -35,6 +42,7 @@ on:
       - "scripts/inventory.sh"
       - "scripts/gen-sbom.py"
       - "scripts/sbom-iso.sh"
+      - "scripts/repro.sh"
       - "REUSE.toml"
       - ".github/workflows/build.yml"
   push:
@@ -66,6 +74,7 @@ on:
       - "scripts/inventory.sh"
       - "scripts/gen-sbom.py"
       - "scripts/sbom-iso.sh"
+      - "scripts/repro.sh"
       - "REUSE.toml"
       - ".github/workflows/build.yml"
 
@@ -131,6 +140,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Baixar os .deb proprios (mesmo commit)
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -150,6 +160,12 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends xorriso squashfs-tools curl gnupg ca-certificates
+
+      # Data do commit da PR (nao a do commit de merge, que muda a cada execucao): carimbos da ISO iguais entre builds (#20).
+      - name: Data do commit (SOURCE_DATE_EPOCH)
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct "$COMMIT")" >> "$GITHUB_ENV"
 
       - name: Gerar ISO
         env:
@@ -192,6 +208,7 @@ jobs:
             .build/danos-*-amd64.iso
             .build/danos-*-amd64.iso.sha256
             .build/danos-*-manifest.txt
+            .build/danos-*-fontes.txt
             .build/build-report.md
             .build/inventario-pacotes.md
           retention-days: 14
@@ -219,6 +236,18 @@ jobs:
           compression-level: 0
           include-hidden-files: true
           if-no-files-found: error
+
+      # Entrada fixa (#20): o manifesto da build precisa ser o iso/packages.lock. Fica por ultimo, depois dos artefatos, para o
+      # manifesto novo ficar disponivel quando a diferenca e intencional (scripts/repro.sh atualizar; docs/reproducibilidade.md).
+      - name: Conferir o manifesto contra o lockfile (iso/packages.lock)
+        run: |
+          {
+            echo "### Fontes da build"
+            echo '```'
+            cat .build/danos-ci-*-fontes.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          scripts/repro.sh conferir .build/danos-ci-*-manifest.txt iso/packages.lock
 
   boot-test:
     needs: build
@@ -319,4 +348,93 @@ jobs:
           path: measure/measure.json
           retention-days: 90
           overwrite: true
+          if-no-files-found: warn
+
+  # Reprodutibilidade (#20, RNF05): gera a ISO duas vezes do mesmo commit (mesmo instantaneo do Ubuntu, mesmo Firefox, mesmo
+  # SOURCE_DATE_EPOCH, mesmos .deb) e compara com o diffoscope. So em dispatch com a opcao ligada, e toda semana
+  # (reprodutibilidade-semanal.yml). Nao reprova por diferenca: o relatorio lista o que difere (docs/reproducibilidade.md).
+  reprodutibilidade:
+    if: github.event_name == 'workflow_dispatch' && inputs.reprodutibilidade
+    needs: debs
+    runs-on: ubuntu-24.04
+    # Duas builds de ~20 min, mais o diffoscope (prazo proprio de 2 h).
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Baixar os .deb proprios (mesmo commit)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: danos-debs
+          path: .build/debs
+      - name: Liberar espaco no runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h / /mnt
+      - name: Instalar ferramentas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xorriso squashfs-tools curl gnupg ca-certificates diffoscope-minimal genisoimage
+      - name: Data do commit (SOURCE_DATE_EPOCH)
+        env:
+          COMMIT: ${{ github.sha }}
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct "$COMMIT")" >> "$GITHUB_ENV"
+      # Mesma versao nas duas builds (ela entra no os-release, no rotulo do volume e em /usr/share/danos/version).
+      - name: Build A
+        env:
+          DANOS_VERSION: repro
+          DANOS_WORK_DIR: /mnt/danos-work
+          DANOS_OUT_DIR: /mnt/repro/a
+          DANOS_DEBS_DIR: .build/debs
+        run: |
+          sudo mkdir -p "$DANOS_WORK_DIR" /mnt/repro
+          sudo chown "$(id -u):$(id -g)" "$DANOS_WORK_DIR" /mnt/repro
+          ./scripts/build-iso.sh
+          sudo rm -rf "$DANOS_WORK_DIR"
+      - name: Build B
+        env:
+          DANOS_VERSION: repro
+          DANOS_WORK_DIR: /mnt/danos-work
+          DANOS_OUT_DIR: /mnt/repro/b
+          DANOS_DEBS_DIR: .build/debs
+        run: |
+          sudo mkdir -p "$DANOS_WORK_DIR"
+          sudo chown "$(id -u):$(id -g)" "$DANOS_WORK_DIR"
+          ./scripts/build-iso.sh
+          sudo rm -rf "$DANOS_WORK_DIR"
+      - name: Comparar as duas ISOs
+        env:
+          TMPDIR: /mnt/repro-tmp
+        run: |
+          sudo mkdir -p "$TMPDIR" && sudo chown "$(id -u):$(id -g)" "$TMPDIR"
+          mkdir -p /mnt/repro/relatorio
+          {
+            echo "### Pacotes: manifesto A contra B"
+            if diff -u /mnt/repro/a/danos-repro-manifest.txt /mnt/repro/b/danos-repro-manifest.txt > /mnt/repro/relatorio/manifestos.diff; then
+              echo "Os dois manifestos sao identicos ($(wc -l < /mnt/repro/a/danos-repro-manifest.txt) pacotes)."
+            else
+              echo "Os manifestos diferem (ver manifestos.diff no artefato)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          scripts/repro.sh comparar /mnt/repro/a/danos-repro-amd64.iso /mnt/repro/b/danos-repro-amd64.iso /mnt/repro/relatorio/relatorio.md
+          cat /mnt/repro/relatorio/relatorio.md >> "$GITHUB_STEP_SUMMARY"
+      # Firefox fixado (iso/base.conf): so informa, nunca reprova. A Mozilla publica uma versao nova a cada 4 semanas.
+      - name: Ha Firefox mais novo que o fixado?
+        if: always()
+        run: scripts/repro.sh firefox-novo | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Guardar o relatorio, os manifestos e as fontes (30 dias)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: danos-reprodutibilidade
+          path: |
+            /mnt/repro/relatorio/
+            /mnt/repro/a/danos-repro-fontes.txt
+            /mnt/repro/b/danos-repro-fontes.txt
+            /mnt/repro/a/danos-repro-manifest.txt
+            /mnt/repro/a/danos-repro-amd64.iso.sha256
+            /mnt/repro/b/danos-repro-amd64.iso.sha256
+          retention-days: 30
           if-no-files-found: warn
