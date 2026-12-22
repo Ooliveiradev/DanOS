@@ -11,8 +11,10 @@
 # e o pc105 que o Calamares poe sozinho. Layout trocado ou modelo escolhido na tela (diferente de pc105) ficam como estao. Na entrada
 # English (US) o live tem pc105: nada muda. Arquivos: /etc/default/keyboard (XKBMODEL) e /etc/X11/xorg.conf.d/00-keyboard.conf (XkbModel).
 # Nunca para a instalacao: arquivo ausente ou valor inesperado deixam tudo como o Calamares gravou.
-# Uso: herdar-modelo-teclado <raiz do sistema novo> (o ${ROOT} do Calamares). Variavel para teste: DANOS_TECLADO_LIVE (no lugar do
-# /etc/default/keyboard do live).
+# O modelo so e aceito se for nome de modelo do XKB (letras, numeros, _ e -) e constar na lista de modelos do XKB do live
+# (rules/base.lst, secao `! model`); o valor entra num sed que roda como root, entao nada alem disso passa.
+# Uso: herdar-modelo-teclado <raiz do sistema novo> (o ${ROOT} do Calamares). Variaveis para teste: DANOS_TECLADO_LIVE (no lugar do
+# /etc/default/keyboard do live) e DANOS_XKB_LST (no lugar do /usr/share/X11/xkb/rules/base.lst).
 set -u
 LC_ALL=C
 export LC_ALL
@@ -22,6 +24,7 @@ R="${1:-}"
 LIVE="${DANOS_TECLADO_LIVE:-/etc/default/keyboard}"
 ALVO="$R/etc/default/keyboard"
 XORG="$R/etc/X11/xorg.conf.d/00-keyboard.conf"
+LST="${DANOS_XKB_LST:-/usr/share/X11/xkb/rules/base.lst}"
 PADRAO="pc105"
 
 aviso() { echo "herdar-modelo-teclado: $*"; }
@@ -40,13 +43,25 @@ if [ ! -r "$LIVE" ] || [ ! -f "$ALVO" ]; then
   aviso "sem /etc/default/keyboard no live ou no destino: nada a ajustar"
   exit 0
 fi
-modelo_live="$(valor "$LIVE" XKBMODEL)"
+# Modelo: so nome de modelo do XKB, e da lista do XKB quando ela existe (sem a lista, vale so o formato).
+modelo() { # arquivo
+  m="$(valor "$1" XKBMODEL | grep -E '^[A-Za-z0-9_-]+$' || true)"
+  if [ -n "$m" ] && [ -r "$LST" ]; then
+    awk -v m="$m" '/^! /{s=$2} s=="model" && $1==m {f=1} END{exit !f}' "$LST" || m=""
+  fi
+  printf '%s\n' "$m"
+}
+modelo_live="$(modelo "$LIVE")"
 layout_live="$(valor "$LIVE" XKBLAYOUT)"
 modelo_alvo="$(valor "$ALVO" XKBMODEL)"
 layout_alvo="$(valor "$ALVO" XKBLAYOUT)"
 
 if [ -z "$modelo_live" ] || [ -z "$layout_live" ] || [ -z "$layout_alvo" ]; then
   aviso "modelo ou layout ausente: nada a ajustar"
+  exit 0
+fi
+if [ "$layout_live" = "us" ]; then
+  aviso "live em English (US): o instalado fica como o Calamares gravou ($modelo_alvo)"
   exit 0
 fi
 if [ "$modelo_live" = "$modelo_alvo" ]; then

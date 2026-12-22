@@ -421,6 +421,8 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   x="$INC/usr/lib/danos/instalador/herdar-modelo-teclado"
   d="$BATS_TEST_TMPDIR/alvo"; mkdir -p "$d/etc/default" "$d/etc/X11/xorg.conf.d"
   export DANOS_TECLADO_LIVE="$BATS_TEST_TMPDIR/live-keyboard"
+  export DANOS_XKB_LST="$BATS_TEST_TMPDIR/base.lst"
+  printf '! model\n  pc104           Generic 104-key PC\n  pc105           Generic 105-key PC\n  abnt2           Brazilian ABNT2\n\n! layout\n  br              Portuguese (Brazil)\n  us              English (US)\n' > "$DANOS_XKB_LST"
   live() { printf 'XKBMODEL="%s"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS="lv3:ralt_switch"\nBACKSPACE="guess"\n' "$1" "$2" > "$DANOS_TECLADO_LIVE"; }
   # O que o passo keyboard do Calamares grava no destino (o modelo da lista, pc105 por padrao).
   alvo() { # modelo layout
@@ -472,6 +474,24 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   run sh "$x" "$d"
   [ "$status" -eq 0 ]
   grep -qx 'XKBMODEL="pc105"' "$d/etc/default/keyboard"
+  # Modelo que nao e do XKB (fora da lista, com virgula, com caractere de shell): nao e gravado como root.
+  for ruim in zzz9 'abnt2,pc105' 'abnt2&x' 'abnt2/x' 'abnt2\\1'; do
+    live "$ruim" br; alvo pc105 br
+    run sh "$x" "$d"
+    [ "$status" -eq 0 ]
+    grep -qx 'XKBMODEL="pc105"' "$d/etc/default/keyboard"
+    grep -q 'Option "XkbModel" "pc105"' "$d/etc/X11/xorg.conf.d/00-keyboard.conf"
+  done
+  # Live em English (US) com um modelo da lista: o instalado nao e tocado.
+  live pc104 us; alvo pc105 us
+  run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  grep -qx 'XKBMODEL="pc105"' "$d/etc/default/keyboard"
+  # Sem a lista do XKB no live, vale o formato do nome (abnt2 passa).
+  live abnt2 br; alvo pc105 br
+  DANOS_XKB_LST="$BATS_TEST_TMPDIR/nao-existe.lst" run sh "$x" "$d"
+  [ "$status" -eq 0 ]
+  grep -qx 'XKBMODEL="abnt2"' "$d/etc/default/keyboard"
   # O passo vem logo depois do keyboard e roda no live, com a raiz do sistema novo.
   run awk '/^- exec:/ { e = 1 } e && /^  - / { print $2 }' "$SET"
   [[ "$output" == *"keyboard"$'\n'"shellprocess@danos-teclado"$'\n'"localecfg"* ]]
