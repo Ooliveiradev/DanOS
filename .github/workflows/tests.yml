@@ -26,6 +26,16 @@ jobs:
           sudo apt-get install -y --no-install-recommends bats jq
       - name: Rodar testes
         run: bats -r tests/
+  # SBOM e relatorio de licencas (#67): gerador e verificador sobre um rootfs pequeno (biblioteca padrao do Python).
+  sbom:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Testar o gerador de SBOM
+        run: python3 -m unittest discover -v tests/sbom
   colorscheme:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

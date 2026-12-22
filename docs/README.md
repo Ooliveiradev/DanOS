@@ -41,6 +41,7 @@
 | [hardening.md](hardening.md) | Hardening básico (#64): ajustes de sysctl e por que, política de user namespaces, serviços, contas, medição com o lynis e roteiro de teste. |
 | [instalador-limpeza.md](instalador-limpeza.md) | Limpeza pós-instalação (#28): o que o sistema instalado não herda do live (usuário, login automático, atalho, casper e Calamares), como o Calamares a executa e o roteiro de teste na VM. |
 
+| [sbom.md](sbom.md) | SBOM (SPDX 2.3) e relatório de licenças por release: conteúdo, regra de `NOASSERTION`, o que reprova no CI e como consultar. |
 | [medicao.md](medicao.md) | Medição de RAM em repouso, boot e tamanho da ISO no CI: limites, linha de base da `main` e diferenças para hardware real. |
 
 ## Decisões e issues
