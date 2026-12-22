@@ -1898,6 +1898,8 @@ plymouth-theme-spinner 24.004.60+git20250831.4a3c171d-0ubuntu8
 plymouth-theme-ubuntu-text 24.004.60+git20250831.4a3c171d-0ubuntu8
 pnp.ids 0.394-1build1
 podman 5.7.0+ds2-3build1
+podman-compose 1.5.0-2
+podman-docker 5.7.0+ds2-3build1
 policykit-desktop-privileges 0.22build1
 polkit-kde-agent-1 4:6.6.4-0ubuntu1
 polkitd 127-2ubuntu1
@@ -1958,6 +1960,7 @@ python3-debian 1.0.1ubuntu2
 python3-distro 1.9.0-1build1
 python3-distro-info 1.15
 python3-distupgrade 1:26.04.23
+python3-dotenv 1.0.1-1build1
 python3-gdbm 3.14.3-0ubuntu2
 python3-gi 3.56.2-1
 python3-html5lib 1.2-3
