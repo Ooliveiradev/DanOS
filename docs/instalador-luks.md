@@ -60,7 +60,7 @@ sudo umount /mnt/danos && sudo cryptsetup luksClose danos-raiz
 
 ```sh
 sudo cryptsetup luksAddKey /dev/<disco>             # pede uma senha existente e a nova
-sudo cryptsetup luksDump /dev/<disco> | grep -E 'Version|^Keyslots|^  [0-9]: luks2'
+sudo cryptsetup luksDump /dev/<disco>                # deve listar os dois keyslots (0 e 1)
 ```
 
 **Trocar a senha:** `sudo cryptsetup luksChangeKey /dev/<disco>`. **Remover uma chave:** `sudo cryptsetup luksRemoveKey /dev/<disco>` (nunca remova a última). **Backup do cabeçalho** (um cabeçalho corrompido perde tudo): `sudo cryptsetup luksHeaderBackup /dev/<disco> --header-backup-file ~/luks-cabecalho.img`, guardado **fora** do disco.
