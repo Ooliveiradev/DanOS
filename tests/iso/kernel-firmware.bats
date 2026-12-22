@@ -163,6 +163,19 @@ aplicar() { DANOS_KFW_ROOT="$RF" sh "$HOOK"; }
     [ "$status" -eq 1 ]
     [[ "$output" == *"desliga uma mitigacao de CPU"* ]]
   done
+  # Valor entre aspas simples (o GRUB aceita) e parametro seguido de virgula (mitigations=off,nosmt).
+  printf "GRUB_CMDLINE_LINUX_DEFAULT='quiet splash mitigations=off'\n" > "$RF/etc/default/grub"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"desliga uma mitigacao de CPU"* ]]
+  printf "GRUB_CMDLINE_LINUX_DEFAULT='mitigations=off quiet splash'\n" > "$RF/etc/default/grub"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"desliga uma mitigacao de CPU"* ]]
+  printf 'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash mitigations=off,nosmt"\n' > "$RF/etc/default/grub"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"desliga uma mitigacao de CPU"* ]]
   printf 'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\n' > "$RF/etc/default/grub"
   mkdir -p "$RF/etc/default/grub.d" "$RF/etc/kernel"
   printf 'GRUB_CMDLINE_LINUX="mitigations=off"\n' > "$RF/etc/default/grub.d/50-rapido.cfg"
@@ -239,7 +252,8 @@ aplicar() { DANOS_KFW_ROOT="$RF" sh "$HOOK"; }
     linux-firmware-amd-misc intel-microcode amd64-microcode wireless-regdb firmware-sof-signed fwupd; do
     grep -Eq "^$p [0-9]" "$LOCK" || { echo "falta $p no packages.lock"; false; }
   done
-  grep -Eq '^linux-firmware 2026' "$LOCK"
+  # A versao do linux-firmware e a data do upstream (AAAAMMDD...): nao fixa o ano, para nao quebrar quando o instantaneo avancar.
+  grep -Eq '^linux-firmware [0-9]{8}\.' "$LOCK"
 }
 
 @test "T-HW-03s: nenhum arquivo da ISO (listas, includes, scripts) desliga mitigacao de CPU" {
@@ -249,7 +263,10 @@ aplicar() { DANOS_KFW_ROOT="$RF" sh "$HOOK"; }
 }
 
 @test "T-HW-03t: as listas de pacotes nao fixam kernel nem firmware (a ISO manda o hook 0350 e o packages.lock)" {
-  run grep -Ev '^[[:space:]]*#' "$LISTAS"/desktop.list.chroot "$LISTAS"/dev.list.chroot "$LISTAS"/graphics.list.chroot "$LISTAS"/idiomas.list.chroot
+  # Todas as listas (a lista de verdade, nao quatro nomes), e a leitura tem de funcionar: sem isso o teste passaria vazio.
+  ls "$LISTAS"/*.list.chroot > /dev/null
+  run grep -Ev '^[[:space:]]*#' "$LISTAS"/*.list.chroot
+  [ "$status" -eq 0 ]
   ! grep -Eq '^[^:]*:[[:space:]]*(linux-(image|generic|headers)|linux-firmware)' <<< "$output"
 }
 

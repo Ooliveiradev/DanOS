@@ -104,7 +104,7 @@ for g in intel_microcode amd64_microcode; do
 done
 
 # Parametros de kernel: nada que desligue mitigacao; o padrao fica `quiet splash`.
-ruim='(^|[[:space:]"=])(mitigations=(off|none)|nospectre_v1|nospectre_v2|nospectre_bhb|nopti|pti=off|kpti=0|spectre_v2=off|spectre_bhi=off|spec_store_bypass_disable=off|nospec_store_bypass_disable|l1tf=off|mds=off|tsx_async_abort=off|srbds=off|retbleed=off|mmio_stale_data=off|gather_data_sampling=off|reg_file_data_sampling=off|spec_rstack_overflow=off|l1d_flush=off|noibrs|noibpb|nokaslr|nosmep|nosmap)([[:space:]"]|$)'
+ruim='(^|[[:space:]"'"'"'=])(mitigations=(off|none)|nospectre_v1|nospectre_v2|nospectre_bhb|nopti|pti=off|kpti=0|spectre_v2=off|spectre_bhi=off|spec_store_bypass_disable=off|nospec_store_bypass_disable|l1tf=off|mds=off|tsx_async_abort=off|srbds=off|retbleed=off|mmio_stale_data=off|gather_data_sampling=off|reg_file_data_sampling=off|spec_rstack_overflow=off|l1d_flush=off|noibrs|noibpb|nokaslr|nosmep|nosmap)([[:space:]"'"'"',]|$)'
 for arq in "$R/etc/default/grub" "$R"/etc/default/grub.d/* "$R/etc/kernel/cmdline" "$R"/etc/kernel/cmdline.d/*; do
   [ -f "$arq" ] || continue
   if grep -Ev '^[[:space:]]*#' "$arq" | grep -Eq "$ruim"; then
