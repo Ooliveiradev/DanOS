@@ -61,7 +61,7 @@ atualizar() {
 
 comparar() {
   local a="${1:-}" b="${2:-}" saida="${3:-}" sha_a sha_b limite status=0 tempo
-  [ -n "$a" ] && [ -n "$b" ] && [ -n "$saida" ] || uso
+  if [ -z "$a" ] || [ -z "$b" ] || [ -z "$saida" ]; then uso; fi
   [ -f "$a" ] || die "ISO nao encontrada: $a"
   [ -f "$b" ] || die "ISO nao encontrada: $b"
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/repro-cmp.XXXXXX")"

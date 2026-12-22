@@ -149,7 +149,7 @@ chroot_customize() {
   apt-get update -qq
   # O apt-get update segue em frente se um indice nao baixa: confere que o indice do Ubuntu veio do instantaneo (o nome do
   # arquivo em /var/lib/apt/lists leva o host e o ID).
-  if ! ls /var/lib/apt/lists/ | grep -q "snapshot\.ubuntu\.com_ubuntu_${DANOS_SNAPSHOT_ID}_"; then
+  if ! compgen -G "/var/lib/apt/lists/snapshot.ubuntu.com_ubuntu_${DANOS_SNAPSHOT_ID}_*" > /dev/null; then
     echo "ERRO: o apt nao leu o instantaneo $DANOS_SNAPSHOT_ID de snapshot.ubuntu.com. Confira SNAPSHOT_ID em iso/base.conf (formato AAAAMMDDTHHMMSSZ, o servico guarda ao menos 2 anos) e a rede; indices lidos:" >&2
     ls /var/lib/apt/lists/ >&2
     return 1
