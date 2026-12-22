@@ -72,12 +72,12 @@ Primeira medição (run 50981890787 do `build-iso`, dois builds do mesmo commit)
 
 | Arquivo | Causa | Como fechar |
 |---|---|---|
-| `/var/log/apt/history.log`, `/var/log/apt/term.log`, `/var/log/dpkg.log`, `/var/log/alternatives.log` | Registros do `apt`, `dpkg` e `update-alternatives` da própria build, com data e hora | Apagar os registros no fim da build. Muda o conteúdo visível de `/var/log/apt/history.log`, que a página de Atualizações das Configurações lê (`docs/configuracoes-paginas.md`): decisão do dono |
+| `/var/log/apt/history.log`, `/var/log/apt/term.log`, `/var/log/dpkg.log`, `/var/log/alternatives.log` | Registros do `apt`, `dpkg` e `update-alternatives` da própria build, com data e hora | Apagar os registros no fim da build (decisão do coordenador): eles registram a instalação feita pela build, não a do usuário, então o histórico do sistema instalado começa vazio. A página de Atualizações das Configurações lê `/var/log/apt/history.log` (`docs/configuracoes-paginas.md`): no PR que apagar, confira que ela trata o arquivo ausente |
 | `/var/cache/fontconfig/*-le64.cache-9` (4 arquivos) | O cache grava o mtime dos diretórios de fontes no instante em que é gerado, antes de o `mksquashfs -all-time` fixar as datas | Apagar o cache (o `fontconfig` o recria no primeiro uso, a um custo de poucos segundos) ou gerá-lo com datas fixas |
 | `/var/cache/ldconfig/aux-cache` | Cache do `ldconfig` com mtimes | Apagar (o `ldconfig` o recria) |
 | `/var/lib/command-not-found/commands.db.metadata` | Hora da atualização do banco do `command-not-found` | Fixar a hora ou apagar o metadado |
 
-A ISO de uma build tem a data de criação do `squashfs` igual à do commit (`Creation or last append time`), o que confirma que `-mkfs-time` e `-all-time` valem. A lista acima é o que falta para a igualdade bit a bit; fechá-la é o próximo passo (a página de Atualizações é o único efeito visível, por isso fica para decisão do dono). O relatório completo do `diffoscope` está no artefato `danos-reprodutibilidade` da execução e foi anexado à issue #20.
+A ISO de uma build tem a data de criação do `squashfs` igual à do commit (`Creation or last append time`), o que confirma que `-mkfs-time` e `-all-time` valem. A lista acima é o que falta para a igualdade bit a bit; fechá-la é o próximo PR: apagar no fim da build os registros do `apt`, do `dpkg` e do `update-alternatives` e remover (ou gerar de forma determinística) os caches do `fontconfig`, do `ldconfig` e o metadado do `command-not-found`. O relatório completo do `diffoscope` está no artefato `danos-reprodutibilidade` da execução e foi anexado à issue #20.
 
 ## Reproduzir uma release antiga
 1. Do `danos-<versão>-fontes.txt` da release, anote `versao`, `commit`, `snapshot_ubuntu`, `firefox_mozilla` e `source_date_epoch`.
