@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+# Stack do danos-dev (#56, RF23). Formato e regras: docs/danos-dev.md.
+schema = 1
+nome = "java"
+descricao = "JDK (OpenJDK) padrão do Ubuntu, com javac e as ferramentas."
+tamanho_estimado_mb = 320
+aviso = "A versão é a do arquivo do Ubuntu, que pode ficar atrás da última."
+
+[apt]
+pacotes = ["default-jdk"]

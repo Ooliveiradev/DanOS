@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- DanOS (#56, RF23): permite ao danos-dev instalar e remover os pacotes de uma stack do catálogo (danos-dev-apt).
+     Pede a senha do administrador e a lembra por pouco tempo (auth_admin_keep) só na sessão ativa e local; sessão remota ou inativa
+     (allow_any, allow_inactive) não pode. O programa recebe só `instalar|remover|listar <stack>`: nunca nome de pacote. Os pacotes
+     saem de /usr/share/danos-dev/stacks/<stack>.toml (de root, validado) e a ação recusa qualquer outro argumento. -->
+<policyconfig>
+  <vendor>DanOS</vendor>
+  <vendor_url>https://github.com/Ooliveiradev/DanOS</vendor_url>
+  <action id="org.danos.dev.apt">
+    <description>Install or remove a development stack</description>
+    <description xml:lang="pt_BR">Instalar ou remover uma stack de desenvolvimento</description>
+    <message>Authentication is required to install or remove a development stack from the DanOS catalog</message>
+    <message xml:lang="pt_BR">É preciso autenticar para instalar ou remover uma stack de desenvolvimento do catálogo do DanOS</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/danos/danos-dev-apt</annotate>
+  </action>
+</policyconfig>

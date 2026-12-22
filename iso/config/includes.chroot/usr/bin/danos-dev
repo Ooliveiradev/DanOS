@@ -1,0 +1,618 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: MIT
+"""danos-dev: instala stacks de desenvolvimento sob demanda (#56, RF23).
+
+O catálogo (/usr/share/danos-dev/stacks/*.toml) é só dado. Os pacotes do apt só são instalados pelo
+/usr/lib/danos/danos-dev-apt, chamado com pkexec e a ação do polkit org.danos.dev.apt, que recebe só o NOME da stack e lê os
+pacotes do catálogo de root. Este programa nunca passa nome de pacote ao ajudante e nunca roda nada como root por conta própria.
+O que roda como o usuário (o toolchain do Rust, pelo rustup) fica na pasta do usuário.
+"""
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+CATALOGO_PADRAO = "/usr/share/danos-dev/stacks"
+ESTADO_PADRAO = "/var/lib/danos-dev"
+AJUDANTE_PADRAO = "/usr/lib/danos/danos-dev-apt"
+POLITICA = "/usr/share/polkit-1/actions/org.danos.dev.policy"
+
+RE_STACK = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
+RE_PACOTE = re.compile(r"^[a-z0-9][a-z0-9+.-]{0,99}$")
+RE_TOOLCHAIN = re.compile(r"^(stable|beta|nightly|[0-9]+\.[0-9]+(\.[0-9]+)?)$")
+LINHA_PACOTES = re.compile(r'^pacotes = \[("[^"]*"(, "[^"]*")*)\][ \t]*$', re.MULTILINE)
+
+CHAVES_RAIZ = {"schema", "nome", "descricao", "tamanho_estimado_mb", "aviso", "apt", "rustup"}
+
+AJUDA = """\
+danos-dev: instala linguagens e ferramentas de desenvolvimento sob demanda.
+
+Uso:
+  danos-dev list                         lista as stacks do catálogo
+  danos-dev info <stack>                 mostra pacotes, tamanho estimado e avisos
+  danos-dev install <stack> [opções]     instala a stack
+  danos-dev remove <stack>               desfaz o que o install fez e diz o espaço liberado
+  danos-dev status                       mostra o que está instalado
+  danos-dev doctor                       confere se o danos-dev está inteiro
+  danos-dev validar [pasta]              confere os arquivos do catálogo (uso do build)
+  danos-dev --help                       mostra esta ajuda
+
+Opções do install:
+  --versao X, --versão X   escolhe a versão (hoje só vale para o rust: stable, beta, nightly ou 1.80.0)
+  --backend apt|distrobox  de onde instalar (padrão: apt). O distrobox ainda não está disponível.
+
+Os pacotes do apt vêm só do catálogo do sistema e a instalação pede a senha de administrador (polkit).
+Nada é baixado e executado sem verificação: o Rust usa o rustup do Ubuntu, que confere o hash de cada arquivo.
+Documentação: docs/danos-dev.md (repositório do DanOS).
+"""
+
+
+class Erro(Exception):
+    """Erro com mensagem para o usuário. `codigo` 1 é falha; 2 é uso incorreto."""
+
+    def __init__(self, mensagem, codigo=1):
+        super().__init__(mensagem)
+        self.mensagem = mensagem
+        self.codigo = codigo
+
+
+class Stack:
+    def __init__(self, nome, descricao, tamanho_mb, aviso, pacotes, toolchain):
+        self.nome = nome
+        self.descricao = descricao
+        self.tamanho_mb = tamanho_mb
+        self.aviso = aviso
+        self.pacotes = pacotes
+        self.toolchain = toolchain
+
+
+class Config:
+    """Caminhos. Os DANOS_DEV_* só valem fora de root (testes): como root seriam um desvio de privilégio."""
+
+    def __init__(self):
+        sobrescritas = {
+            "catalogo": os.environ.get("DANOS_DEV_CATALOGO"),
+            "estado": os.environ.get("DANOS_DEV_ESTADO_DIR"),
+            "ajudante": os.environ.get("DANOS_DEV_AJUDANTE"),
+        }
+        if any(sobrescritas.values()) and os.geteuid() == 0:
+            raise Erro("As variáveis DANOS_DEV_* não valem como administrador. Nada foi alterado.")
+        self.catalogo = Path(sobrescritas["catalogo"] or CATALOGO_PADRAO)
+        self.estado = Path(sobrescritas["estado"] or ESTADO_PADRAO)
+        self.ajudante = sobrescritas["ajudante"] or AJUDANTE_PADRAO
+        self.teste = any(sobrescritas.values())
+        home = Path(os.environ.get("HOME") or Path.home())
+        base = os.environ.get("XDG_STATE_HOME") or str(home / ".local" / "state")
+        self.estado_usuario = Path(base) / "danos-dev"
+        self.rustup_home = Path(os.environ.get("RUSTUP_HOME") or home / ".rustup")
+
+
+# ---------------------------------------------------------------- catálogo
+
+
+def validar_catalogo_arquivo(caminho):
+    """Lê e valida um arquivo do catálogo. Levanta Erro com o motivo em português."""
+    nome_arquivo = caminho.stem
+    try:
+        texto = caminho.read_text(encoding="utf-8")
+        dados = tomllib.loads(texto)
+    except (OSError, UnicodeDecodeError) as e:
+        raise Erro(f"{caminho.name}: não foi possível ler ({e})")
+    except tomllib.TOMLDecodeError as e:
+        raise Erro(f"{caminho.name}: TOML inválido ({e})")
+
+    desconhecidas = sorted(set(dados) - CHAVES_RAIZ)
+    if desconhecidas:
+        raise Erro(f"{caminho.name}: chave desconhecida: {', '.join(desconhecidas)}")
+    if dados.get("schema") != 1:
+        raise Erro(f"{caminho.name}: schema deve ser 1")
+    nome = dados.get("nome")
+    if not isinstance(nome, str) or not RE_STACK.match(nome):
+        raise Erro(f"{caminho.name}: nome inválido (use letras minúsculas, números e hífen)")
+    if nome != nome_arquivo:
+        raise Erro(f"{caminho.name}: o nome '{nome}' deve ser igual ao do arquivo ('{nome_arquivo}')")
+    descricao = dados.get("descricao")
+    if not isinstance(descricao, str) or not descricao.strip():
+        raise Erro(f"{caminho.name}: falta a descrição")
+    tamanho = dados.get("tamanho_estimado_mb")
+    if isinstance(tamanho, bool) or not isinstance(tamanho, int) or tamanho < 0:
+        raise Erro(f"{caminho.name}: tamanho_estimado_mb deve ser um número inteiro, em MB")
+    aviso = dados.get("aviso", "")
+    if not isinstance(aviso, str):
+        raise Erro(f"{caminho.name}: aviso deve ser texto")
+
+    apt = dados.get("apt")
+    if not isinstance(apt, dict) or set(apt) != {"pacotes"}:
+        raise Erro(f"{caminho.name}: a seção [apt] deve ter só a chave pacotes")
+    pacotes = apt["pacotes"]
+    if not isinstance(pacotes, list) or not 1 <= len(pacotes) <= 20:
+        raise Erro(f"{caminho.name}: apt.pacotes deve listar de 1 a 20 pacotes")
+    for p in pacotes:
+        if not isinstance(p, str) or not RE_PACOTE.match(p):
+            raise Erro(f"{caminho.name}: nome de pacote inválido: {p!r}")
+    if len(set(pacotes)) != len(pacotes):
+        raise Erro(f"{caminho.name}: pacote repetido em apt.pacotes")
+    # O ajudante de administrador lê só uma linha `pacotes = ["a", "b"]`. O formato da linha faz parte do contrato.
+    achadas = LINHA_PACOTES.findall(texto)
+    if len(achadas) != 1:
+        raise Erro(f'{caminho.name}: apt.pacotes deve estar em uma única linha: pacotes = ["a", "b"]')
+
+    toolchain = None
+    if "rustup" in dados:
+        rustup = dados["rustup"]
+        if not isinstance(rustup, dict) or set(rustup) != {"toolchain_padrao"}:
+            raise Erro(f"{caminho.name}: a seção [rustup] deve ter só toolchain_padrao")
+        toolchain = rustup["toolchain_padrao"]
+        if not isinstance(toolchain, str) or not RE_TOOLCHAIN.match(toolchain):
+            raise Erro(f"{caminho.name}: rustup.toolchain_padrao inválido")
+    return Stack(nome, descricao.strip(), tamanho, aviso.strip(), list(pacotes), toolchain)
+
+
+def carregar_catalogo(pasta):
+    """Devolve (stacks por nome, problemas). Um arquivo inválido não derruba os outros."""
+    stacks, problemas = {}, []
+    if not pasta.is_dir():
+        raise Erro(f"Falta o catálogo em {pasta}. Rode 'danos-dev doctor'.")
+    for caminho in sorted(pasta.glob("*.toml")):
+        try:
+            s = validar_catalogo_arquivo(caminho)
+            stacks[s.nome] = s
+        except Erro as e:
+            problemas.append(e.mensagem)
+    return stacks, problemas
+
+
+def escolher_stack(cfg, nome):
+    """O nome digitado só escolhe uma entrada do catálogo; nunca vira caminho nem nome de pacote."""
+    if not isinstance(nome, str) or not RE_STACK.match(nome):
+        raise Erro(f"'{nome}' não é um nome de stack válido. Veja 'danos-dev list'.")
+    stacks, problemas = carregar_catalogo(cfg.catalogo)
+    if nome in stacks:
+        return stacks[nome]
+    if any(p.startswith(f"{nome}.toml:") for p in problemas):
+        raise Erro(f"A stack '{nome}' está com o catálogo inválido: {next(p for p in problemas if p.startswith(nome + '.toml:'))}")
+    raise Erro(f"A stack '{nome}' não está no catálogo. Veja 'danos-dev list'.")
+
+
+# ---------------------------------------------------------------- estado
+
+
+def ler_registro(arquivo):
+    """Registro do ajudante (texto simples). Devolve None se não existir."""
+    try:
+        linhas = arquivo.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return None
+    except OSError as e:
+        raise Erro(f"Não consegui ler {arquivo}: {e}")
+    reg = {"kib": 0, "incompleta": False, "novos": []}
+    for linha in linhas:
+        chave, _, valor = linha.partition(" ")
+        if chave == "kib" and valor.isdigit():
+            reg["kib"] = int(valor)
+        elif chave == "incompleta":
+            reg["incompleta"] = True
+        elif chave == "novo":
+            reg["novos"].append(valor)
+    return reg
+
+
+def registro_sistema(cfg, nome):
+    return ler_registro(cfg.estado / f"{nome}.estado")
+
+
+def ler_usuario(cfg, nome):
+    """Estado de usuário (toolchains do rustup instalados pelo danos-dev). None se não existir."""
+    arquivo = cfg.estado_usuario / f"{nome}.estado"
+    try:
+        linhas = arquivo.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return None
+    est = {"toolchains": [], "rustup_home_novo": False}
+    for linha in linhas:
+        chave, _, valor = linha.partition(" ")
+        if chave == "toolchain" and RE_TOOLCHAIN.match(valor):
+            est["toolchains"].append(valor)
+        elif chave == "rustup_home_novo" and valor == "1":
+            est["rustup_home_novo"] = True
+    return est
+
+
+def gravar_usuario(cfg, nome, est):
+    cfg.estado_usuario.mkdir(parents=True, exist_ok=True)
+    linhas = ["danos-dev-usuario 1"]
+    linhas += [f"toolchain {t}" for t in est["toolchains"]]
+    if est["rustup_home_novo"]:
+        linhas.append("rustup_home_novo 1")
+    destino = cfg.estado_usuario / f"{nome}.estado"
+    tmp = destino.with_name(f".{nome}.estado.tmp")
+    tmp.write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    os.replace(tmp, destino)
+
+
+def apagar_usuario(cfg, nome):
+    try:
+        (cfg.estado_usuario / f"{nome}.estado").unlink()
+    except FileNotFoundError:
+        pass
+
+
+def situacao(cfg, stack):
+    """'instalada', 'incompleta' ou 'não instalada'."""
+    reg = registro_sistema(cfg, stack.nome)
+    usuario = ler_usuario(cfg, stack.nome) if stack.toolchain else None
+    if reg is None:
+        return "incompleta" if usuario and usuario["toolchains"] else "não instalada"
+    if reg["incompleta"]:
+        return "incompleta"
+    if stack.toolchain and not (usuario and usuario["toolchains"]):
+        return "incompleta"
+    return "instalada"
+
+
+# ---------------------------------------------------------------- utilidades
+
+
+def mb(kib):
+    return f"{kib / 1024:.0f} MB" if kib >= 1024 else f"{kib} KB"
+
+
+def tamanho_pasta_kib(pasta):
+    total = 0
+    for raiz, dirs, arquivos in os.walk(pasta):
+        for nome in arquivos + dirs:
+            try:
+                total += os.lstat(os.path.join(raiz, nome)).st_size
+            except OSError:
+                pass
+    return (total + 1023) // 1024
+
+
+def rodar_ajudante(cfg, acao, stack):
+    """Chama o ajudante de administrador só com a ação e o nome da stack. Devolve as linhas `resultado:`."""
+    if not os.path.isfile(cfg.ajudante) or not os.access(cfg.ajudante, os.X_OK):
+        raise Erro(f"Falta o ajudante {cfg.ajudante}. Rode 'danos-dev doctor'.")
+    cmd = [cfg.ajudante, acao, stack]
+    if os.geteuid() != 0:
+        if not shutil.which("pkexec"):
+            raise Erro("Falta o pkexec (pacote polkit). Rode 'danos-dev doctor'.")
+        cmd = ["pkexec"] + cmd
+    sys.stdout.flush()
+    try:
+        r = subprocess.run(cmd, stdout=subprocess.PIPE, text=True)
+    except OSError as e:
+        raise Erro(f"Não consegui rodar o ajudante: {e}")
+    if r.returncode in (126, 127):
+        raise Erro("A autenticação foi cancelada ou negada. Nada foi alterado.")
+    if r.returncode != 0:
+        raise Erro(
+            f"O ajudante falhou (código {r.returncode}). Veja a mensagem acima. "
+            "Se o apt não achou o pacote, rode 'sudo apt update' e tente de novo."
+        )
+    resultado = {}
+    for linha in r.stdout.splitlines():
+        m = re.match(r"^resultado: ([a-z_]+)=([0-9]+)$", linha)
+        if m:
+            resultado[m.group(1)] = int(m.group(2))
+    return resultado
+
+
+def rustup(args, saida=False):
+    if not shutil.which("rustup"):
+        raise Erro("Falta o comando rustup. Instale a stack com 'danos-dev install rust'.")
+    sys.stdout.flush()
+    try:
+        if saida:
+            return subprocess.run(["rustup"] + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        return subprocess.run(["rustup"] + args)
+    except OSError as e:
+        raise Erro(f"Não consegui rodar o rustup: {e}")
+
+
+# ---------------------------------------------------------------- comandos
+
+
+def cmd_list(cfg, args):
+    if args:
+        raise Erro("uso: danos-dev list", 2)
+    stacks, problemas = carregar_catalogo(cfg.catalogo)
+    if not stacks:
+        print("O catálogo está vazio.")
+    for s in stacks.values():
+        print(f"{s.nome:<8} {situacao(cfg, s):<14} ~{s.tamanho_mb} MB  {s.descricao}")
+    for p in problemas:
+        print(f"Aviso: catálogo ignorado: {p}", file=sys.stderr)
+    return 1 if problemas else 0
+
+
+def cmd_info(cfg, args):
+    if len(args) != 1:
+        raise Erro("uso: danos-dev info <stack>", 2)
+    s = escolher_stack(cfg, args[0])
+    print(f"Stack:      {s.nome}")
+    print(f"O que é:    {s.descricao}")
+    print(f"Situação:   {situacao(cfg, s)}")
+    print("Backend:    apt (pacotes do Ubuntu), com a senha de administrador")
+    print(f"Pacotes:    {', '.join(s.pacotes)}")
+    if s.toolchain:
+        print(f"Toolchain:  {s.toolchain} (rustup, na sua pasta; --versao escolhe outra)")
+    print(f"Tamanho:    cerca de {s.tamanho_mb} MB (estimativa)")
+    if s.aviso:
+        print(f"Aviso:      {s.aviso}")
+    return 0
+
+
+def analisar_install(args):
+    stack, versao, backend = None, None, "apt"
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("--versao", "--versão", "--backend"):
+            if i + 1 >= len(args):
+                raise Erro(f"A opção {a} precisa de um valor.", 2)
+            valor = args[i + 1]
+            i += 2
+        elif a.startswith(("--versao=", "--versão=", "--backend=")):
+            a, _, valor = a.partition("=")
+            i += 1
+        elif a.startswith("-"):
+            raise Erro(f"Opção desconhecida: {a}. Veja 'danos-dev --help'.", 2)
+        else:
+            if stack is not None:
+                raise Erro("uso: danos-dev install <stack> [--versao X] [--backend apt|distrobox]", 2)
+            stack = a
+            i += 1
+            continue
+        if a == "--backend":
+            backend = valor
+        else:
+            versao = valor
+    if stack is None:
+        raise Erro("uso: danos-dev install <stack> [--versao X] [--backend apt|distrobox]", 2)
+    return stack, versao, backend
+
+
+def cmd_install(cfg, args):
+    nome, versao, backend = analisar_install(args)
+    if backend == "distrobox":
+        raise Erro(
+            "O backend distrobox ainda não está disponível nesta versão do danos-dev. "
+            "Use --backend apt (o padrão) ou crie um contêiner à mão com o Distrobox (docs/containers.md).",
+            2,
+        )
+    if backend != "apt":
+        raise Erro(f"Backend desconhecido: '{backend}'. Use apt (o distrobox ainda não está disponível).", 2)
+    s = escolher_stack(cfg, nome)
+    if versao is not None:
+        if not s.toolchain:
+            raise Erro(
+                f"A stack '{s.nome}' usa a versão do Ubuntu e não aceita --versao. "
+                "Para outra versão, use um contêiner (Distrobox), que ainda não está disponível no danos-dev.",
+                2,
+            )
+        if not RE_TOOLCHAIN.match(versao):
+            raise Erro(f"Versão do Rust inválida: '{versao}'. Use stable, beta, nightly ou algo como 1.80.0.", 2)
+
+    reg = registro_sistema(cfg, s.nome)
+    feito = False
+    if reg is None or reg["incompleta"]:
+        print(f"Instalando a stack {s.nome} ({', '.join(s.pacotes)}), cerca de {s.tamanho_mb} MB.")
+        if s.aviso:
+            print(f"Aviso: {s.aviso}")
+        print("O sistema vai pedir a senha de administrador.")
+        res = rodar_ajudante(cfg, "instalar", s.nome)
+        print(f"Pacotes do sistema instalados: {mb(res.get('instalado_kib', 0))} ocupados.")
+        feito = True
+    if s.toolchain:
+        feito = instalar_rust_usuario(cfg, s, versao) or feito
+    if feito:
+        print(f"Pronto: a stack {s.nome} está instalada. Para desfazer: danos-dev remove {s.nome}")
+    else:
+        print(f"A stack {s.nome} já está instalada. Nada a fazer.")
+    return 0
+
+
+def instalar_rust_usuario(cfg, s, versao):
+    tc = versao or s.toolchain
+    est = ler_usuario(cfg, s.nome) or {"toolchains": [], "rustup_home_novo": False}
+    if tc in est["toolchains"]:
+        return False
+    home_existia = cfg.rustup_home.exists()
+    print(f"Baixando o toolchain Rust '{tc}' pelo rustup (de static.rust-lang.org; o rustup confere o hash de cada arquivo).")
+    r = rustup(["toolchain", "install", tc, "--profile", "minimal", "--no-self-update"])
+    if r.returncode != 0:
+        raise Erro(
+            f"O rustup não instalou o toolchain '{tc}' (código {r.returncode}). Confira a internet e rode de novo: "
+            f"danos-dev install {s.nome}"
+        )
+    if not est["toolchains"] and not home_existia:
+        est["rustup_home_novo"] = True
+    est["toolchains"].append(tc)
+    gravar_usuario(cfg, s.nome, est)
+    ativo = rustup(["show", "active-toolchain"], saida=True)
+    if ativo.returncode != 0 or not ativo.stdout.strip() or "no active" in ativo.stdout.lower():
+        rustup(["default", tc])
+    return True
+
+
+def cmd_remove(cfg, args):
+    if len(args) != 1 or args[0].startswith("-"):
+        raise Erro("uso: danos-dev remove <stack>", 2)
+    s = escolher_stack(cfg, args[0])
+    reg = registro_sistema(cfg, s.nome)
+    usuario = ler_usuario(cfg, s.nome) if s.toolchain else None
+    if reg is None and not usuario:
+        print(f"A stack {s.nome} não está instalada pelo danos-dev. Nada a fazer.")
+        return 0
+    liberado = 0
+    if usuario:
+        liberado += remover_rust_usuario(cfg, s, usuario)
+    if reg is not None:
+        print("Removendo os pacotes do sistema. O sistema vai pedir a senha de administrador.")
+        res = rodar_ajudante(cfg, "remover", s.nome)
+        liberado += res.get("liberado_kib", 0)
+    print(f"Pronto: a stack {s.nome} foi removida. Espaço liberado: {mb(liberado)}.")
+    return 0
+
+
+def remover_rust_usuario(cfg, s, usuario):
+    liberado = 0
+    for tc in list(usuario["toolchains"]):
+        pasta = cfg.rustup_home / "toolchains"
+        medidas = [p for p in pasta.glob(f"{tc}-*") if p.is_dir()] if pasta.is_dir() else []
+        liberado += sum(tamanho_pasta_kib(p) for p in medidas)
+        print(f"Removendo o toolchain Rust '{tc}'.")
+        r = rustup(["toolchain", "uninstall", tc])
+        if r.returncode != 0:
+            raise Erro(
+                f"O rustup não removeu o toolchain '{tc}' (código {r.returncode}). Nada mais foi alterado; rode de novo."
+            )
+        usuario["toolchains"].remove(tc)
+        gravar_usuario(cfg, s.nome, usuario)
+    if usuario["rustup_home_novo"] and cfg.rustup_home.is_dir() and not cfg.rustup_home.is_symlink():
+        liberado += tamanho_pasta_kib(cfg.rustup_home)
+        shutil.rmtree(cfg.rustup_home, ignore_errors=True)
+    apagar_usuario(cfg, s.nome)
+    return liberado
+
+
+def cmd_status(cfg, args):
+    if args:
+        raise Erro("uso: danos-dev status", 2)
+    stacks, problemas = carregar_catalogo(cfg.catalogo)
+    for s in stacks.values():
+        sit = situacao(cfg, s)
+        extra = ""
+        reg = registro_sistema(cfg, s.nome)
+        if reg is not None and reg["kib"]:
+            extra = f" ({mb(reg['kib'])} no sistema)"
+        print(f"{s.nome:<8} {sit}{extra}")
+    for p in problemas:
+        print(f"Aviso: catálogo ignorado: {p}", file=sys.stderr)
+    return 1 if problemas else 0
+
+
+def cmd_validar(cfg, args):
+    if len(args) > 1:
+        raise Erro("uso: danos-dev validar [pasta]", 2)
+    pasta = Path(args[0]) if args else cfg.catalogo
+    stacks, problemas = carregar_catalogo(pasta)
+    for p in problemas:
+        print(f"ERRO: {p}", file=sys.stderr)
+    if problemas:
+        return 1
+    if not stacks:
+        print(f"ERRO: nenhuma stack em {pasta}", file=sys.stderr)
+        return 1
+    print(f"Catálogo válido: {len(stacks)} stacks ({', '.join(stacks)}).")
+    return 0
+
+
+def cmd_doctor(cfg, args):
+    if args:
+        raise Erro("uso: danos-dev doctor", 2)
+    falhas = 0
+
+    def ok(texto):
+        print(f"ok:       {texto}")
+
+    def falha(texto):
+        nonlocal falhas
+        falhas += 1
+        print(f"PROBLEMA: {texto}")
+
+    def aviso(texto):
+        print(f"aviso:    {texto}")
+
+    try:
+        stacks, problemas = carregar_catalogo(cfg.catalogo)
+        if problemas:
+            for p in problemas:
+                falha(f"catálogo inválido: {p}")
+        if stacks:
+            ok(f"catálogo com {len(stacks)} stacks em {cfg.catalogo}")
+        else:
+            falha(f"catálogo vazio em {cfg.catalogo}")
+    except Erro as e:
+        falha(e.mensagem)
+        stacks = {}
+    h = cfg.ajudante
+    if os.path.isfile(h) and os.access(h, os.X_OK):
+        st = os.stat(h)
+        if cfg.teste or (st.st_uid == 0 and not st.st_mode & 0o022):
+            ok(f"ajudante de administrador em {h}")
+        else:
+            falha(f"{h} deve ser de root e sem escrita para outros")
+    else:
+        falha(f"falta o ajudante {h}")
+    if cfg.teste or os.path.isfile(POLITICA):
+        ok("ação do polkit org.danos.dev.apt presente")
+    else:
+        falha(f"falta a ação do polkit ({POLITICA})")
+    if os.geteuid() == 0 or shutil.which("pkexec"):
+        ok("pkexec disponível")
+    else:
+        falha("falta o pkexec (pacote polkit)")
+    if shutil.which("apt-get"):
+        ok("apt-get disponível")
+    else:
+        falha("falta o apt-get")
+    for s in stacks.values():
+        sit = situacao(cfg, s)
+        if sit == "incompleta":
+            falha(f"a stack {s.nome} ficou incompleta: rode 'danos-dev install {s.nome}' ou 'danos-dev remove {s.nome}'")
+    if shutil.which("rustup"):
+        ok("rustup encontrado")
+    else:
+        aviso("rustup não instalado (só é necessário para a stack rust)")
+    if shutil.which("distrobox") and shutil.which("podman"):
+        ok("Podman e Distrobox presentes (o backend distrobox virá em uma versão seguinte)")
+    else:
+        aviso("Podman ou Distrobox ausentes (o backend distrobox virá em uma versão seguinte)")
+    print("Tudo certo." if not falhas else f"{falhas} problema(s) encontrado(s).")
+    return 1 if falhas else 0
+
+
+COMANDOS = {
+    "list": cmd_list,
+    "info": cmd_info,
+    "install": cmd_install,
+    "remove": cmd_remove,
+    "status": cmd_status,
+    "doctor": cmd_doctor,
+    "validar": cmd_validar,
+}
+
+
+def main(argv):
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    if not argv or argv[0] in ("-h", "--help", "help", "ajuda"):
+        print(AJUDA, end="")
+        return 0 if argv else 2
+    comando, resto = argv[0], argv[1:]
+    if comando not in COMANDOS:
+        print(f"danos-dev: comando desconhecido: {comando}. Veja 'danos-dev --help'.", file=sys.stderr)
+        return 2
+    if any(a in ("-h", "--help") for a in resto):
+        print(AJUDA, end="")
+        return 0
+    try:
+        return COMANDOS[comando](Config(), resto)
+    except Erro as e:
+        print(f"danos-dev: {e.mensagem}", file=sys.stderr)
+        return e.codigo
+    except KeyboardInterrupt:
+        print("\ndanos-dev: interrompido.", file=sys.stderr)
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

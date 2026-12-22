@@ -1,0 +1,253 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# danos-dev-apt: ajudante de administrador do danos-dev (#56, RF23). Instala e remove os pacotes de UMA stack do catalogo.
+#
+# Fronteira de privilegio: o danos-dev o chama com `pkexec` (acao do polkit org.danos.dev.apt) e ele roda como root. Por isso:
+#  - recebe so `instalar <stack>`, `remover <stack>` ou `listar <stack>`. Nunca recebe nome de pacote nem opcao do apt;
+#  - o nome da stack tem de ser [a-z0-9-] e vira o arquivo /usr/share/danos-dev/stacks/<stack>.toml, que tem de ser de root, sem
+#    escrita para grupo e outros, e nao ser link. Os pacotes saem desse arquivo, cada um com nome [a-z0-9][a-z0-9+.-]*;
+#  - `remover` so le o registro de root em /var/lib/danos-dev/<stack>.estado (o que a instalacao acrescentou), nao o catalogo;
+#  - PATH fixo, umask conhecida, sem ENV, sem globbing; variaveis DANOS_DEV_* so valem fora de root (testes).
+# A saida do apt vai para o stderr. O stdout leva so as linhas `resultado: chave=valor`, que o danos-dev le.
+#
+# Uso: danos-dev-apt instalar <stack> | remover <stack> | listar <stack>
+set -eu
+set -f
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+LC_ALL=C
+IFS=' 	
+'
+export PATH LC_ALL
+unset ENV BASH_ENV CDPATH
+umask 022
+DEBIAN_FRONTEND=noninteractive
+export DEBIAN_FRONTEND
+
+erro() {
+  echo "danos-dev-apt: $*" >&2
+  exit 1
+}
+
+uso() {
+  echo "uso: danos-dev-apt instalar|remover|listar <stack>" >&2
+  exit 2
+}
+
+# Variaveis de teste: como administrador seriam um jeito de apontar o ajudante para outro catalogo, outro apt-get ou outro registro.
+TESTE=0
+if [ -n "${DANOS_DEV_CATALOGO:-}${DANOS_DEV_ESTADO_DIR:-}${DANOS_DEV_APT_GET:-}${DANOS_DEV_DPKG_QUERY:-}" ]; then
+  [ "$(id -u)" -ne 0 ] || erro "as variaveis DANOS_DEV_* nao valem como administrador. Nada foi alterado."
+  TESTE=1
+fi
+CATALOGO="${DANOS_DEV_CATALOGO:-/usr/share/danos-dev/stacks}"
+ESTADO="${DANOS_DEV_ESTADO_DIR:-/var/lib/danos-dev}"
+APT_GET="${DANOS_DEV_APT_GET:-/usr/bin/apt-get}"
+DPKG_QUERY="${DANOS_DEV_DPKG_QUERY:-/usr/bin/dpkg-query}"
+
+[ $# -eq 2 ] || uso
+ACAO="$1"
+STACK="$2"
+case "$ACAO" in instalar | remover | listar) ;; *) uso ;; esac
+
+# Pasta de trabalho e temporario do registro: sempre removidos na saida.
+TRAB=""
+TMP_REG=""
+limpar() {
+  [ -z "$TRAB" ] || rm -rf "$TRAB"
+  [ -z "$TMP_REG" ] || rm -f "$TMP_REG"
+}
+trap limpar EXIT
+
+nome_stack_valido() {
+  case "$1" in
+    '' | -* | *[!a-z0-9-]*) return 1 ;;
+  esac
+  [ "${#1}" -le 32 ]
+}
+
+nome_pacote_valido() {
+  case "$1" in
+    '' | [!a-z0-9]* | *[!a-z0-9+.-]*) return 1 ;;
+  esac
+  [ "${#1}" -le 100 ]
+}
+
+nome_stack_valido "$STACK" || erro "nome de stack invalido. Nada foi alterado."
+
+# Sucesso se o caminho e gravavel por grupo ou outros.
+gravavel_por_outros() {
+  [ -n "$(find "$1" -maxdepth 0 \( -perm -020 -o -perm -002 \) -print)" ]
+}
+
+# Confere que o caminho e de root (fora dos testes) e que ninguem alem do dono grava nele.
+conferir_dono() {
+  if gravavel_por_outros "$1"; then
+    erro "$1 e gravavel por grupo ou outros. Nada foi alterado."
+  fi
+  if [ "$TESTE" -eq 0 ] && [ "$(stat -c %u "$1")" != 0 ]; then
+    erro "$1 nao e de root. Nada foi alterado."
+  fi
+}
+
+# Imprime os pacotes da stack, um por linha, ja validados. Falha com mensagem se o catalogo nao estiver como esperado.
+pacotes_da_stack() {
+  arquivo="$CATALOGO/$STACK.toml"
+  { [ -d "$CATALOGO" ] && [ ! -L "$CATALOGO" ]; } || erro "falta o catalogo $CATALOGO. Nada foi alterado."
+  { [ -f "$arquivo" ] && [ ! -L "$arquivo" ]; } || erro "a stack '$STACK' nao esta no catalogo. Nada foi alterado."
+  conferir_dono "$CATALOGO"
+  conferir_dono "$arquivo"
+  # Uma unica linha `pacotes = ["a", "b"]` na secao [apt].
+  linhas="$(awk '/^\[/ { secao = $0 } secao == "[apt]" && /^pacotes = \[.*\][ \t]*$/ { print }' "$arquivo")"
+  [ -n "$linhas" ] || erro "$arquivo nao tem a linha pacotes = [...] na secao [apt]. Nada foi alterado."
+  [ "$(printf '%s\n' "$linhas" | wc -l)" -eq 1 ] || erro "$arquivo tem mais de uma linha pacotes na secao [apt]. Nada foi alterado."
+  conteudo="${linhas#pacotes = \[}"
+  conteudo="${conteudo%\]*}"
+  n=0
+  saida=""
+  IFS=,
+  for item in $conteudo; do
+    IFS=' 	
+'
+    item="${item# }"
+    item="${item% }"
+    case "$item" in
+      \"*\") ;;
+      *) erro "item invalido em $arquivo: $item. Nada foi alterado." ;;
+    esac
+    pacote="${item#\"}"
+    pacote="${pacote%\"}"
+    nome_pacote_valido "$pacote" || erro "nome de pacote invalido em $arquivo: $pacote. Nada foi alterado."
+    saida="$saida$pacote
+"
+    n=$((n + 1))
+    IFS=,
+  done
+  IFS=' 	
+'
+  { [ "$n" -ge 1 ] && [ "$n" -le 20 ]; } || erro "$arquivo deve listar de 1 a 20 pacotes. Nada foi alterado."
+  printf '%s' "$saida"
+}
+
+# Pacotes instalados agora (estado ii, iF etc.), um por linha, em ordem.
+instalados() {
+  "$DPKG_QUERY" -W -f='${db:Status-Abbrev} ${Package}\n' 2>/dev/null | awk '$1 ~ /^i/ { print $2 }' | LC_ALL=C sort -u
+}
+
+# Soma, em KiB, o Installed-Size dos pacotes do arquivo $1 (um por linha, nomes ja validados).
+somar_kib() {
+  lista="$(cat "$1")"
+  if [ -z "$lista" ]; then
+    echo 0
+    return 0
+  fi
+  # shellcheck disable=SC2086 # nomes ja validados, sem espaco nem curinga (set -f)
+  "$DPKG_QUERY" -W -f='${Installed-Size}\n' $lista 2>/dev/null | awk '{ s += $1 } END { print s + 0 }'
+}
+
+arquivo_estado() { printf '%s/%s.estado' "$ESTADO" "$1"; }
+
+# Pacotes `novo` do registro $1, validados, em ordem. Nao pode rodar em pipeline: o erro tem de encerrar o programa.
+novos_do_registro() {
+  invalidos="$(awk '$1 == "novo" && $2 !~ /^[a-z0-9][a-z0-9+.-]*$/ { print $2 }' "$1")"
+  [ -z "$invalidos" ] || erro "registro $1 com nome de pacote invalido. Nada foi alterado."
+  awk '$1 == "novo" { print $2 }' "$1" | LC_ALL=C sort -u
+}
+
+exigir_admin() {
+  [ "$TESTE" -eq 1 ] || [ "$(id -u)" -eq 0 ] || erro "precisa de administrador (o danos-dev chama este programa com pkexec)"
+}
+
+# gravar_registro <kib> <incompleta 0|1> <arquivo com os novos>
+gravar_registro() {
+  mkdir -p "$ESTADO"
+  chmod 0755 "$ESTADO"
+  TMP_REG="$(mktemp "$ESTADO/.registro.XXXXXX")"
+  {
+    echo "danos-dev-estado 1"
+    echo "kib $1"
+    [ "$2" -eq 0 ] || echo "incompleta 1"
+    while IFS= read -r p; do
+      [ -z "$p" ] || echo "novo $p"
+    done < "$3"
+  } > "$TMP_REG"
+  chmod 0644 "$TMP_REG"
+  mv -f "$TMP_REG" "$(arquivo_estado "$STACK")"
+  TMP_REG=""
+}
+
+acao_instalar() {
+  exigir_admin
+  pacotes="$(pacotes_da_stack)"
+  reg="$(arquivo_estado "$STACK")"
+  TRAB="$(mktemp -d)"
+  : > "$TRAB/anteriores"
+  if [ -f "$reg" ]; then
+    if ! grep -q '^incompleta 1$' "$reg"; then
+      echo "danos-dev-apt: a stack '$STACK' ja esta instalada. Nada a fazer." >&2
+      echo "resultado: instalado_kib=0"
+      return 0
+    fi
+    novos_do_registro "$reg" > "$TRAB/anteriores"
+  fi
+  instalados > "$TRAB/antes"
+  rc=0
+  # shellcheck disable=SC2086 # nomes validados (set -f), um argumento por pacote
+  "$APT_GET" install -y --no-install-recommends $pacotes >&2 || rc=$?
+  instalados > "$TRAB/depois"
+  { LC_ALL=C comm -13 "$TRAB/antes" "$TRAB/depois"; cat "$TRAB/anteriores"; } | LC_ALL=C sort -u > "$TRAB/novos"
+  kib="$(somar_kib "$TRAB/novos")"
+  if [ "$rc" -ne 0 ]; then
+    [ ! -s "$TRAB/novos" ] || gravar_registro "$kib" 1 "$TRAB/novos"
+    echo "danos-dev-apt: o apt falhou (codigo $rc). Rode 'sudo apt update' e tente de novo; se ficou pela metade, 'sudo apt install -f'." >&2
+    exit 1
+  fi
+  gravar_registro "$kib" 0 "$TRAB/novos"
+  echo "resultado: instalado_kib=$kib"
+}
+
+acao_remover() {
+  exigir_admin
+  reg="$(arquivo_estado "$STACK")"
+  if [ ! -f "$reg" ]; then
+    echo "danos-dev-apt: a stack '$STACK' nao esta registrada. Nada a fazer." >&2
+    echo "resultado: liberado_kib=0"
+    return 0
+  fi
+  TRAB="$(mktemp -d)"
+  novos_do_registro "$reg" > "$TRAB/meus"
+  # Pacotes que outra stack tambem acrescentou ficam: remove-los quebraria a outra.
+  : > "$TRAB/outros"
+  set +f
+  for outro in "$ESTADO"/*.estado; do
+    { [ -f "$outro" ] && [ "$outro" != "$reg" ]; } || continue
+    novos_do_registro "$outro" >> "$TRAB/outros"
+  done
+  set -f
+  instalados > "$TRAB/atuais"
+  grep -vxF -f "$TRAB/outros" "$TRAB/meus" > "$TRAB/livres" || true
+  LC_ALL=C comm -12 "$TRAB/livres" "$TRAB/atuais" > "$TRAB/candidatos"
+  if [ ! -s "$TRAB/candidatos" ]; then
+    rm -f "$reg"
+    echo "danos-dev-apt: nada a remover do apt (os pacotes ja nao estao ou sao de outra stack)." >&2
+    echo "resultado: liberado_kib=0"
+    return 0
+  fi
+  candidatos="$(cat "$TRAB/candidatos")"
+  # Simula antes: o apt remove tambem quem depende do pacote. Se a lista passar dos candidatos, nao remove nada.
+  # shellcheck disable=SC2086 # nomes validados (set -f), um argumento por pacote
+  "$APT_GET" -s purge $candidatos > "$TRAB/simulacao" 2>&1 || erro "o apt nao conseguiu simular a remocao. Nada foi alterado."
+  awk '$1 == "Purg" || $1 == "Remv" { sub(/:.*$/, "", $2); print $2 }' "$TRAB/simulacao" | LC_ALL=C sort -u > "$TRAB/simulados"
+  extras="$(LC_ALL=C comm -13 "$TRAB/candidatos" "$TRAB/simulados" | tr '\n' ' ')"
+  [ -z "$extras" ] || erro "remover a stack '$STACK' tambem tiraria: $extras(outros programas dependem deles). Nada foi alterado."
+  kib="$(somar_kib "$TRAB/candidatos")"
+  # shellcheck disable=SC2086 # idem
+  "$APT_GET" purge -y $candidatos >&2 || erro "o apt falhou ao remover. O registro foi mantido; rode de novo."
+  rm -f "$reg"
+  echo "resultado: liberado_kib=$kib"
+}
+
+case "$ACAO" in
+  listar) pacotes_da_stack ;;
+  instalar) acao_instalar ;;
+  remover) acao_remover ;;
+esac

@@ -1,0 +1,53 @@
+#!/bin/sh
+# danos-dev (#56, RF23): confere que o comando, o ajudante de administrador, a acao do polkit e o catalogo de stacks estao na imagem
+# e acerta as permissoes. Nada de dev pesado vai na ISO: o catalogo e so dado (poucos KB) e quem instala e o danos-dev, sob demanda.
+# Reprova a build se:
+#  - faltar o /usr/bin/danos-dev, o /usr/lib/danos/danos-dev-apt, a acao org.danos.dev.policy ou uma das 6 stacks do catalogo
+#    (python, node, go, rust, java, cpp);
+#  - o catalogo nao passar na validacao do proprio danos-dev (`danos-dev validar`: esquema, nomes de pacote, uma linha pacotes);
+#  - a acao do polkit nao apontar para o ajudante, ou permitir sessao remota/inativa, ou nao exigir administrador na ativa;
+#  - o ajudante ou o comando falar com a rede (curl, wget, urllib, socket): so o apt e o rustup baixam, e nunca script sem hash.
+# Permissoes: ajudante e comando 0755, acao e catalogo 0644 (o ajudante recusa catalogo gravavel por grupo e outros).
+# DANOS_DEV_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_DEV_ROOT:-}"
+CLI="$R/usr/bin/danos-dev"
+AJ="$R/usr/lib/danos/danos-dev-apt"
+POL="$R/usr/share/polkit-1/actions/org.danos.dev.policy"
+CAT="$R/usr/share/danos-dev/stacks"
+
+erro() { echo "danos-dev: ERRO: $*" >&2; exit 1; }
+
+[ -f "$CLI" ] || erro "falta /usr/bin/danos-dev"
+[ -f "$AJ" ] || erro "falta /usr/lib/danos/danos-dev-apt"
+[ -f "$POL" ] || erro "falta /usr/share/polkit-1/actions/org.danos.dev.policy"
+[ -d "$CAT" ] || erro "falta /usr/share/danos-dev/stacks"
+for s in python node go rust java cpp; do
+  [ -f "$CAT/$s.toml" ] || erro "falta a stack $s no catalogo ($CAT/$s.toml)"
+done
+
+chmod 0755 "$CLI" "$AJ" "$CAT" "$R/usr/share/danos-dev"
+chmod 0644 "$POL" "$CAT"/*.toml
+[ -x "$CLI" ] || erro "/usr/bin/danos-dev nao ficou executavel"
+[ -x "$AJ" ] || erro "/usr/lib/danos/danos-dev-apt nao ficou executavel"
+
+# A validacao do catalogo e do proprio danos-dev, a mesma que o usuario roda.
+python3 "$CLI" validar "$CAT" > /dev/null || erro "o catalogo de stacks nao passou em 'danos-dev validar'"
+
+# A acao do polkit: so o ajudante, administrador na sessao ativa e local, nada em sessao remota ou inativa.
+grep -q '<action id="org.danos.dev.apt">' "$POL" || erro "a acao org.danos.dev.apt nao existe em $POL"
+grep -q '<annotate key="org.freedesktop.policykit.exec.path">/usr/lib/danos/danos-dev-apt</annotate>' "$POL" \
+  || erro "a acao do polkit nao aponta para /usr/lib/danos/danos-dev-apt"
+grep -q '<allow_any>no</allow_any>' "$POL" || erro "a acao do polkit deve negar allow_any"
+grep -q '<allow_inactive>no</allow_inactive>' "$POL" || erro "a acao do polkit deve negar allow_inactive"
+grep -q '<allow_active>auth_admin_keep</allow_active>' "$POL" || erro "a acao do polkit deve exigir administrador (auth_admin_keep)"
+
+# Sem rede nos dois programas (so o apt e o rustup baixam).
+for f in "$CLI" "$AJ"; do
+  if grep -Eq '(^|[^a-z])(curl|wget)([^a-z]|$)|urllib|http\.client|socket|requests' "$f"; then
+    erro "$f fala com a rede (curl, wget, urllib, socket ou requests): so o apt e o rustup baixam"
+  fi
+done
+
+echo "danos-dev: comando, ajudante, acao do polkit e catalogo de 6 stacks presentes; catalogo valido; sem rede nos programas"

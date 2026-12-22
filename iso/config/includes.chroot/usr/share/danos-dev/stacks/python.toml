@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+# Stack do danos-dev (#56, RF23). Formato e regras: docs/danos-dev.md. O catálogo é só dado: quem instala é o
+# danos-dev-apt, e só o que está aqui.
+schema = 1
+nome = "python"
+descricao = "Ferramentas extras de Python: Poetry (projetos e dependências) e Black (formatador). O Python 3, o pip, o venv e o pipx já vêm no DanOS."
+tamanho_estimado_mb = 45
+aviso = "O DanOS usa o Python do sistema. Para outra versão do Python, use um ambiente virtual (python3 -m venv) ou um contêiner (Distrobox)."
+
+[apt]
+pacotes = ["python3-poetry", "black"]

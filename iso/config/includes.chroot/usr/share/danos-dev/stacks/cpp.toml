@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+# Stack do danos-dev (#56, RF23). Formato e regras: docs/danos-dev.md.
+# O gcc, o g++, o make e o cmake já vêm no DanOS (build-essential, #53).
+schema = 1
+nome = "cpp"
+descricao = "C e C++ além do GCC: Clang, depurador GDB e Valgrind. O GCC, o G++, o make e o cmake já vêm no DanOS."
+tamanho_estimado_mb = 450
+aviso = "O Clang, o GDB e o Valgrind são ferramentas de desenvolvimento e depuração; o GDB pode anexar a processos seus."
+
+[apt]
+pacotes = ["clang", "gdb", "valgrind"]
