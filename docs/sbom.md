@@ -33,7 +33,7 @@ Os arquivos `copyright` precisam continuar na imagem, mesmo que um corte de docu
 
 `scripts/sbom-iso.sh` falha o job `build` se o SBOM não for gerado, estiver vazio, tiver campo obrigatório do SPDX 2.3 ausente, SPDXID repetido, relação para ID inexistente, licença com caractere fora de uma expressão SPDX, SHA-256 diferente do `.sha256` da ISO, ou número de pacotes diferente do que o próprio `dpkg` da imagem conta. Os testes (`python3 -m unittest discover -v tests/sbom`, job `sbom` do workflow `tests`) cobrem esses casos.
 
-A validação confere os campos obrigatórios e os tipos do esquema SPDX 2.3 e as regras acima, sem baixar o esquema oficial nem instalar ferramenta (o SBOM é gerado só com a biblioteca padrão do Python no runner; nada vai para a ISO). Para validar também com a ferramenta oficial, `pyspdxtools -i danos-<versão>-sbom.spdx.json` (pacote `spdx-tools` do PyPI) serve como conferência manual.
+A validação do build confere os campos obrigatórios e os tipos do esquema SPDX 2.3 e as regras acima, sem instalar ferramenta (o SBOM é gerado só com a biblioteca padrão do Python no runner; nada vai para a ISO). A ferramenta oficial, `pyspdxtools` (`spdx-tools` 0.8.5 do PyPI), roda no job `sbom` do workflow `tests` sobre um SBOM de exemplo e reprova qualquer violação semântica do SPDX 2.3 (por exemplo, pacote com `filesAnalyzed` falso que contém arquivos). Para conferir o SBOM de uma release à mão: `pyspdxtools -i danos-<versão>-sbom.spdx.json`.
 
 ## Como consultar o SBOM de uma release
 
