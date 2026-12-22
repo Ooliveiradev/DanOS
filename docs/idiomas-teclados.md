@@ -32,6 +32,7 @@ O `51-danos-teclado.sh` está no squashfs, então vai também para o sistema ins
 - **Live:** o arquivo é o que o casper gravou a partir do menu de boot (`br` ou `us`).
 - **Instalado:** o arquivo é o que o Calamares gravou com a escolha da tela de teclado. Um usuário sem `kxkbrc` (primeiro login) abre a sessão nesse layout em vez de `us`. **A confirmar na VM** (roteiro, item 4).
 - **Quem muda o teclado nas Configurações não é sobrescrito:** o KCM grava `LayoutList` no `kxkbrc`; com `LayoutList` preenchido o KWin usa o `kxkbrc` e ignora `XKB_DEFAULT_LAYOUT` (`Xkb::loadKeymapFromConfig`, só cai no ambiente quando a lista está vazia). O script não escreve no `kxkbrc` e não reaplica nada no login, então a escolha do usuário continua valendo depois de sair e entrar.
+- **Instalado, modelo:** o Calamares grava `XKBMODEL="pc105"` (não lê o modelo do Xwayland). O passo `danos-teclado` (`herdar-modelo-teclado`, R29-3) faz o instalado herdar o modelo do live: `abnt2` na entrada pt-BR (a tecla extra `/ ?` do ABNT2 só existe nesse modelo) e `pc105` na English. O KWin (Wayland) não recebe o modelo (só layout e variante, abaixo), então o efeito imediato é no `/etc/default/keyboard` e no `00-keyboard.conf` do instalado. **A confirmar na VM:** `XKBMODEL="abnt2"` no `/etc/default/keyboard` do instalado em pt-BR e `pc105` na English.
 - **Fora do que o script repassa:** `XKBMODEL` e `XKBOPTIONS` do `/etc/default/keyboard` não vão ao KWin (só layout e variante). Opções como a tecla de alternar grupos se configuram em Configurações → Teclado.
 
 ## Tamanho (RNF02)

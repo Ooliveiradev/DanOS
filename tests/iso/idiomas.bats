@@ -320,7 +320,8 @@ arvore() {
   grep -q 'idioma-errado' "$RAIZ/scripts/boot-test.sh"
   grep -q 'lang=pt_BR.UTF-8 ' "$RAIZ/scripts/boot-test.sh"
   # Xwayland da sessao (o que o Calamares le, D2): o boot-test exige xwayland=br.
-  grep -q 'xwayland=br ' "$RAIZ/scripts/boot-test.sh"
+  grep -q 'xwayland=br xwmodel=abnt2 layout=br' "$RAIZ/scripts/boot-test.sh"
+  grep -q 'xwmodel=\$idxwm ' "$SONDA"
   grep -q 'xwayland=\$idxw ' "$SONDA"
 }
 

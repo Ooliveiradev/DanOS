@@ -162,7 +162,7 @@ passo_sobras() {
   [ ! -d "$R/etc/calamares" ] || aviso "/etc/calamares ficou com arquivos que nao sao do DanOS"
   # Passos do live que o instalado nao usa: layout do Xwayland para o instalador (D2) e formatos (D5, ja rodou).
   rm -f "$R/etc/xdg/autostart/danos-teclado-xwayland.desktop" \
-    "$R/usr/lib/danos/instalador/teclado-xwayland" "$R/usr/lib/danos/instalador/ajustar-formatos"
+    "$R/usr/lib/danos/instalador/teclado-xwayland" "$R/usr/lib/danos/instalador/ajustar-formatos" "$R/usr/lib/danos/instalador/herdar-modelo-teclado"
 }
 
 conferir() {
