@@ -1,0 +1,38 @@
+SEQ=1266 RC=0
+---STDOUT---
+OK b3-session.log 63540 bytes
+
+444:2026-12-21 - 23:34:38 [6]:     Starting job "Criar nova parti├º├úo de 24200MiB em /dev/vda (vda)" ( 4 / 38 ) 
+446:2026-12-21 - 23:34:41 [6]:     Starting job "Criar nova parti├º├úo de 375MiB em /dev/vda (vda)" ( 5 / 38 ) 
+599:2026-12-21 - 23:40:01 [6]:     Starting job "Criar usu├írio cris" ( 19 / 38 ) 
+== particoes
+Modelo: Dispositivo de bloco Virtio (virtblk)
+Disco /dev/vda: 30720MiB
+Tamanho do setor (l├│gico/f├¡sico): 512B/512B
+Tabela de Parti├º├úo: gpt
+Op├º├Áes de disco: 
+
+N├║mero  In├¡cio    Fim       Tamanho   Sistema de arquivos  Nome      Op├º├Áes
+ 1      1,00MiB   6144MiB   6143MiB   ntfs                 DADOSWIN  msftdata
+ 2      6144MiB   30344MiB  24200MiB  ext4
+ 3      30344MiB  30720MiB  376MiB    fat32                          boot, esp
+
+== ntfs
+/dev/vda1: LABEL="DADOSWIN" BLOCK_SIZE="512"  TYPE="ntfs" PARTLABEL="DADOSWIN" 
+1a7b546efaeaec4c4e308f9233042b8f60bff1ca1f77328dc4a1ffe29fed505d  -
+8a7616d1225ea4c66eb3bed545555f1eca07abb4f7e6b3cb83cba9113159fc65  teste.txt
+af70659fd6d62bb203c756d9b63fed06aeef99e336de356bc9c49ea6d6995362  aleatorio.bin
+dados de teste do DanOS ntfs 2026-12-22T02:26:03+00:00
+total 65540
+drwxrwxrwx   1 root root     4096 Dec 21 23:26 .
+drwxr-xr-x   1 root root       60 Dec 21 23:26 ..
+-rw-r--r--+  1 root root 67108864 Dec 21 23:26 aleatorio.bin
+-rw-r--r--+  1 root root       55 Dec 21 23:26 teste.txt
+== antes
+8a7616d1225ea4c66eb3bed545555f1eca07abb4f7e6b3cb83cba9113159fc65  teste.txt
+af70659fd6d62bb203c756d9b63fed06aeef99e336de356bc9c49ea6d6995362  aleatorio.bin
+1a7b546efaeaec4c4e308f9233042b8f60bff1ca1f77328dc4a1ffe29fed505d  -
+
+---STDERR---
+
+

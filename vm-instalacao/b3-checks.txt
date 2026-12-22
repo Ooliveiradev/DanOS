@@ -1,0 +1,55 @@
+SEQ=1267 RC=0
+---STDOUT---
+== boot
+UEFI
+uid=1000(cris) gid=1000(cris) groups=1000(cris),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),111(lpadmin)
+== lsblk
+NAME    SIZE FSTYPE LABEL    MOUNTPOINTS
+sr0    1024M                 
+zram0   1,9G swap   zram0    [SWAP]
+vda      30G                 
+Ôö£ÔöÇvda1    6G ntfs   DADOSWIN 
+Ôö£ÔöÇvda2 23,6G ext4            /
+ÔööÔöÇvda3  376M vfat            /boot/efi
+== ntfs hash particao
+1a7b546efaeaec4c4e308f9233042b8f60bff1ca1f77328dc4a1ffe29fed505d  -
+8a7616d1225ea4c66eb3bed545555f1eca07abb4f7e6b3cb83cba9113159fc65  teste.txt
+af70659fd6d62bb203c756d9b63fed06aeef99e336de356bc9c49ea6d6995362  aleatorio.bin
+dados de teste do DanOS ntfs 2026-12-22T02:26:03+00:00
+total 65544
+drwxrwxrwx   1 root root     4096 Dec 21 23:26 .
+drwxr-xr-x   3 root root     4096 Dec 21 23:53 ..
+-rw-r--r--+  1 root root 67108864 Dec 21 23:26 aleatorio.bin
+-rw-r--r--+  1 root root       55 Dec 21 23:26 teste.txt
+== usuarios
+cris:x:1000:1000:Cris Lado:/home/cris:/bin/bash
+root L 2026-12-22 0 99999 7 -1
+== pacotes
+fim
+== atalho
+/usr/share/applications/kubuntu-calamares.desktop
+== teclado/idioma
+XKBMODEL="pc105"
+XKBLAYOUT="us"
+XKBVARIANT=""
+LANG=pt_BR.UTF-8
+LC_ADDRESS=pt_BR.UTF-8
+                Time zone: America/Sao_Paulo (-03, -0300)
+== zram/fw
+NAME       TYPE      SIZE USED PRIO
+/dev/zram0 partition 1,9G   8K  100
+active
+== fs/efi
+ext4 /dev/vda2
+/dev/vda3 /boot/efi
+BOOT
+ubuntu
+== gpu
+inactive
+1
+== os-prober
+
+---STDERR---
+grep: /boot/grub/grub.cfg: Permiss├úo negada
+
+
