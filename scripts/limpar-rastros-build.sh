@@ -67,7 +67,8 @@ if command -v fc-cache > /dev/null 2>&1; then
   # shellcheck disable=SC2086 # fc_raiz sao opcoes separadas
   dirs="$(fc-cache -s -v $fc_raiz 2>&1 | sed -n 's|^\(/[^:]*\): .*|\1|p' | sort -u)"
   printf '%s\n' "$dirs" | while IFS= read -r d; do
-    [ -n "$d" ] && [ -d "$R$d" ] || continue
+    [ -n "$d" ] || continue
+    [ -d "$R$d" ] || continue
     # Cada diretorio com fontes e seus subdiretorios: a data entra no cache de cada um.
     find "$R$d" -type d -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
   done
