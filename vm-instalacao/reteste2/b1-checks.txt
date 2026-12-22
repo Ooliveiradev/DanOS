@@ -1,0 +1,116 @@
+SEQ=1287 RC=0
+---STDOUT---
+== firmware
+UEFI
+== usuarios
+uid=1000(ana) gid=1000(ana) groups=1000(ana),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),111(lpadmin)
+ana:x:1000:1000:Ana Teste:/home/ana:/bin/bash
+== shadow vazio
+fim
+== NOPASSWD
+fim
+== root
+root L 2026-12-22 0 99999 7 -1
+== pacotes
+fim
+fim
+== D4 atalho
+-rw-r--r--   1 root root   749 Dec 22 03:52 danos-instalar-ide.desktop
+dpkg-query: nenhum caminho encontrado correspondente ao padr├úo /usr/share/applications/kubuntu-calamares.desktop
+== D4 /etc/calamares
+ls: cannot access '/etc/calamares': No such file or directory
+== autologin
+[Autologin]
+Session=plasma
+
+/etc/sddm.conf.d/20-kubuntu.conf:4:User=
+== casper
+ls: cannot access '/etc/casper.conf': No such file or directory
+0
+== logs
+total 576
+drwxr-xr-x  2 root root     4096 Dec 22 04:42 .
+drwxrwxr-x 16 root syslog   4096 Dec 22 04:46 ..
+-rw-------  1 root root    61491 Dec 22 04:42 calamares-session.log
+-rw-------  1 root root     2169 Dec 22 04:42 casper.log
+-rw-r--r--  1 root root       40 Dec 22 04:42 media-info
+-rw-r--r--  1 root root   505825 Dec 22 04:42 pacotes-iniciais.gz
+mozilla.sources
+== D2 teclado
+XKBMODEL="pc105"
+XKBLAYOUT="br"
+XKBVARIANT=""
+
+XKB_DEFAULT_MODEL=pc105
+XKB_DEFAULT_LAYOUT=br
+== D5 idioma
+LANG=pt_BR.UTF-8
+LC_ADDRESS=pt_BR.UTF-8
+LC_IDENTIFICATION=pt_BR.UTF-8
+LC_MEASUREMENT=pt_BR.UTF-8
+LC_MONETARY=pt_BR.UTF-8
+LC_NAME=pt_BR.UTF-8
+LC_NUMERIC=pt_BR.UTF-8
+LC_PAPER=pt_BR.UTF-8
+LC_TELEPHONE=pt_BR.UTF-8
+LC_TIME=pt_BR.UTF-8
+LANG=pt_BR.UTF-8
+LANGUAGE=
+LC_CTYPE="pt_BR.UTF-8"
+LC_NUMERIC=pt_BR.UTF-8
+LC_TIME=pt_BR.UTF-8
+LC_COLLATE="pt_BR.UTF-8"
+LC_MONETARY=pt_BR.UTF-8
+LC_MESSAGES="pt_BR.UTF-8"
+LC_PAPER=pt_BR.UTF-8
+LC_NAME=pt_BR.UTF-8
+LC_ADDRESS=pt_BR.UTF-8
+LC_TELEPHONE=pt_BR.UTF-8
+LC_MEASUREMENT=pt_BR.UTF-8
+LC_IDENTIFICATION=pt_BR.UTF-8
+LC_ALL=
+== fuso
+               Local time: ter 2026-12-22 04:53:02 -03
+           Universal time: ter 2026-12-22 07:53:02 UTC
+                 RTC time: ter 2026-12-22 07:53:02
+                Time zone: America/Sao_Paulo (-03, -0300)
+== zram
+NAME       ALGORITHM DISKSIZE DATA COMPR TOTAL STREAMS MOUNTPOINT
+/dev/zram0 zstd          1,9G   4K   64B   20K         [SWAP]
+NAME       TYPE      SIZE USED PRIO
+/dev/zram0 partition 1,9G   0B  100
+== firewall
+Estado: ativo
+Logando: on (low)
+Predefinido: deny (entrada), allow (sa├¡da), disabled (roteado)
+Novos perfis: skip
+== fs
+ext4 rw,relatime
+NAME   FSTYPE FSVER LABEL UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
+sr0                                                                           
+zram0  swap   1     zram0 <uuid>                [SWAP]
+vda                                                                           
+Ôö£ÔöÇvda1 vfat   FAT32       8860-5DD3                             291,3M     3% /boot/efi
+ÔööÔöÇvda2 ext4   1.0   DanOS <uuid>   20,8G    23% /
+== efi
+BOOT
+ubuntu
+ii  grub-efi-amd64-signed 1.215+2.14-2ubuntu1 amd64        GRand Unified Bootloader, version 2 (EFI-AMD64 version, signed)
+ii  shim-signed           1.59+15.8-0ubuntu2  amd64        Secure Boot chain-loading bootloader (Microsoft-signed binary)
+== gpu
+inactive
+ii  linux-firmware-nvidia-graphics                           20260319.git217ca6e4-0ubuntu1
+== settings
+/usr/bin/danos-settings
+== log instalador
+390:2026-12-22 - 04:36:34 [1]:     ERROR: Could not inhibit sleep: QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name org.freedesktop.PowerManagement.Inhibit was not provided by any .se
+669:2026-12-22 - 04:41:49 [6]:     .. Running QList("/bin/sh", "-c", "/usr/lib/danos/instalador/limpar-live") 
+671:2026-12-22 - 04:41:49 [6]:     "limpar-live: pacotes a remover: libcalamares3.3\n" 
+703:2026-12-22 - 04:41:52 [6]:     "limpar-live: atalho do instalador removido do menu: /usr/share/applications/kubuntu-calamares.desktop\n" 
+707:2026-12-22 - 04:41:53 [6]:     "limpar-live: desvio do dpkg removido: /usr/share/applications/kubuntu-calamares.desktop\n" 
+711:2026-12-22 - 04:41:53 [6]:     "limpar-live: desvio do dpkg removido: /usr/share/applications/calamares-launch-oem.desktop\n" 
+713:2026-12-22 - 04:41:53 [6]:     "limpar-live: limpeza concluida\n" 
+
+---STDERR---
+
+

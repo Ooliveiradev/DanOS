@@ -1,0 +1,16 @@
+SEQ=1282 RC=0
+---STDOUT---
+XKBMODEL="abnt2"
+XKBLAYOUT="br"
+XKBVARIANT=""
+XKBOPTIONS="lv3:ralt_switch"
+UEFI
+rules:      evdev
+model:      abnt2
+layout:     br
+danos-teclado-xwayland.desktop
+BOOT_IMAGE=/casper/vmlinuz hostname=danos username=danos locale=pt_BR.UTF-8 keyboard-configuration/layoutcode=br --- quiet splash
+
+---STDERR---
+
+
