@@ -16,6 +16,8 @@
 #   DANOS_DEBS_DIR         pasta com os .deb do CI (danos-appearance-kcm, danos-settings e danos-theme), do mesmo commit da ISO (#138)
 #   DANOS_BUILD_TEST_ISO   1 gera tambem .build/test/danos-boot-test.iso (so para o teste de boot)
 #   DANOS_ALLOW_LOCAL      1 permite rodar fora do CI
+#   SOURCE_DATE_EPOCH      instante (segundos Unix) dos carimbos de data da ISO e do squashfs (padrao: data do commit HEAD).
+#                          O CI manda a data do commit da PR, e nao a do commit de merge (#20)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -45,6 +47,19 @@ die() { echo "ERRO: $*" >&2; exit 1; }
 if [ "${CI:-}" != "true" ] && [ "${DANOS_ALLOW_LOCAL:-}" != "1" ]; then
   die "esta build e pesada (download de ~5 GiB, ~25 GiB de disco, mount e chroot) e roda so no CI (workflow build-iso). Para rodar aqui mesmo assim, defina DANOS_ALLOW_LOCAL=1."
 fi
+
+# Build reproduzivel (#20, RNF05): o instante dos carimbos de data vem do commit, nunca do relogio. O mksquashfs e o xorriso
+# tambem leem SOURCE_DATE_EPOCH do ambiente; os tempos do squashfs vao por opcao e a data dos arquivos da arvore da ISO
+# e ajustada em montar_iso.
+if [ -z "${SOURCE_DATE_EPOCH:-}" ]; then
+  SOURCE_DATE_EPOCH="$(git -C "$ROOT" log -1 --format=%ct 2> /dev/null || true)"
+fi
+case "$SOURCE_DATE_EPOCH" in
+  '' | *[!0-9]*) die "SOURCE_DATE_EPOCH ausente ou invalido ('${SOURCE_DATE_EPOCH:-}'). Defina-o com a data do commit (git log -1 --format=%ct) ou rode dentro do repositorio git" ;;
+esac
+export SOURCE_DATE_EPOCH
+[[ "$SNAPSHOT_ID" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die "SNAPSHOT_ID '$SNAPSHOT_ID' invalido em iso/base.conf (formato AAAAMMDDTHHMMSSZ)"
+[ -n "$MOZILLA_FIREFOX_VERSION" ] || die "MOZILLA_FIREFOX_VERSION vazio em iso/base.conf"
 
 if [ "$(id -u)" -eq 0 ]; then SUDO=(); else SUDO=(sudo); fi
 
@@ -126,7 +141,20 @@ chroot_customize() {
   done
   echo "fontes do apt usadas:"
   grep -rhE '^(deb |URIs:|Suites:)' /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list 2> /dev/null || true
+  # Entradas fixas (#20): instantaneo do arquivo do Ubuntu (so nesta build) e versao do Firefox (lida pelo hook 0105).
+  # shellcheck source=/dev/null
+  . /tmp/danos/repro.env
+  export DANOS_FIREFOX_VERSION
+  printf 'APT::Snapshot "%s";\n' "$DANOS_SNAPSHOT_ID" > /etc/apt/apt.conf.d/50danos-snapshot
   apt-get update -qq
+  # O apt-get update segue em frente se um indice nao baixa: confere que o indice do Ubuntu veio do instantaneo (o nome do
+  # arquivo em /var/lib/apt/lists leva o host e o ID).
+  if ! ls /var/lib/apt/lists/ | grep -q "snapshot\.ubuntu\.com_ubuntu_${DANOS_SNAPSHOT_ID}_"; then
+    echo "ERRO: o apt nao leu o instantaneo $DANOS_SNAPSHOT_ID de snapshot.ubuntu.com. Confira SNAPSHOT_ID em iso/base.conf (formato AAAAMMDDTHHMMSSZ, o servico guarda ao menos 2 anos) e a rede; indices lidos:" >&2
+    ls /var/lib/apt/lists/ >&2
+    return 1
+  fi
+  echo "instantaneo do Ubuntu: $DANOS_SNAPSHOT_ID"
 
   # Remocao: so o que esta instalado (nomes ou padroes de purge.list).
   while IFS= read -r linha || [ -n "$linha" ]; do
@@ -200,6 +228,11 @@ chroot_customize() {
   rm -f /tmp/snapd-dry.txt
   echo "firefox (apt-cache policy):"
   apt-cache policy firefox firefox-l10n-pt-br
+  # Entrada fixa (#20): o Firefox instalado e o da MOZILLA_FIREFOX_VERSION (o hook 0105 tambem confere).
+  if [ "$(dpkg-query -W -f='${Version}' firefox 2> /dev/null)" != "$DANOS_FIREFOX_VERSION" ]; then
+    echo "ERRO: o firefox instalado nao e o fixado em iso/base.conf ($DANOS_FIREFOX_VERSION)" >&2
+    return 1
+  fi
   kernels_depois="$(dpkg-query -W -f='${Package} ${Version}\n' 'linux-image-*' 2> /dev/null | sort || true)"
   if [ "$kernels_antes" != "$kernels_depois" ]; then
     echo "ERRO: os pacotes do kernel mudaram durante a personalizacao" >&2
@@ -212,8 +245,12 @@ chroot_customize() {
   done
   apt-get clean
   rm -rf /var/lib/apt/lists/*
+  # O instantaneo vale so para a build: o sistema instalado usa o arquivo atual e recebe atualizacoes.
+  rm -f /etc/apt/apt.conf.d/50danos-snapshot
   echo "pacotes depois: $(dpkg-query -W | wc -l)"
-  dpkg-query -W -f='${Package} ${Version}\n' > /tmp/manifest.txt
+  # Ordem estavel (#20): a ordem do dpkg-query depende do locale e do banco; o manifesto e o lockfile usam LC_ALL=C.
+  dpkg-query -W -f='${Package} ${Version}\n' | LC_ALL=C sort > /tmp/manifest.txt
+  dpkg-query -W -f='${Version}\n' apt > /tmp/apt-versao.txt
 }
 
 baixar_base() {
@@ -266,6 +303,9 @@ extrair_e_personalizar() {
   "${SUDO[@]}" cp -a --no-preserve=ownership "$CONFIG/package-lists" "$CONFIG/hooks/normal" "$CONFIG/purge.list" rootfs/tmp/danos/
   "${SUDO[@]}" mv rootfs/tmp/danos/normal rootfs/tmp/danos/hooks
   "${SUDO[@]}" install -m 0755 "$ROOT/scripts/gate-debs-proprios.sh" rootfs/tmp/danos/gate-debs-proprios.sh
+  # Entradas fixas lidas pelo chroot_customize (#20).
+  printf 'DANOS_SNAPSHOT_ID=%s\nDANOS_FIREFOX_VERSION=%s\n' "$SNAPSHOT_ID" "$MOZILLA_FIREFOX_VERSION" \
+    | "${SUDO[@]}" tee rootfs/tmp/danos/repro.env > /dev/null
   "${SUDO[@]}" mkdir -p rootfs/tmp/danos/debs
   "${SUDO[@]}" cp -a --no-preserve=ownership "${DEB_FILES[@]}" rootfs/tmp/danos/debs/
   "${SUDO[@]}" chmod 0755 rootfs/tmp/danos/hooks/*.hook.chroot
@@ -291,6 +331,7 @@ extrair_e_personalizar() {
     "${SUDO[@]}" mv rootfs/etc/resolv.conf.danos-bak rootfs/etc/resolv.conf
   fi
   "${SUDO[@]}" cp rootfs/tmp/manifest.txt "$WORK/manifest.txt"
+  "${SUDO[@]}" cp rootfs/tmp/apt-versao.txt "$WORK/apt-versao.txt"
   # Plasma leve (#23, RNF01): confere o rootfs FINAL (o que vira squashfs), alem da conferencia do hook 0180 dentro do chroot.
   # Baloo desligado e sem KDE Connect, Akonadi nem e-mail/agenda do KDE; a build falha se faltar algum padrao.
   "${SUDO[@]}" env DANOS_LEVE_ROOT="$WORK/rootfs" sh "$CONFIG/hooks/normal/0180-plasma-leve.hook.chroot"
@@ -298,7 +339,7 @@ extrair_e_personalizar() {
   "${SUDO[@]}" env DANOS_ATUALIZACOES_ROOT="$WORK/rootfs" sh "$CONFIG/hooks/normal/0220-atualizacoes.hook.chroot"
   # Inventario dos 40 maiores pacotes e do que sobe no login, guardado junto da ISO.
   "${SUDO[@]}" "$ROOT/scripts/inventory.sh" rootfs rootfs > "$OUT_DIR/inventario-pacotes.md"
-  "${SUDO[@]}" rm -rf rootfs/tmp/danos rootfs/tmp/manifest.txt
+  "${SUDO[@]}" rm -rf rootfs/tmp/danos rootfs/tmp/manifest.txt rootfs/tmp/apt-versao.txt
   "$ROOT/scripts/check-brand.sh" rootfs rootfs
   "${SUDO[@]}" du -sh rootfs | tail -n 1
   medir_disco
@@ -306,7 +347,14 @@ extrair_e_personalizar() {
 
   fase_inicio "Recomprimir o squashfs (xz, bloco de 128 KiB, como o original)"
   "${SUDO[@]}" rm -f new.squashfs
-  "${SUDO[@]}" mksquashfs rootfs new.squashfs -comp xz -b 131072 -noappend -no-progress > /dev/null
+  # Tempos fixos (#20): a data de criacao e a de todos os arquivos vem do commit (squashfs-tools 4.6 ou mais novo, ordem de
+  # entradas ja estavel e -reproducible). Sem estas opcoes o squashfs mudaria a cada build. Efeito: todos os arquivos da imagem
+  # ficam com a data do commit. O boot-test confirma que o sistema sobe assim.
+  for opcao in -mkfs-time -all-time -reproducible; do
+    mksquashfs -help 2>&1 | grep -q -- "$opcao" || die "o mksquashfs instalado nao tem a opcao $opcao (precisa de squashfs-tools 4.6 ou mais novo)"
+  done
+  "${SUDO[@]}" mksquashfs rootfs new.squashfs -comp xz -b 131072 -noappend -no-progress \
+    -mkfs-time "$SOURCE_DATE_EPOCH" -all-time "$SOURCE_DATE_EPOCH" -reproducible > /dev/null
   "${SUDO[@]}" chown "$(id -u):$(id -g)" new.squashfs
   remove_rootfs
   medir_disco
@@ -333,10 +381,38 @@ montar_iso() {
   # As opcoes de boot referenciam base.iso no diretorio atual.
   cd "$WORK"
   rm -f "$out"
+  # Data fixa em todos os arquivos da arvore (brand-tree.sh, locale-tree.sh e o grub de teste os reescrevem com a data de agora).
+  find tree -print0 | xargs -0 touch -h -d "@$SOURCE_DATE_EPOCH"
   xorriso -as mkisofs -r -iso-level 3 -V "$VOLUME_ID" -o "$out" \
     "${XORRISO_BOOT_OPTS[@]}" tree > xorriso.log 2>&1 || { tail -n 40 xorriso.log; die "xorriso falhou ao montar $out"; }
   tail -n 5 xorriso.log
   [ -s "$out" ] || die "ISO $out nao foi criada"
+}
+
+# Fontes e ferramentas da build (#20): tudo que, junto do commit, define o resultado. Vai ao lado da ISO como
+# danos-<versao>-fontes.txt (uma chave=valor por linha). Reproduzir uma release: docs/reproducibilidade.md.
+# shellcheck disable=SC2016  # ${Version} e campo do dpkg-query.
+gerar_fontes() {
+  local f="$OUT_DIR/danos-$VERSION-fontes.txt" commit
+  commit="$(git -C "$ROOT" rev-parse HEAD 2> /dev/null || echo desconhecido)"
+  {
+    echo "# Fontes e ferramentas da build (docs/reproducibilidade.md)"
+    echo "versao=$VERSION"
+    echo "commit=$commit"
+    echo "source_date_epoch=$SOURCE_DATE_EPOCH"
+    echo "snapshot_ubuntu=$SNAPSHOT_ID"
+    echo "firefox_mozilla=$MOZILLA_FIREFOX_VERSION"
+    echo "iso_base=$BASE_VERSION"
+    echo "iso_base_sha256=$BASE_SHA256"
+    echo "pacotes=$(wc -l < "$WORK/manifest.txt")"
+    echo "manifesto_sha256=$(sha256sum "$WORK/manifest.txt" | cut -d' ' -f1)"
+    echo "iso=$ISO_NAME"
+    echo "iso_sha256=$(cut -d' ' -f1 "$OUT_DIR/$ISO_NAME.sha256")"
+    echo "xorriso=$(dpkg-query -W -f='${Version}' xorriso 2> /dev/null || echo desconhecida)"
+    echo "squashfs_tools=$(dpkg-query -W -f='${Version}' squashfs-tools 2> /dev/null || echo desconhecida)"
+    echo "apt_no_chroot=$(cat "$WORK/apt-versao.txt")"
+    echo "imagem_do_runner=${ImageOS:-desconhecida}-${ImageVersion:-desconhecida}"
+  } > "$f"
 }
 
 montar_isos() {
@@ -372,6 +448,7 @@ montar_isos() {
   rm -rf tree
   (cd "$OUT_DIR" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256")
   cp "$WORK/manifest.txt" "$OUT_DIR/danos-$VERSION-manifest.txt"
+  gerar_fontes
   medir_disco
   fase_fim
 }
@@ -386,6 +463,8 @@ relatorio() {
   for deb in "${DEB_FILES[@]}"; do
     linhas+=("| .deb \`$(basename "$deb")\` | $(stat -c %s "$deb") bytes |")
   done
+  linhas+=("| Instantaneo do Ubuntu | \`$SNAPSHOT_ID\` |")
+  linhas+=("| SOURCE_DATE_EPOCH | \`$SOURCE_DATE_EPOCH\` |")
   linhas+=("| Pacotes na ISO | $(wc -l < "$OUT_DIR/danos-$VERSION-manifest.txt") |")
   linhas+=("| Firefox (repositorio da Mozilla) | \`$(awk '$1 == "firefox" {print $2}' "$OUT_DIR/danos-$VERSION-manifest.txt")\` |")
   for fase in "ISO base $BASE_VERSION" "Extrair o squashfs" "Personalizar no chroot" \
