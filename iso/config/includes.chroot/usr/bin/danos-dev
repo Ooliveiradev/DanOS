@@ -46,7 +46,7 @@ Opções do install:
   --backend apt|distrobox  de onde instalar (padrão: apt). O distrobox ainda não está disponível.
 
 Os pacotes do apt vêm só do catálogo do sistema e a instalação pede a senha de administrador (polkit).
-Nada é baixado e executado sem verificação: o Rust usa o rustup do Ubuntu, que confere o hash de cada arquivo.
+Nada é baixado e executado sem verificação: o Rust usa o rustup do repositório do sistema, que confere o hash de cada arquivo.
 Documentação: docs/danos-dev.md (repositório do DanOS).
 """
 
@@ -340,7 +340,7 @@ def cmd_info(cfg, args):
     print(f"Stack:      {s.nome}")
     print(f"O que é:    {s.descricao}")
     print(f"Situação:   {situacao(cfg, s)}")
-    print("Backend:    apt (pacotes do Ubuntu), com a senha de administrador")
+    print("Backend:    apt (pacotes do repositório do sistema), com a senha de administrador")
     print(f"Pacotes:    {', '.join(s.pacotes)}")
     if s.toolchain:
         print(f"Toolchain:  {s.toolchain} (rustup, na sua pasta; --versao escolhe outra)")
@@ -394,7 +394,7 @@ def cmd_install(cfg, args):
     if versao is not None:
         if not s.toolchain:
             raise Erro(
-                f"A stack '{s.nome}' usa a versão do Ubuntu e não aceita --versao. "
+                f"A stack '{s.nome}' usa a versão do repositório do sistema e não aceita --versao. "
                 "Para outra versão, use um contêiner (Distrobox), que ainda não está disponível no danos-dev.",
                 2,
             )

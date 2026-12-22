@@ -130,6 +130,7 @@ pacotes_da_stack() {
 
 # Pacotes instalados agora (estado ii, iF etc.), um por linha, em ordem.
 instalados() {
+  # shellcheck disable=SC2016 # ${...} e do dpkg-query, nao do shell
   "$DPKG_QUERY" -W -f='${db:Status-Abbrev} ${Package}\n' 2>/dev/null | awk '$1 ~ /^i/ { print $2 }' | LC_ALL=C sort -u
 }
 
@@ -140,7 +141,7 @@ somar_kib() {
     echo 0
     return 0
   fi
-  # shellcheck disable=SC2086 # nomes ja validados, sem espaco nem curinga (set -f)
+  # shellcheck disable=SC2086,SC2016 # nomes ja validados (set -f); ${...} e do dpkg-query
   "$DPKG_QUERY" -W -f='${Installed-Size}\n' $lista 2>/dev/null | awk '{ s += $1 } END { print s + 0 }'
 }
 

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Stack do danos-dev (#56, RF23). Formato e regras: docs/danos-dev.md.
-# O pacote rustup do Ubuntu traz o rustup e os comandos cargo, rustc e outros em /usr/bin. O toolchain é baixado por
+# O pacote rustup do repositório do sistema traz o rustup e os comandos cargo, rustc e outros em /usr/bin. O toolchain é baixado por
 # `rustup toolchain install`, no usuário, de static.rust-lang.org, e o próprio rustup confere o hash de cada arquivo
 # (nada de curl | sh).
 schema = 1
