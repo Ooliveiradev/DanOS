@@ -386,3 +386,38 @@ env_teclado() {
     grep -Eq '^Environment=LC_ALL=C$' "$RAIZ/iso/config/includes.chroot/usr/lib/systemd/system/danos-boot-$u.service"
   done
 }
+
+# Modelo (R29-3): o env repassa o XKBMODEL do live ao KWin (XKB_DEFAULT_MODEL), nas mesmas condicoes do layout e so sem `Model=` no kxkbrc do usuario.
+env_modelo() { # conteudo-do-keyboard [kxkbrc]
+  printf '%s' "$1" > "$BATS_TEST_TMPDIR/keyboard"
+  rc="$BATS_TEST_TMPDIR/kxkbrc-inexistente"
+  if [ $# -gt 1 ]; then rc="$BATS_TEST_TMPDIR/kxkbrc"; printf '%s' "$2" > "$rc"; fi
+  DANOS_KEYBOARD_FILE="$BATS_TEST_TMPDIR/keyboard" DANOS_KXKBRC="$rc" sh -c '. "$1"; echo "layout=${XKB_DEFAULT_LAYOUT:-} modelo=${XKB_DEFAULT_MODEL:-}"' _ "$ENVKBD"
+}
+
+@test "T-IDIOMA-39 (R29-3): o modelo abnt2 do live vira XKB_DEFAULT_MODEL; o kxkbrc com Model, o ambiente e valor estranho nao" {
+  run env_modelo $'XKBMODEL="abnt2"\nXKBLAYOUT="br"\n'
+  [ "$status" -eq 0 ]
+  [ "$output" = "layout=br modelo=abnt2" ]
+  # kxkbrc sem modelo (ou com Model vazio, que o KWin trata como ausente): o modelo passa.
+  run env_modelo $'XKBMODEL="abnt2"\nXKBLAYOUT="br"\n' $'[Layout]\nLayoutList=br\nModel=\n'
+  [ "$output" = "layout=br modelo=abnt2" ]
+  # kxkbrc do usuario com modelo: vence.
+  run env_modelo $'XKBMODEL="abnt2"\nXKBLAYOUT="br"\n' $'[Layout]\nLayoutList=br\nModel=pc104\n'
+  [ "$output" = "layout=br modelo=" ]
+  # XKB_DEFAULT_MODEL ja no ambiente: nao e trocado.
+  printf 'XKBMODEL="abnt2"\nXKBLAYOUT="br"\n' > "$BATS_TEST_TMPDIR/keyboard"
+  run env DANOS_KEYBOARD_FILE="$BATS_TEST_TMPDIR/keyboard" DANOS_KXKBRC="$BATS_TEST_TMPDIR/nao-existe" XKB_DEFAULT_MODEL=pc104 sh -c '. "$1"; echo "$XKB_DEFAULT_MODEL"' _ "$ENVKBD"
+  [ "$output" = "pc104" ]
+  # Sem layout, ou com lixo/comando no modelo: nada e exportado nem executado.
+  marca="$BATS_TEST_TMPDIR/executou"
+  run env_modelo $'XKBMODEL="abnt2"\n'
+  [ "$output" = "layout= modelo=" ]
+  run env_modelo "XKBMODEL=\"abnt2\$(touch $marca)\""$'\nXKBLAYOUT="br"\n'
+  [ "$output" = "layout=br modelo=" ]
+  run env_modelo "XKBMODEL=\"abnt2;touch $marca\""$'\nXKBLAYOUT="br"\n'
+  [ "$output" = "layout=br modelo=" ]
+  run env_modelo $'XKBMODEL="abnt2,pc105"\nXKBLAYOUT="br"\n'
+  [ "$output" = "layout=br modelo=" ]
+  [ ! -e "$marca" ]
+}
