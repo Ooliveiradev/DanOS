@@ -477,7 +477,10 @@ def remover_rust_usuario(cfg, s, usuario):
             )
         usuario["toolchains"].remove(tc)
         gravar_usuario(cfg, s.nome, usuario)
-    if usuario["rustup_home_novo"] and cfg.rustup_home.is_dir() and not cfg.rustup_home.is_symlink():
+    # ~/.rustup só some se o danos-dev o criou e nenhum toolchain (do usuário) ficou nele.
+    toolchains = cfg.rustup_home / "toolchains"
+    sobrou = toolchains.is_dir() and any(toolchains.iterdir())
+    if usuario["rustup_home_novo"] and not sobrou and cfg.rustup_home.is_dir() and not cfg.rustup_home.is_symlink():
         liberado += tamanho_pasta_kib(cfg.rustup_home)
         shutil.rmtree(cfg.rustup_home, ignore_errors=True)
     apagar_usuario(cfg, s.nome)

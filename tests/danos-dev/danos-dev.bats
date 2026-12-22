@@ -356,6 +356,15 @@ sem_linha() { if grep -q "$1" "$2"; then return 1; fi; }
   [ ! -d "$RUSTUP_HOME/toolchains/stable-x86_64-unknown-linux-gnu" ]
 }
 
+@test "T-DEV-07al: remove rust nao apaga ~/.rustup se o usuario instalou outro toolchain depois" {
+  dev install rust
+  mkdir -p "$RUSTUP_HOME/toolchains/meu-x86_64-unknown-linux-gnu"
+  run dev remove rust
+  [ "$status" -eq 0 ]
+  [ -d "$RUSTUP_HOME/toolchains/meu-x86_64-unknown-linux-gnu" ]
+  [ ! -d "$RUSTUP_HOME/toolchains/stable-x86_64-unknown-linux-gnu" ]
+}
+
 @test "T-DEV-07v: falha de rede no rustup deixa a stack incompleta e o install seguinte conclui" {
   touch "$DANOS_STUB_DIR/rustup-falha"
   run dev install rust
