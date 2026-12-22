@@ -18,6 +18,7 @@
 #   DANOS_ALLOW_LOCAL      1 permite rodar fora do CI
 #   SOURCE_DATE_EPOCH      instante (segundos Unix) dos carimbos de data da ISO e do squashfs (padrao: data do commit HEAD).
 #                          O CI manda a data do commit da PR, e nao a do commit de merge (#20)
+#   DANOS_COMMIT           commit gravado em danos-<versao>-fontes.txt (padrao: git rev-parse HEAD; o CI manda o commit da PR)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -59,7 +60,7 @@ case "$SOURCE_DATE_EPOCH" in
 esac
 export SOURCE_DATE_EPOCH
 [[ "$SNAPSHOT_ID" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die "SNAPSHOT_ID '$SNAPSHOT_ID' invalido em iso/base.conf (formato AAAAMMDDTHHMMSSZ)"
-[ -n "$MOZILLA_FIREFOX_VERSION" ] || die "MOZILLA_FIREFOX_VERSION vazio em iso/base.conf"
+[[ "$MOZILLA_FIREFOX_VERSION" =~ ^[0-9][0-9A-Za-z.+~-]*$ ]] || die "MOZILLA_FIREFOX_VERSION ausente ou invalido em iso/base.conf (ex.: 162.0.2~build1)"
 
 if [ "$(id -u)" -eq 0 ]; then SUDO=(); else SUDO=(sudo); fi
 
@@ -394,7 +395,8 @@ montar_iso() {
 # shellcheck disable=SC2016  # ${Version} e campo do dpkg-query.
 gerar_fontes() {
   local f="$OUT_DIR/danos-$VERSION-fontes.txt" commit
-  commit="$(git -C "$ROOT" rev-parse HEAD 2> /dev/null || echo desconhecido)"
+  # No CI de PR o HEAD e um commit de merge que nao existe no historico: o workflow manda o commit da PR em DANOS_COMMIT.
+  commit="${DANOS_COMMIT:-$(git -C "$ROOT" rev-parse HEAD 2> /dev/null || echo desconhecido)}"
   {
     echo "# Fontes e ferramentas da build (docs/reproducibilidade.md)"
     echo "versao=$VERSION"

@@ -165,7 +165,9 @@ jobs:
       - name: Data do commit (SOURCE_DATE_EPOCH)
         env:
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct "$COMMIT")" >> "$GITHUB_ENV"
+        run: |
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct "$COMMIT")" >> "$GITHUB_ENV"
+          echo "DANOS_COMMIT=$COMMIT" >> "$GITHUB_ENV"
 
       - name: Gerar ISO
         env:
@@ -380,7 +382,9 @@ jobs:
       - name: Data do commit (SOURCE_DATE_EPOCH)
         env:
           COMMIT: ${{ github.sha }}
-        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct "$COMMIT")" >> "$GITHUB_ENV"
+        run: |
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct "$COMMIT")" >> "$GITHUB_ENV"
+          echo "DANOS_COMMIT=$COMMIT" >> "$GITHUB_ENV"
       # Mesma versao nas duas builds (ela entra no os-release, no rotulo do volume e em /usr/share/danos/version).
       - name: Build A
         env:

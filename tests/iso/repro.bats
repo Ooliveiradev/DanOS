@@ -128,6 +128,8 @@ EOF
   grep -qx "firefox-l10n-pt-br $versao" "$lock"
 }
 
+# Guarda estatica: confere que o fonte do script mantem as medidas. O comportamento real e provado pela build do CI
+# (job build: instantaneo lido de snapshot.ubuntu.com) e pelo job reprodutibilidade.
 @test "T-REPRO-12: build-iso.sh usa o instantaneo, tempos fixos no squashfs e ordem estavel" {
   script="$RAIZ/scripts/build-iso.sh"
   grep -q 'APT::Snapshot' "$script"
@@ -136,9 +138,13 @@ EOF
   grep -q 'touch -h -d "@\$SOURCE_DATE_EPOCH"' "$script"
   # O instantaneo vale so na build: a ISO final nao leva o arquivo de configuracao do apt.
   grep -q 'rm -f /etc/apt/apt.conf.d/50danos-snapshot' "$script"
-  ! grep -rq 'APT::Snapshot' "$RAIZ/iso/config/includes.chroot"
+  [ -d "$RAIZ/iso/config/includes.chroot/etc/apt" ]
+  run grep -rq 'APT::Snapshot' "$RAIZ/iso/config/includes.chroot"
+  [ "$status" -eq 1 ]
   # O pin do Firefox nao pode ir para o sistema instalado (travaria as atualizacoes de seguranca).
-  ! grep -rqE 'Pin: version' "$RAIZ/iso/config/includes.chroot/etc/apt/preferences.d"
+  [ -d "$RAIZ/iso/config/includes.chroot/etc/apt/preferences.d" ]
+  run grep -rqE 'Pin: version' "$RAIZ/iso/config/includes.chroot/etc/apt/preferences.d"
+  [ "$status" -eq 1 ]
 }
 
 @test "T-REPRO-13: build-iso.sh recusa SOURCE_DATE_EPOCH invalido" {

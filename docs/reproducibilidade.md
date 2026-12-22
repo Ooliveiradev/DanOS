@@ -18,7 +18,7 @@ A ISO do DanOS é a ISO oficial do Kubuntu remasterizada (ADR 0002). O que muda 
 
 **Firefox.** O repositório da Mozilla não tem instantâneo, então a versão é fixada em `MOZILLA_FIREFOX_VERSION`. O hook `0105-firefox-mozilla` instala `firefox=VERSÃO` e `firefox-l10n-pt-br=VERSÃO` e confere a origem. O pin **não** vai para `preferences.d`, para não travar as atualizações do Firefox no sistema instalado.
 
-**Contêiner base por digest.** A build roda direto no runner `ubuntu-24.04` (usa `mount` e `chroot`), sem contêiner. A imagem do runner (`ImageOS` e `ImageVersion`) e as versões das ferramentas vão para o `fontes.txt`.
+**Sem contêiner (imagem base por digest).** A spec previa uma imagem de contêiner fixada por digest (`ubuntu@sha256:...`). A build roda direto no runner `ubuntu-24.04` (usa `mount` e `chroot`), sem contêiner. A imagem do runner (`ImageOS` e `ImageVersion`) e as versões das ferramentas vão para o `fontes.txt`.
 
 ## Camada 2: manifesto, fontes e lockfile
 
@@ -41,7 +41,7 @@ Quando uma PR muda as listas de pacotes (`iso/config/package-lists/`, `purge.lis
 4. Faça o commit de `iso/packages.lock` na mesma PR.
 
 ### Atualizar o instantâneo ou o Firefox
-- **Instantâneo:** escolha um instante UTC passado (de preferência o do dia), troque `SNAPSHOT_ID` e siga os passos acima. Meça o tamanho da ISO (limite 3,5 GiB) e confira se algum pacote novo abre porta de rede (o `gate-debs-proprios.sh` já reprova).
+- **Instantâneo:** o instantâneo também congela as correções de segurança do Ubuntu até a próxima troca; antes de cada release troque o `SNAPSHOT_ID` por um instante recente. Escolha um instante UTC passado (de preferência o do dia), troque `SNAPSHOT_ID` e siga os passos acima. Meça o tamanho da ISO (limite 3,5 GiB) e confira se algum pacote novo abre porta de rede (o `gate-debs-proprios.sh` já reprova).
 - **Firefox:** a Mozilla publica uma versão nova a cada 4 semanas, e antes em correção de segurança. Ao subir, liste as versões com `apt-cache madison firefox` (ou veja o índice em `packages.mozilla.org/apt/dists/mozilla/main/binary-amd64/Packages`), troque `MOZILLA_FIREFOX_VERSION` e atualize o lockfile. O job semanal escreve no resumo se há Firefox mais novo que o fixado; ele não reprova.
 
 ### Quando uma versão fixada some
@@ -59,7 +59,7 @@ Quando uma PR muda as listas de pacotes (`iso/config/package-lists/`, `purge.lis
 | Ordem do manifesto | `LC_ALL=C sort` | Independente do locale |
 | `md5sum.txt` | ordenado com `sort -z` | Já era estável |
 
-Efeito colateral: todos os arquivos da imagem ficam com a data do commit. O teste de boot (BIOS e UEFI) confirma que o sistema sobe assim.
+Efeito colateral: todos os arquivos da imagem ficam com a data do commit. O teste de boot (BIOS e UEFI) confirma que o sistema sobe assim. Os `.pyc` do Python gravam o mtime do fonte e deixam de combinar: o Python os recompila na memória no primeiro uso (só as ferramentas em Python do sistema, sem efeito além de uma pequena lentidão na primeira execução).
 
 ## Camada 4: comparação de duas builds
 
@@ -80,11 +80,11 @@ Primeira medição (run 50981890787 do `build-iso`, dois builds do mesmo commit)
 A ISO de uma build tem a data de criação do `squashfs` igual à do commit (`Creation or last append time`), o que confirma que `-mkfs-time` e `-all-time` valem. A lista acima é o que falta para a igualdade bit a bit; fechá-la é o próximo passo (a página de Atualizações é o único efeito visível, por isso fica para decisão do dono). O relatório completo do `diffoscope` está no artefato `danos-reprodutibilidade` da execução e foi anexado à issue #20.
 
 ## Reproduzir uma release antiga
-1. Do `danos-<versão>-fontes.txt` da release, anote `commit`, `snapshot_ubuntu`, `firefox_mozilla` e `source_date_epoch`.
-2. Faça o checkout do `commit`. `iso/base.conf` desse commit já traz o instantâneo e o Firefox.
-3. Rode o workflow `build-iso` a partir dele (ou, num runner, `scripts/build-iso.sh` com `CI=true`; a build é pesada, veja o cabeçalho do script).
+1. Do `danos-<versão>-fontes.txt` da release, anote `versao`, `commit`, `snapshot_ubuntu`, `firefox_mozilla` e `source_date_epoch`.
+2. Faça o checkout do `commit` (no CI de PR, o `commit` é o da PR, não o de merge). `iso/base.conf` desse commit já traz o instantâneo e o Firefox.
+3. Rode a build a partir dele com a mesma `DANOS_VERSION` e o mesmo `SOURCE_DATE_EPOCH` do `fontes.txt` (o workflow `build-iso` calcula o `SOURCE_DATE_EPOCH` do commit; num runner, `CI=true DANOS_VERSION=<versao> SOURCE_DATE_EPOCH=<valor> scripts/build-iso.sh`, build pesada: veja o cabeçalho do script). Os `.deb` próprios são reconstruídos do commit.
 4. Compare o `danos-<versão>-manifest.txt` novo com o da release: `scripts/repro.sh conferir <manifesto novo> <manifesto da release>`. O conjunto de pacotes deve ser igual.
-5. Compare os SHA-256 das ISOs (`iso_sha256` no `fontes.txt`). Se diferirem, veja a lista de diferenças conhecidas acima.
+5. Compare os SHA-256 das ISOs (`iso_sha256` no `fontes.txt`). Hoje a igualdade bit a bit não é garantida (10 arquivos gerados na personalização, mais os `.deb` próprios; veja *Diferenças conhecidas*): o que a release garante é o mesmo conjunto de pacotes e versões.
 
 ## O que não é reprodutível (hoje)
 - Os `.deb` próprios (`danos-*`) são construídos a cada execução e podem diferir em carimbos internos (fora do escopo da #20; o conjunto de pacotes e as versões são os mesmos).

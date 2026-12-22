@@ -68,6 +68,7 @@ comparar() {
   trap 'rm -rf "$tmp"' EXIT
   sha_a="$(sha256sum "$a" | cut -d' ' -f1)"
   sha_b="$(sha256sum "$b" | cut -d' ' -f1)"
+  if [ "$sha_a" != "$sha_b" ] && ! command -v diffoscope > /dev/null 2>&1; then die "falta o diffoscope (apt-get install diffoscope-minimal)"; fi
   mkdir -p "$(dirname "$saida")"
   {
     echo "## Reprodutibilidade: duas builds do mesmo commit"
@@ -84,7 +85,6 @@ comparar() {
     return 0
   fi
   echo "**Resultado: as ISOs diferem.** Diferencas do \`diffoscope\` (primeiras linhas; o relatorio completo vai no artefato):" >> "$saida"
-  command -v diffoscope > /dev/null 2>&1 || die "faltam o diffoscope (apt-get install diffoscope-minimal)"
   tempo="${DANOS_DIFFOSCOPE_TIMEOUT:-7200}"
   limite="${DANOS_DIFFOSCOPE_LINHAS:-400}"
   # diffoscope sai com 1 quando ha diferenca e 124 (timeout) se passar do prazo; so outros codigos sao erro dele.
