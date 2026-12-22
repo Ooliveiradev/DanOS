@@ -21,6 +21,7 @@ import re
 import subprocess
 import sys
 import tomllib
+import urllib.parse
 
 VERSAO_FERRAMENTA = "1.0"
 NOASSERTION = "NOASSERTION"
@@ -156,7 +157,7 @@ def licenca_dep5(nome_bruto):
 def analisar_copyright(texto):
     """Retorna (expressao SPDX ou NOASSERTION, nomes brutos de licenca encontrados, motivo)."""
     blocos = list(paragrafos(texto))
-    if not blocos or "copyright-format" not in blocos[0].get("format", "").lower():
+    if not blocos or not any(m in blocos[0].get("format", "").lower() for m in ("copyright-format", "dep5")):
         return NOASSERTION, [], "copyright fora do formato DEP-5"
     brutos, expressoes, desconhecidos = [], [], False
     for i, b in enumerate(blocos):
@@ -321,7 +322,7 @@ def montar(rootfs, iso, versao, repo, criado):
             expr, brutos, motivo = NOASSERTION, [], "arquivo copyright ausente na imagem"
         sid = id_pacote(nome, arq, usados)
         origem = p.get("source", "").split(" ")[0] or nome
-        purl = f"pkg:deb/ubuntu/{nome}@{p['version']}" + "?" + "&".join(
+        purl = f"pkg:deb/ubuntu/{urllib.parse.quote(nome)}@{urllib.parse.quote(p['version'], safe='~')}" + "?" + "&".join(
             x for x in (f"arch={arq}" if arq else "", f"distro={distro}" if distro else "") if x)
         entrada = {
             "SPDXID": sid, "name": nome, "versionInfo": p["version"], "downloadLocation": NOASSERTION,
@@ -329,7 +330,7 @@ def montar(rootfs, iso, versao, repo, criado):
             "copyrightText": NOASSERTION, "sourceInfo": f"Pacote-fonte Debian: {origem}",
             "comment": f"Licenca: {motivo}" + (f"; nomes no copyright: {', '.join(brutos)}" if brutos else ""),
             "externalRefs": [{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl",
-                              "referenceLocator": purl.replace(" ", "%20")}],
+                              "referenceLocator": purl}],
         }
         if arq:
             entrada["comment"] += f"; arquitetura: {arq}"

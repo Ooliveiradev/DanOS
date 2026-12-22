@@ -190,6 +190,13 @@ class TestGerar(Base):
         self.gerar()
         self.assertEqual(self.pacote("livre")["licenseDeclared"], "NOASSERTION")
 
+    def test_purl_codifica_epoca_e_mais(self):
+        escreve(os.path.join(self.rootfs, "var/lib/dpkg/status"),
+                "Package: libstdc++6\nStatus: install ok installed\nArchitecture: amd64\nVersion: 1:14.2+r1~a\n")
+        self.gerar()
+        self.assertEqual(self.pacote("libstdc++6")["externalRefs"][0]["referenceLocator"],
+                         "pkg:deb/ubuntu/libstdc%2B%2B6@1%3A14.2%2Br1~a?arch=amd64&distro=resolute")
+
     def test_hash_da_iso_e_origem(self):
         self.gerar()
         iso = self.pacote("danos-teste-amd64.iso")
