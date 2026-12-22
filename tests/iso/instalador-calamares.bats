@@ -363,6 +363,10 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   PATH="$b:$PATH" DISPLAY=:0 run sh "$x"
   [ "$status" -eq 0 ]
   [ ! -s "$BATS_TEST_TMPDIR/xkb.log" ]
+  # Sem o /etc/default/keyboard: sai sem erro e sem chamar o setxkbmap.
+  DANOS_TECLADO_ARQ="$BATS_TEST_TMPDIR/sem-keyboard" PATH="$b:$PATH" DISPLAY=:0 run sh "$x"
+  [ "$status" -eq 0 ]
+  [ ! -s "$BATS_TEST_TMPDIR/xkb.log" ]
   # setxkbmap que falha nao derruba a sessao.
   printf 'XKBLAYOUT="us"\n' > "$BATS_TEST_TMPDIR/keyboard"
   printf '#!/bin/sh\nexit 1\n' > "$b/setxkbmap"
