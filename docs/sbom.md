@@ -25,6 +25,10 @@ O valor é **`NOASSERTION`** quando o arquivo falta, não está em DEP-5, não d
 
 Os arquivos `copyright` precisam continuar na imagem, mesmo que um corte de documentação (#78) remova o resto de `/usr/share/doc`.
 
+### Resultado medido (ISO do CI, build 321)
+
+2315 pacotes Debian: 624 com licença SPDX e 1691 com `NOASSERTION`. Causas: 1398 usam nome de licença sem identificador SPDX direto (`public-domain`, `GPL` sem versão, `GPL-3 with Qt-1.0 exception`, `LicenseRef-KDE-Accepted-*`, `GFDL-NIV-1.3`, `Unicode`, `Artistic or GPL-1+`), 291 têm `copyright` em texto livre (fora de DEP-5) e 2 não têm o arquivo: `firefox` e `firefox-l10n-pt-br`, do repositório da Mozilla, sem `/usr/share/doc/<pacote>/copyright` na imagem. O relatório lista os nomes originais de cada um. Reduzir esse número exigiria decidir como registrar nomes sem identificador SPDX (por exemplo `LicenseRef-` com o texto do `copyright`); a spec manda `NOASSERTION`, então ficou assim.
+
 ## O que reprova no CI
 
 `scripts/sbom-iso.sh` falha o job `build` se o SBOM não for gerado, estiver vazio, tiver campo obrigatório do SPDX 2.3 ausente, SPDXID repetido, relação para ID inexistente, licença com caractere fora de uma expressão SPDX, SHA-256 diferente do `.sha256` da ISO, ou número de pacotes diferente do que o próprio `dpkg` da imagem conta. Os testes (`python3 -m unittest discover -v tests/sbom`, job `sbom` do workflow `tests`) cobrem esses casos.

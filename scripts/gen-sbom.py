@@ -46,6 +46,7 @@ _DEP5 = {
     "bsd-2-clause": "BSD-2-Clause", "bsd-3-clause": "BSD-3-Clause", "bsd-4-clause": "BSD-4-Clause",
     "cc0-1.0": "CC0-1.0", "cc-by-3.0": "CC-BY-3.0", "cc-by-4.0": "CC-BY-4.0", "cc-by-sa-3.0": "CC-BY-SA-3.0",
     "cc-by-sa-4.0": "CC-BY-SA-4.0", "ofl-1.1": "OFL-1.1", "unlicense": "Unlicense", "artistic-2.0": "Artistic-2.0",
+    "fsfap": "FSFAP",
     "python-2.0": "Python-2.0", "openssl": "OpenSSL", "unicode-dfs-2016": "Unicode-DFS-2016",
     "gpl-2.0-only": "GPL-2.0-only", "gpl-2.0-or-later": "GPL-2.0-or-later", "gpl-3.0-only": "GPL-3.0-only",
     "gpl-3.0-or-later": "GPL-3.0-or-later", "lgpl-2.1-only": "LGPL-2.1-only", "lgpl-2.1-or-later": "LGPL-2.1-or-later",
