@@ -25,14 +25,26 @@ erro() { echo "firefox-mozilla: ERRO: $*" >&2; exit 1; }
 apt-cache madison firefox | grep -q 'packages\.mozilla\.org' \
   || erro "o indice de packages.mozilla.org nao foi carregado pelo apt-get update (rede fora do ar ou chave/assinatura recusada): veja os avisos W:/E: do apt-get update acima"
 
-DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends firefox firefox-l10n-pt-br
+# Versao fixada (#20): o build-iso.sh exporta DANOS_FIREFOX_VERSION (MOZILLA_FIREFOX_VERSION de iso/base.conf), porque o
+# repositorio da Mozilla nao tem instantaneo por data. O pin vale so durante a build: nao entra em preferences.d, para o
+# sistema instalado continuar recebendo as versoes novas. Sem a variavel (testes, uso solto) instala a candidata.
+FIXADA="${DANOS_FIREFOX_VERSION:-}"
+if [ -n "$FIXADA" ]; then
+  apt-cache madison firefox | awk -F'|' -v v="$FIXADA" \
+    '{ gsub(/^ +| +$/, "", $2) } $2 == v && $3 ~ /packages\.mozilla\.org/ { ok = 1 } END { exit !ok }' \
+    || erro "o firefox $FIXADA fixado em iso/base.conf (MOZILLA_FIREFOX_VERSION) nao esta mais em packages.mozilla.org. Escolha uma versao listada por 'apt-cache madison firefox', atualize MOZILLA_FIREFOX_VERSION e iso/packages.lock (docs/reproducibilidade.md)"
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "firefox=$FIXADA" "firefox-l10n-pt-br=$FIXADA"
+else
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends firefox firefox-l10n-pt-br
+fi
 
 # Origem: a versao instalada precisa existir no repositorio da Mozilla e ser a candidata do apt.
 # `apt-cache madison` lista "pacote | versao | origem" de cada versao conhecida.
 instalada="$(apt-cache policy firefox | awk '$1 == "Installed:" {print $2}')"
 candidata="$(apt-cache policy firefox | awk '$1 == "Candidate:" {print $2}')"
 if [ -z "$instalada" ] || [ "$instalada" = "(none)" ]; then erro "o firefox nao ficou instalado"; fi
-if [ "$instalada" != "$candidata" ]; then erro "o apt prefere $candidata ao firefox instalado ($instalada): confira o mozilla.pref"; fi
+if [ -n "$FIXADA" ] && [ "$instalada" != "$FIXADA" ]; then erro "o firefox instalado ($instalada) nao e o fixado ($FIXADA)"; fi
+if [ -z "$FIXADA" ] && [ "$instalada" != "$candidata" ]; then erro "o apt prefere $candidata ao firefox instalado ($instalada): confira o mozilla.pref"; fi
 if ! apt-cache madison firefox | awk -F'|' -v v="$instalada" \
   '{ gsub(/^ +| +$/, "", $2) } $2 == v && $3 ~ /packages\.mozilla\.org/ { ok = 1 } END { exit !ok }'; then
   erro "o firefox $instalada nao vem de packages.mozilla.org"

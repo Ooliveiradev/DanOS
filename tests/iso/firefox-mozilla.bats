@@ -241,3 +241,25 @@ EOF
   grep -qx 'snapd' "$BATS_TEST_DIRNAME/../../iso/config/purge.list"
   grep -qx 'firefox' "$BATS_TEST_DIRNAME/../../iso/config/purge.list"
 }
+
+@test "T-FFMOZ-20: versao fixada (#20): instala firefox=VERSAO e firefox-l10n-pt-br=VERSAO" {
+  DANOS_FIREFOX_VERSION=162.0.1~build1 run sh "$HOOK"
+  [ "$status" -eq 0 ]
+  grep -qx 'install -y --no-install-recommends firefox=162.0.1~build1 firefox-l10n-pt-br=162.0.1~build1' "$BATS_TEST_TMPDIR/apt-get.log"
+}
+
+@test "T-FFMOZ-21: versao fixada que saiu do repositorio da Mozilla reprova com instrucao" {
+  DANOS_FIREFOX_VERSION=161.0~build1 run sh "$HOOK"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"firefox 161.0~build1 fixado em iso/base.conf"* ]]
+  [[ "$output" == *"MOZILLA_FIREFOX_VERSION"* ]]
+  [ ! -e "$BATS_TEST_TMPDIR/apt-get.log" ]
+}
+
+@test "T-FFMOZ-22: versao instalada diferente da fixada reprova" {
+  # O apt-get de mentira nao instala nada: o apt-cache responde com a 162.0.1, mas a fixada e outra que esta no madison.
+  printf '   firefox | 162.0.1~build1 | https://packages.mozilla.org/apt mozilla/main amd64 Packages\n   firefox | 162.0.2~build1 | https://packages.mozilla.org/apt mozilla/main amd64 Packages\n' > "$BATS_TEST_TMPDIR/madison.txt"
+  DANOS_FIREFOX_VERSION=162.0.2~build1 run sh "$HOOK"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"nao e o fixado"* ]]
+}
