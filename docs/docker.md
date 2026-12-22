@@ -75,8 +75,8 @@ A saída dos contêineres para a internet (NAT) continua funcionando: o Docker c
 
 | Pacote | Para quê | Tamanho instalado |
 |---|---|---|
-| `podman-docker` | `/usr/bin/docker` como o Podman, página de manual | ver "Medição" |
-| `podman-compose` | Provedor do `docker compose` (Python puro; `python3-yaml` e `python3-dotenv` vêm por dependência) | ver "Medição" |
+| `podman-docker` | `/usr/bin/docker` como o Podman, página de manual | poucos kB |
+| `podman-compose` | Provedor do `docker compose` (Python puro; `python3-yaml` e `python3-dotenv` vêm por dependência) | algumas centenas de kB com o `python3-dotenv` |
 
 Fora da ISO: `docker.io` (131 MiB), `docker-compose-v2` (64 MiB) e `docker-buildx` (68 MiB), cerca de 262 MiB só dos pacotes diretos; o Docker Engine é sempre baixado na troca e precisa de internet.
 
@@ -84,7 +84,7 @@ Nenhuma porta de rede nova: os dois pacotes não trazem serviço. O Docker Engin
 
 ### Medição
 
-Preenchida pelo CI (job `build` e `measure`): veja o corpo do PR [R31-2]. Limite 3,5 GiB; antes deste PR a ISO tinha 3,39 GiB.
+Job `measure` do PR #231 (head 760e056): ISO de 3.635.765.248 bytes, **3,39 GiB**, +0% contra a `main` (limite 3,5 GiB). Os dois pacotes mais `python3-dotenv` (dependência do `podman-compose`; `python3-yaml` já estava) somam poucas centenas de kB. Sem pacote que abra porta: a sonda `DANOS-FIREWALL` e o hook `0175` seguem valendo no boot-test.
 
 ## O que o hook `0340-docker-compat` confere
 
