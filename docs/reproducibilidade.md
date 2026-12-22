@@ -83,6 +83,7 @@ Para rodar à mão: Actions, `build-iso`, *Run workflow*, marcar *reprodutibilid
 **Página de Atualizações.** O app de Configurações ainda não lê o `/var/log/apt/history.log` (o histórico está previsto em issue seguinte; `docs/configuracoes-paginas.md`). Quando ler, deve tratar arquivo vazio, e também ausente, como "sem histórico": a imagem sempre traz o arquivo vazio, e o usuário o vê crescer a partir da primeira atualização.
 
 O que continua variando entre builds está em *O que não é reprodutível (hoje)*: os `.deb` próprios e a versão do runner e das ferramentas. Hoje isso não aparece na ISO, porque o job `reprodutibilidade` reaproveita os mesmos `.deb` nas duas builds. Um `diffoscope` fora de zero é um defeito novo: abra uma issue com o relatório.
+
 ## Reproduzir uma release antiga
 1. Do `danos-<versão>-fontes.txt` da release, anote `versao`, `commit`, `snapshot_ubuntu`, `firefox_mozilla` e `source_date_epoch`.
 2. Faça o checkout do `commit` (no CI de PR, o `commit` é o da PR, não o de merge). `iso/base.conf` desse commit já traz o instantâneo e o Firefox.
