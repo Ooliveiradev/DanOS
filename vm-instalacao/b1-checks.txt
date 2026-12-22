@@ -1,0 +1,116 @@
+SEQ=1231 RC=1
+---STDOUT---
+UEFI
+== whoami/passwd
+uid=1000(ana) gid=1000(ana) groups=1000(ana),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),111(lpadmin)
+ana:x:1000:1000:Ana Teste:/home/ana:/bin/bash
+sudo: interactive authentication is required
+== shadow vazio
+[sudo: authenticate] Senha: 
+(fim)
+== passwd -S root
+passwd: Você não pode visualizar ou modificar informações de senha para root.
+root L 2026-12-21 0 99999 7 -1
+== pacotes
+(fim pacotes)
+(fim rc)
+== atalhos
+/usr/share/applications/kubuntu-calamares.desktop
+== autologin
+/etc/sddm.conf:1:[Autologin]
+/etc/sddm.conf-2-Session=plasma
+/etc/sddm.conf-3-
+--
+/etc/sddm.conf.d/20-kubuntu.conf:1:[Autologin]
+/etc/sddm.conf.d/20-kubuntu.conf-2-Relogin=false
+/etc/sddm.conf.d/20-kubuntu.conf-3-Session=plasma
+/etc/sddm.conf.d/20-kubuntu.conf-4-User=
+== casper arquivos
+ls: cannot access '/etc/casper.conf': No such file or directory
+ls: cannot access '/usr/share/initramfs-tools/scripts/casper': No such file or directory
+0
+== logs instalador
+total 632
+drwxr-xr-x  2 root root     4096 Dec 21 12:04 .
+drwxrwxr-x 16 root syslog   4096 Dec 21 12:12 ..
+-rw-------  1 root root   121254 Dec 21 12:04 calamares-session.log
+-rw-------  1 root root     2169 Dec 21 12:04 casper.log
+-rw-r--r--  1 root root       40 Dec 21 12:04 media-info
+-rw-r--r--  1 root root   505824 Dec 21 12:04 pacotes-iniciais.gz
+mozilla.sources
+== teclado
+# KEYBOARD CONFIGURATION FILE
+
+# Consult the keyboard(5) manual page.
+
+XKBMODEL="pc105"
+XKBLAYOUT="us"
+XKBVARIANT=""
+BACKSPACE="guess"
+
+XKB_DEFAULT_LAYOUT=XKB_DEFAULT_MODEL=pc105
+XKB_DEFAULT_LAYOUT=us
+== idioma
+LANG=pt_BR.UTF-8
+LANGUAGE=
+LANG=pt_BR.UTF-8
+LC_ADDRESS=pt_BR.UTF-8
+LC_IDENTIFICATION=pt_BR.UTF-8
+LC_MEASUREMENT=pt_BR.UTF-8
+LC_MONETARY=pt_BR.UTF-8
+LC_NAME=pt_BR.UTF-8
+LC_NUMERIC=pt_BR.UTF-8
+LC_PAPER=pt_BR.UTF-8
+LC_TELEPHONE=pt_BR.UTF-8
+LC_TIME=pt_BR.UTF-8
+LANGUAGE=
+== fuso
+               Local time: seg 2026-12-21 12:15:36 -03
+           Universal time: seg 2026-12-21 15:15:36 UTC
+                 RTC time: seg 2026-12-21 15:15:36
+                Time zone: America/Sao_Paulo (-03, -0300)
+America/Sao_Paulo
+== zram
+NAME       ALGORITHM DISKSIZE DATA COMPR TOTAL STREAMS MOUNTPOINT
+/dev/zram0 zstd          1,9G   4K   64B   20K         [SWAP]
+NAME       TYPE      SIZE USED PRIO
+/dev/zram0 partition 1,9G   0B  100
+active
+== firewall
+Estado: ativo
+active
+Estado: ativo
+Logando: on (low)
+Predefinido: deny (entrada), allow (saída), disabled (roteado)
+Novos perfis: skip
+== fs
+ext4 rw,relatime
+NAME   FSTYPE FSVER LABEL UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
+sr0                                                                           
+zram0  swap   1     zram0 <uuid>                [SWAP]
+vda                                                                           
+├─vda1 vfat   FAT32       DFDB-E78A                             291,3M     3% /boot/efi
+└─vda2 ext4   1.0   DanOS <uuid>   20,8G    23% /
+== efi
+ls: cannot open file '/boot/efi/EFI/': Permission denied
+ii  grub-efi-amd64-signed 1.215+2.14-2ubuntu1 amd64        GRand Unified Bootloader, version 2 (EFI-AMD64 version, signed)
+ii  shim-signed           1.59+15.8-0ubuntu2  amd64        Secure Boot chain-loading bootloader (Microsoft-signed binary)
+BootCurrent: 0008
+Timeout: 3 seconds
+BootOrder: 0008,0000,0002,0003,0004,0005,0006,0007
+Boot0000* UiApp	FvVol(<uuid>)/FvFile(<uuid>)
+Boot0002* UEFI Misc Device	PciRoot(0x0)/Pci(0x4,0x0){auto_created_boot_option}
+== gpu
+ls: cannot access '/var/lib/danos/gpu-setup/': No such file or directory
+enabled
+1
+== hostnames
+vmteste
+vmteste
+== apt update
+
+---STDERR---
+bash: linha 1: ﻿echo: comando não encontrado
+head: parse error: 0
+
+

@@ -1,0 +1,32 @@
+SEQ=1241 RC=0
+---STDOUT---
+UEFI
+/usr/sbin/mkfs.ntfs
+/usr/bin/ntfsfix
+/usr/sbin/parted
+Creating NTFS volume structures.
+mkntfs completed successfully. Have a nice day.
+dados de teste do DanOS ntfs 2026-12-21T15:49:34+00:00
+67108864 bytes (67 MB, 64 MiB) copied, 0.216285 s, 311 MB/s
+total 65540
+drwxrwxrwx   1 root root     4096 Dec 21 15:49 .
+drwxr-xr-x   1 root root       60 Dec 21 15:49 ..
+-rw-r--r--+  1 root root 67108864 Dec 21 15:49 aleatorio.bin
+-rw-r--r--+  1 root root       55 Dec 21 15:49 teste.txt
+/dev/vda1: LABEL="DADOSWIN" BLOCK_SIZE="512"  TYPE="ntfs" PARTLABEL="DADOSWIN" 
+Modelo: Dispositivo de bloco Virtio (virtblk)
+Disco /dev/vda: 30720MiB
+Tamanho do setor (lógico/físico): 512B/512B
+Tabela de Partição: gpt
+Opções de disco: 
+
+Número  Início   Fim      Tamanho  Sistema de arquivos  Nome      Opções
+ 1      1,00MiB  6144MiB  6143MiB  ntfs                 DADOSWIN  msftdata
+
+7c3d72494106b87a74fd7c17868336fdadf2f750a0b85c64e52b25c9f205db11  -
+afbfe8eb2d330b7a336181fa8f9397755d1dea2f8b016a40777efcf71def2cfd  teste.txt
+d3b13663a97f71c5fe151a2f6aa7147da6bdb89744598d9cdc41be6d3130a4ab  aleatorio.bin
+
+---STDERR---
+
+
