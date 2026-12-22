@@ -211,13 +211,15 @@ if [ "$RESULT" = ok ]; then
 fi
 # Idioma e teclado do live (#25, RNF07): a sonda escreve DANOS-IDIOMA antes de DANOS-SESSION. A primeira entrada do menu de boot (a que este
 # teste usa) e Portugues (Brasil) com ABNT2 (scripts/locale-tree.sh); aprovado = a sessao do Plasma recebeu LANG=pt_BR.UTF-8, o casper gravou o
-# layout br em /etc/default/keyboard e o KWin recebeu XKB_DEFAULT_LAYOUT=br (env 51-danos-teclado.sh). O locale de /etc/default/locale vai so para o log.
+# layout br em /etc/default/keyboard, o KWin recebeu XKB_DEFAULT_LAYOUT=br (env 51-danos-teclado.sh) e o Xwayland da sessao responde br a
+# `setxkbmap -query` (xwayland=, o que o Calamares le; teclado-xwayland, #25, #46, defeito D2). O locale de /etc/default/locale vai so para o log.
 if [ "$RESULT" = ok ]; then
   IDIOMA="$(grep -a -o 'DANOS-IDIOMA [^[:cntrl:]]*' "$SERIAL" | head -n 1 || true)"
   echo "idioma: ${IDIOMA:-sem resposta da sonda}"
+  grep -a -o 'DANOS-IDIOMA-DIAG [^[:cntrl:]]*' "$SERIAL" | sed 's/^/idioma-diag: /' || true
   case "$IDIOMA" in
     "") RESULT="idioma-sem-sonda" ;;
-    *"lang=pt_BR.UTF-8 "*"xkbenv=br "*"layout=br") ;;
+    *"lang=pt_BR.UTF-8 "*"xkbenv=br "*"xwayland=br "*"layout=br") ;;
     *) RESULT="idioma-errado" ;;
   esac
 fi
