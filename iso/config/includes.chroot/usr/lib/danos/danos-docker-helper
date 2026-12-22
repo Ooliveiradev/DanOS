@@ -93,6 +93,8 @@ cmd_enable() {
       printf '%s\n' "$DAEMON_TEXTO" > "$DAEMON"
       chmod 0644 "$DAEMON"
       criou=1
+    elif ! grep -q '"ip"' "$DAEMON"; then
+      echo "AVISO: /etc/docker/daemon.json ja existia e nao define \"ip\": o Docker publica -p em 0.0.0.0 e passa por cima do ufw. Acrescente \"ip\": \"127.0.0.1\" (docs/docker.md)."
     fi
     if ! apt_transacao docker.io docker-compose-v2 docker-buildx podman-docker-; then
       [ "$criou" -eq 0 ] || rm -f "$DAEMON"

@@ -225,6 +225,7 @@ helper() { sh "$HELPER" "$@"; }
   printf '{"debug": true}\n' > "$T/root/etc/docker/daemon.json"
   run helper enable
   [ "$status" -eq 0 ]
+  [[ "$output" == *"AVISO"* ]]
   [ "$(cat "$T/root/etc/docker/daemon.json")" = '{"debug": true}' ]
   run helper disable
   [ "$status" -eq 0 ]
