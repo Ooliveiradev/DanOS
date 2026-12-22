@@ -36,7 +36,7 @@ Pré-lançamentos: `0.2.0-rc.1`, `0.2.0-beta.1`.
 10. **Publicar o anúncio** com destaques, problemas conhecidos e instruções de upgrade.
 
 ## Reproduzir uma release
-Cada release traz o manifesto e o `fontes.txt`, que registra o instantâneo do Ubuntu (`snapshot_ubuntu`), a versão do Firefox, o commit e o `SOURCE_DATE_EPOCH`. Para reconstruir uma release antiga: faça o checkout do `commit` do `fontes.txt`, rode o workflow `build-iso` e compare o manifesto novo com o da release (`scripts/repro.sh conferir`). O conjunto de pacotes deve ser o mesmo. O procedimento completo e as diferenças conhecidas entre duas builds estão em [reproducibilidade.md](reproducibilidade.md).
+Cada release traz o manifesto e o `fontes.txt`, que registra o instantâneo do Ubuntu (`snapshot_ubuntu`), a versão do Firefox, o commit e o `SOURCE_DATE_EPOCH`. Para reconstruir uma release antiga: faça o checkout do `commit` do `fontes.txt`, rode o workflow `build-iso` e compare o manifesto novo com o da release (`scripts/repro.sh conferir`). O conjunto de pacotes deve ser o mesmo; comparar a ISO exige a mesma `DANOS_VERSION` (passo 3 de reproducibilidade.md). O procedimento completo e as diferenças conhecidas entre duas builds estão em [reproducibilidade.md](reproducibilidade.md).
 
 ## Chave de release
 Uma chave GPG dedicada, com a impressão digital publicada no README e no site. Guardada fora do CI, em dispositivo seguro. Rotação anual.

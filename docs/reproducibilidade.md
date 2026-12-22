@@ -59,7 +59,7 @@ Quando uma PR muda as listas de pacotes (`iso/config/package-lists/`, `purge.lis
 | Ordem do manifesto | `LC_ALL=C sort` | Independente do locale |
 | `md5sum.txt` | ordenado com `sort -z` | Já era estável |
 
-Efeito colateral: todos os arquivos da imagem ficam com a data do commit. O teste de boot (BIOS e UEFI) confirma que o sistema sobe assim. Os `.pyc` do Python gravam o mtime do fonte e deixam de combinar: o Python os recompila na memória no primeiro uso (só as ferramentas em Python do sistema, sem efeito além de uma pequena lentidão na primeira execução).
+Efeito colateral: todos os arquivos da imagem ficam com a data do commit. O teste de boot (BIOS e UEFI) confirma que o sistema sobe assim. Os `.pyc` do Python gravam o mtime do fonte e deixam de combinar: o Python os recompila na memória a cada execução de um programa em Python do sistema que não grava em `/usr` (usuário comum), e os grava quando roda como root. O custo é uma pequena lentidão ao iniciar essas ferramentas; não foi medido.
 
 ## Camada 4: comparação de duas builds
 
@@ -82,7 +82,7 @@ A ISO de uma build tem a data de criação do `squashfs` igual à do commit (`Cr
 ## Reproduzir uma release antiga
 1. Do `danos-<versão>-fontes.txt` da release, anote `versao`, `commit`, `snapshot_ubuntu`, `firefox_mozilla` e `source_date_epoch`.
 2. Faça o checkout do `commit` (no CI de PR, o `commit` é o da PR, não o de merge). `iso/base.conf` desse commit já traz o instantâneo e o Firefox.
-3. Rode a build a partir dele com a mesma `DANOS_VERSION` e o mesmo `SOURCE_DATE_EPOCH` do `fontes.txt` (o workflow `build-iso` calcula o `SOURCE_DATE_EPOCH` do commit; num runner, `CI=true DANOS_VERSION=<versao> SOURCE_DATE_EPOCH=<valor> scripts/build-iso.sh`, build pesada: veja o cabeçalho do script). Os `.deb` próprios são reconstruídos do commit.
+3. Rode a build a partir dele. Para comparar o **conjunto de pacotes**, basta o workflow `build-iso` (a versão dele é `ci-<n>` e o `SOURCE_DATE_EPOCH` sai do commit). Para comparar a ISO, a `DANOS_VERSION` e o `SOURCE_DATE_EPOCH` precisam ser os do `fontes.txt`, o que o workflow não faz: use um runner com `CI=true DANOS_VERSION=<versao> SOURCE_DATE_EPOCH=<valor> scripts/build-iso.sh` (build pesada: veja o cabeçalho do script). Os `.deb` próprios são reconstruídos do commit.
 4. Compare o `danos-<versão>-manifest.txt` novo com o da release: `scripts/repro.sh conferir <manifesto novo> <manifesto da release>`. O conjunto de pacotes deve ser igual.
 5. Compare os SHA-256 das ISOs (`iso_sha256` no `fontes.txt`). Hoje a igualdade bit a bit não é garantida (10 arquivos gerados na personalização, mais os `.deb` próprios; veja *Diferenças conhecidas*): o que a release garante é o mesmo conjunto de pacotes e versões.
 
