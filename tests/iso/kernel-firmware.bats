@@ -214,7 +214,7 @@ aplicar() { DANOS_KFW_ROOT="$RF" sh "$HOOK"; }
 
 # ---- Arquivos reais do repositorio ----
 
-@test "T-HW-03p: o hook 0350 esta na faixa 0350-0359, tem shebang sh e sintaxe valida" {
+@test "T-HW-03p: o hook 0350 existe, tem shebang sh e sintaxe valida" {
   [ -f "$HOOK" ]
   head -n 1 "$HOOK" | grep -qx '#!/bin/sh'
   run sh -n "$HOOK"
