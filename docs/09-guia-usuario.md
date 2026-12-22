@@ -62,6 +62,17 @@ flatpak install flathub <app>
 ```
 O DanOS não usa Snap. O Flathub já vem registrado (`flatpak remotes`); para adicionar outros remotos, veja docs/flathub.md.
 
+### Linguagens e ferramentas (danos-dev)
+O DanOS não vem com Node, Go, Java, Rust nem Clang: você instala o que usa, na hora, e remove quando não precisar mais.
+```sh
+danos-dev list                # o que existe: python, node, go, rust, java, cpp
+danos-dev info node           # pacotes, tamanho estimado e avisos
+danos-dev install node        # pede a senha de administrador uma vez
+danos-dev status              # o que está instalado
+danos-dev remove node         # desfaz o que o install fez e diz o espaço liberado
+```
+Os pacotes vêm do arquivo do Ubuntu (a versão é a do Ubuntu). O Rust instala o `rustup` e baixa o toolchain para a sua pasta (`danos-dev install rust --versao 1.80.0` escolhe outra versão). Só pacotes do catálogo do sistema são instalados; nada é baixado e executado sem verificação. Se o `install` parar no meio (por exemplo, sem internet), rode-o de novo. Docker e outras versões em contêiner (Distrobox) ainda não passam pelo `danos-dev`. Detalhes e segurança em [danos-dev.md](danos-dev.md).
+
 ### IDEs e editores
 O Kate e o Neovim já vêm. Para VS Code, VSCodium, IntelliJ, PyCharm e outros, abra **Instalar uma IDE** no menu (leva ao Discover, na categoria Desenvolvimento). Canais oficiais, chaves, atualização e telemetria de cada um: [guia-ides.md](guia-ides.md). O DanOS não inclui esses programas e não usa Snap.
 
