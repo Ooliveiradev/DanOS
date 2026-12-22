@@ -1,0 +1,149 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# danos-docker-helper: troca o modo de conteineres entre Podman com compatibilidade Docker (A, o padrao) e Docker Engine (B), #59.
+# Roda como root pelo pkexec (acao org.danos.docker.alterar do polkit), chamado so pelo danos-docker. Lista fechada de comandos:
+#   status    imprime modo=podman|docker|indefinido (nao precisa de administrador)
+#   enable    A para B: instala docker.io, docker-compose-v2 e docker-buildx e remove o podman-docker na MESMA transacao do apt
+#             (ou os dois, ou nenhum), grava /etc/docker/daemon.json com "ip": "127.0.0.1" e adiciona o usuario do pkexec ao grupo docker
+#   disable   B para A: volta o podman-docker e remove o Docker Engine, tira do grupo docker quem o enable adicionou
+# O usuario vem do PKEXEC_UID (o pkexec o define; nenhum argumento ou variavel do chamador escolhe quem entra no grupo).
+# DANOS_DOCKER_TESTE (so nos testes) aponta para um diretorio com bin/ (comandos de mentira) e root/ (rootfs de mentira) e dispensa o
+# administrador; como administrador ele nao vale.
+set -eu
+# Fronteira de privilegio: PATH fixo, umask e ambiente conhecidos, nao os do chamador.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+LC_ALL=C
+IFS=' 	
+'
+export PATH LC_ALL
+unset ENV BASH_ENV CDPATH APT_CONFIG DPKG_ROOT
+umask 022
+
+TESTE="${DANOS_DOCKER_TESTE:-}"
+R=""
+if [ -n "$TESTE" ]; then
+  [ "$(id -u)" -ne 0 ] || { echo "danos-docker-helper: DANOS_DOCKER_TESTE nao vale como administrador. Nada foi alterado." >&2; exit 1; }
+  PATH="$TESTE/bin:$PATH"
+  R="$TESTE/root"
+  UID_ALVO="${DANOS_DOCKER_UID:-1000}"
+else
+  UID_ALVO="${PKEXEC_UID:-}"
+fi
+
+DAEMON="$R/etc/docker/daemon.json"
+ESTADO_DIR="$R/var/lib/danos"
+ESTADO="$ESTADO_DIR/docker-modo"
+# O texto exato que o enable grava; o disable so apaga o arquivo se ele ainda for este (o usuario pode ter editado).
+DAEMON_TEXTO='{
+  "ip": "127.0.0.1"
+}'
+
+uso() { echo "uso: danos-docker-helper status|enable|disable" >&2; exit 2; }
+erro() { echo "danos-docker: $*" >&2; exit 1; }
+
+instalado() { # pacote
+  [ "$(dpkg-query -W -f='${Status}' "$1" 2> /dev/null || true)" = "install ok installed" ]
+}
+
+modo() {
+  if instalado docker.io && ! instalado podman-docker; then echo docker
+  elif instalado podman-docker && ! instalado docker.io; then echo podman
+  else echo indefinido
+  fi
+}
+
+precisa_admin() {
+  [ -n "$TESTE" ] || [ "$(id -u)" -eq 0 ] || erro "precisa de administrador (use o danos-docker, que chama o pkexec)"
+}
+
+usuario_alvo() {
+  case "$UID_ALVO" in
+    "" | *[!0-9]*) erro "nao sei para qual usuario agir (use o danos-docker, que passa pelo pkexec). Nada foi alterado." ;;
+  esac
+  [ "$UID_ALVO" -ne 0 ] || erro "rode o danos-docker como usuario comum, nao como root: o grupo docker e para o seu usuario. Nada foi alterado."
+  USUARIO="$(getent passwd "$UID_ALVO" | cut -d: -f1)"
+  [ -n "$USUARIO" ] || erro "o uid $UID_ALVO nao existe. Nada foi alterado."
+}
+
+no_grupo() { # usuario
+  id -nG "$1" 2> /dev/null | tr ' ' '\n' | grep -qx docker
+}
+
+apt_transacao() {
+  # Uma unica transacao: o apt resolve o conflito (podman-docker e docker.io nao coexistem) e, se falhar, nao deixa metade instalada.
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$@"
+}
+
+cmd_status() { echo "modo=$(modo)"; }
+
+cmd_enable() {
+  precisa_admin
+  usuario_alvo
+  # O Docker Engine oficial (docker-ce) conflita com o docker.io e e de outro repositorio: o DanOS nao mexe nele.
+  for p in docker-ce docker-ce-cli docker-compose-plugin containerd.io; do
+    ! instalado "$p" || erro "o pacote $p (Docker oficial) ja esta instalado e conflita com o docker.io. Remova-o antes ou use-o como esta. Nada foi alterado."
+  done
+  m="$(modo)"
+  [ "$m" != indefinido ] || erro "o estado dos pacotes nao e nem Podman com compatibilidade Docker nem Docker Engine (podman-docker e docker.io). Nada foi alterado."
+  criou=0
+  if [ "$m" = podman ]; then
+    # Antes do apt: o dockerd sobe no fim da instalacao e ja le o daemon.json (porta publicada so em 127.0.0.1, veja docs/docker.md).
+    if [ ! -e "$DAEMON" ]; then
+      mkdir -p "$R/etc/docker"
+      printf '%s\n' "$DAEMON_TEXTO" > "$DAEMON"
+      chmod 0644 "$DAEMON"
+      criou=1
+    fi
+    if ! apt_transacao docker.io docker-compose-v2 docker-buildx podman-docker-; then
+      [ "$criou" -eq 0 ] || rm -f "$DAEMON"
+      erro "o apt nao concluiu a troca (sem internet?). O Podman com compatibilidade Docker continua como estava."
+    fi
+    mkdir -p "$ESTADO_DIR"
+    : > "$ESTADO"
+    [ "$criou" -eq 0 ] || echo "daemon_json=criado" >> "$ESTADO"
+  fi
+  getent group docker > /dev/null || erro "o grupo docker nao existe depois da instalacao do docker.io. Rode: sudo danos-docker disable"
+  if no_grupo "$USUARIO"; then
+    echo "O usuario $USUARIO ja estava no grupo docker."
+  else
+    usermod -aG docker "$USUARIO"
+    mkdir -p "$ESTADO_DIR"
+    echo "usuario=$USUARIO" >> "$ESTADO"
+    echo "O usuario $USUARIO entrou no grupo docker. Saia da sessao e entre de novo (ou rode 'newgrp docker') para valer."
+  fi
+  echo "Docker Engine ativo. O comando docker agora e o do Docker, nao o do Podman."
+}
+
+cmd_disable() {
+  precisa_admin
+  m="$(modo)"
+  [ "$m" != indefinido ] || erro "o estado dos pacotes nao e nem Podman com compatibilidade Docker nem Docker Engine. Nada foi alterado."
+  if [ "$m" = docker ]; then
+    apt_transacao podman-docker docker.io- docker-compose-v2- docker-buildx- \
+      || erro "o apt nao concluiu a volta ao Podman (sem internet?). O Docker Engine continua como estava."
+  fi
+  if [ -f "$ESTADO" ]; then
+    while IFS='=' read -r chave valor; do
+      case "$chave" in
+        usuario)
+          # So quem o enable adicionou, e so se o nome for um nome de usuario comum.
+          case "$valor" in *[!a-z0-9_-]* | "") continue ;; esac
+          if getent group docker > /dev/null && no_grupo "$valor"; then gpasswd -d "$valor" docker > /dev/null; fi
+          ;;
+        daemon_json)
+          if [ -f "$DAEMON" ] && [ "$(cat "$DAEMON")" = "$DAEMON_TEXTO" ]; then rm -f "$DAEMON"; fi
+          ;;
+      esac
+    done < "$ESTADO"
+    rm -f "$ESTADO"
+  fi
+  echo "Podman com compatibilidade Docker ativo. As imagens e os volumes do Docker continuam em /var/lib/docker; para apagar: sudo rm -rf /var/lib/docker"
+}
+
+[ $# -eq 1 ] || uso
+case "$1" in
+  status) cmd_status ;;
+  enable) cmd_enable ;;
+  disable) cmd_disable ;;
+  *) uso ;;
+esac

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- DanOS (#59, RF21): troca o Podman com compatibilidade Docker pelo Docker Engine e volta (danos-docker).
+     Instalar o Docker e por o usuario no grupo docker equivale a dar root a ele: pede SEMPRE a senha do administrador
+     (auth_admin, sem lembrar) e so na sessao ativa e local; sessao remota ou inativa (allow_any, allow_inactive) nao pode.
+     O helper aceita so status, enable e disable e descobre o usuario pelo PKEXEC_UID. -->
+<policyconfig>
+  <vendor>DanOS</vendor>
+  <vendor_url>https://github.com/Ooliveiradev/DanOS</vendor_url>
+  <action id="org.danos.docker.alterar">
+    <description>Switch between Podman Docker compatibility and Docker Engine</description>
+    <description xml:lang="pt_BR">Trocar entre a compatibilidade Docker do Podman e o Docker Engine</description>
+    <message>Authentication is required to install or remove Docker Engine. Members of the docker group have root-equivalent access</message>
+    <message xml:lang="pt_BR">É preciso autenticar para instalar ou remover o Docker Engine. Quem está no grupo docker tem acesso equivalente ao de root</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/danos/danos-docker-helper</annotate>
+  </action>
+</policyconfig>

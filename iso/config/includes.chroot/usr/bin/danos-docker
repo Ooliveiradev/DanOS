@@ -1,0 +1,78 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# danos-docker: escolhe entre Podman com compatibilidade Docker (modo A, o padrao) e Docker Engine (modo B), #59 (RF21).
+#
+# Uso: danos-docker status            mostra o modo atual (podman, docker ou indefinido)
+#      danos-docker enable [--sim]    A para B: Docker Engine, docker compose e buildx no lugar do podman-docker (precisa de internet)
+#      danos-docker disable [--sim]   B para A: volta ao podman-docker
+# O enable mostra o aviso do grupo docker e pede confirmacao. --sim pula a pergunta e e SO para quem ja mostrou o aviso ao usuario
+# (por exemplo o danos-dev install docker). A troca roda no helper root (/usr/lib/danos/danos-docker-helper) pelo pkexec, acao
+# org.danos.docker.alterar do polkit: pede a senha do administrador na sessao ativa. Este script nao precisa de administrador.
+set -eu
+
+HELPER="${DANOS_DOCKER_HELPER:-/usr/lib/danos/danos-docker-helper}"
+PKEXEC="${DANOS_DOCKER_PKEXEC:-pkexec}"
+
+uso() {
+  echo "uso: danos-docker status | enable [--sim] | disable [--sim]" >&2
+  exit 2
+}
+
+confirmar() { # pergunta
+  if [ "$sim" = 1 ]; then return 0; fi
+  [ -t 0 ] || { echo "danos-docker: sem terminal para confirmar. Rode num terminal, ou use --sim se o aviso ja foi mostrado." >&2; exit 1; }
+  printf '%s [digite sim para continuar] ' "$1"
+  read -r resposta || resposta=""
+  [ "$resposta" = sim ] || { echo "Cancelado. Nada foi alterado."; exit 1; }
+}
+
+aviso_enable() {
+  cat << 'EOF'
+ATENCAO: quem esta no grupo docker tem, na pratica, privilegio de root neste computador.
+O Docker Engine roda como root, e qualquer membro do grupo consegue montar o disco inteiro
+dentro de um conteiner (docker run -v /:/host ...) e ler ou alterar qualquer arquivo, sem senha.
+Programa malicioso rodando como o seu usuario ganha o mesmo poder.
+
+O que esta troca faz:
+  - instala docker.io, docker-compose-v2 e docker-buildx (cerca de 260 MiB, baixados da internet);
+  - remove o podman-docker: o comando docker passa a ser o do Docker, e nao o do Podman;
+  - adiciona o usuario atual ao grupo docker;
+  - grava /etc/docker/daemon.json com "ip": "127.0.0.1".
+
+Rede e firewall: o Docker mexe no iptables por conta propria e passa por cima do ufw. Por isso, no DanOS,
+'docker run -p 8080:80' publica a porta so em 127.0.0.1 (este computador). Para publicar para a rede
+(outros computadores acessam), diga o endereco: 'docker run -p 0.0.0.0:8080:80 ...' (o ufw NAO vai barrar essa porta).
+
+Alternativa sem esse risco: o Podman rootless (o modo atual) roda os conteineres sem root e aceita os mesmos
+comandos docker. Veja docs/docker.md no repositorio do DanOS.
+EOF
+}
+
+[ $# -ge 1 ] || uso
+cmd="$1"
+shift
+sim=0
+if [ "$#" -gt 0 ]; then
+  [ "$cmd" != status ] || uso
+  [ "$#" -eq 1 ] && [ "$1" = --sim ] || uso
+  sim=1
+fi
+
+case "$cmd" in
+  status)
+    exec "$HELPER" status
+    ;;
+  enable)
+    [ "$(id -u)" -ne 0 ] || { echo "danos-docker: rode como usuario comum, nao como root (o grupo docker e para o seu usuario)." >&2; exit 1; }
+    aviso_enable
+    echo
+    confirmar "Trocar o Podman pelo Docker Engine e entrar no grupo docker?"
+    exec "$PKEXEC" "$HELPER" enable
+    ;;
+  disable)
+    [ "$(id -u)" -ne 0 ] || { echo "danos-docker: rode como usuario comum, nao como root." >&2; exit 1; }
+    confirmar "Voltar ao Podman com compatibilidade Docker e remover o Docker Engine?"
+    exec "$PKEXEC" "$HELPER" disable
+    ;;
+  *) uso ;;
+esac

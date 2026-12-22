@@ -31,6 +31,10 @@ Nenhum serviço novo fica ligado: o hook `0250` reprova a build se `podman.socke
 
 Medido no CI (job `build`): o `apt-get install` das listas passa de 506 MB para 512 MB instalados (cerca de 6 MB a mais: `passt`, `slirp4netns`, `aardvark-dns`, `catatonit`, `fuse-overlayfs` e os arquivos do DanOS), e a ISO final continua em 3,38 GiB (limite 3,5 GiB): 3.627.315.200 bytes contra 3.625.230.336 da `main` antes deste PR, cerca de 2 MiB a mais (+0,1%, job `measure`). `podman`, `distrobox`, `uidmap`, `conmon`, `crun` e `netavark` já entravam antes deste PR (o `podman` e o `distrobox` estavam na lista, sem os recomendados).
 
+## Compatibilidade com Docker
+
+O comando `docker` e o `docker compose` vêm do `podman-docker` e do `podman-compose` (#59); o Docker Engine fica sob demanda (`danos-docker enable`). Veja [docker.md](docker.md).
+
 ## Portas de rede
 
 Nenhuma porta de rede nova. O firewall (#63) e a sonda `DANOS-FIREWALL` continuam valendo: o `boot-test` reprova se algo escutar fora de `localhost` além do mDNS. O contêiner rootless publica porta só se o usuário pedir (`-p`), no usuário dele.
