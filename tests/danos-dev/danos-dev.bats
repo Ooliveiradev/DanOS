@@ -257,6 +257,16 @@ sem_linha() { if grep -q "$1" "$2"; then return 1; fi; }
   nao_instalado nodejs
 }
 
+@test "T-DEV-07ak: com o pkexec do sistema as variaveis DANOS_DEV_* nao valem (nao troca o programa que roda como root)" {
+  [ -x /usr/bin/pkexec ] || skip "sem /usr/bin/pkexec nesta maquina"
+  mkdir -p "$BATS_TEST_TMPDIR/semstub"
+  ln -s /usr/bin/pkexec "$BATS_TEST_TMPDIR/semstub/pkexec"
+  PATH="$BATS_TEST_TMPDIR/semstub:$PATH" run dev install node
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"não valem com o pkexec do sistema"* ]]
+  [ ! -e "$DANOS_DEV_ESTADO_DIR/node.estado" ]
+}
+
 @test "T-DEV-07p: as 5 stacks de apt instalam e removem de ponta a ponta" {
   for s in python node go java cpp; do
     run dev install "$s"

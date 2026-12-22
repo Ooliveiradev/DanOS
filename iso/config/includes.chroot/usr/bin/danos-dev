@@ -278,8 +278,12 @@ def rodar_ajudante(cfg, acao, stack):
         raise Erro(f"Falta o ajudante {cfg.ajudante}. Rode 'danos-dev doctor'.")
     cmd = [cfg.ajudante, acao, stack]
     if os.geteuid() != 0:
-        if not shutil.which("pkexec"):
+        pkexec = shutil.which("pkexec")
+        if not pkexec:
             raise Erro("Falta o pkexec (pacote polkit). Rode 'danos-dev doctor'.")
+        # DANOS_DEV_AJUDANTE (só dos testes) trocaria o programa que roda como root: com o pkexec de verdade, não vale.
+        if cfg.teste and os.path.realpath(pkexec).startswith(("/usr/", "/bin/", "/sbin/")):
+            raise Erro("As variáveis DANOS_DEV_* não valem com o pkexec do sistema. Nada foi alterado.")
         cmd = ["pkexec"] + cmd
     sys.stdout.flush()
     try:

@@ -73,6 +73,8 @@ Um pacote fora do catálogo é recusado em três lugares: no `danos-dev` (a stac
 - **`remove` desfaz exatamente isso.** Remove (`apt-get purge`) só os pacotes do registro. O que já estava no sistema (como o `python3`) fica. Um pacote que outra stack também acrescentou fica. Antes de remover, o ajudante simula (`apt-get -s purge`): se o apt tirasse mais do que a lista (algum programa depende do pacote), **não remove nada** e diz quais seriam. O espaço liberado é a soma do tamanho instalado dos pacotes removidos.
 - **Rust.** A instalação do `rustup` do Ubuntu traz `rustup`, `cargo` e `rustc` em `/usr/bin`. O toolchain vem de `rustup toolchain install <versão> --profile minimal --no-self-update` (de `static.rust-lang.org`, e o próprio rustup confere o hash de cada arquivo; não há `curl | sh`) e vai para `~/.rustup`. O `danos-dev` define o padrão (`rustup default`) só se o usuário não tiver um. O `remove rust` desinstala os toolchains que ele instalou (registrados em `~/.local/state/danos-dev/rust.estado`) e apaga `~/.rustup` só se ele não existia antes. `~/.cargo`, se o usuário criou, não é tocado.
 - **Idempotência.** Repetir o `install` não faz nada. Se um passo falhar (o apt, ou a rede no rustup), a stack aparece como `incompleta` no `status` e no `doctor`, e rodar o `install` de novo continua do ponto parado. Repetir o `remove` de algo já removido não faz nada.
+- **Vários usuários.** Os pacotes do apt valem para todos; o toolchain do Rust é de cada usuário. Quem remove a stack tira os pacotes do sistema para todos. Em outro usuário, a stack aparece como incompleta até ele rodar danos-dev install rust.
+- **Variáveis de teste.** As DANOS_DEV_* só existem para os testes: o ajudante as recusa como root e o comando as recusa junto com o pkexec do sistema.
 - **Sem rede no ajudante e no comando.** Só o `apt-get` e o `rustup` falam com a rede. Se o apt não achar um pacote, rode `sudo apt update` e repita.
 
 ## Fontes externas
@@ -87,7 +89,7 @@ Só o `rustup toolchain install`, de `static.rust-lang.org` (registrada em [THIR
 
 ## Testes
 
-- `tests/danos-dev/danos-dev.bats` (T-DEV-07a a 07aj, job `tests`): roda sem root e sem rede, com dublês de `apt-get`, `dpkg-query`, `pkexec` e `rustup` em `tests/danos-dev/stubs/` e os arquivos reais. Cobre catálogo inválido, stack e pacote fora do catálogo (CLI e ajudante), catálogo adulterado, instalar, repetir, remover só o que foi acrescentado, remoção recusada por dependência, pacote compartilhado, falha do apt e do rustup, senha negada, `--backend` e `--versao`, `doctor`, a ação do polkit e o hook `0330`.
+- `tests/danos-dev/danos-dev.bats` (T-DEV-07a a 07ak, job `tests`): roda sem root e sem rede, com dublês de `apt-get`, `dpkg-query`, `pkexec` e `rustup` em `tests/danos-dev/stubs/` e os arquivos reais. Cobre catálogo inválido, stack e pacote fora do catálogo (CLI e ajudante), catálogo adulterado, instalar, repetir, remover só o que foi acrescentado, remoção recusada por dependência, pacote compartilhado, falha do apt e do rustup, senha negada, `--backend` e `--versao`, `doctor`, a ação do polkit e o hook `0330`.
 
 ### Roteiro em máquina real (falta a medição; a lista única de hardware real tem o item)
 
