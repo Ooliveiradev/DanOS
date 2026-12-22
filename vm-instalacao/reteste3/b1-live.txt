@@ -1,0 +1,13 @@
+SEQ=1295 RC=0
+---STDOUT---
+XKBMODEL="abnt2"
+XKBLAYOUT="br"
+XKBVARIANT=""
+XKBOPTIONS="lv3:ralt_switch"
+rules:      evdev
+model:      abnt2
+layout:     br
+
+---STDERR---
+
+

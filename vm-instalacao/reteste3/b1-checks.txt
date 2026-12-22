@@ -1,0 +1,22 @@
+SEQ=1298 RC=0
+---STDOUT---
+== keyboard
+XKBMODEL="abnt2"
+XKBLAYOUT="br"
+XKBVARIANT=""
+== kxkbrc
+[Layout]
+Model=abnt2
+-rw-r--r-- 1 root root 21 Dec 22 08:43 /etc/xdg/kxkbrc
+== user kxkbrc
+cat: /home/ana/.config/kxkbrc: No such file or directory
+== env
+XKB_DEFAULT_MODEL=abnt2
+XKB_DEFAULT_LAYOUT=br
+== showkey
+UEFI
+/usr/bin/kate
+
+---STDERR---
+
+
