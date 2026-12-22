@@ -209,6 +209,7 @@ MODELO="$R/usr/lib/danos/instalador/herdar-modelo-teclado"
 [ -f "$MODELO" ] || erro "falta /usr/lib/danos/instalador/herdar-modelo-teclado (o instalado herda o modelo do teclado do live)"
 chmod 0755 "$MODELO"
 sh -n "$MODELO" || erro "herdar-modelo-teclado tem erro de sintaxe"
+# shellcheck disable=SC2016 # o ${ROOT} e literal: e o texto que o Calamares expande
 grep -Fq 'command: "/usr/lib/danos/instalador/herdar-modelo-teclado ${ROOT}"' "$MOD/shellprocess_danos-teclado.conf" \
   || erro "shellprocess_danos-teclado.conf precisa chamar /usr/lib/danos/instalador/herdar-modelo-teclado \${ROOT}"
 grep -Eq '^dontChroot: true$' "$MOD/shellprocess_danos-teclado.conf" \
