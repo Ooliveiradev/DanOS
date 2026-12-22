@@ -6,18 +6,20 @@
 # (keyboard/Config.cpp, getCurrentKeyboardLayoutXkb, Calamares 3.3.14), e o Xwayland responde com o padrao dele (pc105, us):
 # o KWin recebe o layout pelo XKB_DEFAULT_LAYOUT (51-danos-teclado.sh), mas o Xwayland nao le essa variavel. Sem este passo a
 # tela mostrava English (US) no live em pt-BR e o sistema instalado saia com XKBLAYOUT="us".
-# Roda pelo autostart (/etc/xdg/autostart/danos-teclado-xwayland.desktop), so no live (boot=casper). Nunca falha a sessao:
+# Roda pelo autostart (/etc/xdg/autostart/danos-teclado-xwayland.desktop), so no live (/rofs/etc, o squashfs que o casper monta). Nunca falha a sessao:
 # sem arquivo, sem DISPLAY ou sem setxkbmap, nao faz nada. O limpar-live tira este script e o autostart do sistema instalado.
-# Variaveis para teste: DANOS_TECLADO_ARQ (no lugar de /etc/default/keyboard) e DANOS_TECLADO_CMDLINE (no lugar de /proc/cmdline).
+# O live nao leva boot=casper no /proc/cmdline (medido na VM, ISO danos-ci-327: so BOOT_IMAGE, hostname, username, locale e keyboard-configuration);
+# por isso o sinal e o /rofs/etc, o mesmo da danos-containers-live.service e do apparmor.service.
+# Variaveis para teste: DANOS_TECLADO_ARQ (no lugar de /etc/default/keyboard) e DANOS_TECLADO_ROFS (no lugar de /rofs/etc).
 set -u
 LC_ALL=C
 export LC_ALL
 
 ARQ="${DANOS_TECLADO_ARQ:-/etc/default/keyboard}"
-CMDLINE="${DANOS_TECLADO_CMDLINE:-/proc/cmdline}"
+ROFS="${DANOS_TECLADO_ROFS:-/rofs/etc}"
 
-# So no live: o casper e quem grava o layout do menu de boot.
-grep -qw 'boot=casper' "$CMDLINE" 2> /dev/null || exit 0
+# So no live: o casper e quem grava o layout do menu de boot, e so nele existe /rofs.
+[ -d "$ROFS" ] || exit 0
 [ -r "$ARQ" ] || exit 0
 [ -n "${DISPLAY:-}" ] || exit 0
 command -v setxkbmap > /dev/null 2>&1 || exit 0

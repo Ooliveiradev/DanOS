@@ -6,7 +6,7 @@ Issue #48 (RF04, T-INS-03). Opção "Criptografar o disco" nas partições autom
 
 | Parte | Como fica |
 |---|---|
-| Tela de partições | Com "Apagar o disco" (ou "Substituir"), aparece a caixa de criptografia com senha e confirmação. Vem **desmarcada** (`preCheckEncryption: false`). **Pendência do dono:** marcada ou desmarcada por padrão. |
+| Tela de partições | Com "Apagar o disco" (ou "Substituir"), aparece a caixa de criptografia com senha e confirmação. Vem **desmarcada** (`preCheckEncryption: false`). Decisão do dono (2026-12-22). |
 | Formato | LUKS2 (`luksGeneration: luks2`), PBKDF argon2id do `cryptsetup` 2.8 (padrão). |
 | Layout (GPT, UEFI) | ESP (300 MiB, `/boot/efi`), `/boot` ext4 **sem cifra** (2 GiB), raiz em LUKS2 (ext4 ou btrfs dentro do volume). |
 | Layout (BIOS) | Tabela msdos (padrão do Calamares em BIOS): `/boot` ext4 sem cifra e raiz em LUKS2. O GRUB vai para o MBR do disco. |
@@ -24,7 +24,7 @@ Com o `/boot` fora do volume, o GRUB só lê o kernel e o initramfs; a senha é 
 Custos:
 
 - O `/boot` fica sem cifra: guarda kernel e initramfs (sem dados do usuário e sem a chave do disco). Quem tem o disco em mãos pode trocar o kernel (ataque de "evil maid"); só Secure Boot com o kernel assinado (#49) e a medição por TPM (fora do escopo) fecham isso.
-- O layout do Calamares **não é condicional**: o `/boot` de 2 GiB existe em **toda** instalação automática, cifrada ou não, e fica fora dos snapshots do btrfs (#52). **Pendência do dono:** o tamanho (2 GiB provisório; o Kubuntu usa 4 GiB). Com a raiz de 100%, a pessoa que não cifra perde 2 GiB para uma partição a mais.
+- O layout do Calamares **não é condicional**: o `/boot` de 2 GiB existe em **toda** instalação automática, cifrada ou não, e fica fora dos snapshots do btrfs (#52). O tamanho de 2 GiB é decisão do dono (2026-12-22; o Kubuntu usa 4 GiB). Com a raiz de 100%, a pessoa que não cifra perde 2 GiB para uma partição a mais.
 - O Calamares exibiria um aviso de "partição de boot não cifrada" ao marcar a criptografia; ele fica desligado (`showNotEncryptedBootMessage: false`), e o texto deste documento explica a escolha.
 
 ### Aviso de senha esquecida
@@ -69,7 +69,7 @@ sudo cryptsetup luksDump /dev/<disco>                # deve listar os dois keysl
 
 ## Como é conferido
 
-- **CI (tests):** `tests/iso/instalador-calamares.bats` (T-CAL-16, 31 a 36): reprova se a criptografia nas partições automáticas sumir, se o `luksGeneration` deixar de ser LUKS2, se o `/boot` separado faltar, estiver cifrado, não for ext4 ou não tiver tamanho fixo, se a raiz tiver `noEncrypt`, se faltar `cryptsetup`/`cryptsetup-initramfs` na imagem, se o `luksbootkeyfile` sair da sequência ou o `crypttabOptions` mudar, ou se este documento perder as seções de recuperação.
+- **CI (tests):** `tests/iso/instalador-calamares.bats` (T-CAL-16, 33 a 38): reprova se a criptografia nas partições automáticas sumir, se o `luksGeneration` deixar de ser LUKS2, se o `/boot` separado faltar, estiver cifrado, não for ext4 ou não tiver tamanho fixo, se a raiz tiver `noEncrypt`, se faltar `cryptsetup`/`cryptsetup-initramfs` na imagem, se o `luksbootkeyfile` sair da sequência ou o `crypttabOptions` mudar, ou se este documento perder as seções de recuperação.
 - **CI (build da ISO):** o hook `0300` aplica as mesmas conferências ao `/etc/calamares` e ao `dpkg` reais da imagem.
 - **Roteiro na VM (T-INS-03; fora do CI, para o worker de VM):** repetir em **UEFI** e em **BIOS**, uma vez com ext4 e outra com **btrfs**.
   1. Instalar com "Apagar o disco" e a caixa "Criptografar o disco" marcada, senha de disco diferente da de usuário. Conferir no Resumo: ESP (só UEFI), `/boot` ext4 de 2 GiB e a raiz como volume LUKS (`luks2`).

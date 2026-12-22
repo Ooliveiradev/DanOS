@@ -80,7 +80,7 @@ confere() { # secao itens...
 }
 confere show welcome locale keyboard partition users summary finished \
   || erro "settings.conf: sequencia de telas (show) incorreta; esperado welcome locale keyboard partition users summary finished"
-confere exec partition mount unpackfs machineid fstab locale keyboard localecfg shellprocess@danos-formatos luksbootkeyfile users displaymanager networkcfg hwclock \
+confere exec partition mount unpackfs machineid fstab locale keyboard shellprocess@danos-teclado localecfg shellprocess@danos-formatos luksbootkeyfile users displaymanager networkcfg hwclock \
   shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-limpeza shellprocess@danos-gpu initramfscfg initramfs grubcfg \
   contextualprocess@danos-efi bootloader shellprocess@danos-cdrom shellprocess@danos-logs umount \
   || erro "settings.conf: sequencia de execucao (exec) incorreta"
@@ -233,6 +233,16 @@ chmod 0755 "$FORMATOS"
 sh -n "$FORMATOS" || erro "ajustar-formatos tem erro de sintaxe"
 grep -Fq 'command: "/usr/lib/danos/instalador/ajustar-formatos"' "$MOD/shellprocess_danos-formatos.conf" \
   || erro "shellprocess_danos-formatos.conf precisa chamar /usr/lib/danos/instalador/ajustar-formatos"
+# Modelo do teclado (R29-3): o passo logo depois do keyboard faz o instalado herdar o modelo do live (abnt2 no pt-BR); roda no live.
+MODELO="$R/usr/lib/danos/instalador/herdar-modelo-teclado"
+[ -f "$MODELO" ] || erro "falta /usr/lib/danos/instalador/herdar-modelo-teclado (o instalado herda o modelo do teclado do live)"
+chmod 0755 "$MODELO"
+sh -n "$MODELO" || erro "herdar-modelo-teclado tem erro de sintaxe"
+# shellcheck disable=SC2016 # o ${ROOT} e literal: e o texto que o Calamares expande
+grep -Fq 'command: "/usr/lib/danos/instalador/herdar-modelo-teclado ${ROOT}"' "$MOD/shellprocess_danos-teclado.conf" \
+  || erro "shellprocess_danos-teclado.conf precisa chamar /usr/lib/danos/instalador/herdar-modelo-teclado \${ROOT}"
+grep -Eq '^dontChroot: true$' "$MOD/shellprocess_danos-teclado.conf" \
+  || erro "shellprocess_danos-teclado.conf precisa de dontChroot: true (le o /etc/default/keyboard do live)"
 # Disco da ISO (so na build real): o passo de EFI instala o GRUB assinado a partir dele.
 if [ -z "$R" ]; then
   [ -f /etc/apt/sources.list.d/cdrom.sources ] || erro "falta /etc/apt/sources.list.d/cdrom.sources: o passo de EFI (contextualprocess@danos-efi) instala o GRUB assinado a partir do disco da ISO"

@@ -93,7 +93,7 @@ Detalhes do `build`:
 - **Base fixada:** a ISO do Kubuntu é baixada a cada execução e conferida contra o SHA-256 de `iso/base.conf`; se não bater, a build falha. Não há cache de ISO (cota de 10 GiB do repositório; o download leva menos de 1 min no runner).
 - **Disco:** o trabalho fica em `/mnt` (`DANOS_WORK_DIR`), com .NET, Android, GHC e CodeQL removidos do runner. O job registra `df -h` antes e depois, e o resumo traz o mínimo de disco livre medido.
 - **Resumo:** `$GITHUB_STEP_SUMMARY` mostra tamanho da ISO, SHA-256, número de pacotes e tempo de cada etapa.
-- **Artefatos:** `danos-iso` (ISO, SHA-256, manifesto de pacotes e relatório; 14 dias), `danos-iso-boot-test` (ISO só para o teste de boot, com console serial; 1 dia) e `boot-bios` e `boot-uefi` (captura de tela e log serial; 14 dias).
+- **Artefatos:** `danos-iso` (ISO, SHA-256, manifesto de pacotes, fontes da build e relatório; 14 dias; ver [reproducibilidade](docs/reproducibilidade.md)), `danos-iso-boot-test` (ISO só para o teste de boot, com console serial; 1 dia) e `boot-bios` e `boot-uefi` (captura de tela e log serial; 14 dias). Mudou a lista de pacotes, o instantâneo ou o Firefox fixado? Atualize `iso/packages.lock` (ver [reproducibilidade](docs/reproducibilidade.md)).
 - **Limites:** `timeout-minutes: 60` no `build`; medido no spike: 13 a 16 min.
 - **Proteção do `main`:** `reuse`, `shellcheck` e `signoff` são obrigatórios. Incluir `packages`, `build` e `boot-test` depois que a build ficar estável no `main`.
 

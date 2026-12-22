@@ -108,7 +108,27 @@ if [ -n "$kpid" ] && [ -r "/proc/$kpid/environ" ]; then
   idxkb="$(tr '\0' '\n' < "/proc/$kpid/environ" 2> /dev/null | sed -n 's/^XKB_DEFAULT_LAYOUT=//p' | head -n 1)"
   idxkb="${idxkb:-n/d}"
 fi
-echo "DANOS-IDIOMA lang=$idlang locale=${idlocale:-n/d} xkbenv=$idxkb kwin=$idkwin layout=${idlayout:-n/d}"
+# xwayland: o layout que o Xwayland da sessao responde a `setxkbmap -query`, o mesmo que o Calamares le (#25, #46, defeito D2). O autostart
+# danos-teclado-xwayland o passa ao Xwayland; a sonda usa o DISPLAY e o XAUTHORITY do plasmashell (a mesma sessao) e espera ate 90 s por ele.
+idxw=n/d
+idxwm=n/d   # modelo no Xwayland (abnt2 na entrada pt-BR; R29-3): o teclado-xwayland passa o XKBMODEL do live junto com o layout
+if [ -n "$psid" ] && [ -r "/proc/$psid/environ" ] && command -v setxkbmap > /dev/null 2>&1; then
+  xwdisplay="$(tr '\0' '\n' < "/proc/$psid/environ" 2> /dev/null | sed -n 's/^DISPLAY=//p' | head -n 1)"
+  xwauth="$(tr '\0' '\n' < "/proc/$psid/environ" 2> /dev/null | sed -n 's/^XAUTHORITY=//p' | head -n 1)"
+  # Sem XAUTHORITY no ambiente do plasmashell, usa o -auth da linha de comando do Xwayland.
+  if [ -z "$xwauth" ]; then xwauth="$(ps -eo args= 2> /dev/null | sed -n 's/^[^ ]*Xwayland .*-auth \([^ ]*\).*/\1/p' | head -n 1)"; fi
+  xwi=0
+  while [ -n "$xwdisplay" ] && [ -n "$idusuario" ] && [ "$xwi" -lt 90 ]; do
+    xwq="$(runuser -u "$idusuario" -- env DISPLAY="$xwdisplay" XAUTHORITY="$xwauth" timeout 20 setxkbmap -query 2> /dev/null || true)"
+    xwl="$(printf '%s\n' "$xwq" | sed -n 's/^layout:[[:space:]]*//p' | head -n 1)"
+    if [ -n "$xwl" ]; then idxw="$xwl"; idxwm="$(printf '%s\n' "$xwq" | sed -n 's/^model:[[:space:]]*//p' | head -n 1)"; idxwm="${idxwm:-n/d}"; fi
+    if [ "$idxw" = "$idxkb" ]; then break; fi
+    sleep 3
+    xwi=$((xwi + 3))
+  done
+  echo "DANOS-IDIOMA-DIAG xwayland display=${xwdisplay:-n/d} auth=${xwauth:+definido} consulta=$idxw espera=${xwi}s"
+fi
+echo "DANOS-IDIOMA lang=$idlang locale=${idlocale:-n/d} xkbenv=$idxkb kwin=$idkwin xwayland=$idxw xwmodel=$idxwm layout=${idlayout:-n/d}"
 plasma=0
 prompt=0
 if pgrep -x plasmashell > /dev/null 2>&1; then plasma=1; fi
