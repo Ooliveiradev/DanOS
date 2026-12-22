@@ -8,6 +8,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -340,6 +341,27 @@ class TestVerificar(Base):
         d["packages"][1]["licenseDeclared"] = "MIT; rm -rf /"
         escreve(self.sbom, json.dumps(d))
         self.assertIn("licenseDeclared", self.main("verificar", self.sbom)[1])
+
+    def test_pacote_sem_filesanalyzed_nao_contem_arquivos(self):
+        self.gerar()
+        d = self.doc()
+        next(p for p in d["packages"] if p["SPDXID"] == sbom.ID_FONTES)["filesAnalyzed"] = False
+        escreve(self.sbom, json.dumps(d))
+        self.assertIn("filesAnalyzed", self.main("verificar", self.sbom)[1])
+
+    def test_pacote_de_fontes_tem_codigo_de_verificacao(self):
+        self.gerar()
+        fontes = next(p for p in self.doc()["packages"] if p["SPDXID"] == sbom.ID_FONTES)
+        self.assertTrue(fontes["filesAnalyzed"])
+        self.assertRegex(fontes["packageVerificationCode"]["packageVerificationCodeValue"], r"^[0-9a-f]{40}$")
+        self.assertEqual(fontes["licenseInfoFromFiles"], ["CC-BY-SA-4.0", "MIT"])
+
+    @unittest.skipUnless(shutil.which("pyspdxtools") or os.environ.get("DANOS_EXIGE_PYSPDXTOOLS"),
+                         "pyspdxtools nao instalado (o job sbom do CI instala e exige)")
+    def test_ferramenta_oficial_pyspdxtools_aceita_o_sbom(self):
+        self.gerar()
+        r = subprocess.run(["pyspdxtools", "-i", self.sbom], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_linha_de_comando_real(self):
         self.gerar()

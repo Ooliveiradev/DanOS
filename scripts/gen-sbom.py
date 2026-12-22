@@ -84,8 +84,8 @@ def paragrafos(texto):
 
 def pacotes_instalados(rootfs):
     """Pacotes com estado `install ok installed` do dpkg do rootfs, ordenados por nome e arquitetura."""
-    status = os.path.join(rootfs, "var", "lib", "dpkg", "status")
-    if not os.path.isfile(status):
+    status = resolver(rootfs, "/var/lib/dpkg/status")
+    if not status:
         raise Erro(f"sem var/lib/dpkg/status em {rootfs}: nao e um rootfs")
     with open(status, encoding="utf-8", errors="replace") as f:
         texto = f.read()
@@ -346,12 +346,13 @@ def montar(rootfs, iso, versao, repo, criado):
     regras = carregar_reuse(repo)
     lista.append({
         "SPDXID": ID_FONTES, "name": "danos", "versionInfo": versao, "downloadLocation":
-        "git+https://github.com/Ooliveiradev/DanOS", "filesAnalyzed": False, "licenseConcluded": NOASSERTION,
+        "git+https://github.com/Ooliveiradev/DanOS", "filesAnalyzed": True, "licenseConcluded": NOASSERTION,
         "licenseDeclared": "MIT", "copyrightText": NOASSERTION,
         "comment": "Arquivos proprios do DanOS; a licenca de cada um vem do REUSE.toml.",
     })
+    fontes = lista[-1]
     relacoes.append({"spdxElementId": ID_ISO, "relationshipType": "GENERATED_FROM", "relatedSpdxElement": ID_FONTES})
-    arquivos = []
+    arquivos, sha1s, licencas_arq = [], [], set()
     for i, caminho in enumerate(arquivos_do_repo(repo), 1):
         real = os.path.join(repo, caminho)
         if not os.path.isfile(real):
@@ -359,6 +360,8 @@ def montar(rootfs, iso, versao, repo, criado):
         lic, copia = info_reuse(regras, caminho)
         sha1, sha256 = hashes(real)
         fid = f"SPDXRef-File-{i}"
+        sha1s.append(sha1)
+        licencas_arq.update(re.findall(r"[A-Za-z0-9.+\-]+", re.sub(r"\b(?:AND|OR|WITH)\b", " ", lic or "")))
         arquivos.append({
             "SPDXID": fid, "fileName": "./" + caminho,
             "checksums": [{"algorithm": "SHA1", "checksumValue": sha1}, {"algorithm": "SHA256", "checksumValue": sha256}],
@@ -366,6 +369,12 @@ def montar(rootfs, iso, versao, repo, criado):
             "copyrightText": copia or NOASSERTION,
         })
         relacoes.append({"spdxElementId": ID_FONTES, "relationshipType": "CONTAINS", "relatedSpdxElement": fid})
+
+    # SPDX 2.3, 7.9: com filesAnalyzed verdadeiro o pacote leva o codigo de verificacao (SHA-1 dos SHA-1 dos arquivos
+    # em ordem) e as licencas encontradas nos arquivos; sem isso, CONTAINS para arquivos so e valido com filesAnalyzed.
+    codigo = hashlib.sha1("".join(sorted(sha1s)).encode()).hexdigest()
+    fontes["packageVerificationCode"] = {"packageVerificationCodeValue": codigo}
+    fontes["licenseInfoFromFiles"] = sorted(licencas_arq) or [NOASSERTION]
 
     doc = {
         "spdxVersion": "SPDX-2.3", "dataLicense": "CC0-1.0", "SPDXID": RAIZ_DOC,
@@ -500,6 +509,13 @@ def validar(doc, sha256_iso=None, esperado_pacotes=None):
     if not isinstance(rels, list):
         erros.append("`relationships` deve ser uma lista")
         rels = []
+    sem_arquivos = {p.get("SPDXID") for p in pacotes if isinstance(p, dict) and p.get("filesAnalyzed") is False}
+    ids_arquivos = {a.get("SPDXID") for a in arquivos if isinstance(a, dict)}
+    for r in rels:
+        if isinstance(r, dict) and r.get("relationshipType") == "CONTAINS" and r.get("spdxElementId") in sem_arquivos \
+                and r.get("relatedSpdxElement") in ids_arquivos:
+            erros.append(f"{r['spdxElementId']} tem filesAnalyzed falso mas contem arquivos (SPDX 2.3, 7.8)")
+            break
     for r in rels:
         if not (isinstance(r, dict) and all(isinstance(r.get(k), str) for k in
                                             ("spdxElementId", "relationshipType", "relatedSpdxElement"))):
