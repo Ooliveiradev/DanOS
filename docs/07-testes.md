@@ -32,7 +32,7 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 ### Instalador
 | ID | Caso | Requisito | Esperado |
 |---|---|---|---|
-| T-INS-01 | Instalação apagando o disco (UEFI) | RF03 | Sistema instalado reinicia no DanOS. No CI: configuração própria conferida (`tests/iso/instalador-calamares.bats`, T-CAL-01 a 25, e hook `0300`); a instalação inteira é na VM, roteiro em `instalador-calamares.md`. |
+| T-INS-01 | Instalação apagando o disco (UEFI) | RF03 | Sistema instalado reinicia no DanOS. No CI: configuração própria conferida (`tests/iso/instalador-calamares.bats`, T-CAL-01 a 30, e hook `0300`); a instalação inteira é na VM, roteiro em `instalador-calamares.md`. |
 | T-INS-02 | Instalação em BIOS | RF03 | Idem. |
 | T-INS-03 | Instalação com LUKS | RF04 | Pede senha no boot. |
 | T-INS-04 | Instalação com Secure Boot ligado | RF05 | Boot funciona, `mokutil --sb-state` = enabled. |

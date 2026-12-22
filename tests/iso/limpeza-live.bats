@@ -86,6 +86,18 @@ shift 2
 [ -z "${FAKE_APT_FICA:-}" ] || exit 0
 for p; do grep -vx "$p .*" "$ESTADO" > "$ESTADO.novo" || true; mv "$ESTADO.novo" "$ESTADO"; done
 EOF
+  # dpkg-divert: --list devolve o desvio de FAKE_DESVIO (como o hook 0130-marca cria); toda chamada fica em DIVERT_LOG.
+  cat > "$BATS_TEST_TMPDIR/bin/dpkg-divert" << 'EOF'
+#!/bin/sh
+echo "dpkg-divert $*" >> "$DIVERT_LOG"
+case " $* " in
+  *" --list "*) [ -z "${FAKE_DESVIO:-}" ] || printf 'local diversion of %s to %s.distrib\n' "$FAKE_DESVIO" "$FAKE_DESVIO" ;;
+  *" --remove "*) [ -z "${FAKE_DESVIO_ERRO:-}" ] || exit 2 ;;
+esac
+exit 0
+EOF
+  : > "$BATS_TEST_TMPDIR/divert.log"
+  export DIVERT_LOG="$BATS_TEST_TMPDIR/divert.log"
   chmod +x "$BATS_TEST_TMPDIR/bin/"*
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
   export DANOS_INSTALADOR_ROOT="$RF" DANOS_LIMPEZA_ROOT="$RF"
@@ -380,4 +392,51 @@ limpar() { run sh "$RF/usr/lib/danos/instalador/limpar-live"; }
   run sh -c 'cd "$1" && sh "$2"' _ "$BATS_TEST_TMPDIR/cwd" "$RF/usr/lib/danos/instalador/limpar-live"
   [ "$status" -eq 0 ]
   [ -z "$(grep -E '^(casper|calamares)' "$ESTADO" || true)" ]
+}
+@test "T-LIMP-33 (D4): o atalho Instalar DanOS sai do menu de aplicativos e o desvio do dpkg da marca sai junto" {
+  mkdir -p "$RF/usr/share/applications"
+  printf '[Desktop Entry]\nName=Install DanOS\nExec=sudo /usr/bin/calamares-launch-normal\n' > "$RF/usr/share/applications/kubuntu-calamares.desktop"
+  printf '[Desktop Entry]\nName=Instalador\nExec=/usr/bin/calamares-launch-oem\n' > "$RF/usr/share/applications/instalador.desktop"
+  printf '[Desktop Entry]\nName=Dolphin\nExec=dolphin\n' > "$RF/usr/share/applications/org.kde.dolphin.desktop"
+  : > "$RF/usr/share/applications/kubuntu-calamares.desktop.distrib"
+  FAKE_DESVIO=/usr/share/applications/kubuntu-calamares.desktop limpar
+  [ "$status" -eq 0 ]
+  [ ! -e "$RF/usr/share/applications/kubuntu-calamares.desktop" ]
+  [ ! -e "$RF/usr/share/applications/kubuntu-calamares.desktop.distrib" ]
+  [ ! -e "$RF/usr/share/applications/instalador.desktop" ]
+  [ -e "$RF/usr/share/applications/org.kde.dolphin.desktop" ]
+  grep -q -- "--root=$RF --list /usr/share/applications/\*calamares\*" "$DIVERT_LOG"
+  grep -q -- "--root=$RF --local --remove /usr/share/applications/kubuntu-calamares.desktop" "$DIVERT_LOG"
+  [[ "$output" == *"desvio do dpkg removido: /usr/share/applications/kubuntu-calamares.desktop"* ]]
+}
+
+@test "T-LIMP-34 (D4): desvio do dpkg que nao sai so avisa; o atalho ja saiu e a instalacao segue" {
+  mkdir -p "$RF/usr/share/applications"
+  printf '[Desktop Entry]\nExec=sudo /usr/bin/calamares-launch-normal\n' > "$RF/usr/share/applications/kubuntu-calamares.desktop"
+  FAKE_DESVIO=/usr/share/applications/kubuntu-calamares.desktop FAKE_DESVIO_ERRO=1 limpar
+  [ "$status" -eq 0 ]
+  [ ! -e "$RF/usr/share/applications/kubuntu-calamares.desktop" ]
+  [[ "$output" == *"nao consegui remover o desvio"* ]]
+}
+
+@test "T-LIMP-35: a configuracao do Calamares do DanOS sai de /etc/calamares (so a com a marca do DanOS) e os passos do live saem" {
+  for c in keyboard shellprocess_danos-gpu contextualprocess_danos-efi; do
+    printf '# SPDX-''License-Identifier: MIT\n---\n' > "$RF/etc/calamares/modules/$c.conf"
+  done
+  printf '# Configuracao propria do instalador (#46, RF03)\n---\n' > "$RF/etc/calamares/settings.conf"
+  printf '# SPDX-''License-Identifier: GPL-3.0-or-later\n---\n' > "$RF/etc/calamares/modules/bootloader.conf"
+  mkdir -p "$RF/etc/xdg/autostart"
+  : > "$RF/etc/xdg/autostart/danos-teclado-xwayland.desktop"
+  : > "$RF/usr/lib/danos/instalador/teclado-xwayland"
+  : > "$RF/usr/lib/danos/instalador/ajustar-formatos"
+  limpar
+  [ "$status" -eq 0 ]
+  for c in keyboard shellprocess_danos-gpu contextualprocess_danos-efi shellprocess_danos-limpeza; do
+    [ ! -e "$RF/etc/calamares/modules/$c.conf" ]
+  done
+  [ ! -e "$RF/etc/calamares/settings.conf" ]
+  [ -e "$RF/etc/calamares/modules/bootloader.conf" ]
+  [[ "$output" == *"/etc/calamares ficou com arquivos que nao sao do DanOS"* ]]
+  [ ! -e "$RF/etc/xdg/autostart/danos-teclado-xwayland.desktop" ]
+  [ ! -e "$RF/usr/lib/danos/instalador" ]
 }

@@ -5,10 +5,12 @@
 #  1. pacotes do instalador e do mecanismo de live (casper, calamares*, libcalamares*, live-*; a tela de boas-vindas da base ja sai pela purge.list da ISO):
 #     `apt-get purge`, sem autoremove. Antes, uma SIMULACAO: se o apt fosse remover qualquer outro pacote (um metapacote que
 #     dependa do casper, por exemplo), a limpeza para com erro em vez de levar algo essencial junto.
-#  2. atalho "Instalar DanOS" do desktop (skel e homes) e do painel (lista `launchers=` do Plasma).
+#  2. atalho "Instalar DanOS" do desktop (skel e homes), do painel (lista `launchers=` do Plasma) e do menu de aplicativos
+#     (/usr/share/applications e o desvio do dpkg que o hook 0130-marca criou para ele).
 #  3. login automatico do SDDM que aponta para um usuario que nao existe aqui (o do live). O login automatico que o
 #     usuario escolheu na instalacao aponta para uma conta que existe e fica.
-#  4. arquivos do DanOS que so valem no live (unidade e configuracao do Podman do live, #54) e historicos do live.
+#  4. arquivos do DanOS que so valem no live (unidade e configuracao do Podman do live, #54) e historicos do live; a
+#     configuracao do Calamares do DanOS em /etc/calamares e os passos do instalador que so servem no live.
 #  5. conferencia: nenhuma conta com shell e senha vazia, sem NOPASSWD no sudo, nenhum pacote do live restante.
 # O usuario live NAO e removido por nome: o casper o cria so na inicializacao do live (fora do squashfs), entao o
 # sistema instalado nunca o recebe; apagar por nome poderia apagar a conta que a pessoa escolheu com o mesmo nome.
@@ -84,6 +86,32 @@ passo_atalhos() {
     # launchers=applications:a.desktop,applications:<instalador>.desktop,...  ->  sem a entrada do Calamares.
     sed -i -E -e '/^launchers=/s/,applications:[^,]*calamares[^,]*\.desktop//g' -e '/^launchers=/s/^launchers=applications:[^,]*calamares[^,]*\.desktop,?/launchers=/' "$f"
   done
+  # Menu de aplicativos (defeito D4 do teste na VM, R28-1): o hook 0130-marca desvia (dpkg-divert --local) o
+  # atalho do instalador do pacote de configuracao da base e grava a copia com a marca do DanOS, que nenhum pacote possui. O purge do pacote leva o
+  # original desviado e deixa a copia e o desvio: "Instalar DanOS" ficava no menu do sistema instalado, apontando para o
+  # Calamares que ja saiu. Sai todo .desktop do instalador e, depois, cada desvio local de atalho do instalador.
+  for f in "$R"/usr/share/applications/*.desktop; do
+    [ -f "$f" ] || [ -L "$f" ] || continue
+    case "${f##*/}" in
+      *calamares*) ;;
+      *) grep -Eq '^Exec=.*calamares' "$f" 2> /dev/null || continue ;;
+    esac
+    rm -f "$f"
+    aviso "atalho do instalador removido do menu: ${f#"$R"}"
+  done
+  if command -v dpkg-divert > /dev/null 2>&1; then
+    dpkg-divert ${R:+--root="$R"} --list '/usr/share/applications/*calamares*' 2> /dev/null |
+      awk '$1 == "local" && $2 == "diversion" && $3 == "of" && $5 == "to" { print $4, $6 }' |
+      while read -r alvo destino; do
+        rm -f "$R$alvo"
+        if dpkg-divert ${R:+--root="$R"} --local --remove "$alvo" > /dev/null; then
+          rm -f "$R$destino"
+          aviso "desvio do dpkg removido: $alvo"
+        else
+          aviso "nao consegui remover o desvio do dpkg de $alvo (o atalho ja saiu)"
+        fi
+      done
+  fi
 }
 
 # [Autologin] com User= que nao existe em /etc/passwd (o usuario do live) perde User e Session.
@@ -116,13 +144,25 @@ passo_arquivos_live() {
   rm -rf "$R/tmp/danos" "$R"/var/crash/*.crash
 }
 
-# Sobras da configuracao do Calamares (a do DanOS, que nenhum pacote possui) e o proprio script.
+# Sobras da configuracao do Calamares e os arquivos do DanOS que so servem ao instalador no live.
+# Os modules/*.conf do DanOS que tem o mesmo caminho de um arquivo da base saem com o pacote; os outros (keyboard.conf,
+# shellprocess_danos-*.conf, contextualprocess_danos-efi.conf) nenhum pacote possui e ficavam (observacao do teste na VM, R28-1).
+# Sai so o que tem a marca do DanOS: settings.conf com o cabecalho proprio e modules/*.conf com SPDX MIT na primeira linha.
 passo_sobras() {
-  rm -f "$R/etc/calamares/modules/shellprocess_danos-limpeza.conf"
+  for f in "$R"/etc/calamares/modules/*.conf; do
+    [ -f "$f" ] || continue
+    if head -n 1 "$f" | grep -q '^# SPDX-[L]icense-Identifier: MIT$'; then rm -f "$f"; fi
+  done
+  if [ -f "$R/etc/calamares/settings.conf" ] && grep -q '^# Configuracao propria do instalador (#46' "$R/etc/calamares/settings.conf"; then
+    rm -f "$R/etc/calamares/settings.conf"
+  fi
   for d in "$R/etc/calamares/modules" "$R/etc/calamares"; do
     rmdir "$d" 2> /dev/null || true
   done
   [ ! -d "$R/etc/calamares" ] || aviso "/etc/calamares ficou com arquivos que nao sao do DanOS"
+  # Passos do live que o instalado nao usa: layout do Xwayland para o instalador (D2) e formatos (D5, ja rodou).
+  rm -f "$R/etc/xdg/autostart/danos-teclado-xwayland.desktop" \
+    "$R/usr/lib/danos/instalador/teclado-xwayland" "$R/usr/lib/danos/instalador/ajustar-formatos"
 }
 
 conferir() {

@@ -7,7 +7,9 @@
 #     i386 e os passos antigos de log e cdrom (oemconfig.tar.gz tem 8 MB);
 #  3. reprova a build se: a sequencia perder um passo ou ele sair da ordem, citar modulo ou configuracao que nao existe no
 #     Calamares da imagem, voltar a ter OEM, Snap, pkgselect ou automirror, ou se os valores de seguranca e privacidade mudarem
-#     (sem login automatico, sem senha de root, senha de 8 caracteres, sem GeoIP nem consulta de rede, sem LUKS automatico por enquanto);
+#     (sem login automatico, sem senha de root, senha de 8 caracteres RECUSADA abaixo disso, sem GeoIP nem consulta de rede, sem LUKS
+#     automatico por enquanto), se o packages.conf mandar remover um pacote que nao esta instalado na imagem (o apt falharia e a
+#     instalacao pararia), ou se faltarem os passos do live para o teclado (teclado-xwayland) e para os formatos (ajustar-formatos);
 #  4. confere que o disco da ISO tem a fonte do apt (cdrom.sources) que o passo de EFI usa.
 # `shellprocess@danos-limpeza` (#28, PR #217) faz parte da sequencia: o hook 0260 confere o mesmo trecho e nenhum outro passo e aceito.
 # DANOS_INSTALADOR_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
@@ -78,7 +80,7 @@ confere() { # secao itens...
 }
 confere show welcome locale keyboard partition users summary finished \
   || erro "settings.conf: sequencia de telas (show) incorreta; esperado welcome locale keyboard partition users summary finished"
-confere exec partition mount unpackfs machineid fstab locale keyboard localecfg luksbootkeyfile users displaymanager networkcfg hwclock \
+confere exec partition mount unpackfs machineid fstab locale keyboard localecfg shellprocess@danos-formatos luksbootkeyfile users displaymanager networkcfg hwclock \
   shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-limpeza shellprocess@danos-gpu initramfscfg initramfs grubcfg \
   contextualprocess@danos-efi bootloader shellprocess@danos-cdrom shellprocess@danos-logs umount \
   || erro "settings.conf: sequencia de execucao (exec) incorreta"
@@ -125,7 +127,9 @@ chave users doAutologin false
 chave users setRootPassword false
 chave users sudoersGroup sudo
 chave users allowWeakPasswords false
-chave users allowWeakPasswordsDefault false
+# allowWeakPasswordsDefault true: no Calamares do Ubuntu (patch fix-checkbox-warning-confusion) e o que faz a senha fraca ser
+# RECUSADA; com false ela so gera aviso e o Proximo avanca (defeito D3 do teste na VM, R28-1). Ver users.conf.
+chave users allowWeakPasswordsDefault true
 grep -Eq '^[[:space:]]+minLength:[[:space:]]*8$' "$MOD/users.conf" || erro "users.conf: passwordRequirements.minLength precisa ser 8"
 grep -Eq '^[[:space:]]+-[[:space:]]*minlen=8$' "$MOD/users.conf" || erro "users.conf: libpwquality precisa de minlen=8"
 # Particionamento (docs/06-instalador.md): apagar o disco, ext4 padrao, btrfs oferecido, swap so none e file, sem LUKS automatico (#48).
@@ -147,11 +151,59 @@ for c in welcome locale; do
 done
 ! grep -Eiq '^[[:space:]]*(internetCheckUrl|url):' "$MOD/welcome.conf" "$MOD/locale.conf" || erro "welcome.conf e locale.conf nao podem ter endereco de consulta (internetCheckUrl, url)"
 ! grep -Eq '^[[:space:]]+-[[:space:]]*internet$' "$MOD/welcome.conf" || erro "welcome.conf: a rede nao e obrigatoria para instalar (sem o requisito internet)"
-# Pos-instalacao: o modulo packages remove o instalador e o que e so do live (lista da #28).
-grep -Fq -- '"^live-*"' "$MOD/packages.conf" || erro "packages.conf: remove precisa listar ^live-*"
-for p in calamares calamares-data libcalamaresui3.3 kubuntu-installer-prompt; do
-  grep -Eq "^[[:space:]]+-[[:space:]]*$p\$" "$MOD/packages.conf" || erro "packages.conf: remove precisa listar $p"
+# Pos-instalacao: o modulo packages remove o instalador (lista da #28). O `apt-get remove` falha com um nome que nao conhece e o
+# Calamares ABORTA a instalacao (defeito D1 do teste na VM, R28-1: `kubuntu-installer-prompt`, que a purge.list ja tira da ISO). Entao
+# cada item de `remove` precisa ser um nome literal (sem expressao regular, que nao da para conferir) e estar INSTALADO na imagem
+# (o sistema instalado e a copia dela). Lido no /var/lib/dpkg/status da imagem: o mesmo estado do manifesto da ISO.
+REMOVER="$(awk '
+  /^[[:space:]]*-[[:space:]]+[a-z_]+:[[:space:]]*$/ { op = $2; sub(":", "", op); next }
+  /^[^[:space:]#-]/ { op = "" }
+  op == "remove" && /^[[:space:]]+-[[:space:]]+/ { sub(/^[[:space:]]+-[[:space:]]+/, ""); sub(/[[:space:]]+(#.*)?$/, ""); gsub(/"/, ""); print }
+' "$MOD/packages.conf")"
+[ -n "$REMOVER" ] || erro "packages.conf: a operacao remove esta vazia ou sumiu"
+for p in calamares calamares-data libcalamaresui3.3; do
+  printf '%s\n' "$REMOVER" | grep -Fxq -- "$p" || erro "packages.conf: remove precisa listar $p"
 done
+STATUS="$R/var/lib/dpkg/status"
+[ -r "$STATUS" ] || erro "falta /var/lib/dpkg/status: sem ele nao da para conferir a lista remove do packages.conf"
+INSTALADOS="$(awk '
+  BEGIN { RS = ""; FS = "\n" }
+  { p = ""; s = ""
+    for (i = 1; i <= NF; i++) {
+      if ($i ~ /^Package:/) { p = $i; sub(/^Package:[[:space:]]*/, "", p) }
+      if ($i ~ /^Status:/) { s = $i }
+    }
+    if (p != "" && s ~ /[[:space:]]installed$/) print p }
+' "$STATUS")"
+# Sem expansao de arquivos: um curinga em remove (live-*) casaria com arquivos do diretorio atual e escaparia da conferencia.
+set -f
+for p in $REMOVER; do
+  printf '%s\n' "$p" | grep -Eq '^[a-z0-9][a-z0-9+.-]+$' \
+    || erro "packages.conf: remove so aceita nome de pacote, sem expressao regular nem curinga: '$p' (o limpar-live cuida de live-* e casper)"
+  printf '%s\n' "$INSTALADOS" | grep -Fxq -- "$p" \
+    || erro "packages.conf: '$p' esta em remove mas nao esta instalado na imagem: o apt-get remove falharia e a instalacao pararia"
+done
+set +f
+echo "instalador-calamares: packages.conf remove (todos instalados na imagem): $(printf '%s\n' "$REMOVER" | tr '\n' ' ')"
+# Teclado do live para o instalador (defeito D2): o Calamares le o layout no Xwayland com setxkbmap; o autostart do live o passa.
+TECLADO="$R/usr/lib/danos/instalador/teclado-xwayland"
+[ -f "$TECLADO" ] || erro "falta /usr/lib/danos/instalador/teclado-xwayland (layout do live para a tela de teclado do Calamares)"
+chmod 0755 "$TECLADO"
+sh -n "$TECLADO" || erro "teclado-xwayland tem erro de sintaxe"
+grep -Eq '^Exec=/usr/lib/danos/instalador/teclado-xwayland$' "$R/etc/xdg/autostart/danos-teclado-xwayland.desktop" 2> /dev/null \
+  || erro "falta /etc/xdg/autostart/danos-teclado-xwayland.desktop com Exec=/usr/lib/danos/instalador/teclado-xwayland"
+chave keyboard guessLayout false
+chave keyboard useLocale1 false
+if [ -z "$R" ]; then
+  command -v setxkbmap > /dev/null 2>&1 || erro "falta o setxkbmap (x11-xkb-utils) na imagem: o Calamares le o layout do live com ele"
+fi
+# Formatos regionais (defeito D5): logo depois do localecfg (a sequencia acima ja confere a posicao).
+FORMATOS="$R/usr/lib/danos/instalador/ajustar-formatos"
+[ -f "$FORMATOS" ] || erro "falta /usr/lib/danos/instalador/ajustar-formatos (formatos seguem o idioma com o fuso inicial)"
+chmod 0755 "$FORMATOS"
+sh -n "$FORMATOS" || erro "ajustar-formatos tem erro de sintaxe"
+grep -Fq 'command: "/usr/lib/danos/instalador/ajustar-formatos"' "$MOD/shellprocess_danos-formatos.conf" \
+  || erro "shellprocess_danos-formatos.conf precisa chamar /usr/lib/danos/instalador/ajustar-formatos"
 # Disco da ISO (so na build real): o passo de EFI instala o GRUB assinado a partir dele.
 if [ -z "$R" ]; then
   [ -f /etc/apt/sources.list.d/cdrom.sources ] || erro "falta /etc/apt/sources.list.d/cdrom.sources: o passo de EFI (contextualprocess@danos-efi) instala o GRUB assinado a partir do disco da ISO"

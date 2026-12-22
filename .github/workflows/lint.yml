@@ -51,6 +51,8 @@ jobs:
             iso/config/includes.chroot/usr/lib/danos/danos-gpu-setup \
             iso/config/includes.chroot/etc/NetworkManager/dispatcher.d/90-danos-gpu-setup \
             iso/config/includes.chroot/usr/lib/danos/instalador/limpar-live \
+            iso/config/includes.chroot/usr/lib/danos/instalador/teclado-xwayland \
+            iso/config/includes.chroot/usr/lib/danos/instalador/ajustar-formatos \
             tests/segredos/ativacao-real.sh
 
   workflows:
