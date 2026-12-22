@@ -68,7 +68,16 @@ O workflow `build-iso` tem a opção `reprodutibilidade` no disparo manual (`wor
 Para rodar à mão: Actions, `build-iso`, *Run workflow*, marcar *reprodutibilidade*.
 
 ### Diferenças conhecidas
-Preenchido com a primeira medição do CI (ver o comentário da issue #20 e o artefato `danos-reprodutibilidade`).
+Primeira medição (run 50981890787 do `build-iso`, dois builds do mesmo commit): as duas ISOs têm o **mesmo tamanho** (3.635.732.480 bytes) e **os mesmos 2315 pacotes e versões** (`manifestos.diff` vazio). A ISO fora do `squashfs` é idêntica (`xorriso`, `boot.catalog`, GRUB, EFI): só diferem `casper/filesystem.squashfs` e o `md5sum.txt`, que depende dele. Dentro do `squashfs` diferem **10 arquivos**, todos gerados na personalização com a hora de agora:
+
+| Arquivo | Causa | Como fechar |
+|---|---|---|
+| `/var/log/apt/history.log`, `/var/log/apt/term.log`, `/var/log/dpkg.log`, `/var/log/alternatives.log` | Registros do `apt`, `dpkg` e `update-alternatives` da própria build, com data e hora | Apagar os registros no fim da build. Muda o conteúdo visível de `/var/log/apt/history.log`, que a página de Atualizações das Configurações lê (`docs/configuracoes-paginas.md`): decisão do dono |
+| `/var/cache/fontconfig/*-le64.cache-9` (4 arquivos) | O cache grava o mtime dos diretórios de fontes no instante em que é gerado, antes de o `mksquashfs -all-time` fixar as datas | Apagar o cache (o `fontconfig` o recria no primeiro uso, a um custo de poucos segundos) ou gerá-lo com datas fixas |
+| `/var/cache/ldconfig/aux-cache` | Cache do `ldconfig` com mtimes | Apagar (o `ldconfig` o recria) |
+| `/var/lib/command-not-found/commands.db.metadata` | Hora da atualização do banco do `command-not-found` | Fixar a hora ou apagar o metadado |
+
+A ISO de uma build tem a data de criação do `squashfs` igual à do commit (`Creation or last append time`), o que confirma que `-mkfs-time` e `-all-time` valem. A lista acima é o que falta para a igualdade bit a bit; fechá-la é o próximo passo (a página de Atualizações é o único efeito visível, por isso fica para decisão do dono). O relatório completo do `diffoscope` está no artefato `danos-reprodutibilidade` da execução e foi anexado à issue #20.
 
 ## Reproduzir uma release antiga
 1. Do `danos-<versão>-fontes.txt` da release, anote `commit`, `snapshot_ubuntu`, `firefox_mozilla` e `source_date_epoch`.
@@ -80,4 +89,5 @@ Preenchido com a primeira medição do CI (ver o comentário da issue #20 e o ar
 ## O que não é reprodutível (hoje)
 - Os `.deb` próprios (`danos-*`) são construídos a cada execução e podem diferir em carimbos internos (fora do escopo da #20; o conjunto de pacotes e as versões são os mesmos).
 - A imagem do runner e as ferramentas (`xorriso`, `squashfs-tools`) são registradas, não fixadas: uma versão nova delas pode mudar o resultado bit a bit sem mudar o conjunto de pacotes.
-- Arquivos gerados na personalização (logs do `apt` e do `dpkg`, caches, `machine-id` quando existir). Entram na lista de diferenças conhecidas conforme o `diffoscope` mostrar.
+- Os 10 arquivos gerados na personalização listados em *Diferenças conhecidas*.
+- `scripts/check-packages.sh` confere os nomes das listas contra o arquivo atual do Ubuntu, não contra o instantâneo. Uma lista que passa nele pode falhar na build se o pacote tiver saído do instantâneo, e a build é quem decide.
