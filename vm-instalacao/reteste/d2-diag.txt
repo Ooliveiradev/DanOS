@@ -1,0 +1,118 @@
+SEQ=1279 RC=0
+---STDOUT---
+-rw-r--r-- 1 root root  465 Dec 22 04:19 danos-teclado-xwayland.desktop
+danos-boot-containers-probe
+danos-boot-measure
+danos-boot-rede-audio-probe
+danos-boot-session-probe
+danos-containers-live
+danos-gpu-setup
+danos-hardening-probe
+danos-ksecretd
+danos-secrets-probe
+instalador
+# SPDX-License-Identifier: MIT
+# Sessao live (#46, R28-1): passa o layout do menu de boot ao Xwayland para o Calamares (teclado-xwayland). Sai do sistema
+# instalado pelo limpar-live; o script tambem nao faz nada fora do live.
+[Desktop Entry]
+Type=Application
+Name=DanOS keyboard layout for the installer
+Name[pt_BR]=Layout de teclado do DanOS para o instalador
+Exec=/usr/lib/danos/instalador/teclado-xwayland
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=1
+---
+WARNING: Running setxkbmap against an Xwayland server
+rules:      evdev
+model:      pc105
+layout:     us
+
+---STDERR---
+
+
+SEQ=1280 RC=0
+---STDOUT---
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Sessao live (#46, #25; defeito D2 do teste na VM, R28-1): passa ao Xwayland o layout do /etc/default/keyboard (o do menu de
+# boot, gravado pelo casper), para a tela de teclado do Calamares partir dele.
+# O Calamares roda como cliente X11 (Xwayland). Com guessLayout false ele le o layout em uso com `setxkbmap -print`
+# (keyboard/Config.cpp, getCurrentKeyboardLayoutXkb, Calamares 3.3.14), e o Xwayland responde com o padrao dele (pc105, us):
+# o KWin recebe o layout pelo XKB_DEFAULT_LAYOUT (51-danos-teclado.sh), mas o Xwayland nao le essa variavel. Sem este passo a
+# tela mostrava English (US) no live em pt-BR e o sistema instalado saia com XKBLAYOUT="us".
+# Roda pelo autostart (/etc/xdg/autostart/danos-teclado-xwayland.desktop), so no live (boot=casper). Nunca falha a sessao:
+# sem arquivo, sem DISPLAY ou sem setxkbmap, nao faz nada. O limpar-live tira este script e o autostart do sistema instalado.
+# Variaveis para teste: DANOS_TECLADO_ARQ (no lugar de /etc/default/keyboard) e DANOS_TECLADO_CMDLINE (no lugar de /proc/cmdline).
+set -u
+LC_ALL=C
+export LC_ALL
+
+ARQ="${DANOS_TECLADO_ARQ:-/etc/default/keyboard}"
+CMDLINE="${DANOS_TECLADO_CMDLINE:-/proc/cmdline}"
+
+# So no live: o casper e quem grava o layout do menu de boot.
+grep -qw 'boot=casper' "$CMDLINE" 2> /dev/null || exit 0
+[ -r "$ARQ" ] || exit 0
+[ -n "${DISPLAY:-}" ] || exit 0
+command -v setxkbmap > /dev/null 2>&1 || exit 0
+
+# Le o valor sem executar o arquivo; so aceita os caracteres de nomes do XKB (como o 51-danos-teclado.sh).
+valor() {
+  sed -n "s/^$1=//p" "$ARQ" | tail -n 1 | tr -d "\"'" | grep -E '^[A-Za-z0-9_,:+()-]+$' || true
+}
+layout="$(valor XKBLAYOUT)"
+[ -n "$layout" ] || exit 0
+modelo="$(valor XKBMODEL)"
+variante="$(valor XKBVARIANT)"
+
+set -- -layout "$layout"
+[ -z "$modelo" ] || set -- "$@" -model "$modelo"
+[ -z "$variante" ] || set -- "$@" -variant "$variante"
+if setxkbmap "$@"; then
+  echo "teclado-xwayland: Xwayland com o layout do live: $*"
+else
+  echo "teclado-xwayland: setxkbmap falhou ($*); o instalador vai mostrar o layout padrao" >&2
+fi
+exit 0
+---
+WARNING: Running setxkbmap against an Xwayland server
+rules:      evdev
+model:      pc105
+layout:     us
+XDG_SESSION_PATH=/org/freedesktop/DisplayManager/Session0
+XDG_SESSION_DESKTOP=KDE
+XDG_SESSION_TYPE=wayland
+WAYLAND_DISPLAY=wayland-0
+XDG_SESSION_CLASS=user
+QT_WAYLAND_RECONNECT=1
+DISPLAY=:0
+XDG_SESSION_ID=1
+danos       1664  0.0  0.4 153548 19028 ?        Ssl  05:29   0:00 /usr/bin/kwin_wayland_wrapper --xwayland
+danos       1675  7.6  6.7 1909632 268884 ?      Sl   05:29   0:07 /usr/bin/kwin_wayland --wayland-fd 7 --socket wayland-0 --xwayland-fd 8 --xwayland-fd 9 --xwa
+danos       1707  0.3  2.1 862544 87848 ?        S    05:29   0:00 /usr/bin/Xwayland :0 -auth /run/user/1000/xauth_KWiwvD -listenfd 8 -listenfd 9 -displayfd 66 
+dez 22 05:29:46 danos systemd[1485]: Starting app-danos\x2dteclado\x2dxwayland@autostart.service - DanOS keyboard layout for the installer...
+dez 22 05:29:47 danos systemd[1485]: Started app-danos\x2dteclado\x2dxwayland@autostart.service - DanOS keyboard layout for the installer.
+XKBMODEL="abnt2"
+XKBLAYOUT="br"
+XKBVARIANT=""
+XKBOPTIONS="lv3:ralt_switch"
+
+---STDERR---
+
+
+SEQ=1281 RC=1
+---STDOUT---
+/usr/bin/setxkbmap
+--- manual
++ export LC_ALL
++ ARQ=/etc/default/keyboard
++ CMDLINE=/proc/cmdline
++ grep -qw boot=casper /proc/cmdline
++ exit 0
+model:      pc105
+layout:     us
+
+---STDERR---
+
+
