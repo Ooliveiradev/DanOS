@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+# Sessao live (#46, R28-1): passa o layout do menu de boot ao Xwayland para o Calamares (teclado-xwayland). Sai do sistema
+# instalado pelo limpar-live; o script tambem nao faz nada fora do live.
+[Desktop Entry]
+Type=Application
+Name=DanOS keyboard layout for the installer
+Name[pt_BR]=Layout de teclado do DanOS para o instalador
+Exec=/usr/lib/danos/instalador/teclado-xwayland
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=1

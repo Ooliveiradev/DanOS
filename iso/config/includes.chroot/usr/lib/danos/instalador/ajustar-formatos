@@ -1,0 +1,70 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Formatos regionais do sistema instalado (#25, #46; defeito D5 do teste na VM, R28-1). Roda DENTRO do sistema instalado
+# (shellprocess@danos-formatos, logo depois do localecfg, que grava /etc/default/locale e /etc/locale.conf).
+# O Calamares escolhe os formatos (LC_NUMERIC, LC_TIME, LC_MONETARY...) pelo pais do fuso, nao pelo idioma
+# (locale/Config.cpp, setCurrentLocation, e LocaleConfiguration::fromLanguageAndLocation, Calamares 3.3.14). Como o fuso inicial
+# e fixo em America/Sao_Paulo (padrao do dono, sem GeoIP), instalar em English (US) sem mexer no fuso gravava LANG=en_US.UTF-8
+# com todos os LC_* em pt_BR.UTF-8: datas e numeros em portugues num sistema em ingles.
+# Regra: se o fuso ficou o inicial, o idioma nao e o portugues do Brasil e TODOS os LC_* sao pt_BR.UTF-8 (a escolha automatica
+# do Calamares para esse fuso), os LC_* passam a ser o idioma (LANG). Fuso trocado pela pessoa: os formatos do Calamares ficam
+# (ela indicou onde mora). Limite conhecido: quem escolher, de proposito, formatos pt_BR com idioma ingles e o fuso inicial
+# recebe os formatos em ingles; muda em Configuracoes > Idioma e regiao.
+# Nunca para a instalacao: arquivo ausente ou valor inesperado deixam tudo como o Calamares gravou.
+# Variavel para teste: DANOS_FORMATOS_ROOT (rootfs de mentira; sem ela vale "/").
+set -u
+LC_ALL=C
+export LC_ALL
+unset IFS ENV BASH_ENV CDPATH
+
+R="${DANOS_FORMATOS_ROOT:-}"
+FUSO_INICIAL="America/Sao_Paulo"
+FORMATOS_DO_FUSO="pt_BR.UTF-8"
+LOCALE="$R/etc/default/locale"
+
+aviso() { echo "ajustar-formatos: $*"; }
+
+# Fuso gravado pelo modulo locale: link /etc/localtime (ou /etc/timezone, se nao for link).
+fuso=""
+if [ -L "$R/etc/localtime" ]; then
+  fuso="$(readlink "$R/etc/localtime" | sed 's#^.*/zoneinfo/##')"
+elif [ -r "$R/etc/timezone" ]; then
+  fuso="$(head -n 1 "$R/etc/timezone" | tr -d '[:space:]')"
+fi
+
+if [ ! -f "$LOCALE" ]; then
+  aviso "sem /etc/default/locale: nada a ajustar"
+  exit 0
+fi
+lang="$(sed -n 's/^LANG=//p' "$LOCALE" | tail -n 1 | tr -d "\"'")"
+
+if [ "$fuso" != "$FUSO_INICIAL" ]; then
+  aviso "fuso escolhido na instalacao (${fuso:-desconhecido}): os formatos ficam os do Calamares"
+  exit 0
+fi
+case "$lang" in
+  '' | pt_BR | pt_BR.*)
+    aviso "idioma ${lang:-ausente}: nada a ajustar"
+    exit 0
+    ;;
+  *[!A-Za-z0-9_.@-]*)
+    aviso "LANG inesperado em /etc/default/locale: nada a ajustar"
+    exit 0
+    ;;
+esac
+
+# Valores distintos dos LC_* (menos LC_ALL, que o Calamares nao grava).
+formatos="$(grep -E '^LC_[A-Z]+=' "$LOCALE" | grep -v '^LC_ALL=' | sed 's/^[^=]*=//' | tr -d "\"'" | sort -u)"
+if [ "$formatos" != "$FORMATOS_DO_FUSO" ]; then
+  aviso "formatos escolhidos na instalacao: ficam como estao"
+  exit 0
+fi
+
+for f in "$LOCALE" "$R/etc/locale.conf"; do
+  [ -f "$f" ] || continue
+  if ! sed -E -i "/^LC_ALL=/!s/^(LC_[A-Z]+)=.*/\\1=$lang/" "$f"; then
+    aviso "nao consegui ajustar ${f#"$R"}: os formatos ficam os do Calamares"
+  fi
+done
+aviso "formatos (LC_*) seguem o idioma: $lang (fuso inicial $FUSO_INICIAL sem escolha de formatos)"
+exit 0

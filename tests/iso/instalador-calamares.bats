@@ -18,6 +18,13 @@ setup() {
   printf 'efiBootLoader: "grub"\n' > "$RF/etc/calamares/modules/bootloader.conf"
   SET="$RF/etc/calamares/settings.conf"
   MOD="$RF/etc/calamares/modules"
+  # Estado do dpkg da imagem: os pacotes que o packages.conf remove estao instalados (como na ISO).
+  mkdir -p "$RF/var/lib/dpkg"
+  STATUS="$RF/var/lib/dpkg/status"
+  for p in calamares-settings-kubuntu calamares-settings-ubuntu-common calamares-settings-ubuntu-common-data calamares calamares-data \
+    libcalamaresui3.3 cifs-utils; do
+    printf 'Package: %s\nStatus: install ok installed\nVersion: 1\n\n' "$p" >> "$STATUS"
+  done
 }
 
 hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
@@ -32,7 +39,7 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   run awk '/^- show:/ { s = "show" } /^- exec:/ { s = "exec" } /^  - / { sub(/^  - /, ""); l[s] = l[s] " " $0 } END { print "show:" l["show"]; print "exec:" l["exec"] }' "$SET"
   [ "$status" -eq 0 ]
   [[ "${lines[0]}" == "show: welcome locale keyboard partition users summary finished" ]]
-  [[ "${lines[1]}" == "exec: partition mount unpackfs machineid fstab locale keyboard localecfg luksbootkeyfile users displaymanager networkcfg hwclock shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-limpeza shellprocess@danos-gpu initramfscfg initramfs grubcfg contextualprocess@danos-efi bootloader shellprocess@danos-cdrom shellprocess@danos-logs umount" ]]
+  [[ "${lines[1]}" == "exec: partition mount unpackfs machineid fstab locale keyboard localecfg shellprocess@danos-formatos luksbootkeyfile users displaymanager networkcfg hwclock shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-limpeza shellprocess@danos-gpu initramfscfg initramfs grubcfg contextualprocess@danos-efi bootloader shellprocess@danos-cdrom shellprocess@danos-logs umount" ]]
 }
 
 @test "T-CAL-03: cada passo da sequencia que sumir reprova a build" {
@@ -44,7 +51,7 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
     [[ "$output" == *"sequencia de telas"* ]]
     cp "$SET.orig" "$SET"
   done
-  for passo in partition mount unpackfs machineid fstab localecfg luksbootkeyfile users displaymanager networkcfg hwclock \
+  for passo in partition mount unpackfs machineid fstab localecfg shellprocess@danos-formatos luksbootkeyfile users displaymanager networkcfg hwclock \
     shellprocess@danos-kernel shellprocess@danos-initrd packages shellprocess@danos-limpeza shellprocess@danos-gpu initramfscfg initramfs grubcfg \
     contextualprocess@danos-efi bootloader shellprocess@danos-cdrom shellprocess@danos-logs umount; do
     cp "$SET" "$SET.orig"
@@ -174,6 +181,12 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   sed -i 's/^allowWeakPasswords: false/allowWeakPasswords: true/' "$MOD/users.conf"
   run hook
   [ "$status" -ne 0 ]
+  # D3 (R28-1): no Calamares do Ubuntu allowWeakPasswordsDefault false faz a senha curta so gerar aviso.
+  cp "$INC/etc/calamares/modules/users.conf" "$MOD/"
+  sed -i 's/^allowWeakPasswordsDefault: true/allowWeakPasswordsDefault: false/' "$MOD/users.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"allowWeakPasswordsDefault: true"* ]]
 }
 
 @test "T-CAL-15: nao ha senha padrao nem usuario pronto no users.conf" {
@@ -228,6 +241,7 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   grep -Eq '^zone: "Sao_Paulo"$' "$INC/etc/calamares/modules/locale.conf"
   grep -Eq '^guessLayout: false$' "$INC/etc/calamares/modules/keyboard.conf"
   grep -Eq '^writeEtcDefaultKeyboard: true$' "$INC/etc/calamares/modules/keyboard.conf"
+  grep -Eq '^useLocale1: false$' "$INC/etc/calamares/modules/keyboard.conf"
 }
 
 @test "T-CAL-21: a etapa danos-gpu (#50) esta na sequencia com o arquivo do PR #222" {
@@ -244,7 +258,8 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   [[ "$output" == *"packages"$'\n'"shellprocess@danos-limpeza"$'\n'"shellprocess@danos-gpu"* ]]
 }
 @test "T-CAL-23: nenhum arquivo da configuracao e da base (todos com SPDX MIT e sem texto de licenca GPL)" {
-  for f in "$INC"/etc/calamares/settings.conf "$INC"/etc/calamares/modules/*.conf "$INC/usr/lib/danos/instalador/copiar-logs"; do
+  for f in "$INC"/etc/calamares/settings.conf "$INC"/etc/calamares/modules/*.conf "$INC/usr/lib/danos/instalador/copiar-logs" \
+    "$INC/usr/lib/danos/instalador/teclado-xwayland" "$INC/usr/lib/danos/instalador/ajustar-formatos" "$INC/etc/xdg/autostart/danos-teclado-xwayland.desktop"; do
     grep -Eq '^# SPDX-[L]icense-Identifier: MIT$' "$f"
     ! grep -Eqi 'GNU General Public' "$f" || { echo "$f"; false; }
   done
@@ -271,4 +286,123 @@ hook() { DANOS_INSTALADOR_ROOT="$RF" sh "$HOOK"; }
   [ "$status" -eq 0 ]
   run sh "$INC/usr/lib/danos/instalador/copiar-logs"
   [ "$status" -eq 0 ]
+}
+
+@test "T-CAL-26 (D1): pacote em remove que nao esta instalado na imagem reprova (o apt-get remove abortaria a instalacao)" {
+  run hook
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"packages.conf remove (todos instalados na imagem): calamares-settings-kubuntu "* ]]
+  ! grep -Eq 'kubuntu-installer-prompt|hunspell-' "$INC/etc/calamares/modules/packages.conf"
+  # O nome que derrubou a instalacao na VM.
+  sed -i 's/^        - cifs-utils$/        - cifs-utils\n        - kubuntu-installer-prompt/' "$MOD/packages.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"'kubuntu-installer-prompt' esta em remove mas nao esta instalado na imagem"* ]]
+  # Pacote que saiu da imagem (removido com configuracao sobrando) tambem reprova.
+  cp "$INC/etc/calamares/modules/packages.conf" "$MOD/"
+  sed -i '/^Package: cifs-utils$/{n;s/.*/Status: deinstall ok config-files/}' "$STATUS"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"'cifs-utils' esta em remove"* ]]
+}
+
+@test "T-CAL-27 (D1): expressao regular em remove reprova; sem o estado do dpkg tambem" {
+  sed -i 's/^        - cifs-utils$/        - cifs-utils\n        - "^live-*"/' "$MOD/packages.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"sem expressao regular"* ]]
+  cp "$INC/etc/calamares/modules/packages.conf" "$MOD/"
+  rm "$STATUS"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"falta /var/lib/dpkg/status"* ]]
+}
+
+@test "T-CAL-28 (D2): sem o passo do live que passa o layout ao Xwayland, ou com useLocale1, a build reprova" {
+  rm "$RF/etc/xdg/autostart/danos-teclado-xwayland.desktop"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"danos-teclado-xwayland.desktop"* ]]
+  cp -r "$INC/etc/xdg" "$RF/etc/"
+  rm "$RF/usr/lib/danos/instalador/teclado-xwayland"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"falta /usr/lib/danos/instalador/teclado-xwayland"* ]]
+  cp "$INC/usr/lib/danos/instalador/teclado-xwayland" "$RF/usr/lib/danos/instalador/"
+  sed -i 's/^useLocale1: false/useLocale1: true/' "$MOD/keyboard.conf"
+  run hook
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"useLocale1: false"* ]]
+}
+
+@test "T-CAL-29 (D2): teclado-xwayland passa ao Xwayland o layout do /etc/default/keyboard, so no live" {
+  b="$BATS_TEST_TMPDIR/bin"; mkdir -p "$b"
+  printf '#!/bin/sh\necho "$*" >> "%s"\n' "$BATS_TEST_TMPDIR/xkb.log" > "$b/setxkbmap"; chmod +x "$b/setxkbmap"
+  printf 'XKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT="abnt2"\nXKBOPTIONS=""\n' > "$BATS_TEST_TMPDIR/keyboard"
+  printf 'BOOT_IMAGE=/casper/vmlinuz boot=casper quiet ---\n' > "$BATS_TEST_TMPDIR/cmdline"
+  x="$INC/usr/lib/danos/instalador/teclado-xwayland"
+  export DANOS_TECLADO_ARQ="$BATS_TEST_TMPDIR/keyboard" DANOS_TECLADO_CMDLINE="$BATS_TEST_TMPDIR/cmdline"
+  PATH="$b:$PATH" DISPLAY=:0 run sh "$x"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$BATS_TEST_TMPDIR/xkb.log")" = "-layout br -model pc105 -variant abnt2" ]
+  # Fora do live, sem DISPLAY ou com valor estranho: nada.
+  : > "$BATS_TEST_TMPDIR/xkb.log"
+  printf 'BOOT_IMAGE=/boot/vmlinuz root=UUID=x ro\n' > "$BATS_TEST_TMPDIR/cmdline"
+  PATH="$b:$PATH" DISPLAY=:0 run sh "$x"
+  [ "$status" -eq 0 ]
+  printf 'boot=casper\n' > "$BATS_TEST_TMPDIR/cmdline"
+  PATH="$b:$PATH" DISPLAY='' run sh "$x"
+  [ "$status" -eq 0 ]
+  printf 'XKBLAYOUT="br;reboot"\n' > "$BATS_TEST_TMPDIR/keyboard"
+  PATH="$b:$PATH" DISPLAY=:0 run sh "$x"
+  [ "$status" -eq 0 ]
+  [ ! -s "$BATS_TEST_TMPDIR/xkb.log" ]
+  # setxkbmap que falha nao derruba a sessao.
+  printf 'XKBLAYOUT="us"\n' > "$BATS_TEST_TMPDIR/keyboard"
+  printf '#!/bin/sh\nexit 1\n' > "$b/setxkbmap"
+  PATH="$b:$PATH" DISPLAY=:0 run sh "$x"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"setxkbmap falhou"* ]]
+}
+
+@test "T-CAL-30 (D5): com o fuso inicial e idioma ingles os formatos seguem o idioma; fuso ou formatos escolhidos ficam" {
+  x="$INC/usr/lib/danos/instalador/ajustar-formatos"
+  d="$BATS_TEST_TMPDIR/alvo"; mkdir -p "$d/etc/default"
+  export DANOS_FORMATOS_ROOT="$d"
+  escreve() { # LANG LC fuso
+    { printf 'LANG=%s\n' "$1"; for k in NUMERIC TIME MONETARY PAPER NAME ADDRESS TELEPHONE MEASUREMENT IDENTIFICATION; do printf 'LC_%s=%s\n' "$k" "$2"; done; } > "$d/etc/default/locale"
+    cp "$d/etc/default/locale" "$d/etc/locale.conf"
+    ln -sfn "/usr/share/zoneinfo/$3" "$d/etc/localtime"
+  }
+  escreve en_US.UTF-8 pt_BR.UTF-8 America/Sao_Paulo
+  run sh "$x"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"formatos (LC_*) seguem o idioma: en_US.UTF-8"* ]]
+  [ "$(grep -c '^LC_[A-Z]*=en_US.UTF-8$' "$d/etc/default/locale")" -eq 9 ]
+  [ "$(grep -c '^LC_[A-Z]*=en_US.UTF-8$' "$d/etc/locale.conf")" -eq 9 ]
+  grep -qx 'LANG=en_US.UTF-8' "$d/etc/default/locale"
+  # pt-BR: nada muda.
+  escreve pt_BR.UTF-8 pt_BR.UTF-8 America/Sao_Paulo
+  run sh "$x"
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '=pt_BR.UTF-8$' "$d/etc/default/locale")" -eq 10 ]
+  # Fuso trocado pela pessoa: os formatos do Calamares ficam.
+  escreve en_US.UTF-8 pt_BR.UTF-8 Europe/Berlin
+  run sh "$x"
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^LC_[A-Z]*=pt_BR.UTF-8$' "$d/etc/default/locale")" -eq 9 ]
+  # Formatos misturados (escolhidos na tela): ficam.
+  escreve en_US.UTF-8 pt_BR.UTF-8 America/Sao_Paulo
+  sed -i 's/^LC_TIME=.*/LC_TIME=en_GB.UTF-8/' "$d/etc/default/locale"
+  run sh "$x"
+  [ "$status" -eq 0 ]
+  grep -qx 'LC_NUMERIC=pt_BR.UTF-8' "$d/etc/default/locale"
+  # Sem arquivo: nunca falha a instalacao.
+  rm -f "$d/etc/default/locale" "$d/etc/locale.conf"
+  run sh "$x"
+  [ "$status" -eq 0 ]
+  # O passo esta logo depois do localecfg e roda no sistema instalado.
+  run awk '/^- exec:/ { e = 1 } e && /^  - / { print $2 }' "$SET"
+  [[ "$output" == *"localecfg"$'\n'"shellprocess@danos-formatos"$'\n'"luksbootkeyfile"* ]]
+  grep -q '^dontChroot: false$' "$INC/etc/calamares/modules/shellprocess_danos-formatos.conf"
 }
