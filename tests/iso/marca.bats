@@ -214,12 +214,12 @@ aplicar_hook() { DANOS_BRANDING_ROOT="$RF" sh "$HOOK"; }
   # Segunda excecao (#50): `ubuntu-drivers` e o nome do comando e do pacote que escolhe o driver da NVIDIA (e UBUNTU_DRIVERS_*, as variaveis de ambiente dele que o script limpa). So esses identificadores tecnicos,
   # e so nos dois arquivos que chamam o comando (usr/lib/danos/danos-gpu-setup e a danos-gpu-setup.service), e tirado antes da busca;
   # Terceira excecao (#46): em etc/calamares/settings.conf e modules/packages.conf, so as linhas inteiras "branding: kubuntu" (nome da pasta do branding da base,
-  # provisorio ate a #45) e "- calamares-settings-(kubuntu|ubuntu-common|ubuntu-common-data)" e "- kubuntu-installer-prompt" (nomes de pacote que o modulo packages remove).
+  # provisorio ate a #45) e "- calamares-settings-(kubuntu|ubuntu-common|ubuntu-common-data)" (nomes de pacote que o modulo packages remove).
   # qualquer outro "ubuntu" nesses arquivos, e qualquer "ubuntu" nos demais, ainda reprova. O texto ao usuario (avisar) e conferido
   # a parte em tests/iso/nvidia-driver.bats (T-INS-05ag).
   achados="$(grep -rniE 'ubuntu' --exclude=52danos-unattended-upgrades "$REPO/iso/config/includes.chroot" "$REPO/iso/branding.conf" \
     | sed -E '\#/(danos-gpu-setup|danos-gpu-setup\.service):[0-9]+:# s/ubuntu[-_]drivers(_[a-z_]+)?//Ig' \
-    | sed -E '\#/etc/calamares/(settings\.conf|modules/packages\.conf):[0-9]+:# s/^(.*:[0-9]+:)(branding: kubuntu|[[:space:]]+- (calamares-settings-(kubuntu|ubuntu-common(-data)?)|kubuntu-installer-prompt))$/\1/' \
+    | sed -E '\#/etc/calamares/(settings\.conf|modules/packages\.conf):[0-9]+:# s/^(.*:[0-9]+:)(branding: kubuntu|[[:space:]]+- (calamares-settings-(kubuntu|ubuntu-common(-data)?)))$/\1/' \
     | grep -iE 'ubuntu' || true)"
   if [ -n "$achados" ]; then echo "$achados"; false; fi
 }

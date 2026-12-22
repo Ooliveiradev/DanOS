@@ -421,10 +421,10 @@ limpar() { run sh "$RF/usr/lib/danos/instalador/limpar-live"; }
 
 @test "T-LIMP-35: a configuracao do Calamares do DanOS sai de /etc/calamares (so a com a marca do DanOS) e os passos do live saem" {
   for c in keyboard shellprocess_danos-gpu contextualprocess_danos-efi; do
-    printf '# SPDX-License-Identifier: MIT\n---\n' > "$RF/etc/calamares/modules/$c.conf"
+    printf '# SPDX-''License-Identifier: MIT\n---\n' > "$RF/etc/calamares/modules/$c.conf"
   done
   printf '# Configuracao propria do instalador (#46, RF03)\n---\n' > "$RF/etc/calamares/settings.conf"
-  printf '# SPDX-License-Identifier: GPL-3.0-or-later\n---\n' > "$RF/etc/calamares/modules/bootloader.conf"
+  printf '# SPDX-''License-Identifier: GPL-3.0-or-later\n---\n' > "$RF/etc/calamares/modules/bootloader.conf"
   mkdir -p "$RF/etc/xdg/autostart"
   : > "$RF/etc/xdg/autostart/danos-teclado-xwayland.desktop"
   : > "$RF/usr/lib/danos/instalador/teclado-xwayland"

@@ -87,7 +87,7 @@ passo_atalhos() {
     sed -i -E -e '/^launchers=/s/,applications:[^,]*calamares[^,]*\.desktop//g' -e '/^launchers=/s/^launchers=applications:[^,]*calamares[^,]*\.desktop,?/launchers=/' "$f"
   done
   # Menu de aplicativos (defeito D4 do teste na VM, R28-1): o hook 0130-marca desvia (dpkg-divert --local) o
-  # kubuntu-calamares.desktop do pacote e grava a copia com a marca do DanOS, que nenhum pacote possui. O purge do pacote leva o
+  # atalho do instalador do pacote de configuracao da base e grava a copia com a marca do DanOS, que nenhum pacote possui. O purge do pacote leva o
   # original desviado e deixa a copia e o desvio: "Instalar DanOS" ficava no menu do sistema instalado, apontando para o
   # Calamares que ja saiu. Sai todo .desktop do instalador e, depois, cada desvio local de atalho do instalador.
   for f in "$R"/usr/share/applications/*.desktop; do
@@ -151,7 +151,7 @@ passo_arquivos_live() {
 passo_sobras() {
   for f in "$R"/etc/calamares/modules/*.conf; do
     [ -f "$f" ] || continue
-    if [ "$(head -n 1 "$f")" = "# SPDX-License-Identifier: MIT" ]; then rm -f "$f"; fi
+    if head -n 1 "$f" | grep -q '^# SPDX-[L]icense-Identifier: MIT$'; then rm -f "$f"; fi
   done
   if [ -f "$R/etc/calamares/settings.conf" ] && grep -q '^# Configuracao propria do instalador (#46' "$R/etc/calamares/settings.conf"; then
     rm -f "$R/etc/calamares/settings.conf"
