@@ -19,7 +19,7 @@ Roda na build (dentro do chroot) e de novo sobre o rootfs final, em `scripts/bui
 - faltar um arquivo de cada família de firmware: Wi-Fi Intel (AX200, AX211, BE200), Bluetooth Intel, Wi-Fi e Bluetooth Realtek, rede com fio Realtek 2,5G, Wi-Fi e Bluetooth MediaTek (MT7921, MT7925), Wi-Fi PCIe e SDIO e Bluetooth Broadcom, GPU AMD (RDNA 3 e Renoir), GPU Intel (`i915` e `xe`), GPU NVIDIA (GSP do nouveau) e áudio SOF;
 - faltar o microcode (`intel-ucode`, `amd-ucode`) ou os ganchos `intel_microcode` e `amd64_microcode` do initramfs;
 - `/etc/default/grub`, `/etc/default/grub.d/*` ou `/etc/kernel/cmdline*` desligarem uma mitigação (`mitigations=off`, `nopti`, `nospectre_v2`, `nokaslr` e parentes), ou o `GRUB_CMDLINE_LINUX_DEFAULT` perder `quiet splash`;
-- `/usr/lib/firmware` passar de **850 MiB** (orçamento de crescimento; o conjunto completo mede cerca de 730 MiB, abaixo).
+- `/usr/lib/firmware` passar de **850 MiB** (orçamento de crescimento; o conjunto completo mede 720 MiB no CI, tamanho aparente que o próprio hook imprime; a soma do `Installed-Size` dos pacotes, na tabela abaixo, dá 726 MiB porque conta blocos de disco).
 
 Os testes em `tests/iso/kernel-firmware.bats` também reprovam o CI se o `iso/packages.lock` perder o kernel 7.0, ganhar um kernel HWE ou perder qualquer pacote de firmware, microcode ou SOF.
 
@@ -50,7 +50,7 @@ Fonte: índice `Packages` do arquivo do Ubuntu 26.04 (`resolute`, `-updates` e `
 | `linux-firmware-qlogic` | 6,8 |
 | `linux-firmware-netronome` | 5,5 |
 | `amd64-microcode`, `linux-firmware-amd-misc`, `linux-firmware` | 1,4 |
-| **Total de firmware e microcode** | **cerca de 726 MiB** (os `.deb` somam cerca de 677 MiB; no squashfs de xz o peso real é menor) |
+| **Total de firmware e microcode** | **cerca de 726 MiB** (os `.deb` somam cerca de 677 MiB; no squashfs de xz o peso real é menor). O CI mede **720 MiB** de tamanho aparente em `/usr/lib/firmware` (orçamento do hook: 850 MiB) |
 | `linux-modules-7.0.0-30-generic` | 159,5 |
 | `linux-image-7.0.0-30-generic` | 16,5 |
 
@@ -68,15 +68,18 @@ sudo apt upgrade        # atualiza o linux-generic dentro da série 7.0
 sudo reboot
 ```
 
+### Qual versão do kernel a ISO leva
+A versão exata vem do instantâneo do Ubuntu (`SNAPSHOT_ID` em `iso/base.conf`, `docs/reproducibilidade.md`) e fica registrada em `iso/packages.lock`. O hook `0350` não fixa a versão, só a **série** (`7.0.*-generic`): trocar o instantâneo traz o `7.0.0-N` mais novo sem mexer no hook nem nos testes. O `linux-generic` do 26.04 fica na série 7.0 durante a vida da LTS, então só uma troca de base (nova versão do Ubuntu) exige atualizar `KERNEL_SERIE` no hook, este documento e `tests/iso/kernel-firmware.bats`.
+
 ### Kernel mais novo: HWE
-Quando a Canonical publicar o kernel HWE do 26.04, quem precisa de suporte a hardware mais recente instala o metapacote HWE. Ele continua assinado para Secure Boot e recebe segurança como o padrão:
+O metapacote `linux-generic-hwe-26.04` já existe no arquivo do Ubuntu e hoje aponta para a mesma versão do `linux-generic`. Quem precisa de suporte a hardware mais recente o instala; ele continua assinado para Secure Boot e recebe segurança como o padrão:
 
 ```sh
 sudo apt install linux-generic-hwe-26.04
 sudo reboot
 ```
 
-Até a `.2` os dois metapacotes apontam para a mesma versão. Kernels "mainline" de terceiros não são suportados no DanOS: não têm assinatura para o Secure Boot e não passam pelo canal de segurança.
+Até a `.2` os dois metapacotes apontam para a mesma versão, então ligar o HWE hoje não muda nada. **O que muda quando os dois divergirem:** o sistema instalado passa a seguir a série do HWE (por exemplo, de 7.0 para uma série mais nova) a cada `apt upgrade`, e `uname -r` deixa de começar com `7.0`. Isso vale só para a máquina do usuário. O hook `0350` confere a **imagem** na build, não o sistema instalado, e a ISO oficial continua com o `linux-generic`. Os módulos pré-compilados da NVIDIA (`linux-modules-nvidia-*`, `docs/nvidia.md`) são por kernel: **[a confirmar em hardware]** se o `ubuntu-drivers` escolhe o pacote do HWE sozinho depois da troca. Kernels "mainline" de terceiros não são suportados no DanOS: não têm assinatura para o Secure Boot e não passam pelo canal de segurança.
 
 ### Voltar a um kernel anterior
 O Ubuntu mantém o kernel anterior ao atualizar. Duas formas:
