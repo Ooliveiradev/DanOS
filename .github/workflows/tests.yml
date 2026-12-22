@@ -26,6 +26,23 @@ jobs:
           sudo apt-get install -y --no-install-recommends bats jq
       - name: Rodar testes
         run: bats -r tests/
+  # SBOM e relatorio de licencas (#67): gerador e verificador sobre um rootfs pequeno (biblioteca padrao do Python).
+  sbom:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Valida o SBOM tambem com a ferramenta oficial do SPDX (spdx-tools, so no runner; nada vai para a ISO).
+      - name: Instalar o validador oficial do SPDX
+        run: |
+          python3 -m venv "$RUNNER_TEMP/spdx"
+          "$RUNNER_TEMP/spdx/bin/pip" install --disable-pip-version-check spdx-tools==0.8.5
+      - name: Testar o gerador de SBOM
+        env:
+          DANOS_EXIGE_PYSPDXTOOLS: "1"
+        run: PATH="$RUNNER_TEMP/spdx/bin:$PATH" python3 -m unittest discover -v tests/sbom
   colorscheme:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
