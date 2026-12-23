@@ -62,7 +62,7 @@ Cada release roda a matriz completa. Cada PR roda ao menos VM-UEFI.
 | T-DEV-04 | Flatpak | RF24 | `flatpak remotes` lista flathub no primeiro boot (automático: `tests/iso/flathub.bats`, hook `0200` e sonda do `boot-test`); instalar e atualizar um app pelo Discover e conferir o tema (manual, roteiro em `docs/flathub.md`). |
 | T-DEV-05 | Terminal | RF22 | Konsole translúcido, JetBrains Mono. |
 | T-DEV-06 | Git, SSH e GPG | RF20 | Roteiro de docs/git-ssh-gpg.md: clone por SSH sem redigitar a senha, commit assinado verificável, nenhuma chave sem senha. |
-| T-DEV-07 | Compatibilidade com Docker | RF21 | `docker run --rm hello-world` funciona no modo A (Podman) em usuário novo; a troca para o Docker Engine é reversível e avisa do grupo `docker` antes. Automático: `tests/iso/docker.bats` (T-DOCKER-01 a 23), hook `0340` e sonda `DANOS-CONTAINERS` (`docker=ok compose=ok`: contêiner mínimo sem rede e `docker compose version`); com internet, a troca real e o `hello-world` ficam no roteiro de `docs/docker.md` (#212).
+| T-DEV-07 | Compatibilidade com Docker | RF21 | `docker run --rm hello-world` funciona no modo A (Podman) em usuário novo; a troca para o Docker Engine é reversível e avisa do grupo `docker` antes. Automático: `tests/iso/docker.bats` (T-DOCKER-01 a 29), hook `0340` e sonda `DANOS-CONTAINERS` (`docker=ok compose=ok`: contêiner mínimo sem rede e `docker compose version`); com internet, a troca real e o `hello-world` ficam no roteiro de `docs/docker.md` (#212).
 
 ### Sistema
 | ID | Caso | Requisito | Esperado |

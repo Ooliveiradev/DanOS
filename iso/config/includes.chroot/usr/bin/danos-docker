@@ -65,6 +65,11 @@ case "$cmd" in
   enable)
     [ "$(id -u)" -ne 0 ] || { echo "danos-docker: rode como usuario comum, nao como root (o grupo docker e para o seu usuario)." >&2; exit 1; }
     aviso_enable
+    if [ -n "${DOCKER_HOST:-}" ]; then
+      echo
+      echo "AVISO: a variavel DOCKER_HOST esta definida ($DOCKER_HOST). Depois da troca o comando docker continuaria falando com esse endereco"
+      echo "(por exemplo o podman.socket do seu usuario), e nao com o Docker Engine. Rode 'unset DOCKER_HOST' e tire-a do seu ~/.profile ou ~/.bashrc."
+    fi
     echo
     confirmar "Trocar o Podman pelo Docker Engine e entrar no grupo docker?"
     exec "$PKEXEC" "$HELPER" enable

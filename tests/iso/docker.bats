@@ -75,6 +75,10 @@ EOF
 echo "gpasswd $*" >> "$DANOS_DOCKER_TESTE/acoes.log"
 echo "ana" > "$DANOS_DOCKER_TESTE/grupos"
 EOF
+  cat > "$T/bin/systemctl" << 'EOF'
+#!/bin/sh
+echo "systemctl $*" >> "$DANOS_DOCKER_TESTE/acoes.log"
+EOF
   chmod 0755 "$T"/bin/*
   export DANOS_DOCKER_TESTE="$T"
 }
@@ -220,18 +224,97 @@ helper() { sh "$HELPER" "$@"; }
   [ ! -e "$T/acoes.log" ]
 }
 
-@test "T-DOCKER-14: daemon.json do usuario nao e sobrescrito nem apagado no disable" {
+@test "T-DOCKER-14: daemon.json do usuario ganha so o ip, com as outras chaves, e o disable tira so o ip" {
   mkdir -p "$T/root/etc/docker"
-  printf '{"debug": true}\n' > "$T/root/etc/docker/daemon.json"
+  printf '{"debug": true, "log-driver": "journald", "dns": ["1.1.1.1"]}\n' > "$T/root/etc/docker/daemon.json"
+  chmod 0600 "$T/root/etc/docker/daemon.json"
+  run helper enable
+  [ "$status" -eq 0 ]
+  d="$T/root/etc/docker/daemon.json"
+  [ "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["ip"], d["debug"], d["log-driver"], d["dns"][0])' "$d")" = "127.0.0.1 True journald 1.1.1.1" ]
+  # atomico: nenhum temporario ficou na pasta e o modo do arquivo foi mantido
+  [ "$(ls -A "$T/root/etc/docker")" = "daemon.json" ]
+  [ "$(stat -c %a "$d")" = "600" ]
+  grep -q 'daemon_json=mesclado' "$T/root/var/lib/danos/docker-modo"
+  run helper disable
+  [ "$status" -eq 0 ]
+  [ "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(sorted(d))' "$d")" = "['debug', 'dns', 'log-driver']" ]
+  [ "$(ls -A "$T/root/etc/docker")" = "daemon.json" ]
+}
+
+@test "T-DOCKER-24: daemon.json que ja define o ip nao e alterado, avisa, e o disable nao o apaga" {
+  mkdir -p "$T/root/etc/docker"
+  printf '{"ip": "0.0.0.0"}\n' > "$T/root/etc/docker/daemon.json"
   run helper enable
   [ "$status" -eq 0 ]
   [[ "$output" == *"AVISO"* ]]
-  [ "$(cat "$T/root/etc/docker/daemon.json")" = '{"debug": true}' ]
+  [ "$(cat "$T/root/etc/docker/daemon.json")" = '{"ip": "0.0.0.0"}' ]
   run helper disable
   [ "$status" -eq 0 ]
-  [ "$(cat "$T/root/etc/docker/daemon.json")" = '{"debug": true}' ]
+  [ "$(cat "$T/root/etc/docker/daemon.json")" = '{"ip": "0.0.0.0"}' ]
 }
 
+@test "T-DOCKER-25: daemon.json que nao e JSON valido recusa o enable antes do apt, sem alterar nada" {
+  mkdir -p "$T/root/etc/docker"
+  printf '{"debug": true,\n' > "$T/root/etc/docker/daemon.json"
+  run helper enable
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"nao e um objeto JSON valido"* ]]
+  [ ! -e "$T/apt.log" ]
+  [ ! -e "$T/acoes.log" ]
+  [ "$(cat "$T/root/etc/docker/daemon.json")" = '{"debug": true,' ]
+  printf '[1, 2]\n' > "$T/root/etc/docker/daemon.json"
+  run helper enable
+  [ "$status" -eq 1 ]
+  [ ! -e "$T/apt.log" ]
+}
+
+@test "T-DOCKER-26: apt que falha desfaz o ip acrescentado ao daemon.json do usuario" {
+  mkdir -p "$T/root/etc/docker"
+  printf '{"debug": true}\n' > "$T/root/etc/docker/daemon.json"
+  : > "$T/apt-falha"
+  run helper enable
+  [ "$status" -eq 1 ]
+  [ "$(python3 -c 'import json,sys; print(sorted(json.load(open(sys.argv[1]))))' "$T/root/etc/docker/daemon.json")" = "['debug']" ]
+  [ -e "$T/pkg/podman-docker" ]
+}
+
+@test "T-DOCKER-27: o link /run/docker.sock do podman-docker sai e o docker.socket e reiniciado no enable" {
+  mkdir -p "$T/root/run"
+  ln -s /run/podman/podman.sock "$T/root/run/docker.sock"
+  run helper enable
+  [ "$status" -eq 0 ]
+  [ ! -e "$T/root/run/docker.sock" ]
+  [ ! -L "$T/root/run/docker.sock" ]
+  grep -q 'systemctl restart docker.socket' "$T/acoes.log"
+}
+
+@test "T-DOCKER-28: o danos-docker avisa do DOCKER_HOST que apontaria o docker para o Podman" {
+  printf '#!/bin/sh\n' > "$T/pkexec"
+  chmod 0755 "$T/pkexec"
+  run env DOCKER_HOST=unix:///run/user/1000/podman/podman.sock DANOS_DOCKER_PKEXEC="$T/pkexec" DANOS_DOCKER_HELPER=/h sh "$FRENTE" enable --sim
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"DOCKER_HOST esta definida"* ]]
+  run env -u DOCKER_HOST DANOS_DOCKER_PKEXEC="$T/pkexec" DANOS_DOCKER_HELPER=/h sh "$FRENTE" enable --sim
+  [[ "$output" != *"DOCKER_HOST esta definida"* ]]
+}
+
+@test "T-DOCKER-29: o hook reprova um helper sem PKEXEC_UID, sem PATH fixo ou sem limpar o ambiente" {
+  sed -i 's|PKEXEC_UID|OUTRO_UID|g' "$RF/usr/lib/danos/danos-docker-helper"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"PKEXEC_UID"* ]]
+  cp "$HELPER" "$RF/usr/lib/danos/danos-docker-helper"
+  sed -i 's|^PATH=/usr/sbin:/usr/bin:/sbin:/bin$|PATH=$PATH|' "$RF/usr/lib/danos/danos-docker-helper"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"PATH"* ]]
+  cp "$HELPER" "$RF/usr/lib/danos/danos-docker-helper"
+  sed -i 's|^unset ENV BASH_ENV CDPATH.*$|true|' "$RF/usr/lib/danos/danos-docker-helper"
+  run aplicar
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"BASH_ENV"* ]]
+}
 @test "T-DOCKER-15: usuario que ja estava no grupo docker nao e removido dele no disable" {
   echo "ana docker" > "$T/grupos"
   run helper enable

@@ -44,16 +44,21 @@ danos-docker enable        # mostra o aviso, pede confirmação e a senha do adm
 danos-docker disable       # volta ao modo A
 ```
 
-O `danos-docker` é o mesmo mecanismo do `danos-dev` (#56): programa sem privilégio, helper root `/usr/lib/danos/danos-docker-helper` com lista fechada de comandos (`status`, `enable`, `disable`), chamado pelo `pkexec`, com a ação do polkit `org.danos.docker.alterar` (`allow_any` e `allow_inactive` negados; só `allow_active` pede a senha, sempre, `auth_admin`). O usuário que entra no grupo vem do `PKEXEC_UID`, nunca de argumento. O `danos-dev install docker` deve chamar `danos-docker enable --sim` depois de mostrar o aviso abaixo ao usuário.
+O `danos-docker` segue o padrão dos auxiliares root do `danos-privacy-disable` (#142) e do `danos-auto-seguranca` (#26): programa sem privilégio, helper root `/usr/lib/danos/danos-docker-helper` com lista fechada de comandos (`status`, `enable`, `disable`), chamado pelo `pkexec`, com a ação do polkit `org.danos.docker.alterar` (`allow_any` e `allow_inactive` negados; só `allow_active` pede a senha, sempre, `auth_admin`). O usuário que entra no grupo vem do `PKEXEC_UID`, nunca de argumento. Quando o `danos-dev` (#56, ainda não entregue) tiver `install docker`, ele deve chamar `danos-docker enable --sim` depois de mostrar o aviso abaixo ao usuário.
 
 ### O que o `enable` faz
 
 1. Recusa se o Docker oficial (`docker-ce`, `containerd.io`) estiver instalado, ou se os pacotes estiverem num estado misto.
-2. Grava `/etc/docker/daemon.json` com `{"ip": "127.0.0.1"}`, **só se o arquivo não existir** (veja Firewall).
-3. Roda **uma transação do apt**: `apt-get install docker.io docker-compose-v2 docker-buildx podman-docker-`. Ou os pacotes novos entram e o `podman-docker` sai, ou nada muda (se o apt falhar, o `daemon.json` criado é removido).
-4. Adiciona o usuário ao grupo `docker` (se ainda não estava) e guarda quem foi em `/var/lib/danos/docker-modo`. É preciso sair e entrar na sessão (ou `newgrp docker`).
+2. Grava `/etc/docker/daemon.json` com `{"ip": "127.0.0.1"}` (veja Firewall). Se o arquivo já existe, o `enable` **acrescenta só a chave `ip`** e mantém todas as outras, de forma atômica (arquivo temporário na mesma pasta e `rename`; o modo do arquivo é mantido). Se o arquivo já define `ip`, não o altera e avisa; se não for um objeto JSON válido, recusa **antes** do apt, sem alterar nada.
+3. Roda **uma transação do apt**: `apt-get install docker.io docker-compose-v2 docker-buildx podman-docker-`. Ou os pacotes novos entram e o `podman-docker` sai, ou nada muda (se o apt falhar, o `daemon.json` criado é removido, ou o `ip` acrescentado é tirado).
+4. Se `/run/docker.sock` ainda for o link que o `podman-docker` deixa para o soquete do Podman (o link sobrevive à remoção do pacote até o próximo boot), remove o link e reinicia o `docker.socket`: o Docker e o Podman não disputam o mesmo caminho.
+5. Adiciona o usuário ao grupo `docker` (se ainda não estava) e guarda quem foi em `/var/lib/danos/docker-modo`. É preciso sair e entrar na sessão (ou `newgrp docker`).
 
-O `disable` faz a transação inversa (`podman-docker` volta, `docker.io`, `docker-compose-v2` e `docker-buildx` saem), tira do grupo só quem o `enable` adicionou e apaga o `daemon.json` só se ele ainda for o que o `enable` gravou. As imagens e os volumes em `/var/lib/docker` ficam; para apagar: `sudo rm -rf /var/lib/docker`. O `podman-compose` continua instalado nos dois modos.
+O `disable` faz a transação inversa (`podman-docker` volta, `docker.io`, `docker-compose-v2` e `docker-buildx` saem), tira do grupo só quem o `enable` adicionou e apaga o `daemon.json` só se ele ainda for o que o `enable` gravou (se o `enable` só acrescentou o `ip` a um arquivo seu, o `disable` tira só essa chave e preserva as outras). As imagens e os volumes em `/var/lib/docker` ficam; para apagar: `sudo rm -rf /var/lib/docker`. O `podman-compose` continua instalado nos dois modos.
+
+### Docker e Podman no mesmo computador
+
+Só um dos dois responde pelo comando `docker` e pelo `/run/docker.sock`. Se no modo A você ligou o soquete do Podman (`systemctl --user enable --now podman.socket` e `export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock`), desfaça antes do `enable`: `systemctl --user disable --now podman.socket` e `unset DOCKER_HOST` (e tire o `export` do `~/.profile`). Com `DOCKER_HOST` definido o `docker` do Docker Engine continuaria falando com o Podman; o `danos-docker enable` avisa quando a variável está definida.
 
 ### Aviso do grupo `docker` (texto mostrado antes de pedir a senha)
 
@@ -93,14 +98,14 @@ Reprova a build se:
 - `/usr/bin/docker` não existir ou não for o Podman;
 - faltar o `podman-compose`, ou existir o `dockerd` (o Docker Engine não vai na ISO);
 - `docker.socket`, `docker.service`, `containerd.service` ou algum `podman*.socket` estiver habilitado;
-- faltar o `danos-docker`, o helper, a ação do polkit, o aviso do grupo `docker`, a linha de como publicar para a rede, ou o helper tiver comando além de `status`, `enable` e `disable`;
+- faltar o `danos-docker`, o helper, a ação do polkit, o aviso do grupo `docker`, a linha de como publicar para a rede, ou o helper tiver comando além de `status`, `enable` e `disable`, não ler o usuário do `PKEXEC_UID` ou não fixar o `PATH` e limpar `ENV`, `BASH_ENV` e `CDPATH`;
 - o polkit não negar `allow_any` e `allow_inactive`, ou `allow_active` não for `auth_admin`.
 
 ## Testes
 
 | O que | Teste |
 |---|---|
-| Hook `0340`, lista de pacotes, `danos-docker` e helper (troca A para B e volta, apt que falha, grupo, `daemon.json`, lista fechada, polkit) | `tests/iso/docker.bats` (T-DOCKER-01 a 23), job `tests` |
+| Hook `0340`, lista de pacotes, `danos-docker` e helper (troca A para B e volta, apt que falha, grupo, `daemon.json`, lista fechada, polkit) | `tests/iso/docker.bats` (T-DOCKER-01 a 29), job `tests` |
 | `docker run` de um contêiner mínimo sem rede, como usuário comum, e `docker compose version` | sonda `DANOS-CONTAINERS` (`docker=ok compose=ok`) no `scripts/boot-test.sh` (BIOS e UEFI), job `boot-test` |
 | `docker compose up` de um projeto de dois serviços sobre a imagem local | `DANOS-CONTAINERS-DIAG compose_up=` (só no log) |
 | Hook roda de verdade na imagem | job `build-iso` |
@@ -116,12 +121,16 @@ danos-docker status                                               # modo=podman
 danos-docker enable                                               # aviso, "sim", senha; depois saia da sessão e entre de novo
 docker version && docker compose version && docker buildx version # os do Docker
 id | grep docker                                                  # grupo docker
+ls -l /run/docker.sock; docker version | grep -A1 Server          # soquete de verdade (s), nao link para o Podman; servidor e o Docker Engine
+echo "DOCKER_HOST=[$DOCKER_HOST]"                                  # vazio
 dpkg -l podman-docker | grep ^ii; echo $?                         # 1: removido
 docker run --rm -d -p 8080:80 --name web nginx && ss -tln | grep 8080   # só 127.0.0.1:8080
 curl -s http://IP-DESTE-PC:8080 -m 3; echo $?                      # de OUTRO computador: sem resposta (porta só em localhost)
 docker run --rm alpine wget -qO- https://example.com | head -n1   # saída dos contêineres pela ufw + FORWARD
 sudo ufw status verbose                                           # continua ativo
 danos-docker disable && docker run --rm hello-world               # volta ao modo A, o grupo docker sai
+ls -l /run/docker.sock; docker version | head -n 3                 # sem soquete do Docker; docker e o do Podman
+# daemon.json do usuario: repita enable e disable com {"debug": true} em /etc/docker/daemon.json (o ip entra e sai, debug fica)
 ```
 
 Registre o resultado na #212.

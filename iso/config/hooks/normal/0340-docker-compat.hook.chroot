@@ -6,7 +6,7 @@
 #    (/usr/bin/dockerd, 131 MiB: os dois pacotes nao coexistem e o Docker Engine nao vai na ISO);
 #  - o Podman virar servico (podman.socket, docker.socket ou docker.service habilitados): nenhum soquete de conteiner por padrao;
 #  - faltar o danos-docker, o helper root, a acao do polkit ou o aviso do grupo docker, ou o polkit nao exigir senha de administrador
-#    so na sessao ativa, ou o helper nao ter a lista fechada de comandos (status, enable, disable).
+#    so na sessao ativa, ou o helper nao ter a lista fechada de comandos (status, enable, disable), o PKEXEC_UID ou o ambiente limpo (PATH, ENV, BASH_ENV, CDPATH).
 # Cria /etc/containers/nodocker (vazio) para o `docker` do Podman nao escrever "Emulate Docker CLI using podman" a cada comando.
 # DANOS_DOCKER_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
 set -eu
@@ -50,6 +50,9 @@ for c in status enable disable; do
   grep -Eq "^ *$c\) cmd_$c ;;\$" "$HELPER" || erro "o helper nao tem o comando $c da lista fechada status, enable e disable"
 done
 [ "$(grep -Ec '^  [a-z]+\) ' "$HELPER")" -eq 3 ] || erro "o helper tem comando alem de status, enable e disable"
+grep -q 'PKEXEC_UID' "$HELPER" || erro "o helper nao pega o usuario do PKEXEC_UID"
+grep -q '^PATH=/usr/sbin:/usr/bin:/sbin:/bin$' "$HELPER" || erro "o helper nao fixa o PATH"
+grep -q '^unset ENV BASH_ENV CDPATH' "$HELPER" || erro "o helper nao limpa ENV, BASH_ENV e CDPATH"
 grep -q '<action id="org.danos.docker.alterar">' "$POLICY" || erro "a acao org.danos.docker.alterar nao existe no polkit"
 grep -q '<allow_any>no</allow_any>' "$POLICY" || erro "polkit: allow_any tem de ser no"
 grep -q '<allow_inactive>no</allow_inactive>' "$POLICY" || erro "polkit: allow_inactive tem de ser no"
