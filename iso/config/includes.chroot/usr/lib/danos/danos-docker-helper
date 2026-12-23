@@ -144,7 +144,7 @@ cmd_enable() {
       case "$rc" in
         0) criou=2 ;;
         3) echo "AVISO: /etc/docker/daemon.json ja define \"ip\" e o DanOS nao o altera. Se nao for 127.0.0.1, o Docker publica -p nesse endereco e passa por cima do ufw (docs/docker.md)." ;;
-        *) erro "/etc/docker/daemon.json nao e um objeto JSON valido: corrija o arquivo e rode de novo. Nada foi alterado." ;;
+        *) erro "/etc/docker/daemon.json nao e um objeto JSON valido (ou nao consegui le-lo): corrija o arquivo e rode de novo. Nada foi alterado." ;;
       esac
     fi
     if ! apt_transacao docker.io docker-compose-v2 docker-buildx podman-docker-; then
