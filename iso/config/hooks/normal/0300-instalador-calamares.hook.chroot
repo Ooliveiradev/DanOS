@@ -7,8 +7,8 @@
 #     i386 e os passos antigos de log e cdrom (oemconfig.tar.gz tem 8 MB);
 #  3. reprova a build se: a sequencia perder um passo ou ele sair da ordem, citar modulo ou configuracao que nao existe no
 #     Calamares da imagem, voltar a ter OEM, Snap, pkgselect ou automirror, ou se os valores de seguranca e privacidade mudarem
-#     (sem login automatico, sem senha de root, senha de 8 caracteres RECUSADA abaixo disso, sem GeoIP nem consulta de rede, sem LUKS
-#     automatico por enquanto), se o packages.conf mandar remover um pacote que nao esta instalado na imagem (o apt falharia e a
+#     (sem login automatico, sem senha de root, senha de 8 caracteres RECUSADA abaixo disso, sem GeoIP nem consulta de rede, LUKS2 so com /boot separado e nao cifrado e cryptsetup-initramfs na imagem, #48),
+#     se o packages.conf mandar remover um pacote que nao esta instalado na imagem (o apt falharia e a
 #     instalacao pararia), ou se faltarem os passos do live para o teclado (teclado-xwayland) e para os formatos (ajustar-formatos);
 #  4. confere que o disco da ISO tem a fonte do apt (cdrom.sources) que o passo de EFI usa.
 # `shellprocess@danos-limpeza` (#28, PR #217) faz parte da sequencia: o hook 0260 confere o mesmo trecho e nenhum outro passo e aceito.
@@ -132,11 +132,40 @@ chave users allowWeakPasswords false
 chave users allowWeakPasswordsDefault true
 grep -Eq '^[[:space:]]+minLength:[[:space:]]*8$' "$MOD/users.conf" || erro "users.conf: passwordRequirements.minLength precisa ser 8"
 grep -Eq '^[[:space:]]+-[[:space:]]*minlen=8$' "$MOD/users.conf" || erro "users.conf: libpwquality precisa de minlen=8"
-# Particionamento (docs/06-instalador.md): apagar o disco, ext4 padrao, btrfs oferecido, swap so none e file, sem LUKS automatico (#48).
+# Particionamento (docs/06-instalador.md): apagar o disco, ext4 padrao, btrfs oferecido, swap so none e file, LUKS2 nas opcoes automaticas (#48).
 chave partition initialPartitioningChoice erase
 chave partition defaultFileSystemType ext4
 chave partition initialSwapChoice none
-chave partition enableLuksAutomatedPartitioning false
+# LUKS (#48, RF04): a caixa de criptografia aparece (desmarcada: preCheckEncryption, escolha do dono) e e LUKS2. O /boot e separado, ext4 e
+# SEM cifra (noEncrypt true): o GRUB nao abre LUKS2 com argon2id, entao ele le o kernel e o initramfs ali e o initramfs pede a senha
+# uma vez so (com /boot nao cifrado o luksbootkeyfile nao age: nao ha segunda senha a evitar). Sem esse /boot, cifrar quebra o boot.
+chave partition enableLuksAutomatedPartitioning true
+chave partition preCheckEncryption false
+chave partition luksGeneration luks2
+CAMADAS="$(awk '
+  /^partitionLayout:/ { s = 1; next }
+  s && /^[A-Za-z]/ { s = 0 }
+  s && /^[[:space:]]+- name:/ { if (b != "") print b; b = $0; next }
+  s { b = b "|" $0 }
+  END { if (b != "") print b }
+' "$MOD/partition.conf")"
+BOOTCAM="$(printf '%s\n' "$CAMADAS" | grep -E 'mountPoint:[[:space:]]*"/boot"([|]|$)' || true)"
+[ -n "$BOOTCAM" ] || erro "partition.conf: o partitionLayout precisa de um /boot separado (sem ele o GRUB teria de abrir o LUKS2, que ele nao abre com argon2id)"
+printf '%s\n' "$BOOTCAM" | grep -Eq 'noEncrypt:[[:space:]]*true([|]|$)' || erro "partition.conf: o /boot do partitionLayout precisa de noEncrypt: true (o GRUB le o kernel nele)"
+printf '%s\n' "$BOOTCAM" | grep -Eq 'filesystem:[[:space:]]*"?ext4"?([|]|$)' || erro "partition.conf: o /boot do partitionLayout precisa ser ext4 (o GRUB le ext4 em UEFI e BIOS, mesmo com a raiz btrfs)"
+printf '%s\n' "$BOOTCAM" | grep -Eq 'size:[[:space:]]*[0-9]+[GM]([|]|$)' || erro "partition.conf: o /boot do partitionLayout precisa de um tamanho fixo (ex.: 2G)"
+RAIZCAM="$(printf '%s\n' "$CAMADAS" | grep -E 'mountPoint:[[:space:]]*"/"([|]|$)' || true)"
+[ -n "$RAIZCAM" ] || erro "partition.conf: o partitionLayout precisa da particao raiz (/)"
+! printf '%s\n' "$RAIZCAM" | grep -Eq 'noEncrypt:[[:space:]]*true' || erro "partition.conf: a raiz nao pode ter noEncrypt (ela e o volume cifrado)"
+# O initramfs do sistema novo precisa de cryptsetup-initramfs para pedir a senha (estado do dpkg da imagem, como o packages.conf abaixo).
+STATUS_LUKS="$R/var/lib/dpkg/status"
+[ -r "$STATUS_LUKS" ] || erro "falta /var/lib/dpkg/status: sem ele nao da para conferir o cryptsetup-initramfs (LUKS, #48)"
+for p in cryptsetup cryptsetup-initramfs; do
+  awk -v p="$p" 'BEGIN { RS = ""; FS = "\n" } { n = ""; s = ""; for (i = 1; i <= NF; i++) { if ($i == "Package: " p) n = p; if ($i ~ /^Status:.*[[:space:]]installed$/) s = 1 } if (n != "" && s) f = 1 } END { exit !f }' "$STATUS_LUKS" \
+    || erro "o pacote $p nao esta instalado na imagem: sem ele o sistema cifrado nao abre o disco no boot (#48; inclua-o em iso/config/package-lists)"
+done
+# fstab.conf: o crypttab sai com a opcao luks.
+chave fstab crypttabOptions luks
 grep -Eq '^availableFileSystemTypes:[[:space:]]*\["ext4",[[:space:]]*"btrfs"\]$' "$MOD/partition.conf" || erro "partition.conf: availableFileSystemTypes precisa ser [ext4, btrfs]"
 [ "$(awk '/^userSwapChoices:/ { s = 1; next } s && /^[[:space:]]+- / { printf "%s ", $2; next } s { exit }' "$MOD/partition.conf")" = "none file " ] \
   || erro "partition.conf: userSwapChoices precisa ser none e file"
