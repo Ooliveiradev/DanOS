@@ -1,0 +1,128 @@
+#!/bin/sh
+# Kernel, firmware e microcode (#69, T-HW-03). Nenhum pacote novo: a base do Kubuntu 26.04.1 ja traz tudo; este hook CONFERE que a
+# imagem tem o que a decisao da #69 manda (docs/kernel-firmware.md) e reprova a build se:
+#  - faltar o metapacote do kernel (linux-generic, linux-image-generic) ou do firmware (linux-firmware) ou o microcode
+#    (intel-microcode, amd64-microcode), o wireless-regdb ou o firmware-sof-signed (audio Intel SOF);
+#  - os modulos do kernel nao forem da serie esperada (KERNEL_SERIE) ou nao forem do sabor -generic (o kernel HWE e opcional e entra
+#    pelo usuario, nao pela ISO), ou faltar o modules.dep;
+#  - faltar o firmware de uma familia comum de Wi-Fi, Bluetooth, rede com fio, GPU ou audio (um arquivo de cada familia, abaixo);
+#  - faltar o microcode no formato do initramfs (intel-ucode, amd-ucode) ou os ganchos do initramfs-tools que o carregam no boot;
+#  - algum parametro de kernel desligar uma mitigacao de CPU (mitigations=off e parentes), ou o GRUB_CMDLINE_LINUX_DEFAULT perder
+#    `quiet splash`;
+#  - o firmware instalado passar do orcamento (FIRMWARE_MAX_MIB): o conjunto completo e a decisao do dono, e o crescimento tem de ser
+#    visto (medir.sh e a ISO ainda tem o proprio limite de 3,5 GiB).
+# A ISO NAO lista linux-generic nem linux-firmware nas package-lists: o apt poderia puxar um kernel mais novo que o do casper/vmlinuz da
+# base (a build ja reprova se o kernel mudar). Quem manda e este hook, mais o iso/packages.lock, que o CI compara com o manifesto.
+# Quando a base mudar de serie de kernel, atualize KERNEL_SERIE aqui, docs/kernel-firmware.md e tests/iso/kernel-firmware.bats.
+# DANOS_KFW_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_KFW_ROOT:-}"
+KERNEL_SERIE="7.0"
+FIRMWARE_MAX_MIB=850
+
+erro() { echo "kernel-firmware: ERRO: $*" >&2; exit 1; }
+
+STATUS="$R/var/lib/dpkg/status"
+[ -f "$STATUS" ] || erro "falta $STATUS (sem a base do dpkg nao da para conferir os pacotes)"
+
+# Sucesso se o pacote esta com o estado "install ok installed" no dpkg.
+instalado() {
+  awk -v pacote="$1" 'BEGIN { RS = ""; FS = "\n" }
+    { eh = 0; ok = 0
+      for (i = 1; i <= NF; i++) {
+        if ($i == "Package: " pacote) eh = 1
+        if ($i == "Status: install ok installed") ok = 1
+      }
+      if (eh && ok) achou = 1 }
+    END { exit achou ? 0 : 1 }' "$STATUS"
+}
+
+for par in linux-generic:kernel linux-image-generic:kernel linux-firmware:firmware intel-microcode:microcode amd64-microcode:microcode \
+  wireless-regdb:Wi-Fi firmware-sof-signed:audio; do
+  instalado "${par%%:*}" || erro "falta o pacote ${par%%:*} (${par#*:}; docs/kernel-firmware.md)"
+done
+
+# Kernel: a serie e o sabor dos modulos instalados.
+M="$R/usr/lib/modules"
+achou=0
+if [ -d "$M" ]; then
+  for d in "$M"/*; do
+    [ -d "$d" ] || continue
+    achou=1
+    v="${d##*/}"
+    case "$v" in
+      "$KERNEL_SERIE".*-generic) ;;
+      *-generic) erro "kernel $v fora da serie $KERNEL_SERIE (a base e o linux-generic do Ubuntu 26.04; veja docs/kernel-firmware.md)" ;;
+      *) erro "kernel $v nao e do sabor -generic (o HWE e opcional e entra pelo usuario, nao pela ISO)" ;;
+    esac
+    [ -f "$d/modules.dep" ] || erro "kernel $v sem modules.dep (modulos incompletos)"
+  done
+fi
+[ "$achou" -eq 1 ] || erro "nenhum kernel em /usr/lib/modules (esperado $KERNEL_SERIE.*-generic, pacote linux-generic)"
+
+# Firmware: um arquivo de cada familia. Cada linha: pacote do Ubuntu | trecho do nome (glob em /usr/lib/firmware). Os arquivos vem
+# comprimidos (.zst), por isso o glob termina com `*`. Numeros de versao do arquivo ficam fora do nome quando mudam a cada release.
+B="$R/usr/lib/firmware"
+tem() {
+  # shellcheck disable=SC2086 # o glob e o ponto
+  for f in "$B"/$1; do
+    [ -e "$f" ] && return 0
+  done
+  return 1
+}
+LISTA='linux-firmware-intel-wireless|Wi-Fi Intel AX200|iwlwifi-cc-a0-*.ucode*
+linux-firmware-intel-wireless|Wi-Fi Intel AX211|intel/iwlwifi/iwlwifi-so-a0-gf-a0-*.ucode*
+linux-firmware-intel-wireless|Wi-Fi Intel BE200|intel/iwlwifi/iwlwifi-bz-b0-fm-c0-*.ucode*
+linux-firmware-intel-wireless|Bluetooth Intel|intel/ibt-*.sfi*
+linux-firmware-realtek|Wi-Fi Realtek rtw88|rtw88/rtw8822c_fw.bin*
+linux-firmware-realtek|Wi-Fi Realtek rtw89|rtw89/rtw8852c_fw*
+linux-firmware-realtek|Bluetooth Realtek|rtl_bt/rtl8822cu_fw.bin*
+linux-firmware-realtek|rede com fio Realtek 2,5G|rtl_nic/rtl8125b-2.fw*
+linux-firmware-mediatek|Wi-Fi MediaTek MT7921|mediatek/WIFI_RAM_CODE_MT7961_1.bin*
+linux-firmware-mediatek|Wi-Fi MediaTek MT7925|mediatek/mt7925/WIFI_RAM_CODE_MT7925_1_1.bin*
+linux-firmware-mediatek|Bluetooth MediaTek|mediatek/BT_RAM_CODE_MT7961_*
+linux-firmware-broadcom-wireless|Wi-Fi Broadcom PCIe|brcm/brcmfmac4356-pcie.bin*
+linux-firmware-broadcom-wireless|Wi-Fi Broadcom SDIO|brcm/brcmfmac43455-sdio.bin*
+linux-firmware-broadcom-wireless|Bluetooth Broadcom|brcm/BCM*.hcd*
+linux-firmware-amd-graphics|GPU AMD Radeon (RDNA 3)|amdgpu/gc_11_0_0_pfp.bin*
+linux-firmware-amd-graphics|GPU AMD Ryzen (Renoir)|amdgpu/renoir_pfp.bin*
+linux-firmware-intel-graphics|GPU Intel (Alder Lake)|i915/adlp_guc_*.bin*
+linux-firmware-intel-graphics|GPU Intel (Battlemage, xe)|xe/bmg_guc_*.bin*
+linux-firmware-nvidia-graphics|GPU NVIDIA (GSP, nouveau)|nvidia/ga102/gsp/*
+firmware-sof-signed|audio Intel SOF|intel/sof-tplg/*.tplg*'
+printf '%s\n' "$LISTA" | {
+  while IFS='|' read -r pacote familia padrao; do
+    tem "$padrao" || erro "falta o firmware de $familia ($padrao em /usr/lib/firmware; pacote $pacote)"
+  done
+}
+# Microcode: arquivos no formato do initramfs e os ganchos que os colocam no initrd.
+tem 'intel-ucode/06-*' || erro "falta o microcode da Intel em /usr/lib/firmware/intel-ucode (pacote intel-microcode)"
+tem 'amd-ucode/microcode_amd*.bin*' || erro "falta o microcode da AMD em /usr/lib/firmware/amd-ucode (pacote amd64-microcode)"
+for g in intel_microcode amd64_microcode; do
+  [ -f "$R/usr/share/initramfs-tools/hooks/$g" ] || erro "falta o gancho $g do initramfs-tools (sem ele o microcode nao entra no initrd)"
+done
+
+# Parametros de kernel: nada que desligue mitigacao; o padrao fica `quiet splash`.
+ruim='(^|[[:space:]"'"'"'=])(mitigations=(off|none)|nospectre_v1|nospectre_v2|nospectre_bhb|nopti|pti=off|kpti=0|spectre_v2=off|spectre_bhi=off|spec_store_bypass_disable=off|nospec_store_bypass_disable|l1tf=off|mds=off|tsx_async_abort=off|srbds=off|retbleed=off|mmio_stale_data=off|gather_data_sampling=off|reg_file_data_sampling=off|spec_rstack_overflow=off|l1d_flush=off|noibrs|noibpb|nokaslr|nosmep|nosmap)([[:space:]"'"'"',]|$)'
+for arq in "$R/etc/default/grub" "$R"/etc/default/grub.d/* "$R/etc/kernel/cmdline" "$R"/etc/kernel/cmdline.d/*; do
+  [ -f "$arq" ] || continue
+  if grep -Ev '^[[:space:]]*#' "$arq" | grep -Eq "$ruim"; then
+    erro "${arq#"$R"} desliga uma mitigacao de CPU: $(grep -Ev '^[[:space:]]*#' "$arq" | grep -E "$ruim" | head -n 1)"
+  fi
+done
+GRUB="$R/etc/default/grub"
+if [ -f "$GRUB" ] && grep -Eq '^GRUB_CMDLINE_LINUX_DEFAULT=' "$GRUB"; then
+  padrao="$(grep -E '^GRUB_CMDLINE_LINUX_DEFAULT=' "$GRUB" | tail -n 1)"
+  case "$padrao" in
+    *quiet*splash* | *splash*quiet*) ;;
+    *) erro "GRUB_CMDLINE_LINUX_DEFAULT sem 'quiet splash': $padrao" ;;
+  esac
+fi
+
+# Orcamento do firmware (conjunto completo, decisao #69). Tamanho aparente em MiB.
+kib="$(du -sk --apparent-size "$B" | cut -f1)"
+mib=$((kib / 1024))
+[ "$mib" -le "$FIRMWARE_MAX_MIB" ] || erro "o firmware instalado tem $mib MiB, acima do orcamento de $FIRMWARE_MAX_MIB MiB (docs/kernel-firmware.md)"
+
+echo "kernel-firmware: kernel $KERNEL_SERIE (linux-generic), firmware completo ($mib MiB de $FIRMWARE_MAX_MIB), microcode Intel e AMD, regdb e SOF presentes; nenhuma mitigacao desligada"
