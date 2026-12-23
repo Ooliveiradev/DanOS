@@ -10,7 +10,7 @@ Baseado em Calamares (RF03). Este documento define o fluxo e a configuração.
    - Apagar o disco e instalar (padrão).
    - Instalar ao lado de outro sistema (sem redimensionar o Windows na v0.1, ver issue 0001).
    - Manual.
-   - Opção de **criptografar o disco** com LUKS (RF04, v0.2).
+   - Opção de **criptografar o disco** com LUKS2 (RF04, v0.2; ver docs/instalador-luks.md).
 5. **Usuário:** nome, usuário, senha, nome do computador. Sem senha padrão. Opção de login automático.
 6. **Resumo:** lista exata do que será feito no disco, com confirmação.
 7. **Instalação:** barra de progresso e slideshow com os recursos do DanOS.
