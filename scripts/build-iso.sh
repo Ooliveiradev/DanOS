@@ -342,6 +342,8 @@ extrair_e_personalizar() {
   "${SUDO[@]}" env DANOS_LEVE_ROOT="$WORK/rootfs" sh "$CONFIG/hooks/normal/0180-plasma-leve.hook.chroot"
   # Atualizacoes (#26, RF35): idem para o rootfs final (config do Discover e do apt, drop-ins do fwupd, timers sem mascara).
   "${SUDO[@]}" env DANOS_ATUALIZACOES_ROOT="$WORK/rootfs" sh "$CONFIG/hooks/normal/0220-atualizacoes.hook.chroot"
+  # Kernel e firmware (#69, T-HW-03): idem para o rootfs final (kernel linux-generic 7.0, firmware completo, microcode, parametros sem mitigacao desligada, orcamento do firmware).
+  "${SUDO[@]}" env DANOS_KFW_ROOT="$WORK/rootfs" sh "$CONFIG/hooks/normal/0350-kernel-firmware.hook.chroot"
   # Inventario dos 40 maiores pacotes e do que sobe no login, guardado junto da ISO.
   "${SUDO[@]}" "$ROOT/scripts/inventory.sh" rootfs rootfs > "$OUT_DIR/inventario-pacotes.md"
   "${SUDO[@]}" rm -rf rootfs/tmp/danos rootfs/tmp/manifest.txt rootfs/tmp/apt-versao.txt
