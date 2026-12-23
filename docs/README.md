@@ -37,6 +37,7 @@
 | [privacidade-rede.md](privacidade-rede.md) | Auditoria de rede do boot: destinos esperados, aviso ou reprovação, roteiro de captura longa. |
 | [containers.md](containers.md) | Podman rootless e Distrobox (#54): pacotes e tamanho, subuid e subgid, nomes curtos, Distrobox, serviços em segundo plano, user namespaces e roteiro de teste. |
 | [instalador-calamares.md](instalador-calamares.md) | Configuração própria do Calamares (#46): sequência, módulos, valores padrão (disco, swap, fuso, usuário), o que fica para a #45, #47, #48 e roteiro de VM. |
+| [instalador-luks.md](instalador-luks.md) | Criptografia de disco (#48, RF04): LUKS2, /boot separado sem cifra, uma senha só, recuperação pela ISO live e roteiro de VM (T-INS-03). |
 | [kernel-firmware.md](kernel-firmware.md) | Kernel `linux-generic` 7.0, firmware completo e microcode (#69): decisões, tamanho medido, atualizar, HWE, voltar de kernel e roteiro em hardware real. |
 | [nvidia.md](nvidia.md) | Driver da NVIDIA automático (#50): detecção, quando instala, Secure Boot e MOK, Wayland, notebooks híbridos, trocar de driver, tamanho e roteiro de teste com GPU real. |
 | [hardening.md](hardening.md) | Hardening básico (#64): ajustes de sysctl e por que, política de user namespaces, serviços, contas, medição com o lynis e roteiro de teste. |
