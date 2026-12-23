@@ -89,7 +89,7 @@ Só o `rustup toolchain install`, de `static.rust-lang.org` (registrada em [THIR
 
 ## Testes
 
-- `tests/danos-dev/danos-dev.bats` (T-DEV-07a a 07al, job `tests`): roda sem root e sem rede, com dublês de `apt-get`, `dpkg-query`, `pkexec` e `rustup` em `tests/danos-dev/stubs/` e os arquivos reais. Cobre catálogo inválido, stack e pacote fora do catálogo (CLI e ajudante), catálogo adulterado, instalar, repetir, remover só o que foi acrescentado, remoção recusada por dependência, pacote compartilhado, falha do apt e do rustup, senha negada, `--backend` e `--versao`, `doctor`, a ação do polkit e o hook `0330`.
+- `tests/danos-dev/danos-dev.bats` (T-DEV-07a a 07an, job `tests`): roda sem root e sem rede, com dublês de `apt-get`, `dpkg-query`, `pkexec` e `rustup` em `tests/danos-dev/stubs/` e os arquivos reais. Cobre catálogo inválido, stack e pacote fora do catálogo (CLI e ajudante), catálogo adulterado, instalar, repetir, remover só o que foi acrescentado, remoção recusada por dependência, pacote compartilhado, falha do apt, do dpkg-query e do rustup, senha negada, emove rust só no RUSTUP_HOME em que o install criou a pasta,, `--backend` e `--versao`, `doctor`, a ação do polkit e o hook `0330`.
 
 ### Roteiro em máquina real (falta a medição; a lista única de hardware real tem o item)
 

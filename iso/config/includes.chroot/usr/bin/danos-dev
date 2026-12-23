@@ -212,13 +212,13 @@ def ler_usuario(cfg, nome):
         linhas = arquivo.read_text(encoding="utf-8").splitlines()
     except FileNotFoundError:
         return None
-    est = {"toolchains": [], "rustup_home_novo": False}
+    est = {"toolchains": [], "rustup_home_novo": ""}
     for linha in linhas:
         chave, _, valor = linha.partition(" ")
         if chave == "toolchain" and RE_TOOLCHAIN.match(valor):
             est["toolchains"].append(valor)
-        elif chave == "rustup_home_novo" and valor == "1":
-            est["rustup_home_novo"] = True
+        elif chave == "rustup_home_novo" and valor.startswith("/"):
+            est["rustup_home_novo"] = valor
     return est
 
 
@@ -227,7 +227,7 @@ def gravar_usuario(cfg, nome, est):
     linhas = ["danos-dev-usuario 1"]
     linhas += [f"toolchain {t}" for t in est["toolchains"]]
     if est["rustup_home_novo"]:
-        linhas.append("rustup_home_novo 1")
+        linhas.append(f"rustup_home_novo {est['rustup_home_novo']}")
     destino = cfg.estado_usuario / f"{nome}.estado"
     tmp = destino.with_name(f".{nome}.estado.tmp")
     tmp.write_text("\n".join(linhas) + "\n", encoding="utf-8")
@@ -422,7 +422,7 @@ def cmd_install(cfg, args):
 
 def instalar_rust_usuario(cfg, s, versao):
     tc = versao or s.toolchain
-    est = ler_usuario(cfg, s.nome) or {"toolchains": [], "rustup_home_novo": False}
+    est = ler_usuario(cfg, s.nome) or {"toolchains": [], "rustup_home_novo": ""}
     if tc in est["toolchains"]:
         return False
     home_existia = cfg.rustup_home.exists()
@@ -434,7 +434,7 @@ def instalar_rust_usuario(cfg, s, versao):
             f"danos-dev install {s.nome}"
         )
     if not est["toolchains"] and not home_existia:
-        est["rustup_home_novo"] = True
+        est["rustup_home_novo"] = str(cfg.rustup_home)
     est["toolchains"].append(tc)
     gravar_usuario(cfg, s.nome, est)
     ativo = rustup(["show", "active-toolchain"], saida=True)
@@ -477,10 +477,10 @@ def remover_rust_usuario(cfg, s, usuario):
             )
         usuario["toolchains"].remove(tc)
         gravar_usuario(cfg, s.nome, usuario)
-    # ~/.rustup só some se o danos-dev o criou e nenhum toolchain (do usuário) ficou nele.
+    # ~/.rustup só some se o danos-dev o criou NESTE caminho (o RUSTUP_HOME pode ter mudado desde o install) e nenhum toolchain ficou nele.
     toolchains = cfg.rustup_home / "toolchains"
     sobrou = toolchains.is_dir() and any(toolchains.iterdir())
-    if usuario["rustup_home_novo"] and not sobrou and cfg.rustup_home.is_dir() and not cfg.rustup_home.is_symlink():
+    if usuario["rustup_home_novo"] == str(cfg.rustup_home) and not sobrou and cfg.rustup_home.is_dir() and not cfg.rustup_home.is_symlink():
         liberado += tamanho_pasta_kib(cfg.rustup_home)
         shutil.rmtree(cfg.rustup_home, ignore_errors=True)
     apagar_usuario(cfg, s.nome)

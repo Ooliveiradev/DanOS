@@ -4,6 +4,7 @@
 set -eu
 D="${DANOS_STUB_DIR:?}"
 touch "$D/instalados"
+if [ -f "$D/dpkg-falha" ]; then echo "stub dpkg-query: falha simulada" >&2; exit 2; fi
 case "$*" in
   *Status-Abbrev*)
     while read -r p; do echo "ii  $p"; done < "$D/instalados"

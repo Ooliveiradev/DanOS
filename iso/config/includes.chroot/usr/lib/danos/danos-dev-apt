@@ -128,10 +128,12 @@ pacotes_da_stack() {
   printf '%s' "$saida"
 }
 
-# Pacotes instalados agora (estado ii, iF etc.), um por linha, em ordem.
+# Pacotes instalados agora (estado ii, iF etc.), um por linha, em ordem. Se o dpkg-query falhar, para: uma lista "antes" vazia faria o
+# registro tratar todos os pacotes do sistema como acrescentados pela stack, e o `remover` os purgaria.
 instalados() {
   # shellcheck disable=SC2016 # ${...} e do dpkg-query, nao do shell
-  "$DPKG_QUERY" -W -f='${db:Status-Abbrev} ${Package}\n' 2>/dev/null | awk '$1 ~ /^i/ { print $2 }' | LC_ALL=C sort -u
+  lista_dpkg="$("$DPKG_QUERY" -W -f='${db:Status-Abbrev} ${Package}\n' 2>/dev/null)" || erro "o dpkg-query falhou. Nada foi alterado."
+  printf '%s\n' "$lista_dpkg" | awk '$1 ~ /^i/ { print $2 }' | LC_ALL=C sort -u
 }
 
 # Soma, em KiB, o Installed-Size dos pacotes do arquivo $1 (um por linha, nomes ja validados).

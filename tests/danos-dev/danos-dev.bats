@@ -365,6 +365,25 @@ sem_linha() { if grep -q "$1" "$2"; then return 1; fi; }
   [ ! -d "$RUSTUP_HOME/toolchains/stable-x86_64-unknown-linux-gnu" ]
 }
 
+@test "T-DEV-07am: dpkg-query com erro: o ajudante para antes do apt e nao grava registro (nao registra o sistema todo como da stack)" {
+  echo "base-files" >> "$DANOS_STUB_DIR/instalados"
+  touch "$DANOS_STUB_DIR/dpkg-falha"
+  run dev install node
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"dpkg-query falhou"* ]]
+  sem_chamada "apt-get install"
+  [ ! -e "$DANOS_DEV_ESTADO_DIR/node.estado" ]
+}
+
+@test "T-DEV-07an: remove rust nao apaga um RUSTUP_HOME diferente do que o install criou" {
+  dev install rust
+  outro="$BATS_TEST_TMPDIR/outro-rustup"
+  mkdir -p "$outro"
+  : > "$outro/arquivo-do-usuario"
+  RUSTUP_HOME="$outro" run dev remove rust
+  [ -f "$outro/arquivo-do-usuario" ]
+}
+
 @test "T-DEV-07v: falha de rede no rustup deixa a stack incompleta e o install seguinte conclui" {
   touch "$DANOS_STUB_DIR/rustup-falha"
   run dev install rust
