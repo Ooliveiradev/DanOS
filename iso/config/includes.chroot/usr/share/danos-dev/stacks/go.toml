@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+# Stack do danos-dev (#56, RF23). Formato e regras: docs/danos-dev.md.
+schema = 1
+nome = "go"
+descricao = "Compilador e ferramentas do Go, na versão do repositório do sistema."
+tamanho_estimado_mb = 280
+aviso = "A versão é a do repositório do sistema, que pode ficar atrás da última."
+
+[apt]
+pacotes = ["golang-go"]

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+# Stack do danos-dev (#56, RF23). Formato e regras: docs/danos-dev.md.
+schema = 1
+nome = "node"
+descricao = "Node.js e npm, na versão do repositório do sistema."
+tamanho_estimado_mb = 150
+aviso = "A versão é a do repositório do sistema, que pode ficar atrás da última. O npm instala pacotes de terceiros que rodam com as suas permissões: confira o que instala."
+
+[apt]
+pacotes = ["nodejs", "npm"]

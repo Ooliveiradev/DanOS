@@ -1,0 +1,28 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Dublê do rustup (#56): sem rede. Toolchains em $RUSTUP_HOME/toolchains/<nome>-x86_64-unknown-linux-gnu, padrão em
+# $RUSTUP_HOME/padrao. "rustup-falha" em $DANOS_STUB_DIR faz o install do toolchain falhar.
+set -eu
+D="${DANOS_STUB_DIR:?}"
+H="${RUSTUP_HOME:?}"
+echo "rustup $*" >> "$D/chamadas.log"
+case "$1 ${2:-}" in
+  "toolchain install")
+    [ ! -f "$D/rustup-falha" ] || { echo "error: rede indisponivel (simulado)" >&2; exit 1; }
+    mkdir -p "$H/toolchains/$3-x86_64-unknown-linux-gnu"
+    head -c 4096 /dev/zero > "$H/toolchains/$3-x86_64-unknown-linux-gnu/rustc"
+    echo "stub: toolchain $3 instalado"
+    ;;
+  "toolchain uninstall")
+    rm -rf "$H/toolchains/$3-x86_64-unknown-linux-gnu"
+    if [ -f "$H/padrao" ] && [ "$(cat "$H/padrao")" = "$3" ]; then rm -f "$H/padrao"; fi
+    ;;
+  "show active-toolchain")
+    if [ -f "$H/padrao" ]; then echo "$(cat "$H/padrao")-x86_64-unknown-linux-gnu (default)"; else echo "error: no active toolchain" >&2; exit 1; fi
+    ;;
+  "default "*)
+    mkdir -p "$H"
+    echo "$2" > "$H/padrao"
+    ;;
+  *) echo "stub rustup: uso nao previsto: $*" >&2; exit 64 ;;
+esac

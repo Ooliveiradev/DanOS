@@ -37,6 +37,9 @@ Uma CLI `danos-dev` com catálogo de stacks, instalação isolada e remoção li
 - **Remoção:** `remove` desfaz exatamente o que `install` fez e informa o espaço recuperado.
 - **Idempotência** e saída legível em pt-BR.
 
+## Estado (R31-1)
+Implementado em [`docs/danos-dev.md`](../../danos-dev.md): CLI em Python com catálogo TOML, backend `apt` por `pkexec` com ação polkit e ajudante de lista fechada, as 6 stacks e testes sem rede. Decisões tomadas: backend `apt` (versão do Ubuntu) neste PR, `distrobox` em PR seguinte (a opção `--backend` já existe e recusa); escopo sistema para os pacotes do apt e usuário para o toolchain do Rust; CLI em Python e ajudante root em sh; Docker e multiversão fora (E7 e arquivo do Ubuntu). Falta o backend `distrobox` e o spike medido em máquina real.
+
 ## Tarefas
 - [ ] Spike: instalar Rust por `rustup` do apt e Node por `apt` em usuário novo, medindo tempo e espaço
 - [ ] Especificar o formato do catálogo e escrever os 6 primeiros stacks (python, node, go, rust, java, c/c++)
