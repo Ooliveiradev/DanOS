@@ -1,0 +1,26 @@
+# Exemplo de projeto com banco e aplicação (docs/docker.md, #59). Funciona igual com o `docker compose` do modo A (Podman)
+# e do modo B (Docker Engine). Precisa de internet para baixar as imagens.
+#   docker compose up -d && curl -s localhost:8080 | head -n 3; docker compose down -v
+services:
+  banco:
+    image: docker.io/library/postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: exemplo-so-para-teste
+    volumes:
+      - dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 10
+
+  app:
+    image: docker.io/library/nginx:alpine
+    depends_on:
+      banco:
+        condition: service_healthy
+    ports:
+      # Só neste computador. Para a rede, use "0.0.0.0:8080:80" (o ufw não barra porta publicada pelo Docker).
+      - "127.0.0.1:8080:80"
+
+volumes:
+  dados:

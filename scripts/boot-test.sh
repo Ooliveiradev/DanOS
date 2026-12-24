@@ -325,7 +325,7 @@ fi
 # >>> containers-rootless
 # Podman rootless e Distrobox (#54, RF21): a sonda danos-boot-containers-probe escreve DANOS-CONTAINERS depois da de hardening (ela espera a
 # de sessao terminar). Aprovado = pacotes=ok (binarios, uidmap setuid, sem buildah), subid=ok (o useradd do instalador da faixa em /etc/subuid
-# e /etc/subgid) rodar=ok (usuario comum roda um conteiner minimo, sem rede e sem imagem) e construir=ok (`podman build` de um Containerfile `FROM scratch`, sem buildah). Rede (pasta, ponte), distrobox e a restricao de user
+# e /etc/subgid) rodar=ok (usuario comum roda um conteiner minimo, sem rede e sem imagem) construir=ok (`podman build` de um Containerfile `FROM scratch`, sem buildah), docker=ok (o comando `docker` do podman-docker roda o mesmo conteiner minimo, #59) e compose=ok (`docker compose version` acha o podman-compose). Rede (pasta, ponte), distrobox e a restricao de user
 # namespaces com perfis ficam so no log (DANOS-CONTAINERS-DIAG).
 CONTAINERS_LIMIT="${DANOS_CONTAINERS_LIMIT:-420}"
 CONTAINERS_DIAG_LIMIT="${DANOS_CONTAINERS_DIAG_LIMIT:-300}"
@@ -348,8 +348,9 @@ if [ "$RESULT" = ok ]; then
   grep -a -o 'DANOS-CONTAINERS-DIAG [^[:cntrl:]]*' "$SERIAL" | sed 's/^/containers-diag: /' || true
   case "$CONTAINERS" in
     "") RESULT="containers-sem-sonda" ;;
-    *"pacotes=ok subid=ok rodar=ok construir=ok"*) ;;
+    *"pacotes=ok subid=ok rodar=ok construir=ok docker=ok compose=ok"*) ;;
     *"pacotes=falta"*) RESULT="containers-pacotes" ;;
+    *"subid=ok rodar=ok construir=ok"*) RESULT="containers-sem-docker" ;;
     *"subid=ok rodar=ok"*) RESULT="containers-sem-build" ;;
     *"subid=ok"*) RESULT="containers-nao-roda" ;;
     *) RESULT="containers-sem-subid" ;;

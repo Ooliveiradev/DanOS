@@ -37,6 +37,10 @@ crun
 catatonit
 fuse-overlayfs
 distrobox
+# Compatibilidade com Docker (#59, docs/docker.md): podman-docker (o comando docker e o docker compose sobre o Podman) e podman-compose
+# (provedor do podman compose, Python puro). Conflitam com docker.io, que NAO entra na ISO (131 MiB + 64 + 68): modo B sob demanda, danos-docker.
+podman-docker
+podman-compose
 flatpak
 openssh-client
 gnupg

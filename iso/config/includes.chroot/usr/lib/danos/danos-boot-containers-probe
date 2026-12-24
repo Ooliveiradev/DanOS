@@ -9,10 +9,13 @@
 #   subid=ok                     o `useradd` (o mesmo do instalador) deu ao usuario novo uma faixa em /etc/subuid e /etc/subgid
 #   rodar=ok                     um usuario comum (uid 1000) roda `podman run --network none --rootfs <dir> /usr/bin/true` no padrao do Podman
 #   construir=ok                 `podman build` de um Containerfile `FROM scratch` e `podman run` da imagem local, sem buildah e sem rede
+#   docker=ok                    o comando `docker` (podman-docker, #59) roda o mesmo conteiner minimo como usuario comum, sem rede
+#   compose=ok                   `docker compose version` acha o provedor (podman-compose) e responde
 # DANOS-CONTAINERS-DIAG (so no log do CI, nao reprova):
 #   rede: pasta (rede rootless padrao), ponte com netavark e DNS do aardvark-dns, `distrobox list`, `podman info`
 #   userns1_*: o mesmo `podman run` com a restricao de user namespaces em 1, sem e com os perfis do AppArmor do pacote
 #   (e a evidencia da segunda etapa do F3: docs/containers.md). A chave e os perfis voltam ao estado anterior.
+#   compose_up: `docker compose up` de um projeto com dois servicos (o segundo depende do primeiro) sobre a imagem local, sem rede
 #   fim: a ultima linha, sempre escrita (o boot-test espera por ela)
 # Usuario do live (uid 1000): o mesmo da sonda de rede e audio, com HOME e a sessao dele.
 LIMITE="${DANOS_PROBE_LIMIT:-1200}"
@@ -51,8 +54,13 @@ conferir slirp4netns /usr/bin/slirp4netns
 conferir catatonit /usr/bin/catatonit /usr/libexec/podman/catatonit
 conferir distrobox /usr/bin/distrobox
 conferir fuse-overlayfs /usr/bin/fuse-overlayfs
+conferir docker /usr/bin/docker
+conferir podman-compose /usr/bin/podman-compose
+conferir danos-docker /usr/bin/danos-docker
 if [ ! -u /usr/bin/newuidmap ] || [ ! -u /usr/bin/newgidmap ]; then falta="$falta,uidmap-setuid"; fi
 [ ! -e /usr/bin/buildah ] || falta="$falta,buildah-presente"
+# O Docker Engine nao vai na ISO (#59): so entra pelo danos-docker enable.
+[ ! -e /usr/bin/dockerd ] || falta="$falta,dockerd-presente"
 if [ -n "$falta" ]; then pacotes="falta:${falta#,}"; else pacotes=ok; fi
 
 # --- Subuid e subgid de um usuario novo ---
@@ -95,9 +103,32 @@ if [ -n "$usuario" ]; then
   chown "$usuario" "$mini/Containerfile" 2> /dev/null
   construir="$(tentar uso timeout 180 podman build --no-cache -q -t localhost/danos-sonda -f "$mini/Containerfile" "$mini")"
   if [ "$construir" = ok ]; then construir="$(tentar uso timeout 120 podman run --rm --network none localhost/danos-sonda)"; fi
+  # Projeto de exemplo do docker compose: dois servicos sobre a imagem local, o segundo espera o primeiro terminar bem.
+  cat > "$mini/compose.yaml" << 'EOF'
+services:
+  banco:
+    image: localhost/danos-sonda
+    network_mode: none
+  app:
+    image: localhost/danos-sonda
+    network_mode: none
+    depends_on:
+      banco:
+        condition: service_completed_successfully
+EOF
+  chown "$usuario" "$mini/compose.yaml" 2> /dev/null
+  if [ "$construir" = ok ]; then compose_up="$(tentar uso timeout 150 docker compose -p danossonda -f "$mini/compose.yaml" up)"; else compose_up=sem-imagem; fi
+  uso docker compose -p danossonda -f "$mini/compose.yaml" down > /dev/null 2>&1
   uso podman rmi -f localhost/danos-sonda > /dev/null 2>&1
 fi
-echo "DANOS-CONTAINERS pacotes=$pacotes subid=$subid rodar=$rodar construir=$construir"
+# O comando docker e o docker compose do podman-docker e do podman-compose (#59): o mesmo conteiner minimo, sem rede e sem imagem.
+docker=sem-usuario
+compose=sem-usuario
+if [ -n "$usuario" ]; then
+  docker="$(tentar uso timeout 120 docker run --rm --network none --rootfs "$mini/rootfs" /usr/bin/true)"
+  compose="$(tentar uso timeout 120 docker compose version)"
+fi
+echo "DANOS-CONTAINERS pacotes=$pacotes subid=$subid rodar=$rodar construir=$construir docker=$docker compose=$compose"
 
 # --- Diagnostico (nao reprova) ---
 if [ -n "$usuario" ]; then
@@ -114,7 +145,7 @@ if [ -n "$usuario" ]; then
   rede_padrao="$(uso podman info --format '{{.Host.NetworkBackend}}' 2> /dev/null | head -n 1 | limpar)"
   firewall="$(for c in nft iptables; do command -v "$c" > /dev/null 2>&1 && printf '%s,' "$c"; done)"
   if [ -f "$casa/.config/containers/storage.conf" ]; then storage_conf="$(sed -n -E 's/^mount_program = "(.*)"$/\1/p' "$casa/.config/containers/storage.conf" | limpar)"; storage_conf="${storage_conf:-sem_mount_program}"; else storage_conf=ausente; fi
-  echo "DANOS-CONTAINERS-DIAG live_subuid=$live_subuid storage_conf=$storage_conf info=$d_info driver=${armazenamento:-n/d} rede_backend=${rede_padrao:-n/d} firewall=${firewall:-nenhum} pasta=$d_pasta ponte=$d_ponte distrobox=$d_distrobox"
+  echo "DANOS-CONTAINERS-DIAG live_subuid=$live_subuid storage_conf=$storage_conf info=$d_info driver=${armazenamento:-n/d} rede_backend=${rede_padrao:-n/d} firewall=${firewall:-nenhum} pasta=$d_pasta ponte=$d_ponte distrobox=$d_distrobox compose_up=${compose_up:-n/d}"
 fi
 
 # --- Segunda etapa do F3: restricao de user namespaces em 1, sem e com os perfis do AppArmor do pacote ---
