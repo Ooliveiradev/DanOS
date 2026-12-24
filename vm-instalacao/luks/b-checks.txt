@@ -1,0 +1,130 @@
+SEQ=1307 RC=0
+---STDOUT---
+== lsblk
+NAME                                          FSTYPE      FSVER LABEL UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
+sr0                                                                                                                       
+zram0                                         swap        1     zram0 <uuid>                [SWAP]
+vda                                                                                                                       
+Ôö£ÔöÇvda1                                        ext4        1.0   boot  <uuid>    1.7G     6% /boot
+ÔööÔöÇvda2                                        crypto_LUKS 2           <uuid>                
+  ÔööÔöÇluks-<uuid> btrfs             DanOS <uuid>   23.8G    15% /var/cache
+                                                                                                                          /var/log
+                                                                                                                          /home
+                                                                                                                          /
+== findmnt /
+/dev/mapper/luks-<uuid>[/@] btrfs
+== boot
+/dev/vda1 ext4  1.9G
+/dev/vda1       2.0G  125M  1.7G   7% /boot
+vda                                           32212254720 
+Ôö£ÔöÇvda1                                         2147483648 ext4
+ÔööÔöÇvda2                                        30063722496 crypto_LUKS
+== subvols
+ID 256 gen 43 top level 5 path @
+ID 257 gen 43 top level 5 path @home
+ID 258 gen 42 top level 5 path @cache
+ID 259 gen 43 top level 5 path @log
+/dev/mapper/luks-<uuid>[/@] btrfs rw,noatime,compress=zstd:1,space_cache=v2,subvolid=256,subvol=/@
+UUID=<uuid> /boot          ext4    defaults   0 2
+/dev/mapper/luks-<uuid> /              btrfs   subvol=/@,defaults,noatime,compress=zstd:1 0 0
+/dev/mapper/luks-<uuid> /home          btrfs   subvol=/@home,defaults,noatime,compress=zstd:1 0 0
+/dev/mapper/luks-<uuid> /var/cache     btrfs   subvol=/@cache,defaults,noatime,compress=zstd:1 0 0
+/dev/mapper/luks-<uuid> /var/log       btrfs   subvol=/@log,defaults,noatime,compress=zstd:1 0 0
+== luksDump
+LUKS header information
+Version:       	2
+Epoch:         	3
+Metadata area: 	16384 [bytes]
+Keyslots area: 	16744448 [bytes]
+UUID:          	<uuid>
+Label:         	(no label)
+Subsystem:     	(no subsystem)
+Flags:       	(no flags)
+
+Data segments:
+  0: crypt
+	offset: 16777216 [bytes]
+	length: (whole device)
+	cipher: aes-xts-plain64
+	sector: 512 [bytes]
+
+Keyslots:
+  0: luks2
+	Key:        512 bits
+	Priority:   normal
+	Cipher:     aes-xts-plain64
+	Cipher key: 512 bits
+	PBKDF:      argon2id
+	Time cost:  4
+	Memory:     1048576
+	Threads:    4
+	Salt:       94 9d f5 73 fb 12 1f 04 24 71 36 d5 7b 13 ec 6a 
+	            c3 03 fd 39 e5 91 6d 61 1b 78 89 6b 84 25 c9 31 
+	AF stripes: 4000
+	AF hash:    sha512
+	Area offset:32768 [bytes]
+	Area length:258048 [bytes]
+	Digest ID:  0
+Tokens:
+Digests:
+  0: pbkdf2
+	Hash:       sha512
+	Iterations: 214872
+	Salt:       3a 95 db 88 ed 64 80 4a 9c 44 61 20 5d 87 73 08 
+== crypttab
+# /etc/crypttab: mappings for encrypted partitions.
+#
+# Each mapped device will be created in /dev/mapper, so your /etc/fstab
+# should use the /dev/mapper/<name> paths for encrypted devices.
+#
+# See crypttab(5) for the supported syntax.
+#
+# NOTE: You need not list your root (/) partition here, but it must be set up
+#       beforehand by the initramfs (/etc/mkinitcpio.conf). The same applies
+#       to encrypted swap, which should be set up with mkinitcpio-openswap
+#       for resume support.
+#
+# <name>               <device>                         <password> <options>
+luks-<uuid> UUID=<uuid>     none 
+== pacotes
+ii  cryptsetup-initramfs 2:2.8.4-1ubuntu4 all          disk encryption support - initramfs integration
+== keyfile
+ls: cannot access '/crypto_keyfile.bin': No such file or directory
+== swap
+NAME       TYPE      SIZE USED PRIO
+/dev/zram0 partition 1.9G   0B  100
+== keyboard
+XKBMODEL="pc105"
+XKBLAYOUT="us"
+XKBVARIANT=""
+== initramfs
+cryptroot
+cryptroot/crypttab
+etc/crypttab
+scripts/local-block/cryptroot
+scripts/local-bottom/cryptroot
+scripts/local-top/cryptroot
+usr/bin/cryptroot-unlock
+usr/lib/cryptsetup
+usr/lib/cryptsetup/askpass
+usr/lib/cryptsetup/functions
+== ls boot
+total 118700
+drwxr-xr-x 4 root root     4096 Dec 24 00:17 .
+drwxr-xr-x 1 root root      132 Dec 24 00:17 ..
+-rw------- 1 root root 11015555 Dec 23 12:21 System.map-7.0.0-30-generic
+-rw-r--r-- 1 root root   308473 Dec 23 12:21 config-7.0.0-30-generic
+drwxr-xr-x 5 root root     4096 Dec 24 00:17 grub
+lrwxrwxrwx 1 root root       27 Dec 23 12:21 initrd.img -> initrd.img-7.0.0-30-generic
+-rw------- 1 root root 92579726 Dec 24 00:17 initrd.img-7.0.0-30-generic
+lrwxrwxrwx 1 root root       27 Dec 23 12:21 initrd.img.old -> initrd.img-7.0.0-30-generic
+drwx------ 2 root root    16384 Dec 24 00:08 lost+found
+-rw-r--r-- 1 root root   156672 Dec 23 12:21 mt86+ia32
+-rw-r--r-- 1 root root   161280 Dec 23 12:21 mt86+x64
+== usuarios
+uid=1000(bob) gid=1000(bob) groups=1000(bob),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),111(lpadmin)
+root L 2026-12-24 0 99999 7 -1
+
+---STDERR---
+
+

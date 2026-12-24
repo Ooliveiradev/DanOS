@@ -1,0 +1,36 @@
+SEQ=1311 RC=0
+---STDOUT---
+== lsblk
+NAME   FSTYPE FSVER LABEL UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
+sr0                                                                           
+zram0  swap   1     zram0 <uuid>                [SWAP]
+vda                                                                           
+Ôö£ÔöÇvda1 vfat   FAT32       145B-662F                             291,3M     3% /boot/efi
+Ôö£ÔöÇvda2 ext4   1.0   boot  <uuid>    1,7G     6% /boot
+ÔööÔöÇvda3 ext4   1.0   DanOS <uuid>   19,1G    24% /
+== boot
+/dev/vda2 ext4
+/dev/vda2       2,0G  126M  1,7G   7% /boot
+vda    32212254720 
+Ôö£ÔöÇvda1   314572800 vfat
+Ôö£ÔöÇvda2  2147483648 ext4
+ÔööÔöÇvda3 29748067328 ext4
+== crypt
+0
+(fim crypttab)
+ls: cannot access '/crypto_keyfile.bin': No such file or directory
+== initramfs
+1
+== boot ls
+total 118824
+drwxr-xr-x  5 root root     4096 Dec 24 00:36 .
+drwxr-xr-x 18 root root     4096 Dec 24 00:37 ..
+-rw-------  1 root root 11015555 Dec 23 12:21 System.map-7.0.0-30-generic
+-rw-r--r--  1 root root   308473 Dec 23 12:21 config-7.0.0-30-generic
+drwx------  3 root root     4096 Dec 31  1969 efi
+drwxr-xr-x  5 root root     4096 Dec 24 00:37 grub
+lrwxrwxrwx  1 root root       27 Dec 23 12:21 initrd.img -> initrd.img-7.0.0-30-generic
+
+---STDERR---
+
+

@@ -1,0 +1,118 @@
+SEQ=1303 RC=0
+---STDOUT---
+== lsblk
+NAME                                          FSTYPE      FSVER LABEL UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
+sr0                                                                                                                       
+zram0                                         swap        1     zram0 <uuid>                [SWAP]
+vda                                                                                                                       
+Ôö£ÔöÇvda1                                        vfat        FAT32       3AD5-216C                             291,3M     3% /boot/efi
+Ôö£ÔöÇvda2                                        ext4        1.0   boot  <uuid>    1,7G     6% /boot
+ÔööÔöÇvda3                                        crypto_LUKS 2           <uuid>                
+  ÔööÔöÇluks-<uuid> ext4        1.0   DanOS <uuid>   19,1G    24% /
+== findmnt /
+/dev/mapper/luks-<uuid> ext4
+== boot
+/dev/vda2 ext4  1,9G
+/dev/vda2       2,0G  126M  1,7G   7% /boot
+vda                                           32212254720 
+Ôö£ÔöÇvda1                                          314572800 vfat
+Ôö£ÔöÇvda2                                         2147483648 ext4
+ÔööÔöÇvda3                                        29748067328 crypto_LUKS
+== luksDump
+LUKS header information
+Version:       	2
+Epoch:         	3
+Metadata area: 	16384 [bytes]
+Keyslots area: 	16744448 [bytes]
+UUID:          	<uuid>
+Label:         	(no label)
+Subsystem:     	(no subsystem)
+Flags:       	(no flags)
+
+Data segments:
+  0: crypt
+	offset: 16777216 [bytes]
+	length: (whole device)
+	cipher: aes-xts-plain64
+	sector: 512 [bytes]
+
+Keyslots:
+  0: luks2
+	Key:        512 bits
+	Priority:   normal
+	Cipher:     aes-xts-plain64
+	Cipher key: 512 bits
+	PBKDF:      argon2id
+	Time cost:  5
+	Memory:     1048576
+	Threads:    4
+	Salt:       bb fe c8 8a 8a c8 05 42 df fb fd 01 31 eb 6e 2e 
+	            c3 2c 98 16 ae 7c f8 32 cc e6 aa 5a 6b 1c d3 14 
+	AF stripes: 4000
+	AF hash:    sha512
+	Area offset:32768 [bytes]
+	Area length:258048 [bytes]
+	Digest ID:  0
+Tokens:
+Digests:
+  0: pbkdf2
+	Hash:       sha512
+	Iterations: 224823
+	Salt:       63 a0 ef fd f2 cf 11 c1 5f 55 d7 cd 73 80 eb 32 
+== crypttab
+# /etc/crypttab: mappings for encrypted partitions.
+#
+# Each mapped device will be created in /dev/mapper, so your /etc/fstab
+# should use the /dev/mapper/<name> paths for encrypted devices.
+#
+# See crypttab(5) for the supported syntax.
+#
+# NOTE: You need not list your root (/) partition here, but it must be set up
+#       beforehand by the initramfs (/etc/mkinitcpio.conf). The same applies
+#       to encrypted swap, which should be set up with mkinitcpio-openswap
+#       for resume support.
+#
+# <name>               <device>                         <password> <options>
+luks-<uuid> UUID=<uuid>     none 
+== pacotes
+ii  cryptsetup-initramfs 2:2.8.4-1ubuntu4 all          disk encryption support - initramfs integration
+== keyfile
+ls: cannot access '/crypto_keyfile.bin': No such file or directory
+== swap
+NAME       TYPE      SIZE USED PRIO
+/dev/zram0 partition 1,9G   0B  100
+== keyboard
+XKBMODEL="abnt2"
+XKBLAYOUT="br"
+XKBVARIANT=""
+== initramfs
+cryptroot
+cryptroot/crypttab
+etc/crypttab
+scripts/local-block/cryptroot
+scripts/local-bottom/cryptroot
+scripts/local-top/cryptroot
+usr/bin/cryptroot-unlock
+usr/lib/cryptsetup
+usr/lib/cryptsetup/askpass
+usr/lib/cryptsetup/functions
+== ls boot
+total 118832
+drwxr-xr-x  5 root root     4096 Dec 23 23:36 .
+drwxr-xr-x 18 root root     4096 Dec 23 23:37 ..
+-rw-------  1 root root 11015555 Dec 23 12:21 System.map-7.0.0-30-generic
+-rw-r--r--  1 root root   308473 Dec 23 12:21 config-7.0.0-30-generic
+drwx------  3 root root     4096 Dec 31  1969 efi
+drwxr-xr-x  5 root root     4096 Dec 23 23:37 grub
+lrwxrwxrwx  1 root root       27 Dec 23 12:21 initrd.img -> initrd.img-7.0.0-30-generic
+-rw-------  1 root root 92706969 Dec 23 23:36 initrd.img-7.0.0-30-generic
+lrwxrwxrwx  1 root root       27 Dec 23 12:21 initrd.img.old -> initrd.img-7.0.0-30-generic
+drwx------  2 root root    16384 Dec 23 23:30 lost+found
+-rw-r--r--  1 root root   156672 Dec 23 12:21 mt86+ia32
+== usuarios
+uid=1000(ana) gid=1000(ana) groups=1000(ana),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),111(lpadmin)
+root L 2026-12-24 0 99999 7 -1
+
+---STDERR---
+
+

@@ -1,0 +1,20 @@
+SEQ=1300 RC=0
+---STDOUT---
+UEFI
+5:# Criptografia (#48, RF04): a caixa 'Criptografar o disco' aparece nas opcoes automaticas, DESMARCADA (preCheckEncryption false;
+6:# decisao do dono, 2026-12-22). LUKS2. O GRUB nao abre LUKS2 com argon2id, entao a partir do /boot separado e NAO cifrado (abaixo)
+7:# ele le o kernel e o initramfs, e e o initramfs que pede a senha, uma vez so (o luksbootkeyfile nao precisa agir: ele pula quando ha
+8:# /boot nao cifrado). O Calamares nao cria /boot sozinho e o layout nao e condicional: o /boot separado existe em TODA instalacao
+9:# automatica, cifrada ou nao; os 2 GiB sao decisao do dono (2026-12-22). Secure Boot (#49) fica para depois.
+12:    mountPoint: "/boot/efi"
+24:enableLuksAutomatedPartitioning: true
+25:preCheckEncryption: false
+26:luksGeneration: luks2
+27:showNotEncryptedBootMessage: false
+36:    - name: "boot"
+38:      noEncrypt: true
+39:      mountPoint: "/boot"
+
+---STDERR---
+
+
