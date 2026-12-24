@@ -1,0 +1,65 @@
+#!/bin/sh
+# Compatibilidade com Docker (#59, RF21): o comando `docker` e o `docker compose` rodam sobre o Podman rootless (modo A, o padrao), e o
+# Docker Engine oficial do Ubuntu fica sob demanda (modo B, danos-docker). Este hook CONFERE a imagem e reprova a build se:
+#  - o `docker` nao for o do Podman (pacote podman-docker): /usr/bin/docker tem de existir e ser o Podman (link ou script que chama podman);
+#  - faltar o podman-compose (provedor do `podman compose`, que o `docker compose` do podman-docker usa) ou o docker.io estiver na imagem
+#    (/usr/bin/dockerd, 131 MiB: os dois pacotes nao coexistem e o Docker Engine nao vai na ISO);
+#  - o Podman virar servico (podman.socket, docker.socket ou docker.service habilitados): nenhum soquete de conteiner por padrao;
+#  - faltar o danos-docker, o helper root, a acao do polkit ou o aviso do grupo docker, ou o polkit nao exigir senha de administrador
+#    so na sessao ativa, ou o helper nao ter a lista fechada de comandos (status, enable, disable), o PKEXEC_UID ou o ambiente limpo (PATH, ENV, BASH_ENV, CDPATH).
+# Cria /etc/containers/nodocker (vazio) para o `docker` do Podman nao escrever "Emulate Docker CLI using podman" a cada comando.
+# DANOS_DOCKER_ROOT (so nos testes) aponta para um rootfs de mentira; sem ele, vale "/".
+set -eu
+
+R="${DANOS_DOCKER_ROOT:-}"
+BIN="$R/usr/bin/danos-docker"
+HELPER="$R/usr/lib/danos/danos-docker-helper"
+POLICY="$R/usr/share/polkit-1/actions/org.danos.docker.policy"
+
+erro() { echo "docker-compat: ERRO: $*" >&2; exit 1; }
+
+# docker: o do Podman. Link para o podman (Ubuntu: /usr/bin/docker -> podman) ou script que o chama.
+[ -e "$R/usr/bin/docker" ] || erro "falta /usr/bin/docker (pacote podman-docker, dev.list.chroot)"
+if [ -L "$R/usr/bin/docker" ]; then
+  case "$(readlink "$R/usr/bin/docker")" in
+    podman | /usr/bin/podman | *podman*) ;;
+    *) erro "/usr/bin/docker nao aponta para o Podman: $(readlink "$R/usr/bin/docker")" ;;
+  esac
+else
+  grep -q podman "$R/usr/bin/docker" || erro "/usr/bin/docker nao chama o Podman"
+fi
+[ -x "$R/usr/bin/podman-compose" ] || erro "falta /usr/bin/podman-compose (pacote podman-compose, dev.list.chroot): sem ele o docker compose nao tem provedor"
+for dockerd in /usr/bin/dockerd /usr/sbin/dockerd; do
+  [ ! -e "$R$dockerd" ] || erro "$dockerd existe (docker.io): o Docker Engine nao vai na ISO (131 MiB) e conflita com o podman-docker; use o danos-docker enable"
+done
+
+# Sem soquete de conteiner ligado por padrao (o hook 0250 confere o do Podman; aqui tambem os do Docker, que nao deveriam existir).
+for dir in "$R/etc/systemd/system" "$R/etc/systemd/user" "$R/usr/lib/systemd/user"; do
+  [ -d "$dir" ] || continue
+  achado="$(find "$dir" -path '*.wants/*' \( -name 'docker.socket' -o -name 'docker.service' -o -name 'containerd.service' -o -name 'podman*.socket' \) -print -quit)"
+  [ -z "$achado" ] || erro "soquete ou servico de conteiner habilitado por padrao: $achado"
+done
+
+# Troca A para B: programa, helper root de lista fechada e acao do polkit.
+[ -x "$BIN" ] || erro "falta /usr/bin/danos-docker"
+[ -x "$HELPER" ] || erro "falta /usr/lib/danos/danos-docker-helper"
+[ -f "$POLICY" ] || erro "falta a acao do polkit org.danos.docker.policy"
+grep -q 'ATENCAO: quem esta no grupo docker tem, na pratica, privilegio de root' "$BIN" || erro "o danos-docker perdeu o aviso do grupo docker"
+grep -q '0.0.0.0:8080:80' "$BIN" || erro "o aviso do danos-docker nao diz como publicar a porta para a rede"
+for c in status enable disable; do
+  grep -Eq "^ *$c\) cmd_$c ;;\$" "$HELPER" || erro "o helper nao tem o comando $c da lista fechada status, enable e disable"
+done
+[ "$(grep -Ec '^  [a-z]+\) ' "$HELPER")" -eq 3 ] || erro "o helper tem comando alem de status, enable e disable"
+grep -q 'PKEXEC_UID' "$HELPER" || erro "o helper nao pega o usuario do PKEXEC_UID"
+grep -q '^PATH=/usr/sbin:/usr/bin:/sbin:/bin$' "$HELPER" || erro "o helper nao fixa o PATH"
+grep -q '^unset ENV BASH_ENV CDPATH' "$HELPER" || erro "o helper nao limpa ENV, BASH_ENV e CDPATH"
+grep -q '<action id="org.danos.docker.alterar">' "$POLICY" || erro "a acao org.danos.docker.alterar nao existe no polkit"
+grep -q '<allow_any>no</allow_any>' "$POLICY" || erro "polkit: allow_any tem de ser no"
+grep -q '<allow_inactive>no</allow_inactive>' "$POLICY" || erro "polkit: allow_inactive tem de ser no"
+grep -q '<allow_active>auth_admin</allow_active>' "$POLICY" || erro "polkit: allow_active tem de ser auth_admin (pede a senha todas as vezes)"
+grep -q 'exec.path">/usr/lib/danos/danos-docker-helper<' "$POLICY" || erro "polkit: o caminho do helper mudou"
+
+mkdir -p "$R/etc/containers"
+: > "$R/etc/containers/nodocker"
+
+echo "docker-compat: docker e docker compose sobre o Podman (podman-docker e podman-compose); Docker Engine fora da ISO e sob demanda (danos-docker, pkexec, polkit org.danos.docker.alterar); sem soquete de conteiner habilitado"

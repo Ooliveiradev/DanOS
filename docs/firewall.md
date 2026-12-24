@@ -44,7 +44,8 @@ Acesso a `localhost` não precisa de regra. Para desligar (não recomendado): `s
 ## Docker e contêineres
 
 - **Podman rootless** usa rede em espaço de usuário (pasta, `slirp4netns`/`pasta`) e não depende de encaminhamento: funciona com a política de encaminhamento `DROP`.
-- **Docker (#59)** publica portas manipulando o `iptables` por conta própria e **contorna o `ufw`**: `docker run -p 8080:80` fica acessível de fora mesmo com `ufw` negando a entrada. Para restringir, publique em `127.0.0.1` (`-p 127.0.0.1:8080:80`) ou use a cadeia `DOCKER-USER`. O Docker também precisa de encaminhamento entre a ponte e a rede; ao instalá-lo (#59), a regra de `route` correspondente fica a cargo dessa issue.
+- **Docker Engine (#59, modo B do [`danos-docker`](docker.md))** publica portas manipulando o `iptables` por conta própria e **contorna o `ufw`**: `docker run -p 8080:80` ficaria acessível de fora mesmo com `ufw` negando a entrada. O `danos-docker enable` grava `/etc/docker/daemon.json` com `"ip": "127.0.0.1"`, então `-p 8080:80` publica só em `127.0.0.1`; para publicar para a rede é preciso dizer `-p 0.0.0.0:8080:80`, e **o `ufw` não barra essa porta** (use a cadeia `DOCKER-USER` para barrar). O encaminhamento da ponte do Docker é feito pelo próprio Docker, sem regra `route` no `ufw` (a confirmar na VM, roteiro em [docker.md](docker.md)). Veja [docker.md](docker.md), "Firewall".
+- **Podman com compatibilidade Docker (modo A, padrão)** não toca o `iptables` nem o `ufw` (rede rootless).
 
 ## VPN e Wi-Fi
 

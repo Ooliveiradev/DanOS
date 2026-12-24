@@ -1,0 +1,220 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# danos-docker-helper: troca o modo de conteineres entre Podman com compatibilidade Docker (A, o padrao) e Docker Engine (B), #59.
+# Roda como root pelo pkexec (acao org.danos.docker.alterar do polkit), chamado so pelo danos-docker. Lista fechada de comandos:
+#   status    imprime modo=podman|docker|indefinido (nao precisa de administrador)
+#   enable    A para B: instala docker.io, docker-compose-v2 e docker-buildx e remove o podman-docker na MESMA transacao do apt
+#             (ou os dois, ou nenhum), grava /etc/docker/daemon.json com "ip": "127.0.0.1" (arquivo novo, ou so acrescenta a chave a um que o usuario ja tem, de forma atomica, e
+#             recusa se ele nao for JSON valido) e adiciona o usuario do pkexec ao grupo docker
+#   disable   B para A: volta o podman-docker e remove o Docker Engine, tira do grupo docker quem o enable adicionou
+# O usuario vem do PKEXEC_UID (o pkexec o define; nenhum argumento ou variavel do chamador escolhe quem entra no grupo).
+# DANOS_DOCKER_TESTE (so nos testes) aponta para um diretorio com bin/ (comandos de mentira) e root/ (rootfs de mentira) e dispensa o
+# administrador; como administrador ele nao vale.
+set -eu
+# Fronteira de privilegio: PATH fixo, umask e ambiente conhecidos, nao os do chamador.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+LC_ALL=C
+IFS=' 	
+'
+export PATH LC_ALL
+unset ENV BASH_ENV CDPATH APT_CONFIG DPKG_ROOT
+umask 022
+
+TESTE="${DANOS_DOCKER_TESTE:-}"
+R=""
+if [ -n "$TESTE" ]; then
+  [ "$(id -u)" -ne 0 ] || { echo "danos-docker-helper: DANOS_DOCKER_TESTE nao vale como administrador. Nada foi alterado." >&2; exit 1; }
+  PATH="$TESTE/bin:$PATH"
+  R="$TESTE/root"
+  UID_ALVO="${DANOS_DOCKER_UID:-1000}"
+else
+  UID_ALVO="${PKEXEC_UID:-}"
+fi
+
+DAEMON="$R/etc/docker/daemon.json"
+ESTADO_DIR="$R/var/lib/danos"
+ESTADO="$ESTADO_DIR/docker-modo"
+# O texto exato que o enable grava; o disable so apaga o arquivo se ele ainda for este (o usuario pode ter editado).
+DAEMON_TEXTO='{
+  "ip": "127.0.0.1"
+}'
+
+# daemon.json que o usuario ja tem: acrescenta (mesclar) ou tira (tirar) so a chave "ip", com todas as outras chaves como estao.
+# Escrita atomica: arquivo temporario na mesma pasta e rename (o dockerd nunca le o arquivo pela metade). Saidas: 0 alterou,
+# 3 nada a fazer (mesclar: ja tem "ip"; tirar: o "ip" nao e o do DanOS), 4 o arquivo nao e um objeto JSON valido (nada foi tocado).
+daemon_json() { # mesclar|tirar arquivo
+  python3 - "$1" "$2" << 'PY'
+import json, os, sys, tempfile
+
+modo, caminho = sys.argv[1], sys.argv[2]
+try:
+    with open(caminho, encoding="utf-8") as f:
+        dados = json.load(f)
+except (OSError, ValueError):
+    sys.exit(4)
+if not isinstance(dados, dict):
+    sys.exit(4)
+if modo == "mesclar":
+    if "ip" in dados:
+        sys.exit(3)
+    dados["ip"] = "127.0.0.1"
+else:
+    if dados.get("ip") != "127.0.0.1":
+        sys.exit(3)
+    del dados["ip"]
+modo_arquivo = os.stat(caminho).st_mode & 0o7777
+fd, tmp = tempfile.mkstemp(prefix=".daemon.json.", dir=os.path.dirname(caminho))
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(dados, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(tmp, modo_arquivo)
+    os.replace(tmp, caminho)
+except BaseException:
+    if os.path.exists(tmp):
+        os.unlink(tmp)
+    raise
+PY
+}
+
+uso() { echo "uso: danos-docker-helper status|enable|disable" >&2; exit 2; }
+erro() { echo "danos-docker: $*" >&2; exit 1; }
+
+instalado() { # pacote
+  [ "$(dpkg-query -W -f='${Status}' "$1" 2> /dev/null || true)" = "install ok installed" ]
+}
+
+modo() {
+  if instalado docker.io && ! instalado podman-docker; then echo docker
+  elif instalado podman-docker && ! instalado docker.io; then echo podman
+  else echo indefinido
+  fi
+}
+
+precisa_admin() {
+  [ -n "$TESTE" ] || [ "$(id -u)" -eq 0 ] || erro "precisa de administrador (use o danos-docker, que chama o pkexec)"
+}
+
+usuario_alvo() {
+  case "$UID_ALVO" in
+    "" | *[!0-9]*) erro "nao sei para qual usuario agir (use o danos-docker, que passa pelo pkexec). Nada foi alterado." ;;
+  esac
+  [ "$UID_ALVO" -ne 0 ] || erro "rode o danos-docker como usuario comum, nao como root: o grupo docker e para o seu usuario. Nada foi alterado."
+  USUARIO="$(getent passwd "$UID_ALVO" | cut -d: -f1)"
+  [ -n "$USUARIO" ] || erro "o uid $UID_ALVO nao existe. Nada foi alterado."
+}
+
+no_grupo() { # usuario
+  id -nG "$1" 2> /dev/null | tr ' ' '\n' | grep -qx docker
+}
+
+apt_transacao() {
+  # Uma unica transacao: o apt resolve o conflito (podman-docker e docker.io nao coexistem) e, se falhar, nao deixa metade instalada.
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$@"
+}
+
+cmd_status() { echo "modo=$(modo)"; }
+
+cmd_enable() {
+  precisa_admin
+  usuario_alvo
+  # O Docker Engine oficial (docker-ce) conflita com o docker.io e e de outro repositorio: o DanOS nao mexe nele.
+  for p in docker-ce docker-ce-cli docker-compose-plugin containerd.io; do
+    ! instalado "$p" || erro "o pacote $p (Docker oficial) ja esta instalado e conflita com o docker.io. Remova-o antes ou use-o como esta. Nada foi alterado."
+  done
+  m="$(modo)"
+  [ "$m" != indefinido ] || erro "o estado dos pacotes nao e nem Podman com compatibilidade Docker nem Docker Engine (podman-docker e docker.io). Nada foi alterado."
+  criou=0
+  if [ "$m" = podman ]; then
+    # Antes do apt: o dockerd sobe no fim da instalacao e ja le o daemon.json (porta publicada so em 127.0.0.1, veja docs/docker.md).
+    # criou=1: arquivo novo (o disable o apaga se ainda for o gravado); criou=2: "ip" acrescentado a um arquivo do usuario (o disable tira so ele).
+    if [ ! -e "$DAEMON" ]; then
+      mkdir -p "$R/etc/docker"
+      tmp="$(mktemp "$R/etc/docker/.daemon.json.XXXXXX")"
+      trap 'rm -f "${tmp:-}"' EXIT
+      printf '%s\n' "$DAEMON_TEXTO" > "$tmp"
+      chmod 0644 "$tmp"
+      mv -f "$tmp" "$DAEMON"
+      criou=1
+    else
+      rc=0
+      daemon_json mesclar "$DAEMON" || rc=$?
+      case "$rc" in
+        0) criou=2 ;;
+        3) echo "AVISO: /etc/docker/daemon.json ja define \"ip\" e o DanOS nao o altera. Se nao for 127.0.0.1, o Docker publica -p nesse endereco e passa por cima do ufw (docs/docker.md)." ;;
+        *) erro "/etc/docker/daemon.json nao e um objeto JSON valido (ou nao consegui le-lo): corrija o arquivo e rode de novo. Nada foi alterado." ;;
+      esac
+    fi
+    if ! apt_transacao docker.io docker-compose-v2 docker-buildx podman-docker-; then
+      if [ "$criou" -eq 1 ]; then rm -f "$DAEMON"; elif [ "$criou" -eq 2 ]; then daemon_json tirar "$DAEMON" || true; fi
+      erro "o apt nao concluiu a troca (sem internet?). O Podman com compatibilidade Docker continua como estava."
+    fi
+    # O podman-docker deixa /run/docker.sock como link para o soquete do Podman e o link sobrevive a remocao do pacote ate o proximo boot:
+    # o Docker e o Podman nao podem disputar o mesmo caminho, entao o link sai e o docker.socket sobe no lugar.
+    if [ -L "$R/run/docker.sock" ]; then
+      rm -f "$R/run/docker.sock"
+      systemctl restart docker.socket > /dev/null 2>&1 || echo "AVISO: nao consegui reiniciar o docker.socket; reinicie o computador para o Docker assumir /run/docker.sock."
+    fi
+    mkdir -p "$ESTADO_DIR"
+    : > "$ESTADO"
+    if [ "$criou" -eq 1 ]; then echo "daemon_json=criado" >> "$ESTADO"; elif [ "$criou" -eq 2 ]; then echo "daemon_json=mesclado" >> "$ESTADO"; fi
+  fi
+  getent group docker > /dev/null || erro "o grupo docker nao existe depois da instalacao do docker.io. Rode: sudo danos-docker disable"
+  if no_grupo "$USUARIO"; then
+    echo "O usuario $USUARIO ja estava no grupo docker."
+  else
+    usermod -aG docker "$USUARIO"
+    mkdir -p "$ESTADO_DIR"
+    echo "usuario=$USUARIO" >> "$ESTADO"
+    echo "O usuario $USUARIO entrou no grupo docker. Saia da sessao e entre de novo (ou rode 'newgrp docker') para valer."
+  fi
+  echo "Docker Engine ativo. O comando docker agora e o do Docker, nao o do Podman."
+}
+
+cmd_disable() {
+  precisa_admin
+  m="$(modo)"
+  [ "$m" != indefinido ] || erro "o estado dos pacotes nao e nem Podman com compatibilidade Docker nem Docker Engine. Nada foi alterado."
+  if [ "$m" = docker ]; then
+    apt_transacao podman-docker docker.io- docker-compose-v2- docker-buildx- \
+      || erro "o apt nao concluiu a volta ao Podman (sem internet?). O Docker Engine continua como estava."
+  fi
+  if [ -f "$ESTADO" ]; then
+    while IFS='=' read -r chave valor; do
+      case "$chave" in
+        usuario)
+          # So quem o enable adicionou, e so se o nome for um nome de usuario comum.
+          case "$valor" in
+            *[!a-z0-9_-]* | "")
+              echo "AVISO: o usuario \"$valor\" continua no grupo docker (nome fora do padrao). Tire-o com: gpasswd -d <usuario> docker"
+              continue
+              ;;
+          esac
+          if getent group docker > /dev/null && no_grupo "$valor"; then gpasswd -d "$valor" docker > /dev/null; fi
+          ;;
+        daemon_json)
+          if [ "$valor" = criado ]; then
+            if [ -f "$DAEMON" ] && [ "$(cat "$DAEMON")" = "$DAEMON_TEXTO" ]; then rm -f "$DAEMON"; fi
+          elif [ "$valor" = mesclado ] && [ -f "$DAEMON" ]; then
+            # O arquivo era do usuario: sai so o "ip" que o enable acrescentou, as outras chaves ficam.
+            rc=0
+            daemon_json tirar "$DAEMON" || rc=$?
+            [ "$rc" -le 3 ] || echo "AVISO: /etc/docker/daemon.json nao e um JSON valido e nao foi alterado; confira o \"ip\" nele."
+          fi
+          ;;
+      esac
+    done < "$ESTADO"
+    rm -f "$ESTADO"
+  fi
+  echo "Podman com compatibilidade Docker ativo. As imagens e os volumes do Docker continuam em /var/lib/docker; para apagar: sudo rm -rf /var/lib/docker"
+}
+
+[ $# -eq 1 ] || uso
+case "$1" in
+  status) cmd_status ;;
+  enable) cmd_enable ;;
+  disable) cmd_disable ;;
+  *) uso ;;
+esac
